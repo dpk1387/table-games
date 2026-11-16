@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny for all paths unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable validation primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidGameStatEntry(entry) {
+      return entry is map &&
+        entry.keys().hasAll(['rounds', 'mainNet', 'sideNet', 'totalNet']) &&
+        entry.keys().hasOnly(['rounds', 'mainNet', 'sideNet', 'totalNet']) &&
+        entry.rounds is int &&
+        entry.rounds >= 0 &&
+        entry.mainNet is number &&
+        entry.sideNet is number &&
+        entry.totalNet is number;
+    }
+
+    function isValidGameStatsMap(stats) {
+      return stats is map &&
+        stats.keys().hasOnly(['blackjack', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride']) &&
+        (!('blackjack' in stats) || isValidGameStatEntry(stats.blackjack)) &&
+        (!('roulette' in stats) || isValidGameStatEntry(stats.roulette)) &&
+        (!('baccarat' in stats) || isValidGameStatEntry(stats.baccarat)) &&
+        (!('craps' in stats) || isValidGameStatEntry(stats.craps)) &&
+        (!('ultimateth' in stats) || isValidGameStatEntry(stats.ultimateth)) &&
+        (!('threecard' in stats) || isValidGameStatEntry(stats.threecard)) &&
+        (!('videopoker' in stats) || isValidGameStatEntry(stats.videopoker)) &&
+        (!('paigow' in stats) || isValidGameStatEntry(stats.paigow)) &&
+        (!('mississippistud' in stats) || isValidGameStatEntry(stats.mississippistud)) &&
+        (!('sicbo' in stats) || isValidGameStatEntry(stats.sicbo)) &&
+        (!('keno' in stats) || isValidGameStatEntry(stats.keno)) &&
+        (!('letitride' in stats) || isValidGameStatEntry(stats.letitride));
+    }
+
+    // Strict schema & identity validation for CasinoSession documents
+    function isValidCasinoSession(data, userId) {
+      let requiredKeys = [
+        'id',
+        'userId',
+        'name',
+        'mode',
+        'houseRulesMode',
+        'bankroll',
+        'initialBankroll',
+        'peakBankroll',
+        'status',
+        'roundsPlayed',
+        'lastGame',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'id',
+        'userId',
+        'name',
+        'mode',
+        'houseRulesMode',
+        'bankroll',
+        'initialBankroll',
+        'peakBankroll',
+        'biggestWin',
+        'biggestLoss',
+        'roundsPlayed',
+        'status',
+        'lastGame',
+        'startingBankroll',
+        'dealerChoice',
+        'assignedDealer',
+        'dealerIsHouse',
+        'players',
+        'gameStats',
+        'chipHistory',
+        'createdAtMs',
+        'lastPlayed',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidId(data.id) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        data.name is string &&
+        data.name.size() > 0 &&
+        data.name.size() <= 120 &&
+        data.mode is string &&
+        data.mode in ['single', 'friends'] &&
+        data.houseRulesMode is string &&
+        data.houseRulesMode in ['fair', 'unfair', 'rigged'] &&
+        data.bankroll is number &&
+        data.bankroll >= 0 &&
+        data.initialBankroll is number &&
+        data.initialBankroll > 0 &&
+        data.peakBankroll is number &&
+        data.peakBankroll >= 0 &&
+        data.status is string &&
+        data.status in ['active', 'completed'] &&
+        data.roundsPlayed is int &&
+        data.roundsPlayed >= 0 &&
+        data.lastGame is string &&
+        data.lastGame in ['blackjack', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('biggestWin' in data) || (data.biggestWin is number && data.biggestWin >= 0)) &&
+        (!('biggestLoss' in data) || (data.biggestLoss is number && data.biggestLoss >= 0)) &&
+        (!('startingBankroll' in data) || (data.startingBankroll is number && data.startingBankroll >= 0)) &&
+        (!('dealerChoice' in data) || (data.dealerChoice is string && data.dealerChoice.size() <= 100)) &&
+        (!('assignedDealer' in data) || (data.assignedDealer is string && data.assignedDealer.size() <= 100)) &&
+        (!('dealerIsHouse' in data) || data.dealerIsHouse is bool) &&
+        (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs >= 0)) &&
+        (!('lastPlayed' in data) || (data.lastPlayed is number && data.lastPlayed >= 0)) &&
+        (!('completedAt' in data) || (data.completedAt is number && data.completedAt >= 0)) &&
+        (!('players' in data) || (data.players is list && data.players.size() <= 7 && (data.players.size() == 0 || data.players[0] is map))) &&
+        (!('gameStats' in data) || isValidGameStatsMap(data.gameStats)) &&
+        (!('chipHistory' in data) || (data.chipHistory is list && data.chipHistory.size() <= 400 && (data.chipHistory.size() == 0 || data.chipHistory[0] is number)));
+    }
+
+    // User-owned casino sessions collection
+    match /users/{userId}/casino_sessions/{sessionId} {
+      allow get: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isOwner(userId) &&
+        (resource == null || existing().userId == request.auth.uid);
+
+      allow list: if isValidId(userId) &&
+        isOwner(userId) &&
+        existing().userId == request.auth.uid;
+
+      allow create: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isOwner(userId) &&
+        isValidCasinoSession(incoming(), userId) &&
+        incoming().id == sessionId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isOwner(userId) &&
+        isValidCasinoSession(incoming(), userId) &&
+        existing().status != 'completed' &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'bankroll',
+          'peakBankroll',
+          'biggestWin',
+          'biggestLoss',
+          'roundsPlayed',
+          'status',
+          'lastGame',
+          'players',
+          'gameStats',
+          'chipHistory',
+          'dealerChoice',
+          'assignedDealer',
+          'dealerIsHouse',
+          'lastPlayed',
+          'completedAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) &&
+        isValidId(sessionId) &&
+        isOwner(userId) &&
+        (resource == null || existing().userId == request.auth.uid);
+    }
+  }
+}

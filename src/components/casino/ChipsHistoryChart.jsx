@@ -1,0 +1,250 @@
+import React, { useId, useState } from 'react';
+import { DEFAULT_STARTING_BANKROLL, normalizeChipHistory } from '@/lib/casinoSessionStore';
+
+function formatAxisChipLabel(val) {
+  const num = Number(val) || 0;
+  if (num >= 1000000) {
+    const mVal = num / 1000000;
+    return `${mVal % 1 === 0 ? mVal : mVal.toFixed(1)}M`;
+  }
+  if (num >= 1000) {
+    const kVal = num / 1000;
+    return `${kVal % 1 === 0 ? kVal : kVal.toFixed(1)}K`;
+  }
+  return `${Math.round(num)}`;
+}
+
+export default function ChipsHistoryChart({
+  history,
+  initialBankroll = DEFAULT_STARTING_BANKROLL,
+  currentBankroll = DEFAULT_STARTING_BANKROLL,
+  roundsPlayed = 0,
+  compact = false,
+  theme = 'emerald',
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState(/** @type {number | null} */ (null));
+  const rawUid = useId();
+  const safeUid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
+
+  const points = normalizeChipHistory(history, initialBankroll, currentBankroll, 400);
+  const startVal = points[0] ?? initialBankroll;
+  const endVal = points[points.length - 1] ?? currentBankroll;
+  const startRound = Math.max(0, (roundsPlayed || 0) - (points.length - 1));
+
+  const minRaw = Math.min(...points, initialBankroll);
+  const maxRaw = Math.max(...points, initialBankroll);
+  const span = Math.max(1, maxRaw - minRaw);
+  const padVal = Math.max(Math.round(span * 0.14), Math.round(Math.max(10, maxRaw * 0.04)));
+  const minY = Math.max(0, minRaw - padVal);
+  const maxY = maxRaw + padVal;
+  const yRange = Math.max(1, maxY - minY);
+
+  const width = 520;
+  const height = compact ? 135 : 185;
+  const padLeft = 54;
+  const padRight = 16;
+  const padTop = 16;
+  const padBottom = 26;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const getX = (idx) => {
+    if (points.length <= 1) return padLeft + plotW / 2;
+    return padLeft + (idx / (points.length - 1)) * plotW;
+  };
+  const getY = (val) => padTop + (1 - (val - minY) / yRange) * plotH;
+
+  const coords = points.map((val, idx) => ({
+    idx,
+    round: startRound + idx,
+    val,
+    x: getX(idx),
+    y: getY(val),
+  }));
+
+  const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaPath =
+    coords.length > 1
+      ? `M ${coords[0].x.toFixed(1)},${(padTop + plotH).toFixed(1)} L ${coords
+          .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+          .join(' L ')} L ${coords[coords.length - 1].x.toFixed(1)},${(padTop + plotH).toFixed(1)} Z`
+      : '';
+
+  const isPositive = endVal >= startVal;
+  const strokeColor = isPositive ? '#34d399' : '#fb7185';
+  const gradId = `chipGrad-${safeUid}-${isPositive ? 'up' : 'dn'}`;
+
+  const yTicks = [0, 0.5, 1].map((t) => {
+    const val = Math.round(minY + t * yRange);
+    return { val, y: getY(val) };
+  });
+
+  const xTickIndices =
+    points.length <= 1
+      ? [0]
+      : points.length <= 3
+      ? [0, points.length - 1]
+      : [0, Math.floor((points.length - 1) / 2), points.length - 1];
+
+  const baseLineY = getY(initialBankroll);
+  const activeCoord =
+    hoveredIdx !== null && coords[hoveredIdx] ? coords[hoveredIdx] : coords[coords.length - 1];
+
+  const isSlate = theme === 'slate';
+  const containerCls = isSlate
+    ? 'bg-[#181d27] p-4 rounded-xl border border-slate-800 space-y-2 font-sans'
+    : 'bg-[#06180c] p-3 rounded-2xl border border-emerald-700/60 space-y-2 font-sans';
+  const gridColor = isSlate ? '#1e293b' : '#134e2a';
+  const axisColor = isSlate ? '#334155' : '#1f6f3e';
+  const dotStroke = isSlate ? '#181d27' : '#06180c';
+
+  return (
+    <div className={containerCls}>
+      <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+        <span className={`font-bold uppercase tracking-wider text-[11px] ${isSlate ? 'text-emerald-300' : 'text-amber-300 font-black'}`}>
+          Chips Over Time
+        </span>
+        {activeCoord && (
+          <div className="flex items-center gap-2 text-[11px] tabular-nums">
+            <span className="text-slate-400">Game #{activeCoord.round}</span>
+            <span className="font-black text-white">{activeCoord.val.toLocaleString()}</span>
+            {activeCoord.val !== initialBankroll && (
+              <span className={activeCoord.val >= initialBankroll ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                (
+                {activeCoord.val >= initialBankroll
+                  ? `+${(activeCoord.val - initialBankroll).toLocaleString()}`
+                  : `-${Math.abs(activeCoord.val - initialBankroll).toLocaleString()}`}
+                )
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="w-full overflow-hidden">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto select-none">
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.32" />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
+          {yTicks.map((tick, ti) => (
+            <g key={ti}>
+              <line
+                x1={padLeft}
+                y1={tick.y}
+                x2={width - padRight}
+                y2={tick.y}
+                stroke={gridColor}
+                strokeWidth="1"
+                strokeDasharray="3 3"
+              />
+              <text
+                x={padLeft - 6}
+                y={tick.y + 3}
+                textAnchor="end"
+                fill="#94a3b8"
+                fontSize="10"
+                fontFamily="'Inter', system-ui, sans-serif"
+                className="tabular-nums"
+              >
+                {formatAxisChipLabel(tick.val)}
+              </text>
+            </g>
+          ))}
+
+          <line
+            x1={padLeft}
+            y1={baseLineY}
+            x2={width - padRight}
+            y2={baseLineY}
+            stroke="#fbbf24"
+            strokeOpacity="0.45"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+
+          <line x1={padLeft} y1={padTop} x2={padLeft} y2={padTop + plotH} stroke={axisColor} strokeWidth="1" />
+          <line x1={padLeft} y1={padTop + plotH} x2={width - padRight} y2={padTop + plotH} stroke={axisColor} strokeWidth="1" />
+
+          {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
+
+          {coords.length > 1 && (
+            <polyline
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={polyPoints}
+            />
+          )}
+
+          {coords.map((c) => {
+            const showDot = coords.length <= 40 || c.idx === hoveredIdx || c.idx === coords.length - 1;
+            return (
+              <g key={c.idx}>
+                {showDot && (
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r={c.idx === hoveredIdx ? 4.5 : coords.length <= 15 ? 3.5 : 2.5}
+                    fill={c.idx === hoveredIdx ? '#fbbf24' : strokeColor}
+                    stroke={dotStroke}
+                    strokeWidth="1.2"
+                  />
+                )}
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r="10"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredIdx(c.idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onClick={() => setHoveredIdx(c.idx)}
+                />
+              </g>
+            );
+          })}
+
+          {xTickIndices.map((idx) => {
+            const c = coords[idx];
+            if (!c) return null;
+            return (
+              <text
+                key={idx}
+                x={c.x}
+                y={height - 6}
+                textAnchor="middle"
+                fill="#94a3b8"
+                fontSize="10"
+                fontFamily="'Inter', system-ui, sans-serif"
+                className="tabular-nums"
+              >
+                {c.round}
+              </text>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 tabular-nums">
+        <span>
+          Start: <strong className="text-slate-200">{initialBankroll.toLocaleString()}</strong>
+        </span>
+        <span>
+          Peak: <strong className="text-emerald-400">{Math.max(...points).toLocaleString()}</strong>
+        </span>
+        <span>
+          Low: <strong className="text-rose-400">{Math.min(...points).toLocaleString()}</strong>
+        </span>
+        <span>
+          X: <strong className="text-emerald-300">Games Played</strong>
+        </span>
+      </div>
+    </div>
+  );
+}

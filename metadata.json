@@ -1,0 +1,8 @@
+{
+  "name": "Live Casino",
+  "description": "Live casino gaming lounge featuring Blackjack with 5 side bets, single-zero European Roulette, and Baccarat. Play solo or host multiplayer tables with friends.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
