@@ -234,7 +234,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
             >
               <option value="fair">Fair</option>
               <option value="unfair">Unfair</option>
-              <option value="rigged">Rigged (Slots Edge)</option>
+              <option value="rigged">Rigged</option>
             </select>
           </div>
         </div>
@@ -283,7 +283,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                 <span className="font-bold text-white block mb-1">♠ Blackjack</span>
                 <p className="text-slate-400 leading-relaxed">
                   {houseRulesMode === 'rigged'
-                    ? '6:5 Blackjack, Dealer hits soft 17 (H17), no DAS, dealer wins ties, no resplitting Aces, 5 side bets.'
+                    ? '6:5 Blackjack, Dealer hits soft 17 (H17), no DAS, Double 10/11 only, Dealer pushes on 22, 5 side bets.'
                     : houseRulesMode === 'unfair'
                     ? '6:5 Blackjack payout, Dealer hits soft 17 (H17), no resplitting Aces, 5 side bets.'
                     : '3:2 Blackjack payout, Dealer stands on all 17s (S17), Late Surrender, DAS, 5 side bets.'}
@@ -318,7 +318,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                 <span className="font-bold text-white block mb-1">🎲 Craps</span>
                 <p className="text-slate-400 leading-relaxed">
                   {houseRulesMode === 'rigged'
-                    ? 'Crapless Craps, Free Odds disabled, 7 loses on come-out roll, Field 12 pays 2:1, Hardways, All Tall/Small.'
+                    ? 'Crapless Craps, Free Odds disabled, 2/3/7/12 lose on come-out roll, Field 12 pays 2:1, Hardways, All Tall/Small.'
                     : houseRulesMode === 'unfair'
                     ? 'Crapless Craps (2, 3, 11, 12 are point numbers), Place Bets 2-12, Field 12 pays 2:1, Free Odds, Hardways, All Tall/Small.'
                     : 'Standard Craps, Pass Line & Free Odds, Place Bets 4-10, Field 12 pays 3:1, Props & Horn, Hardways, All Tall/Small.'}
@@ -329,7 +329,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                 <span className="font-bold text-white block mb-1">🃏 Ultimate Texas Hold 'Em</span>
                 <p className="text-slate-400 leading-relaxed">
                   {houseRulesMode === 'rigged'
-                    ? 'Blind Straight pushes & Flush 1:1, Trips Flush 5:1 / Straight 4:1 / Trips 2:1, Blind RF up to 500:1.'
+                    ? 'Dealer qualifies Pair of 4s+, Blind RF 100:1 / SF 25:1 / FH 2:1 / Flush 1:1 / Straight pushes, Trips Flush 5:1 / Straight 4:1 / Trips 2:1.'
                     : houseRulesMode === 'unfair'
                     ? 'Equal Ante & Blind, Preflop 3x/4x, Flop 2x, River 1x or Fold, Dealer qualifies Pair+, Blind up to 500:1, Trips Flush 6:1.'
                     : 'Equal Ante & Blind, Preflop 3x/4x, Flop 2x, River 1x or Fold, Dealer qualifies Pair+, Blind up to 500:1, Trips Flush 7:1.'}
@@ -337,10 +337,12 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               </div>
 
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
-                <span className="font-bold text-white block mb-1">🎰 Video Poker (Jacks or Better)</span>
+                <span className="font-bold text-white block mb-1">
+                  {houseRulesMode === 'rigged' ? '🎰 Video Poker (Queens or Better)' : '🎰 Video Poker (Jacks or Better)'}
+                </span>
                 <p className="text-slate-400 leading-relaxed">
                   {houseRulesMode === 'rigged'
-                    ? '5/4 Jacks or Better · 2 Pair 1 for 1 · 1–5 Coins · 2,000-coin Max Royal Flush.'
+                    ? '6/5 Queens or Better · 2 Pair 1 for 1 · 1–5 Coins · 2,000-coin Max Royal Flush.'
                     : houseRulesMode === 'unfair'
                     ? '8/5 Jacks or Better · 1–5 Coins · Hold & Draw from 52-card deck · 4,000-coin Max Royal Flush.'
                     : '9/6 Jacks or Better · 1–5 Coins · Hold & Draw from 52-card deck · 4,000-coin Max Royal Flush.'}

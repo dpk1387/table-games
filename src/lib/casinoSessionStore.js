@@ -1,45 +1,12 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
-import { auth, firestore, OperationType, handleFirestoreError } from '@/lib/firebaseClient';
-
 export const CASINO_SESSIONS_STORAGE_KEY = 'casino_sessions_list_v3';
 export const CASINO_ACTIVE_SESSION_KEY = 'casino_active_session_id_v3';
 export const DEFAULT_STARTING_BANKROLL = 1000;
 
 const VALID_GAMES = new Set(['blackjack', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride']);
-const remoteCreatedAtCache = new Map();
-const remoteCompletedIds = new Set();
-const pendingWriteById = new Map();
 
 function toSafeInt(val, fallback, min = 0) {
   const num = Number(val);
   return Number.isFinite(num) ? Math.max(min, Math.round(num)) : fallback;
-}
-
-function enqueueSessionOp(sessionId, fn) {
-  const prev = pendingWriteById.get(sessionId) || Promise.resolve();
-  const next = prev.then(fn, fn);
-  pendingWriteById.set(
-    sessionId,
-    next
-      .finally(() => {
-        if (pendingWriteById.get(sessionId) === next) {
-          pendingWriteById.delete(sessionId);
-        }
-      })
-      .catch(() => {})
-  );
-  return next;
 }
 
 export function parseBankrollInput(str) {
@@ -56,21 +23,6 @@ export function parseBankrollInput(str) {
   }
   const num = parseFloat(s.replace(/[^0-9.]/g, ''));
   return isNaN(num) ? 0 : Math.round(num);
-}
-
-function sanitizeId(rawId) {
-  const cleaned = String(rawId || 'session_default').replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
-  return cleaned || 'session_default';
-}
-
-function isUntouchedDefaultSession(s) {
-  return (
-    s &&
-    s.mode !== 'friends' &&
-    (!s.roundsPlayed || s.roundsPlayed === 0) &&
-    s.name === 'Main Session' &&
-    s.bankroll === s.initialBankroll
-  );
 }
 
 export const GAME_KEYS = ['blackjack', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
@@ -143,289 +95,11 @@ export function addGameStatDelta(existingStats, gameKey, mainNetDelta = 0, sideN
   return next;
 }
 
-function buildSessionPayload(session, uid) {
-  const safeGame = VALID_GAMES.has(session.lastGame) ? session.lastGame : 'blackjack';
-  const safeInitial = toSafeInt(session.initialBankroll, DEFAULT_STARTING_BANKROLL, 1);
-  const safeBankroll = toSafeInt(session.bankroll, safeInitial, 0);
-  const safePeak = toSafeInt(session.peakBankroll, safeInitial, 0);
-
-  const payload = {
-    id: sanitizeId(session.id),
-    userId: uid,
-    name: String(session.name || 'Casino Session').trim().slice(0, 120) || 'Casino Session',
-    mode: session.mode === 'friends' ? 'friends' : 'single',
-    houseRulesMode: session.houseRulesMode === 'rigged' ? 'rigged' : session.houseRulesMode === 'unfair' ? 'unfair' : 'fair',
-    bankroll: safeBankroll,
-    initialBankroll: safeInitial,
-    peakBankroll: safePeak,
-    biggestWin: toSafeInt(session.biggestWin, 0, 0),
-    biggestLoss: toSafeInt(session.biggestLoss, 0, 0),
-    roundsPlayed: Math.max(0, Math.floor(Number(session.roundsPlayed) || 0)),
-    status: session.status === 'completed' ? 'completed' : 'active',
-    lastGame: safeGame,
-    gameStats: normalizeGameStats(session.gameStats),
-    chipHistory: normalizeChipHistory(session.chipHistory, safeInitial, safeBankroll, 400),
-    createdAtMs: toSafeInt(session.createdAt ?? session.createdAtMs, Date.now(), 0),
-    lastPlayed: toSafeInt(session.lastPlayed, Date.now(), 0),
-  };
-
-  if (typeof session.completedAt === 'number' && session.completedAt > 0) {
-    payload.completedAt = Math.round(session.completedAt);
-  }
-
-  if (payload.mode === 'friends') {
-    if (typeof session.startingBankroll === 'number') {
-      payload.startingBankroll = Math.max(0, Math.round(session.startingBankroll));
-    }
-    if (session.dealerChoice !== undefined) {
-      payload.dealerChoice = String(session.dealerChoice || 'system').slice(0, 100);
-    }
-    if (session.assignedDealer !== undefined) {
-      payload.assignedDealer = String(session.assignedDealer || 'House').slice(0, 100);
-    }
-    payload.dealerIsHouse = session.dealerIsHouse !== undefined ? Boolean(session.dealerIsHouse) : true;
-    if (Array.isArray(session.players)) {
-      payload.players = session.players.slice(0, 7).map((p, idx) => {
-        const pBankroll = Math.max(0, Math.round(Number(p.bankroll) || 0));
-        const pInitial = Math.max(0, Math.round(Number(p.initialBankroll) || DEFAULT_STARTING_BANKROLL));
-        return {
-          id: sanitizeId(p.id || `p_${idx + 1}`),
-          name: String(p.name || `Player ${idx + 1}`).slice(0, 80),
-          seat: Number(p.seat) || idx + 1,
-          bankroll: pBankroll,
-          initialBankroll: pInitial,
-          peakBankroll: Math.max(0, Math.round(Number(p.peakBankroll) || DEFAULT_STARTING_BANKROLL)),
-          roundsPlayed: Math.max(0, Math.floor(Number(p.roundsPlayed) || 0)),
-          biggestWin: Math.max(0, Math.round(Number(p.biggestWin) || 0)),
-          biggestLoss: Math.max(0, Math.round(Number(p.biggestLoss) || 0)),
-          gameStats: normalizeGameStats(p.gameStats),
-          chipHistory: normalizeChipHistory(p.chipHistory, pInitial, pBankroll, 200),
-          status: p.status === 'completed' ? 'completed' : 'active',
-        };
-      });
-    }
-  }
-
-  return payload;
-}
-
-function upsertRemoteCasinoSession(session) {
-  const user = auth.currentUser;
-  if (!user) return Promise.resolve();
-  const sessionId = sanitizeId(session?.id);
-  return enqueueSessionOp(sessionId, async () => {
-    if (!auth.currentUser || remoteCompletedIds.has(sessionId)) return;
-    const uid = auth.currentUser.uid;
-    const docPath = `users/${uid}/casino_sessions/${sessionId}`;
-    const docRef = doc(firestore, 'users', uid, 'casino_sessions', sessionId);
-    const basePayload = buildSessionPayload(session, uid);
-
-  let hasRemote = remoteCreatedAtCache.has(sessionId);
-  if (!hasRemote) {
-    try {
-      const snap = await getDoc(docRef);
-      if (snap.exists()) {
-        hasRemote = true;
-        const data = snap.data();
-        remoteCreatedAtCache.set(sessionId, data.createdAt);
-        if (data.status === 'completed') {
-          remoteCompletedIds.add(sessionId);
-          return;
-        }
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.GET, docPath);
-    }
-  }
-
-  if (!hasRemote) {
-    try {
-      await setDoc(docRef, {
-        ...basePayload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      remoteCreatedAtCache.set(sessionId, true);
-      if (basePayload.status === 'completed') {
-        remoteCompletedIds.add(sessionId);
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, docPath);
-    }
-  } else {
-    const updatePayload = {
-      name: basePayload.name,
-      bankroll: basePayload.bankroll,
-      peakBankroll: basePayload.peakBankroll,
-      biggestWin: basePayload.biggestWin,
-      biggestLoss: basePayload.biggestLoss,
-      roundsPlayed: basePayload.roundsPlayed,
-      status: basePayload.status,
-      lastGame: basePayload.lastGame,
-      gameStats: basePayload.gameStats,
-      chipHistory: basePayload.chipHistory,
-      lastPlayed: basePayload.lastPlayed,
-      updatedAt: serverTimestamp(),
-    };
-    if (basePayload.completedAt !== undefined) {
-      updatePayload.completedAt = basePayload.completedAt;
-    }
-    if (basePayload.players !== undefined) {
-      updatePayload.players = basePayload.players;
-    }
-    if (basePayload.dealerChoice !== undefined) {
-      updatePayload.dealerChoice = basePayload.dealerChoice;
-    }
-    if (basePayload.assignedDealer !== undefined) {
-      updatePayload.assignedDealer = basePayload.assignedDealer;
-    }
-    if (basePayload.dealerIsHouse !== undefined) {
-      updatePayload.dealerIsHouse = basePayload.dealerIsHouse;
-    }
-
-    try {
-      await updateDoc(docRef, updatePayload);
-      if (basePayload.status === 'completed') {
-        remoteCompletedIds.add(sessionId);
-      }
-    } catch (err) {
-      if (err && typeof err === 'object' && 'code' in err && err.code === 'permission-denied') {
-        try {
-          const checkSnap = await getDoc(docRef);
-          if (checkSnap.exists()) {
-            const remoteData = checkSnap.data();
-            if (remoteData?.status === 'completed') {
-              remoteCompletedIds.add(sessionId);
-              return;
-            }
-            // Legacy documents created under an earlier schema (missing newly required fields
-            // such as houseRulesMode/initialBankroll/createdAt Timestamp or holding obsolete keys)
-            // cannot pass full-document updateDoc validation; migrate cleanly via delete + create.
-            if (remoteData?.userId === uid) {
-              await deleteDoc(docRef);
-              await setDoc(docRef, {
-                ...basePayload,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              remoteCreatedAtCache.set(sessionId, true);
-              if (basePayload.status === 'completed') {
-                remoteCompletedIds.add(sessionId);
-              }
-              return;
-            }
-          }
-        } catch (migrationErr) {
-          handleFirestoreError(migrationErr, OperationType.UPDATE, docPath);
-        }
-      }
-      handleFirestoreError(err, OperationType.UPDATE, docPath);
-    }
-  }
-  });
-}
-
-function deleteRemoteCasinoSession(id) {
-  const user = auth.currentUser;
-  if (!user) return Promise.resolve();
-  const sessionId = sanitizeId(id);
-  return enqueueSessionOp(sessionId, async () => {
-    if (!auth.currentUser) return;
-    const uid = auth.currentUser.uid;
-    const docPath = `users/${uid}/casino_sessions/${sessionId}`;
-    try {
-      await deleteDoc(doc(firestore, 'users', uid, 'casino_sessions', sessionId));
-      remoteCreatedAtCache.delete(sessionId);
-      remoteCompletedIds.delete(sessionId);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, docPath);
-    }
-  });
-}
-
-export async function syncRemoteCasinoSessions() {
-  const user = auth.currentUser;
-  if (!user) return getCasinoSessions();
-
-  const colPath = `users/${user.uid}/casino_sessions`;
-  let snap;
-  try {
-    const q = query(collection(firestore, 'users', user.uid, 'casino_sessions'), where('userId', '==', user.uid));
-    snap = await getDocs(q);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, colPath);
-  }
-
-  if (!snap) return getCasinoSessions();
-  const remoteById = new Map();
-  snap.forEach((docSnap) => {
-    const data = docSnap.data();
-    remoteCreatedAtCache.set(docSnap.id, data.createdAt || true);
-    if (data.status === 'completed') {
-      remoteCompletedIds.add(docSnap.id);
-    }
-    remoteById.set(docSnap.id, {
-      ...data,
-      id: data.id || docSnap.id,
-      createdAt: data.createdAtMs || (data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now()),
-    });
-  });
-
-  const localSessions = getCasinoSessions();
-  const mergedMap = new Map();
-
-  remoteById.forEach((remoteSess, id) => {
-    mergedMap.set(id, remoteSess);
-  });
-
-  for (const localSess of localSessions) {
-    if (remoteById.size > 0 && isUntouchedDefaultSession(localSess)) {
-      continue;
-    }
-    const existing = mergedMap.get(localSess.id);
-    if (!existing) {
-      mergedMap.set(localSess.id, localSess);
-      if (!isUntouchedDefaultSession(localSess)) {
-        upsertRemoteCasinoSession(localSess).catch(() => {});
-      }
-    } else if ((localSess.lastPlayed || 0) > (existing.lastPlayed || 0) && existing.status !== 'completed') {
-      mergedMap.set(localSess.id, localSess);
-      upsertRemoteCasinoSession(localSess).catch(() => {});
-    }
-  }
-
-  const mergedList = Array.from(mergedMap.values()).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
-
-  if (mergedList.length > 0) {
-    try {
-      localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify(mergedList));
-      const activeId = localStorage.getItem(CASINO_ACTIVE_SESSION_KEY);
-      if (!activeId || !mergedMap.has(activeId)) {
-        localStorage.setItem(CASINO_ACTIVE_SESSION_KEY, mergedList[0].id);
-      }
-      window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
-    } catch (_) {}
-  }
-
-  return mergedList.length > 0 ? mergedList : localSessions;
-}
-
-export function persistCasinoSessions(sessions, changedSessionId = null) {
+export function persistCasinoSessions(sessions, _changedSessionId = null) {
   try {
     localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
   } catch (_) {}
-
-  if (auth.currentUser && Array.isArray(sessions)) {
-    const targets = changedSessionId
-      ? sessions.filter((s) => s.id === changedSessionId)
-      : sessions.filter((s) => !isUntouchedDefaultSession(s));
-    targets.forEach((s) => {
-      if (!isUntouchedDefaultSession(s)) {
-        upsertRemoteCasinoSession(s).catch(() => {});
-      }
-    });
-  }
 }
 
 export function getCasinoSessions() {
@@ -597,10 +271,6 @@ export function createCasinoSession({
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
   } catch (_) {}
 
-  if (auth.currentUser) {
-    upsertRemoteCasinoSession(newSession).catch(() => {});
-  }
-
   return newSession;
 }
 
@@ -614,9 +284,6 @@ export function deleteCasinoSession(id) {
       localStorage.setItem(CASINO_ACTIVE_SESSION_KEY, nextId);
     }
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
-    if (auth.currentUser) {
-      deleteRemoteCasinoSession(id).catch(() => {});
-    }
     return sessions;
   } catch (_) {
     return [];
@@ -626,7 +293,6 @@ export function deleteCasinoSession(id) {
 export function clearAllActiveCasinoSessions() {
   try {
     const all = getCasinoSessions();
-    const toDelete = all.filter((s) => s.status !== 'completed' && s.bankroll > 0);
     const sessions = all.filter((s) => s.status === 'completed' || s.bankroll <= 0);
     localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
     if (sessions.length > 0) {
@@ -635,9 +301,6 @@ export function clearAllActiveCasinoSessions() {
       localStorage.removeItem(CASINO_ACTIVE_SESSION_KEY);
     }
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
-    if (auth.currentUser) {
-      toDelete.forEach((s) => deleteRemoteCasinoSession(s.id).catch(() => {}));
-    }
     return sessions;
   } catch (_) {
     return [];
@@ -647,13 +310,9 @@ export function clearAllActiveCasinoSessions() {
 export function clearAllCompletedCasinoSessions() {
   try {
     const all = getCasinoSessions();
-    const toDelete = all.filter((s) => s.status === 'completed' || s.bankroll <= 0);
     const sessions = all.filter((s) => s.status !== 'completed' && s.bankroll > 0);
     localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
-    if (auth.currentUser) {
-      toDelete.forEach((s) => deleteRemoteCasinoSession(s.id).catch(() => {}));
-    }
     return sessions;
   } catch (_) {
     return [];

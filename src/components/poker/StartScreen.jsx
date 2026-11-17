@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  LogIn,
-  LogOut,
   Play,
   Clock,
   Users,
@@ -11,10 +9,7 @@ import {
   Calendar,
   Eye,
   Sparkles,
-  Coins,
 } from 'lucide-react';
-import { useAuth } from '@/lib/AuthContext';
-import { db } from '@/api/base44Client';
 import {
   getCasinoSessions,
   deleteCasinoSession,
@@ -28,7 +23,6 @@ import CasinoSetupDialog from '@/components/poker/CasinoSetupDialog';
 import CompletedCasinoSessionModal from '@/components/poker/CompletedCasinoSessionModal';
 
 export default function StartScreen() {
-  const { user, isAuthenticated, isLoadingAuth, logout } = useAuth();
   const navigate = useNavigate();
 
   // Sessions state from unified casino session store
@@ -47,10 +41,6 @@ export default function StartScreen() {
     });
     return () => unsub();
   }, []);
-
-  const login = () => {
-    db.auth.redirectToLogin(window.location.href);
-  };
 
   const [confirmClearActive, setConfirmClearActive] = useState(false);
   const [confirmClearCompleted, setConfirmClearCompleted] = useState(false);
@@ -83,14 +73,6 @@ export default function StartScreen() {
     navigate('/casino');
   };
 
-  if (isLoadingAuth) {
-    return (
-      <div className="min-h-screen bg-[#121417] flex items-center justify-center p-6">
-        <div className="w-8 h-8 border-4 border-[#2a2f37] border-t-amber-400 rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   const activeSessions = sessions.filter(
     (s) => s.status !== 'completed' && s.bankroll > 0
   );
@@ -101,7 +83,7 @@ export default function StartScreen() {
   return (
     <div className="min-h-screen bg-[#121417] flex items-center justify-center p-4 sm:p-6 relative font-sans">
       <div className="w-full max-w-2xl">
-        {/* Header with Title and Sign Out button reworded for Casino */}
+        {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow">
@@ -109,28 +91,13 @@ export default function StartScreen() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white tracking-tight">
-                {isAuthenticated
-                  ? `Welcome back, ${user?.displayName || 'VIP Player'}`
-                  : 'Live Casino Lounge'}
+                Live Casino Lounge
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                {isAuthenticated
-                  ? 'Manage your active table sessions or review your completed casino game records.'
-                  : 'Experience high-stakes Blackjack, European Roulette, and Baccarat. Play solo or host a table with friends.'}
+                Play Blackjack, Roulette, Baccarat, Craps, Table Games, Video Poker, Sic Bo &amp; Keno solo or with friends.
               </p>
             </div>
           </div>
-
-          {isAuthenticated && (
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="px-3.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/50 text-rose-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 shadow"
-              title="Sign out of your account"
-            >
-              <LogOut size={14} /> Sign out
-            </button>
-          )}
         </div>
 
         {/* Primary Action Buttons: Split Casino Games into Play Solo and Play with Friends */}
@@ -156,7 +123,7 @@ export default function StartScreen() {
                 Play Solo
               </span>
               <span className="text-xs text-emerald-200/70 block mt-0.5">
-                New single player table · Multi-hand Blackjack, Roulette & Baccarat
+                New single player table · Blackjack, Roulette, Baccarat, Craps &amp; Table Games
               </span>
             </div>
           </button>
@@ -187,15 +154,6 @@ export default function StartScreen() {
             </div>
           </button>
         </div>
-
-        {!isAuthenticated && (
-          <button
-            onClick={login}
-            className="w-full mb-6 rounded-xl bg-[#2a2f37] hover:bg-[#363c45] text-white py-2.5 flex items-center justify-center gap-2 text-xs font-medium cursor-pointer transition-colors"
-          >
-            <LogIn size={15} /> Sign in to sync your VIP stats across devices
-          </button>
-        )}
 
         {/* Saved Sessions Section with Tabs */}
         <div className="rounded-xl border border-[#2a2f37] bg-[#1a1d22] p-4 shadow-xl">
