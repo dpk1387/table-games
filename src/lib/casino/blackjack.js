@@ -191,6 +191,28 @@ function evaluateTriLux(c1, c2, dCard) {
   return { win: true, multiplier: 9, label: `TriLux ${base.label} (9:1)` };
 }
 
+// Spanish 21 "Match the Dealer": each of the player's two cards is compared with the
+// dealer upcard by exact rank, so a 10 never matches a Jack. Suited matches pay more.
+const MATCH_DEALER_PAYS = {
+  fair: { unsuited: 4, suited: 9 },
+  unfair: { unsuited: 3, suited: 11 },
+  rigged: { unsuited: 3, suited: 9 },
+};
+
+function evaluateMatchTheDealer(playerCards = [], dealerUpcard = null, { isUnfair = false, isRigged = false } = {}) {
+  if (!dealerUpcard || !playerCards || playerCards.length < 2) return { win: false, multiplier: 0, label: null };
+  const pays = isRigged ? MATCH_DEALER_PAYS.rigged : isUnfair ? MATCH_DEALER_PAYS.unfair : MATCH_DEALER_PAYS.fair;
+  let matches = 0;
+  let multiplier = 0;
+  playerCards.slice(0, 2).forEach((c) => {
+    if (!c || c.rank !== dealerUpcard.rank) return;
+    matches += 1;
+    multiplier += c.suit === dealerUpcard.suit ? pays.suited : pays.unsuited;
+  });
+  if (matches === 0) return { win: false, multiplier: 0, label: null };
+  return { win: true, multiplier, label: `Match the Dealer ${matches > 1 ? 'x2' : ''} (${multiplier}:1)` };
+}
+
 const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'pairs', name: 'Pairs', label: '25:1' },
   { id: 'twentyOne', name: '21+3', label: '100:1' },
@@ -199,6 +221,7 @@ const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'luckyLucky', name: 'Lucky', label: '200:1' },
   { id: 'potOfGold', name: 'Pot of Gold', label: '300:1' },
   { id: 'triLux', name: 'TriLux', label: '9:1' },
+  { id: 'matchDealer', name: 'Match Dealer', label: '4/9' },
 ];
 
-export { evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };
+export { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };
