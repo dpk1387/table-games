@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Minus, Trash2, Users, Sparkles, Coins, Gamepad2 } from 'lucide-react';
 import HelpHover from '@/components/HelpHover';
-import { parseBankrollInput, DEFAULT_STARTING_BANKROLL } from '@/lib/casinoSessionStore';
+import { parseBankrollInput, DEFAULT_STARTING_BANKROLL, formatBankroll } from '@/lib/casinoSessionStore';
 
 function ToggleRow({ label, checked, onChange, disabled = false }) {
   return (
@@ -261,7 +261,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                         : 'bg-[#1e2227] text-slate-300 border-[#2a2f37] hover:border-slate-500'
                     }`}
                   >
-                    {preset.toLocaleString()} {preset === 1000 ? '(Default)' : ''}
+                    {formatBankroll(preset)} {preset === 1000 ? '(Default)' : ''}
                   </button>
                 ))}
               </div>

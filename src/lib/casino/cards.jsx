@@ -1,0 +1,190 @@
+import React from 'react';
+const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
+
+function getBjCutCard(unfair, advantage = false) {
+  if (advantage) return 0;
+  return unfair
+    ? Math.floor(Math.random() * (104 - 78 + 1)) + 78
+    : Math.floor(Math.random() * (78 - 52 + 1)) + 52;
+}
+
+function getHiLoCountValue(card) {
+  if (!card || card.hidden) return 0;
+  if (['A', '10', 'J', 'Q', 'K'].includes(card.rank)) return -1;
+  if (['2', '3', '4', '5', '6'].includes(card.rank)) return 1;
+  return 0;
+}
+
+function create4DeckShoe() {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (let d = 0; d < 4; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `4d-${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+
+
+function getHiLoCardValue(card) {
+  if (!card || !card.rank) return 0;
+  const r = String(card.rank);
+  if (['2', '3', '4', '5', '6'].includes(r)) return 1;
+  if (['7', '8', '9'].includes(r)) return 0;
+  if (['10', 'J', 'Q', 'K', 'A'].includes(r)) return -1;
+  return 0;
+}
+
+function create6DeckShoe() {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (let d = 0; d < 6; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function create8DeckShoe() {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (let d = 0; d < 8; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `b8-${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function create1DeckShoe(includeJoker = false) {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (const s of suits) {
+    for (const r of ranks) {
+      deck.push({ rank: r, suit: s, id: `1d-${s}-${r}-${Math.random()}` });
+    }
+  }
+  if (includeJoker) {
+    deck.push({ rank: 'JOKER', suit: 'j', isJoker: true, id: `1d-joker-${Math.random()}` });
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function cardValue(rank) {
+  if (['J', 'Q', 'K', '10'].includes(rank)) return 10;
+  if (rank === 'A') return 11;
+  return Number(rank) || 0;
+}
+
+function calculateHandTotal(cards, isSplit = false) {
+  if (!cards || cards.length === 0) return { total: 0, isSoft: false, isBlackjack: false, isBust: false };
+  let sum = 0;
+  let aces = 0;
+  for (const c of cards) {
+    if (!c || c.hidden) continue;
+    if (c.rank === 'A') {
+      aces++;
+      sum += 11;
+    } else {
+      sum += cardValue(c.rank);
+    }
+  }
+  while (sum > 21 && aces > 0) {
+    sum -= 10;
+    aces--;
+  }
+  const isSoft = aces > 0 && sum <= 21;
+  const isBlackjack = !isSplit && cards.length === 2 && sum === 21 && cards.every((c) => !c.hidden);
+  const isBust = sum > 21;
+  return { total: sum, isSoft, isBlackjack, isBust };
+}
+
+function canSplitCards(c1, c2) {
+  if (!c1 || !c2) return false;
+  return cardValue(c1.rank) === cardValue(c2.rank);
+}
+
+// BACCARAT CARD VALUE & TOTALS
+
+function CardView({ card, size = 'normal', highlight = false }) {
+  if (!card) return null;
+  if (card.hidden) {
+    return (
+      <div className={`rounded-xl border-2 border-amber-400/60 bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 shadow-md flex items-center justify-center text-amber-300 font-extrabold select-none ${
+        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16 text-sm' : 'w-12 sm:w-16 h-[70px] sm:h-22 text-base'
+      }`}>
+        <div className="w-full h-full m-1 border border-amber-400/30 rounded-lg flex items-center justify-center bg-blue-950/40 text-lg">
+          ♠
+        </div>
+      </div>
+    );
+  }
+  if (card.isJoker || card.rank === 'JOKER') {
+    return (
+      <div className={`rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-purple-100 shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
+        highlight
+          ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
+          : 'border-2 border-purple-500'
+      } ${
+        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
+      } text-purple-800`}>
+        <span className={size === 'small' ? 'text-[8px] sm:text-[9px] font-black tracking-tighter leading-none' : 'text-[10px] sm:text-xs font-black tracking-tight leading-none'}>
+          JOKER
+        </span>
+        <span className={size === 'small' ? 'text-base sm:text-lg leading-tight text-amber-500' : 'text-xl sm:text-2xl leading-tight text-amber-500'}>
+          ★
+        </span>
+      </div>
+    );
+  }
+  const isRed = card.suit === 'h' || card.suit === 'd';
+  const textColor = isRed ? 'text-red-600' : 'text-slate-950';
+
+  return (
+    <div className={`rounded-xl bg-white shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
+      highlight
+        ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
+        : 'border border-slate-300'
+    } ${
+      size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
+    } ${textColor}`}>
+      <span className={size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-tight' : 'text-sm sm:text-lg font-black leading-tight'}>
+        {card.rank}
+      </span>
+      <span className={size === 'small' ? 'text-sm sm:text-base leading-tight' : 'text-lg sm:text-2xl leading-tight'}>
+        {SUIT_SYMBOL[card.suit]}
+      </span>
+    </div>
+  );
+}
+
+export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView };

@@ -1,1846 +1,42 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
+import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
+import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
+import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
+import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
+import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
+import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
+import { evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
+import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
+import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
+import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp, Users, UserCheck, Crown, RotateCcw, UserPlus } from 'lucide-react';
 
-const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
 // ==========================================
 // SESSION MANAGEMENT HELPERS
 // ==========================================
-import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatCurrency, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
+import { formatBetAmount, formatStakeRange } from '@/lib/money';
+import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
+import BlackjackGame from './games/BlackjackGame';
+import RouletteGame from './games/RouletteGame';
+import BaccaratGame from './games/BaccaratGame';
+import CrapsGame from './games/CrapsGame';
+import UltimateTexasHoldemGame from './games/UltimateTexasHoldemGame';
+import ThreeCardPokerGame from './games/ThreeCardPokerGame';
+import VideoPokerGame from './games/VideoPokerGame';
+import PaiGowGame from './games/PaiGowGame';
+import MississippiStudGame from './games/MississippiStudGame';
+import SicBoGame from './games/SicBoGame';
+import KenoGame from './games/KenoGame';
+import LetItRideGame from './games/LetItRideGame';
 
 // ==========================================
 // UNIFIED TABLE TIERS (ALL GAMES)
 // ==========================================
-const UNIFIED_TABLE_TIERS = [
-  { id: 'micro', name: 'Micro Stakes', minBet: 1, maxBet: 100, unlock: 0, chips: [1, 5, 25] },
-  { id: 'low', name: 'Low Stakes', minBet: 10, maxBet: 1000, unlock: 10, chips: [1, 5, 25, 100, 500] },
-  { id: 'mid', name: 'Mid Stakes', minBet: 75, maxBet: 7500, unlock: 75, chips: [5, 25, 100, 500, 2000] },
-  { id: 'high', name: 'High Stakes', minBet: 500, maxBet: 50000, unlock: 500, chips: [100, 500, 2000, 10000] },
-  { id: 'super', name: 'Super High Stakes', minBet: 4000, maxBet: 400000, unlock: 4000, chips: [500, 2000, 10000, 50000, 200000] },
-  { id: 'ultra', name: 'Ultra High Stakes', minBet: 30000, maxBet: 3000000, unlock: 30000, chips: [5000, 25000, 100000, 500000, 1000000] },
-  { id: 'whale', name: 'Whale Stakes', minBet: 200000, maxBet: 20000000, unlock: 200000, chips: [25000, 100000, 500000, 2000000, 10000000] },
-  { id: 'titan', name: 'Titan Stakes', minBet: 1500000, maxBet: 150000000, unlock: 1500000, chips: [250000, 1000000, 5000000, 25000000, 100000000] },
-  { id: 'god', name: 'God Stakes', minBet: 10000000, maxBet: 1000000000, unlock: 10000000, chips: [1000000, 5000000, 25000000, 100000000, 500000000] },
-];
-
-const BJ_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const ROULETTE_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const CRAPS_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const BACCARAT_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const UTH_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const TCP_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const PG_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const MS_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const SICBO_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const KENO_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-const LIR_TABLE_TIERS = UNIFIED_TABLE_TIERS;
-
-const VP_TABLE_TIERS = [
-  { id: 'micro', name: 'Micro Stakes', coinValue: 10, unlock: 0 },
-  { id: 'low', name: 'Low Stakes', coinValue: 100, unlock: 100 },
-  { id: 'mid', name: 'Mid Stakes', coinValue: 800, unlock: 800 },
-  { id: 'high', name: 'High Stakes', coinValue: 5000, unlock: 5000 },
-  { id: 'super', name: 'Super High Stakes', coinValue: 40000, unlock: 40000 },
-  { id: 'ultra', name: 'Ultra High Stakes', coinValue: 300000, unlock: 300000 },
-  { id: 'whale', name: 'Whale Stakes', coinValue: 2000000, unlock: 2000000 },
-  { id: 'titan', name: 'Titan Stakes', coinValue: 15000000, unlock: 15000000 },
-  { id: 'god', name: 'God Stakes', coinValue: 100000000, unlock: 10000000 },
-];
-
-const GAME_DISPLAY_NAMES = {
-  blackjack: 'Blackjack',
-  roulette: 'Roulette',
-  baccarat: 'Baccarat',
-  craps: 'Craps',
-  ultimateth: 'Ultimate TH',
-  threecard: '3 Card Poker',
-  videopoker: 'Video Poker',
-  paigow: 'Face Up Pai Gow',
-  mississippistud: 'Mississippi Stud',
-  sicbo: 'Sic Bo',
-  keno: 'Keno',
-  letitride: 'Let It Ride',
-};
-
-function summarizeGameStats(rawStats) {
-  const byGame = normalizeGameStats(rawStats);
-  let totalRounds = 0;
-  let totalMainNet = 0;
-  let totalSideNet = 0;
-  let totalNet = 0;
-  GAME_KEYS.forEach((k) => {
-    totalRounds += byGame[k].rounds;
-    totalMainNet += byGame[k].mainNet;
-    totalSideNet += byGame[k].sideNet;
-    totalNet += byGame[k].totalNet;
-  });
-  return { byGame, totalRounds, totalMainNet, totalSideNet, totalNet };
-}
-
-// ROULETTE WHEEL NUMBERS (Single Zero European Wheel)
-const ROULETTE_NUMBERS = [
-  0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
-];
-// ROULETTE WHEEL NUMBERS (Double Zero American Wheel for Unfair Mode)
-const AMERICAN_ROULETTE_NUMBERS = [
-  0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, '00', 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2
-];
-// ROULETTE WHEEL NUMBERS (Triple Zero Wheel for Rigged Mode)
-const TRIPLE_ZERO_ROULETTE_NUMBERS = ['000', ...AMERICAN_ROULETTE_NUMBERS];
-// ROULETTE WHEEL NUMBERS (No Zero Wheel for Advantage Mode)
-const NO_ZERO_ROULETTE_NUMBERS = [
-  32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
-];
-const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-
-function isRedNumber(n) {
-  return RED_NUMBERS.has(n);
-}
-
-const originalToLocaleString = Number.prototype.toLocaleString;
-
-Number.prototype.toLocaleString = function(locales, options) {
-  if (options || locales) {
-    return originalToLocaleString.call(this, locales, options);
-  }
-  return formatCurrency(Number(this));
-};
-
-function formatChipLabel(val) {
-  return formatCurrency(val);
-}
-
-function parseBetInput(str) {
-  if (typeof str === 'number') return Math.round(str);
-  if (!str) return 0;
-  const s = String(str).replace(/,/g, '').trim().toLowerCase();
-  if (s.endsWith('b')) {
-    const num = parseFloat(s.slice(0, -1));
-    return isNaN(num) ? 0 : Math.round(num * 1000000000);
-  }
-  if (s.endsWith('m')) {
-    const num = parseFloat(s.slice(0, -1));
-    return isNaN(num) ? 0 : Math.round(num * 1000000);
-  }
-  if (s.endsWith('k')) {
-    const num = parseFloat(s.slice(0, -1));
-    return isNaN(num) ? 0 : Math.round(num * 1000);
-  }
-  const num = parseFloat(s);
-  return isNaN(num) ? 0 : Math.round(num);
-}
-
-function gcd(a, b) {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
-function lcm(a, b) {
-  return Math.round((a * b) / gcd(a, b));
-}
-
-function adjustBetToConstraints(rawAmount, { minBet = 1, maxBet = Infinity, step = 1, maxBankroll = Infinity } = {}) {
-  const num = Math.max(0, Math.round(Number(rawAmount) || 0));
-  if (num <= 0) return 0;
-  const safeStep = Math.max(1, Math.round(step));
-  const effectiveMax = Math.min(maxBet, Math.max(0, maxBankroll));
-  if (effectiveMax <= 0) return 0;
-
-  let rounded = Math.round(num / safeStep) * safeStep;
-  if (rounded < minBet) {
-    rounded = Math.ceil(minBet / safeStep) * safeStep;
-  }
-  if (rounded > effectiveMax) {
-    rounded = Math.floor(effectiveMax / safeStep) * safeStep;
-  }
-  return Math.max(0, rounded);
-}
-
-function getBjCutCard(unfair, advantage = false) {
-  if (advantage) return 0;
-  return unfair
-    ? Math.floor(Math.random() * (104 - 78 + 1)) + 78
-    : Math.floor(Math.random() * (78 - 52 + 1)) + 52;
-}
-
-function getHiLoCountValue(card) {
-  if (!card || card.hidden) return 0;
-  if (['A', '10', 'J', 'Q', 'K'].includes(card.rank)) return -1;
-  if (['2', '3', '4', '5', '6'].includes(card.rank)) return 1;
-  return 0;
-}
-
-function create4DeckShoe() {
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  const deck = [];
-  for (let d = 0; d < 4; d++) {
-    for (const s of suits) {
-      for (const r of ranks) {
-        deck.push({ rank: r, suit: s, id: `4d-${d}-${s}-${r}-${Math.random()}` });
-      }
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-
-
-function getHiLoCardValue(card) {
-  if (!card || !card.rank) return 0;
-  const r = String(card.rank);
-  if (['2', '3', '4', '5', '6'].includes(r)) return 1;
-  if (['7', '8', '9'].includes(r)) return 0;
-  if (['10', 'J', 'Q', 'K', 'A'].includes(r)) return -1;
-  return 0;
-}
-
-function create6DeckShoe() {
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  const deck = [];
-  for (let d = 0; d < 6; d++) {
-    for (const s of suits) {
-      for (const r of ranks) {
-        deck.push({ rank: r, suit: s, id: `${d}-${s}-${r}-${Math.random()}` });
-      }
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-function create8DeckShoe() {
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  const deck = [];
-  for (let d = 0; d < 8; d++) {
-    for (const s of suits) {
-      for (const r of ranks) {
-        deck.push({ rank: r, suit: s, id: `b8-${d}-${s}-${r}-${Math.random()}` });
-      }
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-function create1DeckShoe(includeJoker = false) {
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  const deck = [];
-  for (const s of suits) {
-    for (const r of ranks) {
-      deck.push({ rank: r, suit: s, id: `1d-${s}-${r}-${Math.random()}` });
-    }
-  }
-  if (includeJoker) {
-    deck.push({ rank: 'JOKER', suit: 'j', isJoker: true, id: `1d-joker-${Math.random()}` });
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
 // ULTIMATE TEXAS HOLD 'EM 7-CARD HAND EVALUATION
-function evaluate7CardPokerHand(cards) {
-  if (!cards || cards.length < 5) return { category: 0, name: 'High Card', score: 0, tie: [], bestCardIds: [] };
-
-  const getRankVal = (r) => {
-    if (r === 'A') return 14;
-    if (r === 'K') return 13;
-    if (r === 'Q') return 12;
-    if (r === 'J') return 11;
-    return Number(r);
-  };
-
-  const get5CardCombos = (arr) => {
-    const results = [];
-    const f = (start, combo) => {
-      if (combo.length === 5) {
-        results.push(combo);
-        return;
-      }
-      for (let i = start; i < arr.length; i++) {
-        f(i + 1, [...combo, arr[i]]);
-      }
-    };
-    f(0, []);
-    return results;
-  };
-
-  const eval5Card = (fiveCards) => {
-    const bestCardIds = fiveCards.map((c) => c.id);
-    const sorted = [...fiveCards].map(c => ({ rankVal: getRankVal(c.rank), suit: c.suit, rank: c.rank }))
-                               .sort((a, b) => b.rankVal - a.rankVal);
-
-    const isFlush = sorted.every(c => c.suit === sorted[0].suit);
-
-    let isStraight = false;
-    let straightHigh = 0;
-    const vals = sorted.map(c => c.rankVal);
-    if (vals[0] - vals[4] === 4 && new Set(vals).size === 5) {
-      isStraight = true;
-      straightHigh = vals[0];
-    } else if (JSON.stringify(vals) === JSON.stringify([14, 5, 4, 3, 2])) {
-      isStraight = true;
-      straightHigh = 5;
-    }
-
-    const counts = {};
-    vals.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
-    const freq = Object.entries(counts).map(([v, count]) => ({ val: Number(v), count }))
-                                      .sort((a, b) => b.count - a.count || b.val - a.val);
-
-    if (isFlush && isStraight) {
-      if (straightHigh === 14) return { category: 9, name: 'Royal Flush', score: 9000000 + straightHigh, tie: [straightHigh], bestCardIds };
-      return { category: 8, name: 'Straight Flush', score: 8000000 + straightHigh, tie: [straightHigh], bestCardIds };
-    }
-    if (freq[0].count === 4) {
-      return { category: 7, name: 'Four of a Kind', score: 7000000 + freq[0].val * 100 + freq[1].val, tie: [freq[0].val, freq[1].val], bestCardIds };
-    }
-    if (freq[0].count === 3 && freq[1].count === 2) {
-      return { category: 6, name: 'Full House', score: 6000000 + freq[0].val * 100 + freq[1].val, tie: [freq[0].val, freq[1].val], bestCardIds };
-    }
-    if (isFlush) {
-      const score = 5000000 + vals[0] * 65536 + vals[1] * 4096 + vals[2] * 256 + vals[3] * 16 + vals[4];
-      return { category: 5, name: 'Flush', score, tie: vals, bestCardIds };
-    }
-    if (isStraight) {
-      return { category: 4, name: 'Straight', score: 4000000 + straightHigh, tie: [straightHigh], bestCardIds };
-    }
-    if (freq[0].count === 3) {
-      const kickers = [freq[1].val, freq[2].val];
-      return { category: 3, name: 'Three of a Kind', score: 3000000 + freq[0].val * 4096 + kickers[0] * 16 + kickers[1], tie: [freq[0].val, ...kickers], bestCardIds };
-    }
-    if (freq[0].count === 2 && freq[1].count === 2) {
-      const kicker = freq[2].val;
-      return { category: 2, name: 'Two Pair', score: 2000000 + freq[0].val * 4096 + freq[1].val * 16 + kicker, tie: [freq[0].val, freq[1].val, kicker], bestCardIds };
-    }
-    if (freq[0].count === 2) {
-      const kickers = [freq[1].val, freq[2].val, freq[3].val];
-      return { category: 1, name: 'One Pair', score: 1000000 + freq[0].val * 4096 + kickers[0] * 256 + kickers[1] * 16 + kickers[2], tie: [freq[0].val, ...kickers], bestCardIds };
-    }
-    return { category: 0, name: 'High Card', score: vals[0] * 65536 + vals[1] * 4096 + vals[2] * 256 + vals[3] * 16 + vals[4], tie: vals, bestCardIds };
-  };
-
-  const combos = get5CardCombos(cards);
-  let best = /** @type {any} */ (null);
-  for (const c of combos) {
-    const res = eval5Card(c);
-    if (!best || res.score > best.score) {
-      best = res;
-    }
-  }
-  return best || { category: 0, name: 'High Card', score: 0, tie: [], bestCardIds: [] };
-}
-
-// 3 CARD POKER HAND & BONUS EVALUATORS
-function evaluate3CardPokerHand(cards) {
-  if (!cards || cards.length < 3) {
-    return { category: 0, name: 'High Card', score: 0, highVal: 0, isMiniRoyal: false };
-  }
-  const getRankVal = (r) => {
-    if (r === 'A') return 14;
-    if (r === 'K') return 13;
-    if (r === 'Q') return 12;
-    if (r === 'J') return 11;
-    return Number(r) || 0;
-  };
-  const vals = cards.slice(0, 3).map((c) => getRankVal(c.rank)).sort((a, b) => b - a);
-  const isFlush = cards[0].suit === cards[1].suit && cards[1].suit === cards[2].suit;
-  const isThreeKind = vals[0] === vals[1] && vals[1] === vals[2];
-
-  let isStraight = false;
-  let straightHigh = 0;
-  if (vals[0] - vals[1] === 1 && vals[1] - vals[2] === 1) {
-    isStraight = true;
-    straightHigh = vals[0];
-  } else if (vals[0] === 14 && vals[1] === 3 && vals[2] === 2) {
-    isStraight = true;
-    straightHigh = 3;
-  }
-
-  const isMiniRoyal = isFlush && isStraight && straightHigh === 14;
-
-  // In 3 Card Poker: Straight Flush (5) > Three of a Kind (4) > Straight (3) > Flush (2) > Pair (1) > High Card (0)
-  if (isFlush && isStraight) {
-    return {
-      category: 5,
-      name: isMiniRoyal ? 'Mini Royal' : 'Straight Flush',
-      score: 5000000 + straightHigh * 4096,
-      highVal: straightHigh,
-      isMiniRoyal,
-    };
-  }
-  if (isThreeKind) {
-    return {
-      category: 4,
-      name: 'Three of a Kind',
-      score: 4000000 + vals[0] * 4096,
-      highVal: vals[0],
-      isMiniRoyal: false,
-    };
-  }
-  if (isStraight) {
-    return {
-      category: 3,
-      name: 'Straight',
-      score: 3000000 + straightHigh * 4096,
-      highVal: straightHigh,
-      isMiniRoyal: false,
-    };
-  }
-  if (isFlush) {
-    return {
-      category: 2,
-      name: 'Flush',
-      score: 2000000 + vals[0] * 4096 + vals[1] * 256 + vals[2] * 16,
-      highVal: vals[0],
-      isMiniRoyal: false,
-    };
-  }
-  if (vals[0] === vals[1] || vals[1] === vals[2]) {
-    const pairVal = vals[0] === vals[1] ? vals[0] : vals[1];
-    const kicker = vals[0] === vals[1] ? vals[2] : vals[0];
-    return {
-      category: 1,
-      name: 'Pair',
-      score: 1000000 + pairVal * 4096 + kicker * 256,
-      highVal: vals[0],
-      isMiniRoyal: false,
-    };
-  }
-  return {
-    category: 0,
-    name: `${cards.find((c) => getRankVal(c.rank) === vals[0])?.rank || vals[0]}-High`,
-    score: vals[0] * 4096 + vals[1] * 256 + vals[2] * 16,
-    highVal: vals[0],
-    isMiniRoyal: false,
-  };
-}
-
-function isDealerQualifies3CP(dealerHandEval, isRiggedMode = false) {
-  if (!dealerHandEval) return false;
-  return dealerHandEval.category >= 1 || dealerHandEval.highVal >= (isRiggedMode ? 13 : 12);
-}
-
-function evaluate3CardPairPlus(cards, isUnfairMode = false, isRiggedMode = false) {
-  const hand = evaluate3CardPokerHand(cards);
-  if (hand.isMiniRoyal) return { win: true, mult: isRiggedMode ? 30 : isUnfairMode ? 40 : 50, name: 'Mini Royal' };
-  if (hand.category === 5) return { win: true, mult: isRiggedMode ? 25 : isUnfairMode ? 35 : 40, name: 'Straight Flush' };
-  if (hand.category === 4) return { win: true, mult: isRiggedMode ? 20 : 30, name: 'Three of a Kind' };
-  if (hand.category === 3) return { win: true, mult: isUnfairMode ? 5 : 6, name: 'Straight' };
-  if (hand.category === 2) return { win: true, mult: 3, name: 'Flush' };
-  if (hand.category === 1) return { win: true, mult: 1, name: 'Pair' };
-  return { win: false, mult: 0, name: hand.name };
-}
-
-function evaluate3CardSixCardBonus(sixCards, isUnfairMode = false, isRiggedMode = false) {
-  const best5 = evaluate7CardPokerHand(sixCards);
-  if (best5.category === 9) return { win: true, mult: isRiggedMode ? 500 : 1000, name: 'Royal Flush' };
-  if (best5.category === 8) return { win: true, mult: isRiggedMode ? 150 : 200, name: 'Straight Flush' };
-  if (best5.category === 7) return { win: true, mult: isRiggedMode ? 40 : 50, name: 'Four of a Kind' };
-  if (best5.category === 6) return { win: true, mult: isUnfairMode ? 20 : 25, name: 'Full House' };
-  if (best5.category === 5) return { win: true, mult: 15, name: 'Flush' };
-  if (best5.category === 4) return { win: true, mult: 10, name: 'Straight' };
-  if (best5.category === 3) return { win: true, mult: 7, name: 'Three of a Kind' };
-  return { win: false, mult: 0, name: best5.name };
-}
-
-// MISSISSIPPI STUD, LET IT RIDE & 3 CARD BONUS EVALUATORS
-function evaluateMississippiStudHand(fiveCards, isUnfairMode = false, isRiggedMode = false, isAdvantageMode = false) {
-  if (!fiveCards || fiveCards.length < 5) {
-    return { win: false, push: false, mult: 0, handName: 'Incomplete', outcomeLabel: 'LOSS' };
-  }
-  const hand = evaluate7CardPokerHand(fiveCards);
-  if (hand.category === 9) {
-    const mult = isRiggedMode ? 200 : isUnfairMode ? 300 : 500;
-    return { win: true, push: false, mult, handName: 'Royal Flush', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 8) {
-    const mult = isRiggedMode ? 80 : 100;
-    return { win: true, push: false, mult, handName: 'Straight Flush', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 7) {
-    const mult = isRiggedMode ? 35 : 40;
-    return { win: true, push: false, mult, handName: 'Four of a Kind', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 6) {
-    const mult = isRiggedMode ? 8 : 10;
-    return { win: true, push: false, mult, handName: 'Full House', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 5) {
-    const mult = isRiggedMode ? 5 : 6;
-    return { win: true, push: false, mult, handName: 'Flush', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 4) return { win: true, push: false, mult: 4, handName: 'Straight', outcomeLabel: 'WIN (4:1)' };
-  if (hand.category === 3) return { win: true, push: false, mult: 3, handName: 'Three of a Kind', outcomeLabel: 'WIN (3:1)' };
-  if (hand.category === 2) {
-    const mult = isRiggedMode ? 1.5 : 2;
-    return { win: true, push: false, mult, handName: 'Two Pair', outcomeLabel: isRiggedMode ? 'WIN (3:2)' : 'WIN (2:1)' };
-  }
-  if (hand.category === 1) {
-    const pairVal = hand.tie[0] || 0;
-    const rankText = pairVal === 14 ? 'Aces' : pairVal === 13 ? 'Kings' : pairVal === 12 ? 'Queens' : pairVal === 11 ? 'Jacks' : `${pairVal}s`;
-    if (pairVal >= (isRiggedMode ? 12 : isAdvantageMode ? 10 : 11)) {
-      return { win: true, push: false, mult: 1, handName: `Pair of ${rankText}`, outcomeLabel: 'WIN (1:1)' };
-    }
-    const isPushPair = isRiggedMode ? pairVal >= 9 : isUnfairMode ? pairVal >= 7 : pairVal >= 6;
-    if (isPushPair) {
-      return { win: false, push: true, mult: 0, handName: `Pair of ${rankText}`, outcomeLabel: 'PUSH' };
-    }
-    return { win: false, push: false, mult: 0, handName: `Pair of ${rankText}`, outcomeLabel: 'LOSS' };
-  }
-  return { win: false, push: false, mult: 0, handName: 'High Card', outcomeLabel: 'LOSS' };
-}
-
-function evaluateMsThreeCardBonus(comm3Cards, isUnfairMode = false, isRiggedMode = false) {
-  if (isRiggedMode) {
-    const hand = evaluate3CardPokerHand(comm3Cards);
-    if (hand.isMiniRoyal) return { win: true, mult: 35, name: 'Mini Royal' };
-    if (hand.category === 5) return { win: true, mult: 25, name: 'Straight Flush' };
-    if (hand.category === 4) return { win: true, mult: 20, name: 'Three of a Kind' };
-    if (hand.category === 3) return { win: true, mult: 5, name: 'Straight' };
-    if (hand.category === 2) return { win: true, mult: 3, name: 'Flush' };
-    if (hand.category === 1) return { win: true, mult: 1, name: 'Pair' };
-    return { win: false, mult: 0, name: hand.name };
-  }
-  return evaluate3CardPairPlus(comm3Cards, isUnfairMode && false, false);
-}
-
-function evaluateLirThreeCardBonus(cards, isUnfairMode = false, isRiggedMode = false) {
-  const hand = evaluate3CardPokerHand(cards);
-  if (hand.isMiniRoyal) return { win: true, mult: isRiggedMode ? 30 : isUnfairMode ? 40 : 50, name: 'Mini Royal' };
-  if (hand.category === 5) return { win: true, mult: isRiggedMode ? 25 : isUnfairMode ? 30 : 40, name: 'Straight Flush' };
-  if (hand.category === 4) return { win: true, mult: isRiggedMode ? 20 : isUnfairMode ? 25 : 30, name: 'Three of a Kind' };
-  if (hand.category === 3) return { win: true, mult: isRiggedMode ? 5 : isUnfairMode ? 5 : 6, name: 'Straight' };
-  if (hand.category === 2) return { win: true, mult: isRiggedMode ? 2 : isUnfairMode ? 3 : 3, name: 'Flush' };
-  if (hand.category === 1) return { win: true, mult: 1, name: 'Pair' };
-  return { win: false, mult: 0, name: hand.name };
-}
-
-function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = false, isAdvantageMode = false) {
-  if (!fiveCards || fiveCards.length < 5) {
-    return { win: false, mult: 0, handName: 'Incomplete', outcomeLabel: 'LOSS' };
-  }
-  const hand = evaluate7CardPokerHand(fiveCards);
-  if (hand.category === 9) {
-    const mult = isRiggedMode ? 300 : isUnfairMode ? 500 : 1000;
-    return { win: true, mult, handName: 'Royal Flush', outcomeLabel: `WIN (${mult.toLocaleString()}:1)` };
-  }
-  if (hand.category === 8) {
-    const mult = isRiggedMode ? 100 : 200;
-    return { win: true, mult, handName: 'Straight Flush', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 7) {
-    const mult = isRiggedMode ? 40 : 50;
-    return { win: true, mult, handName: 'Four of a Kind', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 6) {
-    const mult = isRiggedMode ? 8 : isUnfairMode ? 10 : 11;
-    return { win: true, mult, handName: 'Full House', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 5) {
-    const mult = isRiggedMode ? 6 : isUnfairMode ? 7 : 8;
-    return { win: true, mult, handName: 'Flush', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 4) {
-    const mult = isRiggedMode ? 4 : 5;
-    return { win: true, mult, handName: 'Straight', outcomeLabel: `WIN (${mult}:1)` };
-  }
-  if (hand.category === 3) return { win: true, mult: 3, handName: 'Three of a Kind', outcomeLabel: 'WIN (3:1)' };
-  if (hand.category === 2) return { win: true, mult: 2, handName: 'Two Pair', outcomeLabel: 'WIN (2:1)' };
-  if (hand.category === 1) {
-    const pairVal = hand.tie[0] || 0;
-    const rankText = pairVal === 14 ? 'Aces' : pairVal === 13 ? 'Kings' : pairVal === 12 ? 'Queens' : pairVal === 11 ? 'Jacks' : `${pairVal}s`;
-    const minVal = isRiggedMode ? 11 : isAdvantageMode ? 8 : 10;
-    if (pairVal >= minVal) {
-      return { win: true, mult: 1, handName: `Pair of ${rankText}`, outcomeLabel: 'WIN (1:1)' };
-    }
-    return { win: false, mult: 0, handName: `Pair of ${rankText}`, outcomeLabel: 'LOSS' };
-  }
-  return { win: false, mult: 0, handName: 'High Card', outcomeLabel: 'LOSS' };
-}
-
-// VIDEO POKER (JACKS OR BETTER / RIGGED QUEENS OR BETTER / ADVANTAGE JOKER WILD) PAYTABLE & EVALUATOR
-function getVpPaytableRows(isUnfairMode = false, isRiggedMode = false) {
-  const fhPerCoin = isRiggedMode ? 6 : isUnfairMode ? 8 : 9;
-  const flPerCoin = isRiggedMode ? 5 : isUnfairMode ? 5 : 6;
-  const twoPairPerCoin = isRiggedMode ? 1 : 2;
-  return [
-    { key: 'royalFlush', label: 'Royal Flush', perCoin: 250, fiveCoin: isRiggedMode ? 2000 : 4000 },
-    { key: 'straightFlush', label: 'Straight Flush', perCoin: 50, fiveCoin: 250 },
-    { key: 'fourKind', label: '4 of a Kind', perCoin: 25, fiveCoin: 125 },
-    { key: 'fullHouse', label: 'Full House', perCoin: fhPerCoin, fiveCoin: fhPerCoin * 5 },
-    { key: 'flush', label: 'Flush', perCoin: flPerCoin, fiveCoin: flPerCoin * 5 },
-    { key: 'straight', label: 'Straight', perCoin: 4, fiveCoin: 20 },
-    { key: 'threeKind', label: '3 of a Kind', perCoin: 3, fiveCoin: 15 },
-    { key: 'twoPair', label: 'Two Pair', perCoin: twoPairPerCoin, fiveCoin: twoPairPerCoin * 5 },
-    { key: 'jacksOrBetter', label: isRiggedMode ? 'Queens or Better' : 'Jacks or Better', perCoin: 1, fiveCoin: 5 },
-  ];
-}
-
-function getVpPayoutCoins(handKey, coins, isUnfairMode = false, isRiggedMode = false) {
-  const c = Math.min(5, Math.max(1, Math.round(Number(coins) || 1)));
-  const rows = getVpPaytableRows(isUnfairMode, isRiggedMode);
-  const row = rows.find((r) => r.key === handKey);
-  if (!row) return 0;
-  if (handKey === 'royalFlush' && c === 5) return isRiggedMode ? 2000 : 4000;
-  return row.perCoin * c;
-}
-
-function evaluateStandardVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
-  if (!cards || cards.length < 5) {
-    return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
-  }
-  const getRankVal = (r) => {
-    if (r === 'A') return 14;
-    if (r === 'K') return 13;
-    if (r === 'Q') return 12;
-    if (r === 'J') return 11;
-    return Number(r) || 0;
-  };
-  const enriched = cards.slice(0, 5).map((c) => ({
-    ...c,
-    rankVal: getRankVal(c.rank),
-  }));
-  const sortedVals = enriched.map((c) => c.rankVal).sort((a, b) => b - a);
-  const allIds = enriched.map((c) => c.id);
-
-  const isFlush = enriched.every((c) => c.suit === enriched[0].suit);
-  const uniqueVals = new Set(sortedVals);
-  let isStraight = false;
-  let isRoyal = false;
-  if (uniqueVals.size === 5) {
-    if (sortedVals[0] - sortedVals[4] === 4) {
-      isStraight = true;
-      if (sortedVals[0] === 14 && sortedVals[4] === 10) isRoyal = true;
-    } else if (
-      sortedVals[0] === 14 &&
-      sortedVals[1] === 5 &&
-      sortedVals[2] === 4 &&
-      sortedVals[3] === 3 &&
-      sortedVals[4] === 2
-    ) {
-      isStraight = true;
-    }
-  }
-
-  const counts = {};
-  enriched.forEach((c) => {
-    counts[c.rankVal] = (counts[c.rankVal] || 0) + 1;
-  });
-  const freq = Object.entries(counts)
-    .map(([v, count]) => ({ val: Number(v), count }))
-    .sort((a, b) => b.count - a.count || b.val - a.val);
-
-  if (isFlush && isRoyal) {
-    return { key: 'royalFlush', name: 'Royal Flush', perCoin: 250, winningCardIds: allIds };
-  }
-  if (isFlush && isStraight) {
-    return { key: 'straightFlush', name: 'Straight Flush', perCoin: 50, winningCardIds: allIds };
-  }
-  if (freq[0].count === 4) {
-    return {
-      key: 'fourKind',
-      name: '4 of a Kind',
-      perCoin: 25,
-      winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-    };
-  }
-  if (freq[0].count === 3 && freq[1]?.count === 2) {
-    return { key: 'fullHouse', name: 'Full House', perCoin: isRiggedMode ? 6 : isUnfairMode ? 8 : 9, winningCardIds: allIds };
-  }
-  if (isFlush) {
-    return { key: 'flush', name: 'Flush', perCoin: isRiggedMode ? 5 : isUnfairMode ? 5 : 6, winningCardIds: allIds };
-  }
-  if (isStraight) {
-    return { key: 'straight', name: 'Straight', perCoin: 4, winningCardIds: allIds };
-  }
-  if (freq[0].count === 3) {
-    return {
-      key: 'threeKind',
-      name: '3 of a Kind',
-      perCoin: 3,
-      winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-    };
-  }
-  if (freq[0].count === 2 && freq[1]?.count === 2) {
-    const pairVals = new Set([freq[0].val, freq[1].val]);
-    return {
-      key: 'twoPair',
-      name: 'Two Pair',
-      perCoin: isRiggedMode ? 1 : 2,
-      winningCardIds: enriched.filter((c) => pairVals.has(c.rankVal)).map((c) => c.id),
-    };
-  }
-  if (freq[0].count === 2) {
-    const minPairRank = isRiggedMode ? 12 : 11;
-    if (freq[0].val >= minPairRank) {
-      return {
-        key: 'jacksOrBetter',
-        name: isRiggedMode ? 'Queens or Better' : 'Jacks or Better',
-        perCoin: 1,
-        winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-      };
-    }
-    return { key: 'lowPair', name: isRiggedMode ? 'Low Pair (2-J)' : 'Low Pair (2-10)', perCoin: 0, winningCardIds: [] };
-  }
-  return { key: 'highCard', name: 'High Card', perCoin: 0, winningCardIds: [] };
-}
-
-function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
-  if (!cards || cards.length < 5) {
-    return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
-  }
-  const jIdx = cards.slice(0, 5).findIndex((c) => c && (c.isJoker || c.rank === 'JOKER'));
-  if (jIdx === -1) {
-    return evaluateStandardVideoPokerHand(cards, isUnfairMode, isRiggedMode);
-  }
-  const jokerCard = cards[jIdx];
-  const others = cards.slice(0, 5).filter((_, idx) => idx !== jIdx);
-  const existingKeys = new Set(others.map((c) => `${c.rank}-${c.suit}`));
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  let best = /** @type {any} */ (null);
-  let bestScore = -1;
-  for (const s of suits) {
-    for (const r of ranks) {
-      if (existingKeys.has(`${r}-${s}`)) continue;
-      const subCards = cards.slice(0, 5).map((c, idx) =>
-        idx === jIdx ? { rank: r, suit: s, id: jokerCard.id } : c
-      );
-      const ev = evaluateStandardVideoPokerHand(subCards, isUnfairMode, isRiggedMode);
-      const payScore = ev.perCoin * 100 + (ev.key === 'royalFlush' ? 50 : 0);
-      if (!best || payScore > bestScore) {
-        best = ev;
-        bestScore = payScore;
-      }
-    }
-  }
-  return best || { key: 'highCard', name: 'High Card', perCoin: 0, winningCardIds: [] };
-}
-
-// FACE UP PAI GOW POKER (53-CARD DECK WITH SEMI-WILD JOKER & HOUSE WAY)
-function createPaiGowDeck() {
-  const suits = ['s', 'h', 'd', 'c'];
-  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  const deck = [];
-  for (const s of suits) {
-    for (const r of ranks) {
-      deck.push({ rank: r, suit: s, isJoker: false, id: `pg-${s}-${r}-${Math.random()}` });
-    }
-  }
-  deck.push({ rank: 'JOKER', suit: 'j', isJoker: true, id: `pg-joker-${Math.random()}` });
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-function getPaiGowRankVal(rank) {
-  if (rank === 'JOKER' || rank === 'A') return 14;
-  if (rank === 'K') return 13;
-  if (rank === 'Q') return 12;
-  if (rank === 'J') return 11;
-  return Number(rank) || 0;
-}
-
-function formatPaiGowRankLabel(val) {
-  if (val === 14) return 'A';
-  if (val === 13) return 'K';
-  if (val === 12) return 'Q';
-  if (val === 11) return 'J';
-  return String(val);
-}
-
-// Pai Gow Straight order: A-K-Q-J-10 (14) > A-2-3-4-5 Wheel (13) > K-Q-J-10-9 (12) > ... > 6-5-4-3-2 (5)
-function getPaiGowStraightOrder(sortedDescDistinctVals) {
-  if (sortedDescDistinctVals.length !== 5) return 0;
-  if (
-    sortedDescDistinctVals[0] === 14 &&
-    sortedDescDistinctVals[1] === 13 &&
-    sortedDescDistinctVals[2] === 12 &&
-    sortedDescDistinctVals[3] === 11 &&
-    sortedDescDistinctVals[4] === 10
-  ) {
-    return 14;
-  }
-  if (
-    sortedDescDistinctVals[0] === 14 &&
-    sortedDescDistinctVals[1] === 5 &&
-    sortedDescDistinctVals[2] === 4 &&
-    sortedDescDistinctVals[3] === 3 &&
-    sortedDescDistinctVals[4] === 2
-  ) {
-    return 13;
-  }
-  if (
-    sortedDescDistinctVals[0] - sortedDescDistinctVals[4] === 4 &&
-    new Set(sortedDescDistinctVals).size === 5
-  ) {
-    return sortedDescDistinctVals[0] - 1;
-  }
-  return 0;
-}
-
-function scorePaiGowTie(category, tie = []) {
-  const t0 = tie[0] || 0;
-  const t1 = tie[1] || 0;
-  const t2 = tie[2] || 0;
-  const t3 = tie[3] || 0;
-  const t4 = tie[4] || 0;
-  return category * 10000000 + t0 * 65536 + t1 * 4096 + t2 * 256 + t3 * 16 + t4;
-}
-
-function evalStandardPaiGow5CardNoWild(vals, suits, allowFiveAces = false) {
-  const sorted = [...vals].sort((a, b) => b - a);
-  const counts = {};
-  sorted.forEach((v) => {
-    counts[v] = (counts[v] || 0) + 1;
-  });
-  const freq = Object.entries(counts)
-    .map(([v, count]) => ({ val: Number(v), count }))
-    .sort((a, b) => b.count - a.count || b.val - a.val);
-
-  if (allowFiveAces && freq[0]?.count === 5 && freq[0]?.val === 14) {
-    const tie = [14];
-    return { category: 10, name: 'Five Aces', tie, score: scorePaiGowTie(10, tie) };
-  }
-
-  const allSameSuit = suits.every((s) => s === suits[0] && s !== 'j');
-  const uniqueVals = new Set(sorted);
-  const straightOrder = uniqueVals.size === 5 ? getPaiGowStraightOrder(sorted) : 0;
-
-  if (allSameSuit && straightOrder > 0) {
-    if (straightOrder === 14) {
-      return { category: 9, name: 'Royal Flush', tie: [14], score: scorePaiGowTie(9, [14]) };
-    }
-    return {
-      category: 8,
-      name: straightOrder === 13 ? 'Straight Flush (Wheel)' : 'Straight Flush',
-      tie: [straightOrder],
-      score: scorePaiGowTie(8, [straightOrder]),
-    };
-  }
-  if (freq[0].count === 4) {
-    const tie = [freq[0].val, freq[1].val];
-    return { category: 7, name: `Four ${formatPaiGowRankLabel(freq[0].val)}s`, tie, score: scorePaiGowTie(7, tie) };
-  }
-  if (freq[0].count === 3 && freq[1]?.count === 2) {
-    const tie = [freq[0].val, freq[1].val];
-    return { category: 6, name: 'Full House', tie, score: scorePaiGowTie(6, tie) };
-  }
-  if (allSameSuit) {
-    return { category: 5, name: 'Flush', tie: sorted, score: scorePaiGowTie(5, sorted) };
-  }
-  if (straightOrder > 0) {
-    return {
-      category: 4,
-      name: straightOrder === 13 ? 'Straight (Wheel)' : 'Straight',
-      tie: [straightOrder],
-      score: scorePaiGowTie(4, [straightOrder]),
-    };
-  }
-  if (freq[0].count === 3) {
-    const tie = [freq[0].val, freq[1].val, freq[2].val];
-    return { category: 3, name: `Three ${formatPaiGowRankLabel(freq[0].val)}s`, tie, score: scorePaiGowTie(3, tie) };
-  }
-  if (freq[0].count === 2 && freq[1]?.count === 2) {
-    const tie = [freq[0].val, freq[1].val, freq[2].val];
-    return { category: 2, name: 'Two Pair', tie, score: scorePaiGowTie(2, tie) };
-  }
-  if (freq[0].count === 2) {
-    const tie = [freq[0].val, freq[1].val, freq[2].val, freq[3].val];
-    return { category: 1, name: `Pair of ${formatPaiGowRankLabel(freq[0].val)}s`, tie, score: scorePaiGowTie(1, tie) };
-  }
-  return {
-    category: 0,
-    name: `${formatPaiGowRankLabel(sorted[0])}-High`,
-    tie: sorted,
-    score: scorePaiGowTie(0, sorted),
-  };
-}
-
-function evaluatePaiGow5CardHand(fiveCards) {
-  if (!fiveCards || fiveCards.length !== 5) {
-    return { category: 0, name: 'Incomplete', tie: [0], score: 0 };
-  }
-  const jokerCard = fiveCards.find((c) => c.isJoker || c.rank === 'JOKER');
-  if (!jokerCard) {
-    return evalStandardPaiGow5CardNoWild(
-      fiveCards.map((c) => getPaiGowRankVal(c.rank)),
-      fiveCards.map((c) => c.suit),
-      false
-    );
-  }
-
-  const nonJokers = fiveCards.filter((c) => c !== jokerCard);
-  const njVals = nonJokers.map((c) => getPaiGowRankVal(c.rank));
-  const njSuits = nonJokers.map((c) => c.suit);
-
-  // Option A: Semi-wild Joker strictly as Ace (can make Five Aces, Quads Aces, Full House, etc.)
-  let best = evalStandardPaiGow5CardNoWild([...njVals, 14], [...njSuits, 'j'], true);
-
-  // Option B: Semi-wild Joker completing Straight, Flush, Straight Flush, or Royal Flush
-  const sameSuitNonJokers = njSuits.every((s) => s === njSuits[0]);
-  const njUnique = new Set(njVals);
-
-  if (njUnique.size === 4) {
-    // Try completing a Straight (and Straight Flush if sameSuitNonJokers)
-    const windows = [
-      [14, 13, 12, 11, 10],
-      [14, 5, 4, 3, 2],
-      [13, 12, 11, 10, 9],
-      [12, 11, 10, 9, 8],
-      [11, 10, 9, 8, 7],
-      [10, 9, 8, 7, 6],
-      [9, 8, 7, 6, 5],
-      [8, 7, 6, 5, 4],
-      [7, 6, 5, 4, 3],
-      [6, 5, 4, 3, 2],
-    ];
-    for (const w of windows) {
-      const missing = w.filter((x) => !njUnique.has(x));
-      if (missing.length === 1) {
-        const candSuit = sameSuitNonJokers ? njSuits[0] : 'j';
-        const cand = evalStandardPaiGow5CardNoWild([...njVals, missing[0]], [...njSuits, candSuit], false);
-        if (cand.score > best.score) best = cand;
-        break;
-      }
-    }
-  }
-
-  // Try completing a Flush (highest missing rank of that suit)
-  if (sameSuitNonJokers) {
-    for (let rVal = 14; rVal >= 2; rVal--) {
-      if (!njUnique.has(rVal)) {
-        const cand = evalStandardPaiGow5CardNoWild([...njVals, rVal], [...njSuits, njSuits[0]], false);
-        if (cand.score > best.score) best = cand;
-        break;
-      }
-    }
-  }
-
-  return best;
-}
-
-function evaluatePaiGow2CardHand(twoCards) {
-  if (!twoCards || twoCards.length !== 2) {
-    return { category: 0, name: 'Incomplete', tie: [0, 0], score: 0 };
-  }
-  const vals = twoCards.map((c) => getPaiGowRankVal(c.rank)).sort((a, b) => b - a);
-  if (vals[0] === vals[1]) {
-    const tie = [vals[0], vals[0]];
-    return {
-      category: 1,
-      name: `Pair of ${formatPaiGowRankLabel(vals[0])}s`,
-      tie,
-      score: scorePaiGowTie(1, tie),
-    };
-  }
-  return {
-    category: 0,
-    name: `${formatPaiGowRankLabel(vals[0])}-${formatPaiGowRankLabel(vals[1])} High`,
-    tie: vals,
-    score: scorePaiGowTie(0, vals),
-  };
-}
-
-function isValidPaiGowSplit(high5, low2) {
-  if (!high5 || !low2 || high5.length !== 5 || low2.length !== 2) return false;
-  return evaluatePaiGow5CardHand(high5).score >= evaluatePaiGow2CardHand(low2).score;
-}
-
-function getAllPaiGowSplits(sevenCards) {
-  const splits = [];
-  const n = sevenCards.length;
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      const lowCards = [sevenCards[i], sevenCards[j]];
-      const highCards = sevenCards.filter((_, idx) => idx !== i && idx !== j);
-      splits.push({ highCards, lowCards });
-    }
-  }
-  return splits;
-}
-
-function evaluatePaiGow7CardBest5(sevenCards) {
-  const splits = getAllPaiGowSplits(sevenCards);
-  let best = /** @type {any} */ (null);
-  for (const sp of splits) {
-    const ev = evaluatePaiGow5CardHand(sp.highCards);
-    if (!best || ev.score > best.score) best = ev;
-  }
-  return best || { category: 0, name: 'High Card', tie: [0], score: 0 };
-}
-
-function evaluatePaiGowAceHighSideBet(dealer7, player7, isUnfairMode = false, isRiggedMode = false) {
-  if (!dealer7 || dealer7.length < 5 || !player7 || player7.length < 5) {
-    return { win: false, mult: 0, name: null };
-  }
-  const dBest = evaluatePaiGow7CardBest5(dealer7);
-  if (dBest.category !== 0 || dBest.tie[0] !== 14) {
-    return { win: false, mult: 0, name: null };
-  }
-  const pBest = evaluatePaiGow7CardBest5(player7);
-  if (pBest.category === 0 && pBest.tie[0] === 14) {
-    const bothMult = isUnfairMode ? 30 : 40;
-    return { win: true, mult: bothMult, name: `Player & Dealer Ace-High (${bothMult}:1)` };
-  }
-  const dealerNoFace = dealer7.every((c) => !['J', 'Q', 'K'].includes(c.rank));
-  if (dealerNoFace) {
-    const noFaceMult = isRiggedMode ? 10 : 15;
-    return { win: true, mult: noFaceMult, name: `Dealer Ace-High No Face (${noFaceMult}:1)` };
-  }
-  const anyMult = isRiggedMode ? 3 : 5;
-  return { win: true, mult: anyMult, name: `Dealer Ace-High (${anyMult}:1)` };
-}
-
-function evaluatePaiGow7CardFortuneBonus(sevenCards, isUnfairMode = false, isRiggedMode = false) {
-  if (!sevenCards || sevenCards.length !== 7) {
-    return { win: false, mult: 0, name: null };
-  }
-  const joker = sevenCards.find((c) => c.isJoker || c.rank === 'JOKER');
-  const nonJokers = sevenCards.filter((c) => c !== joker);
-  const allNonJokersSameSuit = nonJokers.every((c) => c.suit === nonJokers[0].suit);
-
-  const is7CardWindow = (vals, expectedCount) => {
-    const uniq = new Set(vals);
-    if (uniq.size !== expectedCount) return false;
-    const windows7 = [
-      [14, 13, 12, 11, 10, 9, 8],
-      [13, 12, 11, 10, 9, 8, 7],
-      [12, 11, 10, 9, 8, 7, 6],
-      [11, 10, 9, 8, 7, 6, 5],
-      [10, 9, 8, 7, 6, 5, 4],
-      [9, 8, 7, 6, 5, 4, 3],
-      [8, 7, 6, 5, 4, 3, 2],
-      [14, 7, 6, 5, 4, 3, 2],
-    ];
-    return windows7.some((w) => vals.every((v) => w.includes(v)));
-  };
-
-  if (!joker && allNonJokersSameSuit) {
-    const vals7 = nonJokers.map((c) => getPaiGowRankVal(c.rank));
-    if (is7CardWindow(vals7, 7)) {
-      const sf7NoJokerMult = isRiggedMode ? 2500 : isUnfairMode ? 4000 : 5000;
-      return {
-        win: true,
-        mult: sf7NoJokerMult,
-        name: `7-Card Straight Flush No Joker (${sf7NoJokerMult.toLocaleString()}:1)`,
-      };
-    }
-  }
-
-  const splits = getAllPaiGowSplits(sevenCards);
-  const royalMatchMult = isRiggedMode ? 1500 : 2000;
-  for (const sp of splits) {
-    const ev5 = evaluatePaiGow5CardHand(sp.highCards);
-    if (ev5.category === 9 && sp.lowCards.length === 2) {
-      const [l0, l1] = sp.lowCards;
-      if (!l0.isJoker && !l1.isJoker && l0.suit === l1.suit) {
-        const rPair = [l0.rank, l1.rank].sort().join(',');
-        if (rPair === 'K,Q') {
-          return { win: true, mult: royalMatchMult, name: `Royal Flush + Royal Match (${royalMatchMult.toLocaleString()}:1)` };
-        }
-      }
-    }
-  }
-
-  if (joker && allNonJokersSameSuit) {
-    const vals6 = nonJokers.map((c) => getPaiGowRankVal(c.rank));
-    if (is7CardWindow(vals6, 6)) {
-      const sf7JokerMult = isRiggedMode ? 800 : 1000;
-      return { win: true, mult: sf7JokerMult, name: `7-Card Straight Flush With Joker (${sf7JokerMult.toLocaleString()}:1)` };
-    }
-  }
-
-  // Note: Three of a Kind (3:1) pays MORE than Straight (2:1), so scan all 21 5-card subsets for highest payout
-  let bestPayout = /** @type {{ win: boolean, mult: number, name: string | null }} */ ({
-    win: false,
-    mult: 0,
-    name: null,
-  });
-  const consider = (mult, name) => {
-    if (mult > bestPayout.mult) {
-      bestPayout = { win: true, mult, name };
-    }
-  };
-
-  const fiveAcesMult = isRiggedMode ? 300 : 400;
-  const rfMult = isRiggedMode ? 100 : 150;
-  const flushMult = isRiggedMode ? 3 : 4;
-
-  for (const sp of splits) {
-    const ev5 = evaluatePaiGow5CardHand(sp.highCards);
-    if (ev5.category === 10) consider(fiveAcesMult, `Five Aces (${fiveAcesMult}:1)`);
-    else if (ev5.category === 9) consider(rfMult, `Royal Flush (${rfMult}:1)`);
-    else if (ev5.category === 8) consider(50, 'Straight Flush (50:1)');
-    else if (ev5.category === 7) consider(25, 'Four of a Kind (25:1)');
-    else if (ev5.category === 6) consider(5, 'Full House (5:1)');
-    else if (ev5.category === 5) consider(flushMult, `Flush (${flushMult}:1)`);
-    else if (ev5.category === 3) consider(3, 'Three of a Kind (3:1)');
-    else if (ev5.category === 4) consider(2, 'Straight (2:1)');
-  }
-
-  return bestPayout;
-}
-
-function computePaiGowHouseWay(sevenCards, isUnfairMode = false, isRiggedMode = false) {
-  if (!sevenCards || sevenCards.length !== 7) {
-    return { highCards: sevenCards.slice(0, 5), lowCards: sevenCards.slice(5, 7), isAceHighAutoPush: false, autoPushRank: 0 };
-  }
-
-  const best5Overall = evaluatePaiGow7CardBest5(sevenCards);
-  // Strictly Ace-High in fair mode; King-High also pushes in unfair mode; Queen-High also pushes in rigged mode
-  const isAceHighAutoPush =
-    best5Overall.category === 0 &&
-    (best5Overall.tie[0] === 14 || (isUnfairMode && best5Overall.tie[0] === 13) || (isRiggedMode && best5Overall.tie[0] === 12));
-  const autoPushRank = isAceHighAutoPush ? best5Overall.tie[0] : 0;
-
-  const splits = getAllPaiGowSplits(sevenCards);
-  const validSplits = splits
-    .map((sp) => ({
-      ...sp,
-      hEval: evaluatePaiGow5CardHand(sp.highCards),
-      lEval: evaluatePaiGow2CardHand(sp.lowCards),
-    }))
-    .filter((sp) => sp.hEval.score >= sp.lEval.score);
-
-  const pickFallback = () => {
-    const sorted = [...validSplits].sort((a, b) => b.lEval.score - a.lEval.score || b.hEval.score - a.hEval.score);
-    const chosen = sorted[0] || splits[0];
-    return { highCards: chosen.highCards, lowCards: chosen.lowCards, isAceHighAutoPush, autoPushRank };
-  };
-
-  const ensureValid = (highCards, lowCards) => {
-    if (isValidPaiGowSplit(highCards, lowCards)) {
-      return { highCards, lowCards, isAceHighAutoPush, autoPushRank };
-    }
-    return pickFallback();
-  };
-
-  // Group cards by rank value (Joker acts as Ace = 14 for non-S/F/SF counting)
-  const enriched = sevenCards.map((card, idx) => ({
-    card,
-    idx,
-    val: getPaiGowRankVal(card.rank),
-  }));
-  const byValMap = /** @type {Record<number, any[]>} */ ({});
-  enriched.forEach((item) => {
-    if (!byValMap[item.val]) byValMap[item.val] = [];
-    byValMap[item.val].push(item);
-  });
-
-  const groups = Object.entries(byValMap)
-    .map(([v, items]) => ({ val: Number(v), count: items.length, cards: items.map((x) => x.card) }))
-    .sort((a, b) => b.count - a.count || b.val - a.val);
-
-  const pairs = groups.filter((g) => g.count === 2);
-  const trips = groups.filter((g) => g.count === 3);
-  const quads = groups.filter((g) => g.count === 4);
-  const fives = groups.filter((g) => g.count >= 5);
-  const singles = groups.filter((g) => g.count === 1).map((g) => ({ val: g.val, card: g.cards[0] })).sort((a, b) => b.val - a.val);
-
-  // Rule 10: Five Aces (4 Aces + Joker)
-  if (fives.length > 0 && fives[0].val === 14) {
-    const fiveAceCards = fives[0].cards.slice(0, 5);
-    const others = sevenCards.filter((c) => !fiveAceCards.includes(c));
-    if (others.length === 2 && getPaiGowRankVal(others[0].rank) === 13 && getPaiGowRankVal(others[1].rank) === 13) {
-      return ensureValid(fiveAceCards, others);
-    }
-    const lowCards = fiveAceCards.slice(0, 2);
-    const highCards = [...fiveAceCards.slice(2), ...others];
-    return ensureValid(highCards, lowCards);
-  }
-
-  // Rule 9: Four of a Kind
-  if (quads.length > 0) {
-    const qGroup = quads[0];
-    const qVal = qGroup.val;
-    const restCards = sevenCards.filter((c) => !qGroup.cards.includes(c));
-    const hasSepPair = pairs.length > 0 || trips.length > 0;
-    const sepLowPair = trips.length > 0 ? trips[0].cards.slice(0, 2) : pairs.length > 0 ? pairs[0].cards : null;
-    const restSingles = [...singles].sort((a, b) => b.val - a.val);
-    const topSingleVal = restSingles[0]?.val || 0;
-
-    const splitQuads = () => {
-      const lowCards = qGroup.cards.slice(0, 2);
-      const highCards = [...qGroup.cards.slice(2), ...restCards];
-      return ensureValid(highCards, lowCards);
-    };
-    const keepQuads = () => {
-      if (sepLowPair) {
-        const highCards = [...qGroup.cards, ...restCards.filter((c) => !sepLowPair.includes(c))];
-        return ensureValid(highCards, sepLowPair);
-      }
-      const lowCards = [restSingles[0].card, restSingles[1].card];
-      const highCards = [...qGroup.cards, restSingles[2].card];
-      return ensureValid(highCards, lowCards);
-    };
-
-    if (qVal >= 12) {
-      // A, K, Q: Always split into two pair (or keep quads if a higher pair A-A sits outside? A/K/Q says always split)
-      return splitQuads();
-    }
-    if (qVal >= 9) {
-      // J, 10, 9: Split unless separate pair or Ace kicker
-      if (hasSepPair || topSingleVal === 14) return keepQuads();
-      return splitQuads();
-    }
-    if (qVal >= 6) {
-      // 8, 7, 6: Keep together if King or Ace kicker or separate pair
-      if (hasSepPair || topSingleVal >= 13) return keepQuads();
-      return splitQuads();
-    }
-    // 5, 4, 3, 2: Always keep Quads in High
-    return keepQuads();
-  }
-
-  // Rule 6: Two Sets of Trips
-  if (trips.length >= 2) {
-    const highTrips = trips[0];
-    const lowTrips = trips[1];
-    const lowCards = highTrips.cards.slice(0, 2);
-    const highCards = [...lowTrips.cards, highTrips.cards[2], ...singles.map((s) => s.card)];
-    return ensureValid(highCards, lowCards);
-  }
-
-  // Rule 8: Full House (Trips + Pair or Trips + 2 Pairs)
-  if (trips.length === 1 && pairs.length >= 1) {
-    if (pairs.length >= 2) {
-      // Exception: Trips + Two Pairs -> keep Full House (Trips + lower pair) in High, higher pair in Low
-      const higherPair = pairs[0];
-      const lowerPair = pairs[1];
-      return ensureValid([...trips[0].cards, ...lowerPair.cards], higherPair.cards);
-    }
-    // Standard Full House: Always split (Trips in High, Pair in Low)
-    const lowCards = pairs[0].cards;
-    const highCards = [...trips[0].cards, ...singles.map((s) => s.card)];
-    return ensureValid(highCards, lowCards);
-  }
-
-  // Check Straight / Flush / Straight Flush / Royal Flush candidates
-  const sfSplits = validSplits
-    .filter((sp) => [4, 5, 8, 9].includes(sp.hEval.category))
-    .sort((a, b) => b.lEval.score - a.lEval.score || b.hEval.score - a.hEval.score);
-  const bestSf = sfSplits[0] || null;
-
-  // Rule 5: Three of a Kind (no Full House)
-  if (trips.length === 1) {
-    if (bestSf && bestSf.lEval.category === 1) {
-      return ensureValid(bestSf.highCards, bestSf.lowCards);
-    }
-    const tGroup = trips[0];
-    if (tGroup.val === 14) {
-      // Three Aces: Always split (AA + 3 singles in High, A + highest single in Low)
-      const lowCards = [tGroup.cards[0], singles[0].card];
-      const highCards = [tGroup.cards[1], tGroup.cards[2], singles[1].card, singles[2].card, singles[3].card];
-      return ensureValid(highCards, lowCards);
-    }
-    // KKK - 222: Keep all 3 in High, 2 highest singles in Low
-    const lowCards = [singles[0].card, singles[1].card];
-    const highCards = [...tGroup.cards, singles[2].card, singles[3].card];
-    return ensureValid(highCards, lowCards);
-  }
-
-  // Rule 4: Three Pair
-  if (pairs.length >= 3) {
-    const highestPair = pairs[0];
-    const highCards = [...pairs[1].cards, ...pairs[2].cards, singles[0].card];
-    return ensureValid(highCards, highestPair.cards);
-  }
-
-  // Rule 3: Two Pair (+ Rule 7 S/F/SF interaction)
-  if (pairs.length === 2) {
-    const p1 = pairs[0];
-    const p2 = pairs[1];
-    const tier = (v) => (v >= 11 ? 'high' : v >= 7 ? 'med' : 'low');
-    const t1 = tier(p1.val);
-    const t2 = tier(p2.val);
-    const s1Val = singles[0]?.val || 0;
-
-    if (bestSf) {
-      const isLowLow = t1 === 'low' && t2 === 'low';
-      const isMedLow = t1 === 'med' && t2 === 'low';
-      if ((isLowLow || isMedLow) && s1Val < 13) {
-        return ensureValid(bestSf.highCards, bestSf.lowCards);
-      }
-    }
-
-    const keepTwoPairTogether = () => {
-      const lowCards = [singles[0].card, singles[1].card];
-      const highCards = [...p1.cards, ...p2.cards, singles[2].card];
-      return ensureValid(highCards, lowCards);
-    };
-    const splitTwoPair = () => {
-      const lowCards = p2.cards;
-      const highCards = [...p1.cards, singles[0].card, singles[1].card, singles[2].card];
-      return ensureValid(highCards, lowCards);
-    };
-
-    if (s1Val === 14) return keepTwoPairTogether();
-    if (t1 === 'high' && t2 === 'high') return splitTwoPair();
-    if (t1 === 'med' && t2 === 'low') {
-      return s1Val >= 13 ? keepTwoPairTogether() : splitTwoPair();
-    }
-    if (t1 === 'low' && t2 === 'low') {
-      return s1Val >= 12 ? keepTwoPairTogether() : splitTwoPair();
-    }
-    return splitTwoPair();
-  }
-
-  // Rule 2 & Rule 7: One Pair (+ S/F/SF check)
-  if (pairs.length === 1) {
-    const pGroup = pairs[0];
-    const pairLowCards = [singles[0].card, singles[1].card];
-    const pairLowEval = evaluatePaiGow2CardHand(pairLowCards);
-
-    if (bestSf && bestSf.lEval.score > pairLowEval.score) {
-      return ensureValid(bestSf.highCards, bestSf.lowCards);
-    }
-    const pairHighCards = [...pGroup.cards, singles[2].card, singles[3].card, singles[4].card];
-    return ensureValid(pairHighCards, pairLowCards);
-  }
-
-  // Rule 7 (No Pair with S/F/SF)
-  if (bestSf) {
-    return ensureValid(bestSf.highCards, bestSf.lowCards);
-  }
-
-  // Rule 1: No Pair (High Card)
-  const lowCards = [singles[1].card, singles[2].card];
-  const highCards = [singles[0].card, singles[3].card, singles[4].card, singles[5].card, singles[6].card];
-  return ensureValid(highCards, lowCards);
-}
-
-// BLACKJACK CARD VALUE & TOTALS
-function cardValue(rank) {
-  if (['J', 'Q', 'K', '10'].includes(rank)) return 10;
-  if (rank === 'A') return 11;
-  return Number(rank) || 0;
-}
-
-function calculateHandTotal(cards, isSplit = false) {
-  if (!cards || cards.length === 0) return { total: 0, isSoft: false, isBlackjack: false, isBust: false };
-  let sum = 0;
-  let aces = 0;
-  for (const c of cards) {
-    if (!c || c.hidden) continue;
-    if (c.rank === 'A') {
-      aces++;
-      sum += 11;
-    } else {
-      sum += cardValue(c.rank);
-    }
-  }
-  while (sum > 21 && aces > 0) {
-    sum -= 10;
-    aces--;
-  }
-  const isSoft = aces > 0 && sum <= 21;
-  const isBlackjack = !isSplit && cards.length === 2 && sum === 21 && cards.every((c) => !c.hidden);
-  const isBust = sum > 21;
-  return { total: sum, isSoft, isBlackjack, isBust };
-}
-
-function canSplitCards(c1, c2) {
-  if (!c1 || !c2) return false;
-  return cardValue(c1.rank) === cardValue(c2.rank);
-}
-
-// BACCARAT CARD VALUE & TOTALS
-function baccaratCardValue(rank) {
-  if (['10', 'J', 'Q', 'K'].includes(rank)) return 0;
-  if (rank === 'A') return 1;
-  return Number(rank) || 0;
-}
-
-function baccaratHandTotal(cards) {
-  if (!cards || cards.length === 0) return 0;
-  const sum = cards.reduce((acc, c) => acc + baccaratCardValue(c.rank), 0);
-  return sum % 10;
-}
-
-// ROULETTE GRID HELPERS
-function getStraightNum(r, c) {
-  return (c - 1) * 3 + r;
-}
-
-function getVertSplitNums(r, c) {
-  const n1 = getStraightNum(r, c);
-  const n2 = getStraightNum(r + 1, c);
-  return [n1, n2].sort((a, b) => a - b);
-}
-
-function getHorizSplitNums(r, c) {
-  const n1 = getStraightNum(r, c);
-  const n2 = getStraightNum(r, c + 1);
-  return [n1, n2].sort((a, b) => a - b);
-}
-
-function getCornerNums(r, c) {
-  const n1 = getStraightNum(r, c);
-  const n2 = getStraightNum(r + 1, c);
-  const n3 = getStraightNum(r, c + 1);
-  const n4 = getStraightNum(r + 1, c + 1);
-  return [n1, n2, n3, n4].sort((a, b) => a - b);
-}
-
-function getStreetNums(c) {
-  const n1 = getStraightNum(1, c);
-  const n2 = getStraightNum(2, c);
-  const n3 = getStraightNum(3, c);
-  return [n1, n2, n3];
-}
-
-function getSixLineNums(c) {
-  return [...getStreetNums(c), ...getStreetNums(c + 1)].sort((a, b) => a - b);
-}
-
-// BLACKJACK SIDE BET EVALUATIONS
-function evaluatePerfectPairs(c1, c2) {
-  if (!c1 || !c2) return { win: false, multiplier: 0, label: null };
-  if (c1.rank !== c2.rank) return { win: false, multiplier: 0, label: null };
-  if (c1.suit === c2.suit) {
-    return { win: true, multiplier: 25, label: 'Perfect Pair (25:1)' };
-  }
-  const isRed1 = c1.suit === 'h' || c1.suit === 'd';
-  const isRed2 = c2.suit === 'h' || c2.suit === 'd';
-  if (isRed1 === isRed2) {
-    return { win: true, multiplier: 12, label: 'Colored Pair (12:1)' };
-  }
-  return { win: true, multiplier: 6, label: 'Mixed Pair (6:1)' };
-}
-
-function is3CardStraight(cards) {
-  const getRankVal = (r) => {
-    if (r === 'A') return 14;
-    if (r === 'K') return 13;
-    if (r === 'Q') return 12;
-    if (r === 'J') return 11;
-    return Number(r);
-  };
-  const vals = cards.map((c) => getRankVal(c.rank)).sort((a, b) => a - b);
-  if (vals[1] === vals[0] + 1 && vals[2] === vals[1] + 1) return true;
-  if (vals[0] === 2 && vals[1] === 3 && vals[2] === 14) return true;
-  return false;
-}
-
-function evaluate21Plus3(c1, c2, dCard) {
-  if (!c1 || !c2 || !dCard) return { win: false, multiplier: 0, label: null };
-  const cards = [c1, c2, dCard];
-  const sameSuit = cards.every((c) => c.suit === c1.suit);
-  const sameRank = cards.every((c) => c.rank === c1.rank);
-  const straight = is3CardStraight(cards);
-
-  if (sameRank && sameSuit) {
-    return { win: true, multiplier: 100, label: 'Suited Triple (100:1)' };
-  }
-  if (sameSuit && straight) {
-    return { win: true, multiplier: 40, label: 'Straight Flush (40:1)' };
-  }
-  if (sameRank) {
-    return { win: true, multiplier: 30, label: '3 of a Kind (30:1)' };
-  }
-  if (straight) {
-    return { win: true, multiplier: 10, label: 'Straight (10:1)' };
-  }
-  if (sameSuit) {
-    return { win: true, multiplier: 5, label: 'Flush (5:1)' };
-  }
-  return { win: false, multiplier: 0, label: null };
-}
-
-function evaluate777(cards) {
-  if (!cards || cards.length === 0) return { win: false, multiplier: 0, label: null };
-  const sevens = cards.filter((c) => c.rank === '7');
-  if (sevens.length === 1) {
-    return { win: true, multiplier: 3, label: 'One 7 (3:1)' };
-  }
-  if (sevens.length === 2) {
-    const sameSuit = sevens[0].suit === sevens[1].suit;
-    if (sameSuit) return { win: true, multiplier: 100, label: 'Suited 77 (100:1)' };
-    return { win: true, multiplier: 50, label: 'Two 7s (50:1)' };
-  }
-  if (sevens.length >= 3) {
-    const sameSuit = sevens.every((c) => c.suit === sevens[0].suit);
-    if (sameSuit) return { win: true, multiplier: 5000, label: 'Suited 777 (5,000:1)' };
-    return { win: true, multiplier: 500, label: 'Three 7s (500:1)' };
-  }
-  return { win: false, multiplier: 0, label: null };
-}
-
-function evaluateBuster(dealerFinalCards, playerHasBJ = false) {
-  const dInfo = calculateHandTotal(dealerFinalCards);
-  if (!dInfo.isBust) return { win: false, multiplier: 0, label: null };
-
-  const count = dealerFinalCards.length;
-  if (count === 3 || count === 4) {
-    return { win: true, multiplier: 2, label: `Buster 3-4 Cards (2:1)` };
-  }
-  if (count === 5) {
-    return { win: true, multiplier: 4, label: `Buster 5 Cards (4:1)` };
-  }
-  if (count === 6) {
-    return { win: true, multiplier: 15, label: `Buster 6 Cards (15:1)` };
-  }
-  if (count === 7) {
-    return { win: true, multiplier: 50, label: `Buster 7 Cards (50:1)` };
-  }
-  if (count >= 8) {
-    if (playerHasBJ) {
-      return { win: true, multiplier: 2000, label: `Buster 8+ Cards & Player BJ (2,000:1)` };
-    }
-    return { win: true, multiplier: 250, label: `Buster 8+ Cards (250:1)` };
-  }
-  return { win: false, multiplier: 0, label: null };
-}
-
-function evaluateLuckyLucky(c1, c2, dCard) {
-  if (!c1 || !c2 || !dCard) return { win: false, multiplier: 0, label: null };
-  const cards = [c1, c2, dCard];
-  const sameSuit = cards.every((c) => c.suit === c1.suit);
-
-  const allSevens = cards.every((c) => c.rank === '7');
-  if (allSevens) {
-    if (sameSuit) return { win: true, multiplier: 200, label: 'Suited 7-7-7 (200:1)' };
-    return { win: true, multiplier: 50, label: 'Unsuited 7-7-7 (50:1)' };
-  }
-
-  const ranks = cards.map((c) => c.rank).sort();
-  if (JSON.stringify(ranks) === JSON.stringify(['6', '7', '8'])) {
-    if (sameSuit) return { win: true, multiplier: 100, label: 'Suited 6-7-8 (100:1)' };
-    return { win: true, multiplier: 30, label: 'Unsuited 6-7-8 (30:1)' };
-  }
-
-  let sum = 0;
-  let aces = 0;
-  for (const c of cards) {
-    if (c.rank === 'A') {
-      aces++;
-      sum += 11;
-    } else {
-      sum += cardValue(c.rank);
-    }
-  }
-  while (sum > 21 && aces > 0) {
-    sum -= 10;
-    aces--;
-  }
-
-  if (sum === 21) {
-    if (sameSuit) return { win: true, multiplier: 15, label: 'Suited 21 (15:1)' };
-    return { win: true, multiplier: 3, label: 'Unsuited 21 (3:1)' };
-  }
-
-  if (sum === 19 || sum === 20) {
-    return { win: true, multiplier: 2, label: `Lucky ${sum} (2:1)` };
-  }
-
-  return { win: false, multiplier: 0, label: null };
-}
-
-function CardView({ card, size = 'normal', highlight = false }) {
-  if (!card) return null;
-  if (card.hidden) {
-    return (
-      <div className={`rounded-xl border-2 border-amber-400/60 bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 shadow-md flex items-center justify-center text-amber-300 font-extrabold select-none ${
-        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16 text-sm' : 'w-12 sm:w-16 h-[70px] sm:h-22 text-base'
-      }`}>
-        <div className="w-full h-full m-1 border border-amber-400/30 rounded-lg flex items-center justify-center bg-blue-950/40 text-lg">
-          ♠
-        </div>
-      </div>
-    );
-  }
-  if (card.isJoker || card.rank === 'JOKER') {
-    return (
-      <div className={`rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-purple-100 shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
-        highlight
-          ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
-          : 'border-2 border-purple-500'
-      } ${
-        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
-      } text-purple-800`}>
-        <span className={size === 'small' ? 'text-[8px] sm:text-[9px] font-black tracking-tighter leading-none' : 'text-[10px] sm:text-xs font-black tracking-tight leading-none'}>
-          JOKER
-        </span>
-        <span className={size === 'small' ? 'text-base sm:text-lg leading-tight text-amber-500' : 'text-xl sm:text-2xl leading-tight text-amber-500'}>
-          ★
-        </span>
-      </div>
-    );
-  }
-  const isRed = card.suit === 'h' || card.suit === 'd';
-  const textColor = isRed ? 'text-red-600' : 'text-slate-950';
-
-  return (
-    <div className={`rounded-xl bg-white shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
-      highlight
-        ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
-        : 'border border-slate-300'
-    } ${
-      size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
-    } ${textColor}`}>
-      <span className={size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-tight' : 'text-sm sm:text-lg font-black leading-tight'}>
-        {card.rank}
-      </span>
-      <span className={size === 'small' ? 'text-sm sm:text-base leading-tight' : 'text-lg sm:text-2xl leading-tight'}>
-        {SUIT_SYMBOL[card.suit]}
-      </span>
-    </div>
-  );
-}
-
-const SICBO_PIP_POSITIONS = {
-  1: [[50, 50]],
-  2: [[28, 28], [72, 72]],
-  3: [[28, 28], [50, 50], [72, 72]],
-  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
-  5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
-  6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
-};
-
-function SicBoDie({ value, size = 'md' }) {
-  const pips = SICBO_PIP_POSITIONS[value] || SICBO_PIP_POSITIONS[1];
-  const dimClass =
-    size === 'xs'
-      ? 'w-5 h-5 rounded-md'
-      : size === 'sm'
-      ? 'w-7 h-7 rounded-lg'
-      : size === 'lg'
-      ? 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl'
-      : 'w-11 h-11 sm:w-12 sm:h-12 rounded-xl';
-  const pipRadius = size === 'xs' ? 10 : size === 'sm' ? 9 : 8.5;
-  const pipColor = value === 1 || value === 4 ? '#dc2626' : '#0f172a';
-  return (
-    <div className={`${dimClass} bg-gradient-to-br from-white via-stone-50 to-stone-200 border border-stone-300 shadow-md shrink-0 flex items-center justify-center`}>
-      <svg viewBox="0 0 100 100" className="w-full h-full">
-        {pips.map(([cx, cy], idx) => (
-          <circle key={idx} cx={cx} cy={cy} r={pipRadius} fill={pipColor} />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-const SICBO_TWO_DICE_COMBOS = [
-  [1, 2], [1, 3], [1, 4], [1, 5], [1, 6],
-  [2, 3], [2, 4], [2, 5], [2, 6],
-  [3, 4], [3, 5], [3, 6],
-  [4, 5], [4, 6],
-  [5, 6],
-];
-
-const SICBO_TOTAL_ODDS = {
-  4: { fair: 60, unfair: 50 },
-  5: { fair: 30, unfair: 18 },
-  6: { fair: 18, unfair: 14 },
-  7: { fair: 12, unfair: 12 },
-  8: { fair: 8, unfair: 8 },
-  9: { fair: 6, unfair: 6 },
-  10: { fair: 6, unfair: 6 },
-  11: { fair: 6, unfair: 6 },
-  12: { fair: 6, unfair: 6 },
-  13: { fair: 8, unfair: 8 },
-  14: { fair: 12, unfair: 12 },
-  15: { fair: 18, unfair: 14 },
-  16: { fair: 30, unfair: 18 },
-  17: { fair: 60, unfair: 50 },
-};
-
-function evaluateSicBoBetOutcome(bet, dice, isUnfairMode, isRiggedMode = false, isAdvantageMode = false) {
-  const [d1, d2, d3] = dice;
-  const sum = d1 + d2 + d3;
-  const isTriple = d1 === d2 && d2 === d3;
-  const isDouble = d1 === d2 || d2 === d3 || d1 === d3;
-  const losesMain = isRiggedMode ? isDouble : isAdvantageMode ? false : isTriple;
-  let win = false;
-  let mult = 0;
-
-  if (bet.type === 'small') {
-    win = (isAdvantageMode && isTriple) || (!losesMain && sum >= 4 && sum <= 10);
-    mult = 1;
-  } else if (bet.type === 'big') {
-    win = (isAdvantageMode && isTriple) || (!losesMain && sum >= 11 && sum <= 17);
-    mult = 1;
-  } else if (bet.type === 'odd') {
-    win = (isAdvantageMode && isTriple) || (!losesMain && sum % 2 === 1);
-    mult = 1;
-  } else if (bet.type === 'even') {
-    win = (isAdvantageMode && isTriple) || (!losesMain && sum % 2 === 0);
-    mult = 1;
-  } else if (bet.type === 'single') {
-    const n = bet.nums[0];
-    const count = dice.filter((d) => d === n).length;
-    if (count > 0) {
-      win = true;
-      mult = count === 3 ? (isRiggedMode ? 2 : 3) : count; // 1:1 (1 die), 2:1 (2 dice), 3:1 (3 dice) [2:1 in rigged]
-    }
-  } else if (bet.type === 'combo') {
-    const [a, b] = bet.nums;
-    win = dice.includes(a) && dice.includes(b);
-    mult = isRiggedMode ? 4 : isUnfairMode ? 5 : 6;
-  } else if (bet.type === 'double') {
-    const n = bet.nums[0];
-    win = dice.filter((d) => d === n).length >= 2;
-    mult = isUnfairMode ? 8 : 11;
-  } else if (bet.type === 'anytriple') {
-    win = isTriple;
-    mult = isUnfairMode ? 24 : 30;
-  } else if (bet.type === 'triple') {
-    const n = bet.nums[0];
-    win = isTriple && d1 === n;
-    mult = isUnfairMode ? 150 : 180;
-  } else if (bet.type === 'total') {
-    const t = bet.nums[0];
-    win = sum === t;
-    const spec = SICBO_TOTAL_ODDS[t];
-    mult = spec ? (isUnfairMode ? spec.unfair : spec.fair) : 0;
-  }
-
-  return {
-    win,
-    mult: win ? mult : 0,
-    payoutReturn: win ? Math.round(bet.wager * (mult + 1)) : 0,
-  };
-}
-
-// Keno Payout Tables (All payouts are FOR 1: totalReturn = Math.round(wager * mult))
-const KENO_PAYOUTS_FAIR = {
-  1: { 1: 3 },
-  2: { 2: 12 },
-  3: { 2: 1, 3: 42 },
-  4: { 2: 1, 3: 3, 4: 120 },
-  5: { 3: 1, 4: 12, 5: 800 },
-  6: { 3: 1, 4: 3, 5: 75, 6: 1500 },
-  7: { 4: 1, 5: 20, 6: 350, 7: 5000 },
-  8: { 5: 10, 6: 80, 7: 1500, 8: 10000 },
-  9: { 5: 5, 6: 45, 7: 300, 8: 4000, 9: 10000 },
-  10: { 0: 5, 5: 2, 6: 20, 7: 140, 8: 1000, 9: 4500, 10: 10000 },
-};
-
-const KENO_PAYOUTS_UNFAIR = {
-  1: { 1: 3 },
-  2: { 2: 10 },
-  3: { 2: 1, 3: 35 },
-  4: { 2: 0.5, 3: 2, 4: 90 },
-  5: { 3: 1, 4: 10, 5: 500 },
-  6: { 3: 1, 4: 2, 5: 50, 6: 1000 },
-  7: { 4: 1, 5: 12, 6: 200, 7: 2500 },
-  8: { 5: 5, 6: 50, 7: 750, 8: 5000 },
-  9: { 5: 3, 6: 25, 7: 150, 8: 2000, 9: 5000 },
-  10: { 5: 1, 6: 10, 7: 60, 8: 400, 9: 2000, 10: 5000 },
-};
-
-function pickRandomKenoNumbers(count, maxNum = 80) {
-  const cap = Math.min(80, Math.max(10, Math.round(maxNum || 80)));
-  const safeCount = Math.min(cap, Math.max(1, Math.round(count || 1)));
-  const pool = Array.from({ length: cap }, (_, idx) => idx + 1);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, safeCount).sort((a, b) => a - b);
-}
-
-function draw20KenoNumbers(drawCount = 20, maxNum = 80) {
-  const cap = Math.min(80, Math.max(10, Math.round(maxNum || 80)));
-  const pool = Array.from({ length: cap }, (_, idx) => idx + 1);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, Math.min(cap, Math.max(1, drawCount)));
-}
-
-function evaluateKenoOutcome(spotsCount, catchesCount, wager, isUnfairMode) {
-  const table = isUnfairMode ? KENO_PAYOUTS_UNFAIR : KENO_PAYOUTS_FAIR;
-  const spotMap = table[spotsCount] || {};
-  const mult = Number(spotMap[catchesCount] || 0);
-  const payoutReturn = mult > 0 ? Math.round(wager * mult) : 0;
-  const netProfit = Math.round(payoutReturn - wager);
-  return {
-    mult,
-    payoutReturn,
-    netProfit,
-    isWin: mult > 0,
-  };
-}
-
-
-function getBjSideBetMax(type, tier) {
-  const tableMin = tier.minBet || 1;
-  if (type === 'pairs' || type === 'twentyOne') {
-    return Math.min(tier.maxBet, tableMin * 50);
-  }
-  return Math.min(tier.maxBet, tableMin * 25);
-}
-
-const BJ_SIDE_BET_DEFINITIONS = [
-  { id: 'pairs', name: 'Pairs', label: '25:1' },
-  { id: 'twentyOne', name: '21+3', label: '100:1' },
-  { id: 'sevens', name: '777', label: '5k:1' },
-  { id: 'buster', name: 'Buster', label: '2k:1' },
-  { id: 'luckyLucky', name: 'Lucky', label: '200:1' },
-];
-
-const CRAPS_BET_NAMES = {
-  passLine: 'Pass Line',
-  dontPass: "Don't Pass",
-  come: 'Come',
-  dontCome: "Don't Come",
-  takeOdds: 'Free Odds',
-  layOdds: 'Lay Odds',
-  field: 'Field',
-  propSeven: 'Any 7',
-  propCraps: 'Any Craps',
-  prop11or3: 'Yo (11) / 3',
-  prop2or12: '2 / 12',
-  horn: 'Horn Bet',
-  hard4: 'Hard 4',
-  hard6: 'Hard 6',
-  hard8: 'Hard 8',
-  hard10: 'Hard 10',
-  allSmall: 'All Small',
-  allTall: 'All Tall',
-  makeEmAll: "Make 'Em All",
-  place2: 'Place 2',
-  place3: 'Place 3',
-  place4: 'Place 4',
-  place5: 'Place 5',
-  place6: 'Place 6',
-  place8: 'Place 8',
-  place9: 'Place 9',
-  place10: 'Place 10',
-  place11: 'Place 11',
-  place12: 'Place 12',
-};
-
 export default function CasinoGames() {
   const [showGameSelector, setShowGameSelector] = useState(false);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
@@ -2598,9 +794,9 @@ export default function CasinoGames() {
       return {
         bets: { main, aceHigh, fortune },
         texts: {
-          main: main > 0 ? formatCurrency(main) : '0',
-          aceHigh: aceHigh > 0 ? formatCurrency(aceHigh) : '0',
-          fortune: fortune > 0 ? formatCurrency(fortune) : '0',
+          main: main > 0 ? money(main) : '0',
+          aceHigh: aceHigh > 0 ? money(aceHigh) : '0',
+          fortune: fortune > 0 ? money(fortune) : '0',
         },
       };
     }
@@ -2682,8 +878,8 @@ export default function CasinoGames() {
       return {
         bets: { ante, bonus3, street3: 0, street4: 0, street5: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          bonus3: bonus3 > 0 ? money(bonus3) : '0',
         },
       };
     }
@@ -2695,6 +891,30 @@ export default function CasinoGames() {
 
   // LET IT RIDE STATE & HELPERS
   const currentLirTier = LIR_TABLE_TIERS.find((t) => t.id === lirTierId) || LIR_TABLE_TIERS[0];
+
+  const currentBjTier = BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0];
+  const currentRouletteTier = ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0];
+  const currentBaccaratTier = BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0];
+  const currentSicboTier = SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0];
+  const currentKenoTier = KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0];
+
+  // Every amount displayed at a table is formatted for that table's stake tier.
+  const activeTier =
+    activeGame === 'roulette' ? currentRouletteTier
+    : activeGame === 'baccarat' ? currentBaccaratTier
+    : activeGame === 'craps' ? currentCrapsTier
+    : activeGame === 'ultimateth' ? currentUthTier
+    : activeGame === 'threecard' ? currentTcpTier
+    : activeGame === 'videopoker' ? currentVpTier
+    : activeGame === 'paigow' ? currentPgTier
+    : activeGame === 'mississippistud' ? currentMsTier
+    : activeGame === 'sicbo' ? currentSicboTier
+    : activeGame === 'keno' ? currentKenoTier
+    : activeGame === 'letitride' ? currentLirTier
+    : currentBjTier;
+  const money = (v) => formatBetAmount(v, activeTier.id);
+  // Advantage keno runs on 74 numbers; the 75-80 column is unavailable.
+  const kenoMaxNumber = isAdvantage ? 74 : 80;
   const [lirSelectedChip, setLirSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentLirTier.chips[0]));
 
   useEffect(() => {
@@ -2767,8 +987,8 @@ export default function CasinoGames() {
       return {
         bets: { base, bonus3 },
         texts: {
-          base: base > 0 ? formatCurrency(base) : '0',
-          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+          base: base > 0 ? money(base) : '0',
+          bonus3: bonus3 > 0 ? money(bonus3) : '0',
         },
       };
     }
@@ -2810,9 +1030,9 @@ export default function CasinoGames() {
       return {
         bets: { ante, pairPlus, sixCard, play: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
-          sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
+          sixCard: sixCard > 0 ? money(sixCard) : '0',
         },
       };
     }
@@ -2831,9 +1051,9 @@ export default function CasinoGames() {
       return {
         bets: { ante, blind, trips, play: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          blind: blind > 0 ? formatCurrency(blind) : '0',
-          trips: trips > 0 ? formatCurrency(trips) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          blind: blind > 0 ? money(blind) : '0',
+          trips: trips > 0 ? money(trips) : '0',
         },
       };
     }
@@ -2851,7 +1071,7 @@ export default function CasinoGames() {
   const syncCrapsInputTextsFromBets = (betsObj) => {
     const texts = {};
     Object.entries(betsObj || {}).forEach(([k, v]) => {
-      if (v > 0) texts[k] = formatCurrency(v);
+      if (v > 0) texts[k] = money(v);
     });
     setCrapsInputTexts(texts);
   };
@@ -2956,7 +1176,7 @@ export default function CasinoGames() {
       ...prev,
       [betKey]: newBet,
     }));
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: formatCurrency(newBet) }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: money(newBet) }));
     setCrapsError('');
   };
 
@@ -2991,7 +1211,7 @@ export default function CasinoGames() {
       else delete copy[betKey];
       return copy;
     });
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? formatCurrency(adjusted) : '' }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? money(adjusted) : '' }));
   };
 
   const handleClearCrapsBet = (betKey) => {
@@ -3057,38 +1277,38 @@ export default function CasinoGames() {
         if (sum === 11) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (11) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (11) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (11) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (11) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (7) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (7) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 2 || sum === 3) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps ${sum}) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps ${sum}) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (2/3) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (2/3) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 12) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 12) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 12) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
@@ -3099,11 +1319,11 @@ export default function CasinoGames() {
         if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (7) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (7) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         }
@@ -3111,24 +1331,24 @@ export default function CasinoGames() {
         if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (7) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (7) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 11) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (11) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (11) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             if (isAdvantageMode) {
               outcomeNotes.push(`Don't Pass Push (11)`);
             } else {
               mainNet -= pBets.dontPass;
-              outcomeNotes.push(`Don't Pass Loss (11) -${pBets.dontPass.toLocaleString()}`);
+              outcomeNotes.push(`Don't Pass Loss (11) -${money(pBets.dontPass)}`);
               delete nextBets.dontPass;
             }
           }
@@ -3138,28 +1358,28 @@ export default function CasinoGames() {
               outcomeNotes.push(`Pass Line Push (2)`);
             } else {
               mainNet -= pBets.passLine;
-              outcomeNotes.push(`Pass Line Loss (Craps 2) -${pBets.passLine.toLocaleString()}`);
+              outcomeNotes.push(`Pass Line Loss (Craps 2) -${money(pBets.passLine)}`);
               delete nextBets.passLine;
             }
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (2) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (2) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 3) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 3) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 3) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (3) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (3) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 12) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 12) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 12) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
@@ -3171,7 +1391,7 @@ export default function CasinoGames() {
       if (sum === pointBeforeRoll) {
         if (pBets.passLine > 0) {
           mainNet += pBets.passLine;
-          outcomeNotes.push(`Pass Line Point Hit! +${pBets.passLine.toLocaleString()}`);
+          outcomeNotes.push(`Pass Line Point Hit! +${money(pBets.passLine)}`);
         }
         if (pBets.takeOdds > 0) {
           let mult = 1;
@@ -3182,33 +1402,33 @@ export default function CasinoGames() {
           else if (pointBeforeRoll === 6 || pointBeforeRoll === 8) mult = 1.2;
           const profit = Math.round(pBets.takeOdds * mult);
           mainNet += profit;
-          outcomeNotes.push(`Take Odds Win +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Take Odds Win +${money(profit)}`);
           delete nextBets.takeOdds;
         }
         if (pBets.dontPass > 0) {
           mainNet -= pBets.dontPass;
-          outcomeNotes.push(`Don't Pass Loss -${pBets.dontPass.toLocaleString()}`);
+          outcomeNotes.push(`Don't Pass Loss -${money(pBets.dontPass)}`);
           delete nextBets.dontPass;
         }
         if (pBets.layOdds > 0) {
           mainNet -= pBets.layOdds;
-          outcomeNotes.push(`Lay Odds Loss -${pBets.layOdds.toLocaleString()}`);
+          outcomeNotes.push(`Lay Odds Loss -${money(pBets.layOdds)}`);
           delete nextBets.layOdds;
         }
       } else if (sum === 7) {
         if (pBets.passLine > 0) {
           mainNet -= pBets.passLine;
-          outcomeNotes.push(`Pass Line Loss (7-Out) -${pBets.passLine.toLocaleString()}`);
+          outcomeNotes.push(`Pass Line Loss (7-Out) -${money(pBets.passLine)}`);
           delete nextBets.passLine;
         }
         if (pBets.takeOdds > 0) {
           mainNet -= pBets.takeOdds;
-          outcomeNotes.push(`Take Odds Loss -${pBets.takeOdds.toLocaleString()}`);
+          outcomeNotes.push(`Take Odds Loss -${money(pBets.takeOdds)}`);
           delete nextBets.takeOdds;
         }
         if (pBets.dontPass > 0) {
           mainNet += pBets.dontPass;
-          outcomeNotes.push(`Don't Pass Win (7-Out) +${pBets.dontPass.toLocaleString()}`);
+          outcomeNotes.push(`Don't Pass Win (7-Out) +${money(pBets.dontPass)}`);
         }
         if (pBets.layOdds > 0) {
           let mult = 0.5;
@@ -3219,36 +1439,36 @@ export default function CasinoGames() {
           else if (pointBeforeRoll === 6 || pointBeforeRoll === 8) mult = 5 / 6;
           const profit = Math.round(pBets.layOdds * mult);
           mainNet += profit;
-          outcomeNotes.push(`Lay Odds Win +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Lay Odds Win +${money(profit)}`);
           delete nextBets.layOdds;
         }
         ['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].forEach((pKey) => {
           if (pBets[pKey] > 0) {
             mainNet -= pBets[pKey];
-            outcomeNotes.push(`Place ${pKey.replace('place', '')} Loss -${pBets[pKey].toLocaleString()}`);
+            outcomeNotes.push(`Place ${pKey.replace('place', '')} Loss -${money(pBets[pKey])}`);
             delete nextBets[pKey];
           }
         });
         ['hard4', 'hard6', 'hard8', 'hard10'].forEach((hKey) => {
           if (pBets[hKey] > 0) {
             sideNet -= pBets[hKey];
-            outcomeNotes.push(`${CRAPS_BET_NAMES[hKey] || hKey} Loss -${pBets[hKey].toLocaleString()}`);
+            outcomeNotes.push(`${CRAPS_BET_NAMES[hKey] || hKey} Loss -${money(pBets[hKey])}`);
             delete nextBets[hKey];
           }
         });
         if (pBets.allSmall > 0) {
           sideNet -= pBets.allSmall;
-          outcomeNotes.push(`All Small Loss -${pBets.allSmall.toLocaleString()}`);
+          outcomeNotes.push(`All Small Loss -${money(pBets.allSmall)}`);
           delete nextBets.allSmall;
         }
         if (pBets.allTall > 0) {
           sideNet -= pBets.allTall;
-          outcomeNotes.push(`All Tall Loss -${pBets.allTall.toLocaleString()}`);
+          outcomeNotes.push(`All Tall Loss -${money(pBets.allTall)}`);
           delete nextBets.allTall;
         }
         if (pBets.makeEmAll > 0) {
           sideNet -= pBets.makeEmAll;
-          outcomeNotes.push(`Make 'Em All Loss -${pBets.makeEmAll.toLocaleString()}`);
+          outcomeNotes.push(`Make 'Em All Loss -${money(pBets.makeEmAll)}`);
           delete nextBets.makeEmAll;
         }
       }
@@ -3257,22 +1477,22 @@ export default function CasinoGames() {
     if (pBets.come > 0) {
       if (sum === 7 || sum === 11) {
         mainNet += pBets.come;
-        outcomeNotes.push(`Come Win +${pBets.come.toLocaleString()}`);
+        outcomeNotes.push(`Come Win +${money(pBets.come)}`);
       } else if (sum === 2 || sum === 3 || sum === 12) {
         mainNet -= pBets.come;
-        outcomeNotes.push(`Come Loss -${pBets.come.toLocaleString()}`);
+        outcomeNotes.push(`Come Loss -${money(pBets.come)}`);
         delete nextBets.come;
       }
     }
     if (pBets.dontCome > 0) {
       if (sum === 2 || sum === 3) {
         mainNet += pBets.dontCome;
-        outcomeNotes.push(`Don't Come Win +${pBets.dontCome.toLocaleString()}`);
+        outcomeNotes.push(`Don't Come Win +${money(pBets.dontCome)}`);
       } else if (sum === 12) {
         outcomeNotes.push(`Don't Come Push (12)`);
       } else if (sum === 7 || sum === 11) {
         mainNet -= pBets.dontCome;
-        outcomeNotes.push(`Don't Come Loss -${pBets.dontCome.toLocaleString()}`);
+        outcomeNotes.push(`Don't Come Loss -${money(pBets.dontCome)}`);
         delete nextBets.dontCome;
       }
     }
@@ -3289,7 +1509,7 @@ export default function CasinoGames() {
         else if (sum === 6 || sum === 8) odds = 7 / 6;
         const profit = Math.round(pBets[placeKey] * odds);
         mainNet += profit;
-        outcomeNotes.push(`Place ${sum} Hit! +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Place ${sum} Hit! +${money(profit)}`);
       }
     }
 
@@ -3299,10 +1519,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard4 * 7);
           sideNet += profit;
-          outcomeNotes.push(`Hard 4 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 4 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard4;
-          outcomeNotes.push(`Hard 4 Loss -${pBets.hard4.toLocaleString()}`);
+          outcomeNotes.push(`Hard 4 Loss -${money(pBets.hard4)}`);
           delete nextBets.hard4;
         }
       }
@@ -3310,10 +1530,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard6 * 9);
           sideNet += profit;
-          outcomeNotes.push(`Hard 6 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 6 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard6;
-          outcomeNotes.push(`Hard 6 Loss -${pBets.hard6.toLocaleString()}`);
+          outcomeNotes.push(`Hard 6 Loss -${money(pBets.hard6)}`);
           delete nextBets.hard6;
         }
       }
@@ -3321,10 +1541,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard8 * 9);
           sideNet += profit;
-          outcomeNotes.push(`Hard 8 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 8 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard8;
-          outcomeNotes.push(`Hard 8 Loss -${pBets.hard8.toLocaleString()}`);
+          outcomeNotes.push(`Hard 8 Loss -${money(pBets.hard8)}`);
           delete nextBets.hard8;
         }
       }
@@ -3332,10 +1552,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard10 * 7);
           sideNet += profit;
-          outcomeNotes.push(`Hard 10 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 10 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard10;
-          outcomeNotes.push(`Hard 10 Loss -${pBets.hard10.toLocaleString()}`);
+          outcomeNotes.push(`Hard 10 Loss -${money(pBets.hard10)}`);
           delete nextBets.hard10;
         }
       }
@@ -3350,19 +1570,19 @@ export default function CasinoGames() {
     if (pBets.allSmall > 0 && hasAllSmall) {
       const profit = Math.round(pBets.allSmall * 30);
       sideNet += profit;
-      outcomeNotes.push(`ALL SMALL HIT (30:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`ALL SMALL HIT (30:1)! +${money(profit)}`);
       delete nextBets.allSmall;
     }
     if (pBets.allTall > 0 && hasAllTall) {
       const profit = Math.round(pBets.allTall * 30);
       sideNet += profit;
-      outcomeNotes.push(`ALL TALL HIT (30:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`ALL TALL HIT (30:1)! +${money(profit)}`);
       delete nextBets.allTall;
     }
     if (pBets.makeEmAll > 0 && hasAllSmall && hasAllTall) {
       const profit = Math.round(pBets.makeEmAll * 150);
       sideNet += profit;
-      outcomeNotes.push(`MAKE 'EM ALL HIT (150:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`MAKE 'EM ALL HIT (150:1)! +${money(profit)}`);
       delete nextBets.makeEmAll;
     }
 
@@ -3371,19 +1591,19 @@ export default function CasinoGames() {
       if ([3, 4, 9, 10, 11].includes(sum)) {
         const profit = Math.round(pBets.field * 1);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (1:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (1:1) +${money(profit)}`);
       } else if (sum === 2) {
         const profit = Math.round(pBets.field * 2);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (2:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (2:1) +${money(profit)}`);
       } else if (sum === 12) {
         const fieldMult = isUnfairMode ? 2 : 3;
         const profit = Math.round(pBets.field * fieldMult);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (${fieldMult}:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (${fieldMult}:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.field;
-        outcomeNotes.push(`Field Loss -${pBets.field.toLocaleString()}`);
+        outcomeNotes.push(`Field Loss -${money(pBets.field)}`);
       }
       delete nextBets.field;
     }
@@ -3392,10 +1612,10 @@ export default function CasinoGames() {
       if (sum === 7) {
         const profit = Math.round(pBets.propSeven * 4);
         sideNet += profit;
-        outcomeNotes.push(`Any 7 Hit (4:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Any 7 Hit (4:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.propSeven;
-        outcomeNotes.push(`Any 7 Loss -${pBets.propSeven.toLocaleString()}`);
+        outcomeNotes.push(`Any 7 Loss -${money(pBets.propSeven)}`);
       }
       delete nextBets.propSeven;
     }
@@ -3403,10 +1623,10 @@ export default function CasinoGames() {
       if ([2, 3, 12].includes(sum)) {
         const profit = Math.round(pBets.propCraps * 7);
         sideNet += profit;
-        outcomeNotes.push(`Any Craps Hit (7:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Any Craps Hit (7:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.propCraps;
-        outcomeNotes.push(`Any Craps Loss -${pBets.propCraps.toLocaleString()}`);
+        outcomeNotes.push(`Any Craps Loss -${money(pBets.propCraps)}`);
       }
       delete nextBets.propCraps;
     }
@@ -3414,10 +1634,10 @@ export default function CasinoGames() {
       if (sum === 11 || sum === 3) {
         const profit = Math.round(pBets.prop11or3 * 15);
         sideNet += profit;
-        outcomeNotes.push(`11 / 3 Hit (15:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`11 / 3 Hit (15:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.prop11or3;
-        outcomeNotes.push(`11 / 3 Loss -${pBets.prop11or3.toLocaleString()}`);
+        outcomeNotes.push(`11 / 3 Loss -${money(pBets.prop11or3)}`);
       }
       delete nextBets.prop11or3;
     }
@@ -3425,10 +1645,10 @@ export default function CasinoGames() {
       if (sum === 2 || sum === 12) {
         const profit = Math.round(pBets.prop2or12 * 30);
         sideNet += profit;
-        outcomeNotes.push(`2 / 12 Hit (30:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`2 / 12 Hit (30:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.prop2or12;
-        outcomeNotes.push(`2 / 12 Loss -${pBets.prop2or12.toLocaleString()}`);
+        outcomeNotes.push(`2 / 12 Loss -${money(pBets.prop2or12)}`);
       }
       delete nextBets.prop2or12;
     }
@@ -3439,15 +1659,15 @@ export default function CasinoGames() {
         const totalRet = Math.round(splitWager * 31);
         const netWin = Math.round(totalRet - pBets.horn);
         sideNet += netWin;
-        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${netWin.toLocaleString()}` : `-${Math.abs(netWin).toLocaleString()}`}`);
+        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${money(netWin)}` : `-${money(Math.abs(netWin))}`}`);
       } else if (sum === 3 || sum === 11) {
         const totalRet = Math.round(splitWager * 16);
         const netWin = Math.round(totalRet - pBets.horn);
         sideNet += netWin;
-        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${netWin.toLocaleString()}` : `-${Math.abs(netWin).toLocaleString()}`}`);
+        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${money(netWin)}` : `-${money(Math.abs(netWin))}`}`);
       } else {
         sideNet -= pBets.horn;
-        outcomeNotes.push(`Horn Bet Loss -${pBets.horn.toLocaleString()}`);
+        outcomeNotes.push(`Horn Bet Loss -${money(pBets.horn)}`);
       }
       delete nextBets.horn;
     }
@@ -3495,7 +1715,7 @@ export default function CasinoGames() {
       : Object.values(activeSoloBets).reduce((s, v) => s + v, 0);
 
     if (overallTotalBets < currentCrapsTier.minBet) {
-      setCrapsError(`Minimum table wager is ${currentCrapsTier.minBet.toLocaleString()}`);
+      setCrapsError(`Minimum table wager is ${money(currentCrapsTier.minBet)}`);
       return;
     }
     if (!isMultiplayer && overallTotalBets > bankroll) {
@@ -3768,9 +1988,9 @@ export default function CasinoGames() {
       if (tripsWin > 0) {
         tripsWin = Math.round(tripsWin);
         tripsReturn = Math.round(tripsWager + tripsWin);
-        notes.push(`Trips (${pHand.name}): +${tripsWin.toLocaleString()}`);
+        notes.push(`Trips (${pHand.name}): +${money(tripsWin)}`);
       } else {
-        notes.push(`Trips: -${tripsWager.toLocaleString()}`);
+        notes.push(`Trips: -${money(tripsWager)}`);
       }
     }
 
@@ -3781,7 +2001,7 @@ export default function CasinoGames() {
       : `Dealer: ${dHand.name} (No Qualify)`;
 
     if (isFold) {
-      notes.push(`Folded: Ante (-${anteWager.toLocaleString()}) & Blind (-${blindWager.toLocaleString()})`);
+      notes.push(`Folded: Ante (-${money(anteWager)}) & Blind (-${money(blindWager)})`);
       summaryText = 'FOLDED';
     } else {
       const pScore = pHand.score;
@@ -3789,11 +2009,11 @@ export default function CasinoGames() {
 
       if (pScore > dScore) {
         mainReturns += playWager * 2;
-        notes.push(`Play: +${playWager.toLocaleString()}`);
+        notes.push(`Play: +${money(playWager)}`);
 
         if (dealerQualifies) {
           mainReturns += anteWager * 2;
-          notes.push(`Ante: +${anteWager.toLocaleString()}`);
+          notes.push(`Ante: +${money(anteWager)}`);
         } else {
           mainReturns += anteWager;
           notes.push('Ante: Push');
@@ -3809,7 +2029,7 @@ export default function CasinoGames() {
           else if (pHand.category === 4) mult = 1;
           const blindWin = Math.round(blindWager * mult);
           mainReturns += blindWager + blindWin;
-          notes.push(`Blind (${pHand.name}): +${blindWin.toLocaleString()}`);
+          notes.push(`Blind (${pHand.name}): +${money(blindWin)}`);
         } else {
           mainReturns += blindWager;
           notes.push('Blind: Push');
@@ -3821,13 +2041,13 @@ export default function CasinoGames() {
         notes.push('Ante, Blind & Play: Push');
         summaryText = 'PUSH';
       } else {
-        notes.push(`Play: -${playWager.toLocaleString()}`);
-        notes.push(`Blind: -${blindWager.toLocaleString()}`);
+        notes.push(`Play: -${money(playWager)}`);
+        notes.push(`Blind: -${money(blindWager)}`);
         if (!dealerQualifies) {
           mainReturns += anteWager;
           notes.push('Ante: Push');
         } else {
-          notes.push(`Ante: -${anteWager.toLocaleString()}`);
+          notes.push(`Ante: -${money(anteWager)}`);
         }
         summaryText = 'LOSS';
       }
@@ -3912,7 +2132,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, ante: next, blind: next }));
-      setUthInputTexts((prev) => ({ ...prev, ante: formatCurrency(next), blind: formatCurrency(next) }));
+      setUthInputTexts((prev) => ({ ...prev, ante: money(next), blind: money(next) }));
     } else if (betType === 'trips') {
       const current = uthBets.trips || 0;
       const totalOthers = (uthBets.ante || 0) + (uthBets.blind || 0);
@@ -3928,7 +2148,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, trips: next }));
-      setUthInputTexts((prev) => ({ ...prev, trips: formatCurrency(next) }));
+      setUthInputTexts((prev) => ({ ...prev, trips: money(next) }));
     }
     setUthError('');
   };
@@ -3971,7 +2191,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setUthBets((prev) => ({ ...prev, ante: adj, blind: adj }));
-      setUthInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0', blind: adj > 0 ? formatCurrency(adj) : '0' }));
+      setUthInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0', blind: adj > 0 ? money(adj) : '0' }));
     } else if (betType === 'trips') {
       const rawVal = parseBetInput(uthInputTexts.trips);
       if (rawVal <= 0) {
@@ -3987,7 +2207,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollTrips,
       });
       setUthBets((prev) => ({ ...prev, trips: adj }));
-      setUthInputTexts((prev) => ({ ...prev, trips: adj > 0 ? formatCurrency(adj) : '0' }));
+      setUthInputTexts((prev) => ({ ...prev, trips: adj > 0 ? money(adj) : '0' }));
     }
   };
 
@@ -4023,9 +2243,9 @@ export default function CasinoGames() {
     }
     setUthBets({ ...prevPlayerBets, play: 0 });
     setUthInputTexts({
-      ante: (prevPlayerBets.ante || 0) > 0 ? formatCurrency(prevPlayerBets.ante) : '0',
-      blind: (prevPlayerBets.blind || 0) > 0 ? formatCurrency(prevPlayerBets.blind) : '0',
-      trips: (prevPlayerBets.trips || 0) > 0 ? formatCurrency(prevPlayerBets.trips) : '0',
+      ante: (prevPlayerBets.ante || 0) > 0 ? money(prevPlayerBets.ante) : '0',
+      blind: (prevPlayerBets.blind || 0) > 0 ? money(prevPlayerBets.blind) : '0',
+      trips: (prevPlayerBets.trips || 0) > 0 ? money(prevPlayerBets.trips) : '0',
     });
     setUthError('');
   };
@@ -4086,7 +2306,7 @@ export default function CasinoGames() {
       const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
       const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
       const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-      const playerBreakdownNotes = roundResultsList.map((r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`);
+      const playerBreakdownNotes = roundResultsList.map((r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`);
 
       // Update player bankrolls directly (since UTH wagers were not pre-deducted from bankroll)
       setSessions((prev) => {
@@ -4195,17 +2415,17 @@ export default function CasinoGames() {
     if (normAnte !== uthBets.ante || normTrips !== uthBets.trips) {
       setUthBets(effectiveBets);
       setUthInputTexts({
-        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        blind: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        trips: normTrips > 0 ? formatCurrency(normTrips) : '0',
+        ante: normAnte > 0 ? money(normAnte) : '0',
+        blind: normAnte > 0 ? money(normAnte) : '0',
+        trips: normTrips > 0 ? money(normTrips) : '0',
       });
     }
     if (effectiveBets.ante <= 0) {
-      setUthError(`Ante bet is required (Minimum ${currentUthTier.minBet.toLocaleString()})`);
+      setUthError(`Ante bet is required (Minimum ${money(currentUthTier.minBet)})`);
       return;
     }
     if (effectiveBets.ante < currentUthTier.minBet) {
-      setUthError(`Minimum Ante bet is ${currentUthTier.minBet.toLocaleString()}`);
+      setUthError(`Minimum Ante bet is ${money(currentUthTier.minBet)}`);
       return;
     }
     const totalBet = effectiveBets.ante + effectiveBets.blind + effectiveBets.trips;
@@ -4361,9 +2581,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4390,7 +2610,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * multiplier;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play ${multiplier}x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play ${multiplier}x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4472,9 +2692,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
+        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4503,9 +2723,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4525,7 +2745,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * safeMult;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play ${safeMult}x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play ${safeMult}x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4607,9 +2827,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
+        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4627,7 +2847,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * 1;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play 1x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play 1x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4786,7 +3006,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, ante: next }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: formatCurrency(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: money(next) }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const current = tcpBets[betType] || 0;
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
@@ -4803,7 +3023,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, [betType]: next }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: formatCurrency(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: money(next) }));
     }
     setTcpError('');
   };
@@ -4847,7 +3067,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setTcpBets((prev) => ({ ...prev, ante: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0' }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0' }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
       const maxBankrollSide = Math.max(0, bankroll - (tcpBets.ante || 0) * 2 - otherSide);
@@ -4858,7 +3078,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollSide,
       });
       setTcpBets((prev) => ({ ...prev, [betType]: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? formatCurrency(adj) : '0' }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? money(adj) : '0' }));
     }
   };
 
@@ -4891,9 +3111,9 @@ export default function CasinoGames() {
     }
     setTcpBets({ ante, pairPlus, sixCard, play: 0 });
     setTcpInputTexts({
-      ante: ante > 0 ? formatCurrency(ante) : '0',
-      pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
-      sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+      ante: ante > 0 ? money(ante) : '0',
+      pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
+      sixCard: sixCard > 0 ? money(sixCard) : '0',
     });
     setTcpError('');
   };
@@ -4916,7 +3136,7 @@ export default function CasinoGames() {
 
     if (anteWager > 0) {
       if (isFold) {
-        notes.push(`Folded: Ante -${anteWager.toLocaleString()}`);
+        notes.push(`Folded: Ante -${money(anteWager)}`);
         summaryText = 'FOLDED';
       } else {
         // Ante Bonus (always paid when Play bet placed, regardless of dealer hand!)
@@ -4927,26 +3147,26 @@ export default function CasinoGames() {
 
         if (!dealerQualifies) {
           mainReturns += anteWager * 2 + playWager;
-          notes.push(`Ante: +${anteWager.toLocaleString()}`);
+          notes.push(`Ante: +${money(anteWager)}`);
           notes.push('Play: Push');
           summaryText = 'WIN';
         } else if (pHand.score > dHand.score) {
           mainReturns += anteWager * 2 + playWager * 2;
-          notes.push(`Ante & Play: +${(anteWager + playWager).toLocaleString()}`);
+          notes.push(`Ante & Play: +${money((anteWager + playWager))}`);
           summaryText = 'WIN';
         } else if (pHand.score === dHand.score) {
           mainReturns += anteWager + playWager;
           notes.push('Ante & Play: Push');
           summaryText = 'PUSH';
         } else {
-          notes.push(`Ante & Play: -${(anteWager + playWager).toLocaleString()}`);
+          notes.push(`Ante & Play: -${money((anteWager + playWager))}`);
           summaryText = 'LOSS';
         }
 
         if (anteBonusWin > 0) {
           anteBonusWin = Math.round(anteBonusWin);
           mainReturns += anteBonusWin;
-          notes.push(`Ante Bonus (${pHand.name}): +${anteBonusWin.toLocaleString()}`);
+          notes.push(`Ante Bonus (${pHand.name}): +${money(anteBonusWin)}`);
         }
       }
     } else {
@@ -4960,9 +3180,9 @@ export default function CasinoGames() {
       if (ppRes.win) {
         const winAmt = Math.round(pairPlusWager * ppRes.mult);
         sideReturns += pairPlusWager + winAmt;
-        notes.push(`Pair Plus (${ppRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Pair Plus (${ppRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Pair Plus: -${pairPlusWager.toLocaleString()}`);
+        notes.push(`Pair Plus: -${money(pairPlusWager)}`);
       }
     }
 
@@ -4972,9 +3192,9 @@ export default function CasinoGames() {
       if (sixRes.win) {
         const winAmt = Math.round(sixCardWager * sixRes.mult);
         sideReturns += sixCardWager + winAmt;
-        notes.push(`6-Card (${sixRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`6-Card (${sixRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`6-Card: -${sixCardWager.toLocaleString()}`);
+        notes.push(`6-Card: -${money(sixCardWager)}`);
       }
     }
 
@@ -5117,7 +3337,7 @@ export default function CasinoGames() {
       const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
       const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
       const playerBreakdownNotes = roundResultsList.map(
-        (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+        (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
       );
 
       setSessions((prev) => {
@@ -5258,9 +3478,9 @@ export default function CasinoGames() {
     if (normAnte !== tcpBets.ante || normPairPlus !== tcpBets.pairPlus || normSixCard !== tcpBets.sixCard) {
       setTcpBets(effectiveBets);
       setTcpInputTexts({
-        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        pairPlus: normPairPlus > 0 ? formatCurrency(normPairPlus) : '0',
-        sixCard: normSixCard > 0 ? formatCurrency(normSixCard) : '0',
+        ante: normAnte > 0 ? money(normAnte) : '0',
+        pairPlus: normPairPlus > 0 ? money(normPairPlus) : '0',
+        sixCard: normSixCard > 0 ? money(normSixCard) : '0',
       });
     }
 
@@ -5379,7 +3599,7 @@ export default function CasinoGames() {
     const playWager = tcpBets.ante;
     if (playWager <= 0) return;
     if ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + playWager > bankroll) {
-      setTcpError(`Insufficient bankroll for Play (${playWager.toLocaleString()})`);
+      setTcpError(`Insufficient bankroll for Play (${money(playWager)})`);
       return;
     }
     setTcpError('');
@@ -5466,7 +3686,7 @@ export default function CasinoGames() {
     if (vpDealing || vpStage === 'hold') return;
     const c = Math.min(5, Math.max(1, Math.round(coinCount)));
     if (c * currentVpTier.coinValue > bankroll) {
-      setVpError(`Insufficient bankroll for ${c} coin${c > 1 ? 's' : ''} (${(c * currentVpTier.coinValue).toLocaleString()})`);
+      setVpError(`Insufficient bankroll for ${c} coin${c > 1 ? 's' : ''} (${money((c * currentVpTier.coinValue))})`);
       return;
     }
     setVpCoins(c);
@@ -5488,7 +3708,7 @@ export default function CasinoGames() {
     const activeCoins = Math.min(5, Math.max(1, Math.round(vpCoins)));
     const wager = activeCoins * currentVpTier.coinValue;
     if (wager <= 0 || wager > bankroll) {
-      setVpError(`Insufficient bankroll for ${activeCoins} coin${activeCoins > 1 ? 's' : ''} (${wager.toLocaleString()})`);
+      setVpError(`Insufficient bankroll for ${activeCoins} coin${activeCoins > 1 ? 's' : ''} (${money(wager)})`);
       return;
     }
 
@@ -5827,21 +4047,21 @@ export default function CasinoGames() {
       if (!validSplit) {
         mainReturns = 0;
         summaryText = 'FOUL (LOSS)';
-        notes.push(`Foul (Lo > Hi): Main -${mainWager.toLocaleString()}`);
+        notes.push(`Foul (Lo > Hi): Main -${money(mainWager)}`);
       } else {
         const pHiEval = evaluatePaiGow5CardHand(pHighCards);
         const pLoEval = evaluatePaiGow2CardHand(pLowCards);
         const dHiEval = evaluatePaiGow5CardHand(dHighCards);
         const dLoEval = evaluatePaiGow2CardHand(dLowCards);
 
-        // Exact ties ("Copy") go to the dealer
-        const pHiWin = pHiEval.score > dHiEval.score;
-        const pLoWin = pLoEval.score > dLoEval.score;
+        // Exact ties ("Copy") go to the dealer, unless advantage mode gives them to the player
+        const pHiWin = pHiEval.score > dHiEval.score || (isAdvantage && pHiEval.score === dHiEval.score);
+        const pLoWin = pLoEval.score > dLoEval.score || (isAdvantage && pLoEval.score === dLoEval.score);
 
         if (pHiWin && pLoWin) {
           mainReturns = mainWager * 2;
           summaryText = 'WIN (2/2)';
-          notes.push(`Main (1:1): +${mainWager.toLocaleString()}`);
+          notes.push(`Main (1:1): +${money(mainWager)}`);
         } else if (pHiWin || pLoWin) {
           mainReturns = mainWager;
           summaryText = 'PUSH (1/2)';
@@ -5849,7 +4069,7 @@ export default function CasinoGames() {
         } else {
           mainReturns = 0;
           summaryText = 'LOSS (0/2)';
-          notes.push(`Main: -${mainWager.toLocaleString()}`);
+          notes.push(`Main: -${money(mainWager)}`);
         }
       }
     }
@@ -5860,9 +4080,9 @@ export default function CasinoGames() {
       if (ahRes.win) {
         const winAmt = Math.round(aceHighWager * ahRes.mult);
         sideReturns += aceHighWager + winAmt;
-        notes.push(`Ace-High (${ahRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Ace-High (${ahRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Ace-High: -${aceHighWager.toLocaleString()}`);
+        notes.push(`Ace-High: -${money(aceHighWager)}`);
       }
     }
 
@@ -5871,9 +4091,9 @@ export default function CasinoGames() {
       if (fbRes.win) {
         const winAmt = Math.round(fortuneWager * fbRes.mult);
         sideReturns += fortuneWager + winAmt;
-        notes.push(`Fortune (${fbRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Fortune (${fbRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Fortune: -${fortuneWager.toLocaleString()}`);
+        notes.push(`Fortune: -${money(fortuneWager)}`);
       }
     }
 
@@ -5954,7 +4174,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -6074,7 +4294,7 @@ export default function CasinoGames() {
     }
 
     if (normMain <= 0) {
-      setPgError(`Place at least ${currentPgTier.minBet.toLocaleString()} on Main Bet to deal.`);
+      setPgError(`Place at least ${money(currentPgTier.minBet)} on Main Bet to deal.`);
       return;
     }
     if (normMain + normAceHigh + normFortune > bankroll) {
@@ -6377,7 +4597,7 @@ export default function CasinoGames() {
           maxBankroll: availAfterBonus,
         });
         if (maxAllowed <= 0) {
-          setMsError(`Need at least ${currentMsTier.minBet.toLocaleString()} bankroll for Ante.`);
+          setMsError(`Need at least ${money(currentMsTier.minBet)} bankroll for Ante.`);
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: maxAllowed }));
@@ -6392,7 +4612,7 @@ export default function CasinoGames() {
           maxBankroll: availAfterBonus,
         });
         if (next <= 0) {
-          setMsError(`Need at least ${currentMsTier.minBet.toLocaleString()} bankroll for Ante.`);
+          setMsError(`Need at least ${money(currentMsTier.minBet)} bankroll for Ante.`);
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: next }));
@@ -6509,14 +4729,14 @@ export default function CasinoGames() {
     let summaryText = '';
 
     if (foldedStreet) {
-      notes.push(`Folded on ${foldedStreet}: Main -${mainInvested.toLocaleString()}`);
+      notes.push(`Folded on ${foldedStreet}: Main -${money(mainInvested)}`);
       summaryText = 'FOLDED';
     } else {
-      handEval = evaluateMississippiStudHand([...pCards, ...commCards], isUnfairMode, isRiggedMode);
+      handEval = evaluateMississippiStudHand([...pCards, ...commCards], isUnfairMode, isRiggedMode, isAdvantage);
       if (handEval.win) {
         const profit = Math.round(mainInvested * handEval.mult);
         mainReturns = mainInvested + profit;
-        notes.push(`${handEval.handName} (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`}): +${profit.toLocaleString()}`);
+        notes.push(`${handEval.handName} (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`}): +${money(profit)}`);
         summaryText = `WIN (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`})`;
       } else if (handEval.push) {
         mainReturns = mainInvested;
@@ -6524,7 +4744,7 @@ export default function CasinoGames() {
         summaryText = 'PUSH';
       } else {
         mainReturns = 0;
-        notes.push(`${handEval.handName}: -${mainInvested.toLocaleString()}`);
+        notes.push(`${handEval.handName}: -${money(mainInvested)}`);
         summaryText = 'LOSS';
       }
     }
@@ -6536,9 +4756,9 @@ export default function CasinoGames() {
       if (bonusEval.win) {
         const winAmt = Math.round(bonus3Wager * bonusEval.mult);
         sideReturns = bonus3Wager + winAmt;
-        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${winAmt.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${money(winAmt)}`);
       } else {
-        notes.push(`3 Card Bonus (${bonusEval.name}): -${bonus3Wager.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name}): -${money(bonus3Wager)}`);
       }
     }
 
@@ -6664,7 +4884,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -6890,7 +5110,7 @@ export default function CasinoGames() {
     }
 
     if (normAnte <= 0) {
-      setMsError(`Place at least ${currentMsTier.minBet.toLocaleString()} on Ante to deal.`);
+      setMsError(`Place at least ${money(currentMsTier.minBet)} on Ante to deal.`);
       return;
     }
     if (normAnte + normBonus3 > bankroll) {
@@ -6999,7 +5219,7 @@ export default function CasinoGames() {
     const streetWager = (msBets.ante || 0) * multiplier;
     const committed = (msBets.ante || 0) + (msBets.bonus3 || 0) + (msBets.street3 || 0) + (msBets.street4 || 0) + (msBets.street5 || 0);
     if (committed + streetWager > bankroll) {
-      setMsError(`Insufficient bankroll to bet ${multiplier}x (${streetWager.toLocaleString()}).`);
+      setMsError(`Insufficient bankroll to bet ${multiplier}x (${money(streetWager)}).`);
       return;
     }
     setMsError('');
@@ -7115,7 +5335,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) {
         if (rawTarget > 0) {
-          setLirError(`Insufficient bankroll for 3 equal spots (min ${(currentLirTier.minBet * 3).toLocaleString()}).`);
+          setLirError(`Insufficient bankroll for 3 equal spots (min ${money((currentLirTier.minBet * 3))}).`);
         }
         return;
       }
@@ -7228,18 +5448,18 @@ export default function CasinoGames() {
     const sideInvested = bonus3Bet || 0;
     const notes = [];
 
-    const handEval = evaluateLetItRideHand([...pCards, ...commCards], isUnfairMode, isRiggedMode);
+    const handEval = evaluateLetItRideHand([...pCards, ...commCards], isUnfairMode, isRiggedMode, isAdvantage);
     let mainReturns = 0;
     let summaryText = '';
 
     if (handEval.win) {
       const mainProfit = Math.round(mainInvested * handEval.mult);
       mainReturns = mainInvested + mainProfit;
-      notes.push(`${handEval.handName} (${handEval.mult}:1 × ${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): +${mainProfit.toLocaleString()}`);
+      notes.push(`${handEval.handName} (${handEval.mult}:1 × ${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): +${money(mainProfit)}`);
       summaryText = `WIN (${handEval.mult}:1)`;
     } else {
       mainReturns = 0;
-      notes.push(`${handEval.handName} (${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): -${mainInvested.toLocaleString()}`);
+      notes.push(`${handEval.handName} (${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): -${money(mainInvested)}`);
       summaryText = 'LOSS';
     }
 
@@ -7250,9 +5470,9 @@ export default function CasinoGames() {
       if (bonusEval.win) {
         const winAmt = Math.round(sideInvested * bonusEval.mult);
         sideReturns = sideInvested + winAmt;
-        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${winAmt.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${money(winAmt)}`);
       } else {
-        notes.push(`3 Card Bonus (${bonusEval.name}): -${sideInvested.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name}): -${money(sideInvested)}`);
       }
     }
 
@@ -7370,7 +5590,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -7550,7 +5770,7 @@ export default function CasinoGames() {
     }
 
     if (normBase <= 0) {
-      setLirError(`Place at least ${currentLirTier.minBet.toLocaleString()} per spot (${(currentLirTier.minBet * 3).toLocaleString()} total across 3 spots) to deal.`);
+      setLirError(`Place at least ${money(currentLirTier.minBet)} per spot (${money((currentLirTier.minBet * 3))} total across 3 spots) to deal.`);
       return;
     }
     if (normBase * 3 + normBonus3 > bankroll) {
@@ -7770,12 +5990,6 @@ export default function CasinoGames() {
     setLirInputTexts(restored.texts);
   };
 
-  const currentBjTier = BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0];
-  const currentRouletteTier = ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0];
-  const currentBaccaratTier = BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0];
-  const currentSicboTier = SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0];
-  const currentKenoTier = KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0];
-
   // ==========================================
   // SIC BO STATE & HANDLERS (3-DICE TABLE GAME)
   // ==========================================
@@ -7861,7 +6075,7 @@ export default function CasinoGames() {
     }
 
     if (currentWager + betVal > maxBet) {
-      setSicboError(`Max bet per spot at this tier is ${maxBet.toLocaleString()}.`);
+      setSicboError(`Max bet per spot at this tier is ${money(maxBet)}.`);
       return;
     }
 
@@ -7978,7 +6192,7 @@ export default function CasinoGames() {
         const normalizedBets = normalizeSicboBetsBeforeRoll();
         const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
         if (totalWager < currentSicboTier.minBet) {
-          setSicboError(`Minimum total wager for this table tier is ${currentSicboTier.minBet.toLocaleString()}.`);
+          setSicboError(`Minimum total wager for this table tier is ${money(currentSicboTier.minBet)}.`);
           return;
         }
         if (totalWager > bankroll) {
@@ -8057,7 +6271,7 @@ export default function CasinoGames() {
             const playerWagerTotal = pBets.reduce((s, b) => s + b.wager, 0);
             let totalPayout = 0;
             pBets.forEach((b) => {
-              totalPayout += evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged).payoutReturn;
+              totalPayout += evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged, isAdvantage).payoutReturn;
             });
             const netWin = Math.round(totalPayout - playerWagerTotal);
             return {
@@ -8072,7 +6286,7 @@ export default function CasinoGames() {
               sideReturns: 0,
               sideNet: 0,
               netProfit: netWin,
-              summaryText: netWin > 0 ? `+${netWin.toLocaleString()}` : netWin < 0 ? `-${Math.abs(netWin).toLocaleString()}` : '0',
+              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
             };
           });
 
@@ -8100,7 +6314,7 @@ export default function CasinoGames() {
     const normalizedBets = normalizeSicboBetsBeforeRoll();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
     if (totalWager < currentSicboTier.minBet) {
-      setSicboError(`Minimum total wager for this table tier is ${currentSicboTier.minBet.toLocaleString()}.`);
+      setSicboError(`Minimum total wager for this table tier is ${money(currentSicboTier.minBet)}.`);
       return;
     }
     if (totalWager > bankroll) {
@@ -8144,11 +6358,11 @@ export default function CasinoGames() {
       let totalPayout = 0;
       const winNotes = [];
       normalizedBets.forEach((b) => {
-        const res = evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged);
+        const res = evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged, isAdvantage);
         if (res.win) {
           totalPayout += res.payoutReturn;
           const profitAmt = Math.round(b.wager * res.mult);
-          winNotes.push(`${b.label} (${res.mult}:1): +${profitAmt.toLocaleString()}`);
+          winNotes.push(`${b.label} (${res.mult}:1): +${money(profitAmt)}`);
         }
       });
 
@@ -8171,19 +6385,19 @@ export default function CasinoGames() {
       if (netWin > 0) {
         setSicboResultBanner({
           type: 'win',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Won +${netWin.toLocaleString()}!`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Won +${money(netWin)}!`,
           notes: winNotes,
         });
       } else if (totalPayout > 0) {
         setSicboResultBanner({
           type: 'push',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Net ${netWin === 0 ? 'Even (0)' : `-${Math.abs(netWin).toLocaleString()}`}`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Net ${netWin === 0 ? 'Even (0)' : `-${money(Math.abs(netWin))}`}`,
           notes: winNotes,
         });
       } else {
         setSicboResultBanner({
           type: 'loss',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — No Hits (-${totalWager.toLocaleString()})`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — No Hits (-${money(totalWager)})`,
           notes: [],
         });
       }
@@ -8306,7 +6520,7 @@ export default function CasinoGames() {
     if (kenoDrawing || kenoAutoplayMode !== 'none') return;
     setKenoError('');
     setKenoAutoplaySummary(null);
-    setKenoSelectedSpots(pickRandomKenoNumbers(count));
+    setKenoSelectedSpots(pickRandomKenoNumbers(count, kenoMaxNumber));
   };
 
   const handleClearKenoSpots = () => {
@@ -8339,7 +6553,7 @@ export default function CasinoGames() {
     }
     const next = Math.min(currentKenoTier.maxBet, Math.min(bankroll, kenoWager + chipVal));
     if (next === kenoWager && kenoWager + chipVal > currentKenoTier.maxBet) {
-      setKenoError(`Maximum wager for ${currentKenoTier.name} is ${currentKenoTier.maxBet.toLocaleString()}.`);
+      setKenoError(`Maximum wager for ${currentKenoTier.name} is ${money(currentKenoTier.maxBet)}.`);
       return;
     }
     if (next === kenoWager && kenoWager + chipVal > bankroll) {
@@ -8404,7 +6618,7 @@ export default function CasinoGames() {
     clearKenoTimers();
     const sortedSpots = [...spots].sort((a, b) => a - b);
     const targetDrawCount = kenoRiggedRef.current ? 18 : 20;
-    const drawn20 = draw20KenoNumbers(targetDrawCount);
+    const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
 
     setKenoSelectedSpots(sortedSpots);
     setKenoLastTicket({ spots: sortedSpots, wager });
@@ -8457,8 +6671,8 @@ export default function CasinoGames() {
 
         const bannerType = outcome.netProfit > 0 ? 'win' : outcome.payoutReturn > 0 ? 'push' : 'loss';
         const bannerText = outcome.isWin
-          ? `${catches} of ${sortedSpots.length} Catches (${outcome.mult} for 1) — Returned ${outcome.payoutReturn.toLocaleString()} (${outcome.netProfit > 0 ? `+${outcome.netProfit.toLocaleString()}` : outcome.netProfit === 0 ? 'Push' : `-${Math.abs(outcome.netProfit).toLocaleString()}`})!`
-          : `${catches} of ${sortedSpots.length} Catches — No Win (-${wager.toLocaleString()})`;
+          ? `${catches} of ${sortedSpots.length} Catches (${outcome.mult} for 1) — Returned ${money(outcome.payoutReturn)} (${outcome.netProfit > 0 ? `+${money(outcome.netProfit)}` : outcome.netProfit === 0 ? 'Push' : `-${money(Math.abs(outcome.netProfit))}`})!`
+          : `${catches} of ${sortedSpots.length} Catches — No Win (-${money(wager)})`;
 
         setKenoResultBanner({
           type: bannerType,
@@ -8507,7 +6721,7 @@ export default function CasinoGames() {
           const nextDelayId = window.setTimeout(() => {
             if (kenoAutoplayModeRef.current === 'none' || !kenoIsActiveGameRef.current) return;
             const nextSpots = kenoAutoplayUseRandomRef.current
-              ? pickRandomKenoNumbers(kenoAutoplayNRef.current)
+              ? pickRandomKenoNumbers(kenoAutoplayNRef.current, kenoMaxNumber)
               : [...kenoLockedSpotsRef.current];
             runAnimatedKenoRound(nextSpots, kenoLockedWagerRef.current, true);
           }, 260);
@@ -8530,7 +6744,7 @@ export default function CasinoGames() {
         }
         const wager = normalizeKenoWagerBeforePlay();
         if (wager < currentKenoTier.minBet) {
-          setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+          setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
           return;
         }
         if (wager > bankroll) {
@@ -8579,7 +6793,7 @@ export default function CasinoGames() {
         setMpPendingKenoResults(null);
 
         const targetDrawCount = isRigged ? 18 : 20;
-        const drawn20 = draw20KenoNumbers(targetDrawCount);
+        const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
         setKenoDrawnNumbers(drawn20);
         let revealed = 0;
         kenoIntervalRef.current = window.setInterval(() => {
@@ -8616,7 +6830,7 @@ export default function CasinoGames() {
             const totalTableNet = roundResultsList.reduce((s, r) => s + r.netProfit, 0);
             setKenoResultBanner({
               type: totalTableNet > 0 ? 'win' : totalTableNet < 0 ? 'loss' : 'push',
-              text: `${targetDrawCount} Keno Numbers Drawn — Table Net: ${totalTableNet > 0 ? `+${totalTableNet.toLocaleString()}` : totalTableNet.toLocaleString()}`,
+              text: `${targetDrawCount} Keno Numbers Drawn — Table Net: ${totalTableNet > 0 ? `+${money(totalTableNet)}` : money(totalTableNet)}`,
             });
             setMpPendingKenoResults(roundResultsList);
           }
@@ -8631,7 +6845,7 @@ export default function CasinoGames() {
     }
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8646,7 +6860,7 @@ export default function CasinoGames() {
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8675,7 +6889,7 @@ export default function CasinoGames() {
     setKenoAutoplayRemaining(roundCount);
     setKenoAutoplayTotal(roundCount);
 
-    const firstSpots = pickRandomKenoNumbers(nSpots);
+    const firstSpots = pickRandomKenoNumbers(nSpots, kenoMaxNumber);
     runAnimatedKenoRound(firstSpots, wager, true);
   };
 
@@ -8700,7 +6914,7 @@ export default function CasinoGames() {
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8711,7 +6925,7 @@ export default function CasinoGames() {
     const nSpots = getValidatedKenoN(kenoRandomCountInput);
     setKenoRandomCountInput(String(nSpots));
     const useRandomEachRound = kenoContinuousRandomize || kenoSelectedSpots.length === 0;
-    const baseSpots = useRandomEachRound ? pickRandomKenoNumbers(nSpots) : [...kenoSelectedSpots].sort((a, b) => a - b);
+    const baseSpots = useRandomEachRound ? pickRandomKenoNumbers(nSpots, kenoMaxNumber) : [...kenoSelectedSpots].sort((a, b) => a - b);
     setKenoAutoplaySummary(null);
 
     kenoAutoplayModeRef.current = 'endless';
@@ -8755,8 +6969,8 @@ export default function CasinoGames() {
         stoppedReason = 'Stopped early (Insufficient bankroll)';
         break;
       }
-      const spots = pickRandomKenoNumbers(nSpots);
-      const drawn20 = draw20KenoNumbers(targetDrawCount);
+      const spots = pickRandomKenoNumbers(nSpots, kenoMaxNumber);
+      const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
       const spotSet = new Set(spots);
       const catches = drawn20.filter((n) => spotSet.has(n)).length;
       const outcome = evaluateKenoOutcome(spots.length, catches, wager, kenoUnfairRef.current);
@@ -8806,7 +7020,7 @@ export default function CasinoGames() {
         payoutReturn: lastVisual.outcome.payoutReturn,
         wager,
         netProfit: lastVisual.outcome.netProfit,
-        text: `Final Round: ${lastVisual.catches} of ${lastVisual.spots.length} Catches — ${lastVisual.outcome.netProfit >= 0 ? `+${lastVisual.outcome.netProfit.toLocaleString()}` : `-${Math.abs(lastVisual.outcome.netProfit).toLocaleString()}`}`,
+        text: `Final Round: ${lastVisual.catches} of ${lastVisual.spots.length} Catches — ${lastVisual.outcome.netProfit >= 0 ? `+${money(lastVisual.outcome.netProfit)}` : `-${money(Math.abs(lastVisual.outcome.netProfit))}`}`,
       });
     }
 
@@ -8819,7 +7033,7 @@ export default function CasinoGames() {
   // ==========================================
   // BLACKJACK STATE & SHOE WITH CUT CARD
   // ==========================================
-  const bjCutCardRef = useRef(isAdvantage ? 10 : getBjCutCard(isUnfair));
+  const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair));
   const bjShoeRef = useRef(isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
   const [bjRunningCount, setBjRunningCount] = useState(0);
@@ -8829,14 +7043,11 @@ export default function CasinoGames() {
   const drawBjCard = (hidden = false) => {
     if (bjShoeRef.current.length <= bjCutCardRef.current) {
       bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjRunningCount(0);
     }
     const c = bjShoeRef.current.pop();
     setBjShoeCount(bjShoeRef.current.length);
-    if (!hidden) {
-      setBjRunningCount((prev) => prev + getHiLoCardValue(c));
-    }
     return { ...c, hidden };
   };
 
@@ -8864,7 +7075,7 @@ export default function CasinoGames() {
   useEffect(() => {
     if (gamePhase === 'betting') {
       bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjShoeCount(bjShoeRef.current.length);
       setBjRunningCount(0);
     }
@@ -8874,6 +7085,23 @@ export default function CasinoGames() {
     { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
     { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
   ]));
+
+  // Live Hi-Lo running count: every card counts once, when it becomes visible.
+  const bjCountedIdsRef = useRef(new Set());
+  useEffect(() => {
+    if (!isAdvantage) return;
+    const visible = [
+      ...dealerCards,
+      ...slots.flatMap((slot) => (slot.hands || []).flatMap((h) => h.cards || [])),
+    ];
+    let delta = 0;
+    visible.forEach((c) => {
+      if (!c || c.hidden || bjCountedIdsRef.current.has(c.id)) return;
+      bjCountedIdsRef.current.add(c.id);
+      delta += getHiLoCardValue(c);
+    });
+    if (delta !== 0) setBjRunningCount((prev) => prev + delta);
+  }, [dealerCards, slots, isAdvantage]);
 
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [activeHandIdx, setActiveHandIdx] = useState(0);
@@ -9023,7 +7251,7 @@ export default function CasinoGames() {
       maxBankroll: Math.max(0, bankroll - sideSum),
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? adjusted : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (adjusted > 0 ? formatCurrency(adjusted) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (adjusted > 0 ? money(adjusted) : '0') : txt)));
     setDealError('');
   };
 
@@ -9058,7 +7286,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: adjusted } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: adjusted > 0 ? formatCurrency(adjusted) : '0' } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: adjusted > 0 ? money(adjusted) : '0' } : st))
     );
     setDealError('');
   };
@@ -9108,7 +7336,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: nextVal } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: nextVal > 0 ? formatCurrency(nextVal) : '0' } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: nextVal > 0 ? money(nextVal) : '0' } : st))
     );
     setDealError('');
   };
@@ -9347,7 +7575,7 @@ export default function CasinoGames() {
       sideWagers.reduce((s, sw) => s + sw.pairs + sw.twentyOne + sw.sevens + sw.buster + sw.luckyLucky, 0);
     if (totalCurrentBet + val > bankroll) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? formatCurrency(next) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? money(next) : '0') : txt)));
     setDealError('');
   };
 
@@ -9363,7 +7591,7 @@ export default function CasinoGames() {
       maxBankroll: availableForSlot,
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? maxAllowed : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (maxAllowed > 0 ? formatCurrency(maxAllowed) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (maxAllowed > 0 ? money(maxAllowed) : '0') : txt)));
     setDealError('');
   };
 
@@ -9399,18 +7627,18 @@ export default function CasinoGames() {
     const totalLast = totalLastMain + totalLastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
     setWagers([totalLastMain, 0]);
-    setWagerInputTexts([totalLastMain > 0 ? formatCurrency(totalLastMain) : '0', '0']);
+    setWagerInputTexts([totalLastMain > 0 ? money(totalLastMain) : '0', '0']);
     setSideWagers([
       { ...sw0 },
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: sw0.pairs > 0 ? formatCurrency(sw0.pairs) : '0',
-        twentyOne: sw0.twentyOne > 0 ? formatCurrency(sw0.twentyOne) : '0',
-        sevens: sw0.sevens > 0 ? formatCurrency(sw0.sevens) : '0',
-        buster: sw0.buster > 0 ? formatCurrency(sw0.buster) : '0',
-        luckyLucky: sw0.luckyLucky > 0 ? formatCurrency(sw0.luckyLucky) : '0',
+        pairs: sw0.pairs > 0 ? money(sw0.pairs) : '0',
+        twentyOne: sw0.twentyOne > 0 ? money(sw0.twentyOne) : '0',
+        sevens: sw0.sevens > 0 ? money(sw0.sevens) : '0',
+        buster: sw0.buster > 0 ? money(sw0.buster) : '0',
+        luckyLucky: sw0.luckyLucky > 0 ? money(sw0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9431,18 +7659,18 @@ export default function CasinoGames() {
     const total = doubled0 + doubledSide0.pairs + doubledSide0.twentyOne + doubledSide0.sevens + doubledSide0.buster + doubledSide0.luckyLucky;
     if (total > bankroll) return;
     setWagers([doubled0, 0]);
-    setWagerInputTexts([doubled0 > 0 ? formatCurrency(doubled0) : '0', '0']);
+    setWagerInputTexts([doubled0 > 0 ? money(doubled0) : '0', '0']);
     setSideWagers([
       doubledSide0,
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: doubledSide0.pairs > 0 ? formatCurrency(doubledSide0.pairs) : '0',
-        twentyOne: doubledSide0.twentyOne > 0 ? formatCurrency(doubledSide0.twentyOne) : '0',
-        sevens: doubledSide0.sevens > 0 ? formatCurrency(doubledSide0.sevens) : '0',
-        buster: doubledSide0.buster > 0 ? formatCurrency(doubledSide0.buster) : '0',
-        luckyLucky: doubledSide0.luckyLucky > 0 ? formatCurrency(doubledSide0.luckyLucky) : '0',
+        pairs: doubledSide0.pairs > 0 ? money(doubledSide0.pairs) : '0',
+        twentyOne: doubledSide0.twentyOne > 0 ? money(doubledSide0.twentyOne) : '0',
+        sevens: doubledSide0.sevens > 0 ? money(doubledSide0.sevens) : '0',
+        buster: doubledSide0.buster > 0 ? money(doubledSide0.buster) : '0',
+        luckyLucky: doubledSide0.luckyLucky > 0 ? money(doubledSide0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9530,7 +7758,7 @@ export default function CasinoGames() {
         sideReturns,
         sideNet,
         netProfit,
-        summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+        summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
       };
     });
 
@@ -9564,15 +7792,15 @@ export default function CasinoGames() {
       remBankroll = Math.max(0, remBankroll - val);
     });
     setWagers([normMain, 0]);
-    setWagerInputTexts([normMain > 0 ? formatCurrency(normMain) : '0', '0']);
+    setWagerInputTexts([normMain > 0 ? money(normMain) : '0', '0']);
     setSideWagers([normSide, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }]);
     setBjSideInputTexts([
       {
-        pairs: normSide.pairs > 0 ? formatCurrency(normSide.pairs) : '0',
-        twentyOne: normSide.twentyOne > 0 ? formatCurrency(normSide.twentyOne) : '0',
-        sevens: normSide.sevens > 0 ? formatCurrency(normSide.sevens) : '0',
-        buster: normSide.buster > 0 ? formatCurrency(normSide.buster) : '0',
-        luckyLucky: normSide.luckyLucky > 0 ? formatCurrency(normSide.luckyLucky) : '0',
+        pairs: normSide.pairs > 0 ? money(normSide.pairs) : '0',
+        twentyOne: normSide.twentyOne > 0 ? money(normSide.twentyOne) : '0',
+        sevens: normSide.sevens > 0 ? money(normSide.sevens) : '0',
+        buster: normSide.buster > 0 ? money(normSide.buster) : '0',
+        luckyLucky: normSide.luckyLucky > 0 ? money(normSide.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9587,7 +7815,7 @@ export default function CasinoGames() {
 
     if (isMultiplayer) {
       if (mainW < currentBjTier.minBet) {
-        setDealError(`Main bet must be at least ${currentBjTier.minBet.toLocaleString()}. Side bets only are not allowed.`);
+        setDealError(`Main bet must be at least ${money(currentBjTier.minBet)}. Side bets only are not allowed.`);
         return;
       }
       const totalBet = mainW + sideSum;
@@ -9710,7 +7938,7 @@ export default function CasinoGames() {
     }
 
     if (mainW < currentBjTier.minBet) {
-      setDealError(`Main bet must be at least ${currentBjTier.minBet.toLocaleString()}. Side bets only are not allowed.`);
+      setDealError(`Main bet must be at least ${money(currentBjTier.minBet)}. Side bets only are not allowed.`);
       return;
     }
 
@@ -10498,6 +8726,8 @@ export default function CasinoGames() {
             if (hInfo.isBlackjack) {
               if (dealerBJ) mainReturns += h.bet;
               else mainReturns += Math.round(h.bet * bjMultiplier);
+            } else if (isAdvantage && h.cards.length >= 5 && !hInfo.isBust) {
+              mainReturns += h.bet * 2;
             } else if (!dealerBJ) {
               if (isRigged && dealerInfo.total === 22) mainReturns += h.bet;
               else if (dealerInfo.isBust || hInfo.total > dealerInfo.total) mainReturns += h.bet * 2;
@@ -10529,7 +8759,7 @@ export default function CasinoGames() {
           sideReturns: Math.round(sideReturns),
           sideNet,
           netProfit,
-          summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+          summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
         };
       });
 
@@ -10592,6 +8822,9 @@ export default function CasinoGames() {
             outcome = 'bj';
             payout = Math.round(h.bet * bjMultiplier);
           }
+        } else if (isAdvantage && h.cards.length >= 5) {
+          outcome = 'charlie';
+          payout = h.bet * 2;
         } else if (dealerBJ) {
           outcome = 'loss';
           payout = 0;
@@ -10650,9 +8883,9 @@ export default function CasinoGames() {
     });
 
     const outcomeLabel = netProfit > 0
-      ? `Win +${netProfit.toLocaleString()}`
+      ? `Win +${money(netProfit)}`
       : netProfit < 0
-      ? `Lose -${Math.abs(netProfit).toLocaleString()}`
+      ? `Lose -${money(Math.abs(netProfit))}`
       : 'Push';
 
     setResultBanner({
@@ -10741,7 +8974,7 @@ export default function CasinoGames() {
     }
 
     if (currentWager + betVal > maxBet) {
-      setRouletteError(`Max bet for ${type.toUpperCase()} at this tier is ${maxBet.toLocaleString()}.`);
+      setRouletteError(`Max bet for ${type.toUpperCase()} at this tier is ${money(maxBet)}.`);
       return;
     }
 
@@ -10864,7 +9097,7 @@ export default function CasinoGames() {
         const normalizedBets = normalizeRouletteBetsBeforeSpin();
         const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
         if (totalWager < currentRouletteTier.minBet) {
-          setRouletteError(`Minimum total wager for this table tier is ${currentRouletteTier.minBet.toLocaleString()}.`);
+          setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
           return;
         }
         if (totalWager > bankroll) {
@@ -10914,7 +9147,7 @@ export default function CasinoGames() {
         setWinningNumber(null);
         setRouletteResultBanner(null);
 
-        const activeNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
+        const activeNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
         const totalPockets = activeNumbers.length;
         const randomIndex = Math.floor(Math.random() * totalPockets);
         const winningNum = activeNumbers[randomIndex];
@@ -10950,7 +9183,7 @@ export default function CasinoGames() {
                 else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
                 else if (b.type === 'evenmoney') multiplier = 1;
 
-                totalPayout += Math.round(b.wager * (multiplier + 1));
+                totalPayout += rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
               }
             });
 
@@ -10967,7 +9200,7 @@ export default function CasinoGames() {
               sideReturns: 0,
               sideNet: 0,
               netProfit: netWin,
-              summaryText: netWin > 0 ? `+${netWin.toLocaleString()}` : netWin < 0 ? `-${Math.abs(netWin).toLocaleString()}` : '0',
+              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
             };
           });
 
@@ -10980,7 +9213,7 @@ export default function CasinoGames() {
     const normalizedBets = normalizeRouletteBetsBeforeSpin();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
     if (totalWager < currentRouletteTier.minBet) {
-      setRouletteError(`Minimum total wager for this table tier is ${currentRouletteTier.minBet.toLocaleString()}.`);
+      setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
       return;
     }
     if (totalWager > bankroll) {
@@ -10993,7 +9226,7 @@ export default function CasinoGames() {
     setRouletteResultBanner(null);
     setLastRouletteBets(JSON.parse(JSON.stringify(normalizedBets)));
 
-    const activeNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
+    const activeNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
     const totalPockets = activeNumbers.length;
     const randomIndex = Math.floor(Math.random() * totalPockets);
     const winningNum = activeNumbers[randomIndex];
@@ -11025,7 +9258,7 @@ export default function CasinoGames() {
           else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
           else if (b.type === 'evenmoney') multiplier = 1;
 
-          const winAmount = Math.round(b.wager * (multiplier + 1));
+          const winAmount = rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
           totalPayout += winAmount;
         }
       });
@@ -11042,11 +9275,11 @@ export default function CasinoGames() {
       setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
 
       if (netWin > 0) {
-        setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${netWin.toLocaleString()}!` });
+        setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${money(netWin)}!` });
       } else if (totalPayout > 0) {
-        setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${totalPayout.toLocaleString()}` });
+        setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${money(totalPayout)}` });
       } else {
-        setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${totalWager.toLocaleString()})` });
+        setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${money(totalWager)})` });
       }
     }, 3500);
   };
@@ -11449,7 +9682,7 @@ export default function CasinoGames() {
     if (isMultiplayer) {
       if (mpStage === 'wager') {
         if (totalMain < currentBaccaratTier.minBet) {
-          setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${currentBaccaratTier.minBet.toLocaleString()}`);
+          setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
           return;
         }
 
@@ -11507,7 +9740,7 @@ export default function CasinoGames() {
 
     if (!isMultiplayer) {
       if (totalMain < currentBaccaratTier.minBet) {
-        setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${currentBaccaratTier.minBet.toLocaleString()}`);
+        setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
         return;
       }
 
@@ -11564,12 +9797,15 @@ export default function CasinoGames() {
       // 1. Main Bet resolution
       const tieMult = isRigged ? 7 : isUnfair ? 8 : 9;
       if (winner === 'player') {
-        if (normMain.player > 0) mainReturns += normMain.player * 2;
+        if (normMain.player > 0) {
+          const playerNaturalNine = isAdvantage && pFinal === 9 && finalPCards.length === 2;
+          mainReturns += Math.round(normMain.player * (playerNaturalNine ? 2.5 : 2));
+        }
       } else if (winner === 'banker') {
         if (normMain.banker > 0) {
           if (isRigged && bFinal === 7) mainReturns += normMain.banker;
           else if (isRigged && bFinal === 6) mainReturns += Math.round(normMain.banker * 1.5);
-          else mainReturns += Math.round(normMain.banker * 1.95);
+          else mainReturns += isAdvantage ? normMain.banker * 2 : Math.round(normMain.banker * 1.95);
         }
       } else if (winner === 'tie') {
         if (normMain.tie > 0) mainReturns += normMain.tie * (tieMult + 1);
@@ -11763,7 +9999,7 @@ export default function CasinoGames() {
             sideReturns,
             sideNet,
             netProfit,
-            summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+            summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
           };
         });
 
@@ -11809,7 +10045,7 @@ export default function CasinoGames() {
       ]);
 
       const winnerText = winner === 'player' ? 'Player Wins!' : winner === 'banker' ? 'Banker Wins!' : 'Tie!';
-      const netStr = netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0';
+      const netStr = netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0';
 
       setBaccaratResultBanner({
         type: netProfit > 0 ? 'win' : netProfit < 0 ? 'loss' : 'push',
@@ -12160,7 +10396,7 @@ export default function CasinoGames() {
           handleUthPreflopPlay(4);
         } else if (uthStage === 'flop') {
           e.preventDefault();
-          handleUthFlopPlay();
+          handleUthFlopPlay(isAdvantage ? 3 : 2);
         } else if (uthStage === 'river') {
           e.preventDefault();
           handleUthRiverPlay();
@@ -12355,7 +10591,7 @@ export default function CasinoGames() {
                 <Layers size={13} className="text-amber-400" />
                 <span>Session: <strong className="text-amber-300">{currentSession?.name || 'Active Session'}</strong></span>
                 <span>·</span>
-                <span>Bankroll: <strong className="text-emerald-300">{bankroll.toLocaleString()}</strong></span>
+                <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
               </div>
               <h2 className="text-xl font-black text-amber-300">
                 {showTableGamesMenu ? 'Table Games' : showOtherGamesMenu ? 'Other Games' : 'Select Casino Game'}
@@ -12398,9 +10634,8 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isRigged
-                          ? '4s+ Qualifies · Blind Str Push · Trips 5:1/4:1/2:1.'
-                          : isUnfair
+                        {isAdvantage ? 'Check / 2x / 3x on Flop · Trips Flush 7:1.' : isRigged
+                          ? '4s+ Qualifies · Blind Str Push · Trips 5:1/4:1/2:1.'                          : isUnfair
                           ? 'Equal Ante/Blind · 3x/4x, 2x, 1x · Trips Flush 6:1.'
                           : 'Equal Ante/Blind · 3x/4x, 2x, 1x · Trips Flush 7:1.'}
                       </p>
@@ -12427,7 +10662,7 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        Ante & Play ({isRigged ? 'K+' : 'Q+'} Qualifies) · Ante Bonus · Pair Plus · 6-Card ({isRigged ? '500:1' : '1,000:1'}).
+                        Ante & Play (Q+ Qualifies{isAdvantage ? ' · 1 Dealer Card Exposed' : ''}) · Ante Bonus · Pair Plus · 6-Card ({isRigged ? '500:1' : '1,000:1'}).
                       </p>
                     </div>
                     <div className="mt-2 text-[10px] text-teal-300 font-bold">Play 3 Card Poker →</div>
@@ -12452,9 +10687,8 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isRigged
-                          ? 'Joker · A/K/Q-High Push · 2,500:1 Fortune · 30/10/3 Ace-High.'
-                          : isUnfair
+                        {isAdvantage ? 'Player Wins Copies · No Commission · 4,000:1 Fortune.' : isRigged
+                          ? 'Joker · A/K/Q-High Push · 2,500:1 Fortune · 30/10/3 Ace-High.'                          : isUnfair
                           ? 'Semi-Wild Joker · Dealer A/K-High Push · 4,000:1 Fortune · 30:1 Ace-High.'
                           : 'Semi-Wild Joker · Dealer Ace-High Auto Push · No Commission 1:1 · Ace-High & Fortune Bonus.'}
                       </p>
@@ -12481,9 +10715,8 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isRigged
-                          ? '3 Streets · Royal 200:1 · Q+ 1:1 · 9–J Push · 3 Card Bonus.'
-                          : isUnfair
+                        {isAdvantage ? 'Pair of 10s Wins · J+ 1:1 · Royal 500:1.' : isRigged
+                          ? '3 Streets · Royal 200:1 · Q+ 1:1 · 9–J Push · 3 Card Bonus.'                          : isUnfair
                           ? '3 Streets (1x–3x) · Royal 300:1 · J+ Pays 1:1 · 7–10 Push · 3 Card Bonus.'
                           : '3 Streets (1x–3x) · Royal 500:1 · J+ Pays 1:1 · 6–10 Push · 3 Card Bonus.'}
                       </p>
@@ -12510,9 +10743,8 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isRigged
-                          ? '3 Equal Bets · Pull Back or Let It Ride · Royal 250:1 · J+ 1:1 · 3 Card Bonus.'
-                          : isUnfair
+                        {isAdvantage ? 'Pair of 8s+ 1:1 · Royal 1,000:1 · 3 Card Bonus.' : isRigged
+                          ? '3 Equal Bets · Pull Back or Let It Ride · Royal 250:1 · J+ 1:1 · 3 Card Bonus.'                          : isUnfair
                           ? '3 Equal Bets · Pull Back or Let It Ride · Royal 500:1 · 10+ 1:1 · 3 Card Bonus.'
                           : '3 Equal Bets · Pull Back or Let It Ride · Royal 1,000:1 · 10+ 1:1 · 3 Card Bonus.'}
                       </p>
@@ -12550,7 +10782,7 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isRigged ? 'Queens or Better' : 'Jacks or Better'} · 52-Card Draw · 1–5 Coins · 5-Coin Royal Flush Pays {isRigged ? '2,000' : '4,000'} for 1.
+                        {isAdvantage ? 'Jacks or Better + Joker' : isRigged ? 'Queens or Better' : 'Jacks or Better'} · {isAdvantage ? '53' : '52'}-Card Draw · 1–5 Coins · 5-Coin Royal Flush Pays {isRigged ? '2,000' : '4,000'} for 1.
                       </p>
                     </div>
                     <div className="mt-2 text-[10px] text-indigo-300 font-bold">Play Video Poker →</div>
@@ -12575,8 +10807,8 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
-                        {isUnfair
-                          ? 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 150:1 · Any Triple 24:1 · Total 4/17 50:1.'
+                        {isAdvantage || isUnfair
+                          ? 'Big/Small & Odd/Even Win on Triples · Specific Triple 180:1 · Total 4/17 60:1.'
                           : 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1.'}
                       </p>
                     </div>
@@ -12598,7 +10830,7 @@ export default function CasinoGames() {
                           Keno
                         </span>
                         <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-400/30 uppercase">
-                          1–80 Board
+                          {isAdvantage ? '1–74 Board' : '1–80 Board'}
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-300 leading-snug">
@@ -12630,7 +10862,7 @@ export default function CasinoGames() {
                         Blackjack
                       </span>
                       <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 uppercase">
-                        {isUnfair ? '8-Deck' : '6-Deck'}
+                        {isAdvantage ? '4-Deck' : isUnfair ? '8-Deck' : '6-Deck'}
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-300 leading-snug">
@@ -12638,7 +10870,7 @@ export default function CasinoGames() {
                         ? '6:5 BJ · H17 · Double 10/11 Only · No DAS · Push on 22.'
                         : isUnfair
                         ? '6:5 BJ · Dealer Hits Soft 17 · No Resplit Aces · 5 Side Bets.'
-                        : '3:2 BJ · Dealer Stands 17 · Late Surrender · DAS · 5 Side Bets.'}
+                        : isAdvantage ? '4-Deck · No Cut · Live Hi-Lo · 5-Card Charlie · 3:2 BJ · DAS.' : '3:2 BJ · Dealer Stands 17 · Late Surrender · DAS · 5 Side Bets.'}
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-amber-400 font-bold">Play Blackjack →</div>
@@ -12659,7 +10891,7 @@ export default function CasinoGames() {
                         Roulette
                       </span>
                       <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30 uppercase">
-                        {isRigged ? 'Triple 0' : isUnfair ? 'Double 0' : 'Single 0'}
+                        {isAdvantage ? 'No Zero' : isRigged ? 'Triple 0' : isUnfair ? 'Double 0' : 'Single 0'}
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-300 leading-snug">
@@ -12667,7 +10899,7 @@ export default function CasinoGames() {
                         ? 'Triple Zero (0/00/000) · Straight 32:1 · Basket (6:1).'
                         : isUnfair
                         ? 'American Double Zero (0 & 00) · Basket Bet (6:1) · Splits, Dozens.'
-                        : 'European Single Zero (0) · First 4 (8:1) · Splits, Dozens.'}
+                        : isAdvantage ? 'No Zero (36 Numbers) · 2% Win Bonus · Splits, Dozens.' : 'European Single Zero (0) · First 4 (8:1) · Splits, Dozens.'}
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-purple-300 font-bold">Play Roulette →</div>
@@ -12696,7 +10928,7 @@ export default function CasinoGames() {
                         ? 'Tie 7:1 · Banker 6=1:2 · 7=Push · Pairs 9:1 · Dragon 7 (5:1).'
                         : isUnfair
                         ? 'Tie 8:1 · Pairs 10:1 · Dragon Win 7 (5:1) · Big/Small.'
-                        : 'Tie 9:1 · Pairs 11:1 · Dragon Win 7 (6:1) · Big/Small.'}
+                        : isAdvantage ? 'Tie 9:1 · Pairs 11:1 · Natural 9 Pays 3:2 · Banker No Commission.' : 'Tie 9:1 · Pairs 11:1 · Dragon Win 7 (6:1) · Big/Small.'}
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-red-400 font-bold">Play Baccarat →</div>
@@ -12725,7 +10957,7 @@ export default function CasinoGames() {
                         ? 'Crapless · 2,3,7,12 Lose Come-Out · No Free Odds.'
                         : isUnfair
                         ? 'Crapless Craps · Place 2-12 · Field 12 (2:1) · Free Odds.'
-                        : 'Standard Craps · Pass/Don\'t Pass · Field 12 (3:1) · Free Odds.'}
+                        : isAdvantage ? 'Standard Craps · Push 2 on Pass · Push 11 on Don\'t Pass · Free Odds.' : 'Standard Craps · Pass/Don\'t Pass · Field 12 (3:1) · Free Odds.'}
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-cyan-300 font-bold">Play Craps →</div>
@@ -12781,7 +11013,7 @@ export default function CasinoGames() {
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-300 leading-snug">
-                      Video Poker ({isRigged ? 'Queens or Better' : 'Jacks or Better'}) · Sic Bo (3-Dice) · Keno (1–80 Draw).
+                      Video Poker ({isAdvantage ? 'JoB + Joker' : isRigged ? 'Queens or Better' : 'Jacks or Better'}) · Sic Bo (3-Dice) · Keno ({isAdvantage ? '1–74' : '1–80'} Draw).
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-violet-300 font-bold">Browse Other Games →</div>
@@ -12826,15 +11058,15 @@ export default function CasinoGames() {
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Peak Bankroll</span>
-                <span className="font-bold text-emerald-400">{bustedSessionStats.peakBankroll.toLocaleString()}</span>
+                <span className="font-bold text-emerald-400">{money(bustedSessionStats.peakBankroll)}</span>
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Win</span>
-                <span className="font-bold text-emerald-400">+{bustedSessionStats.biggestWin.toLocaleString()}</span>
+                <span className="font-bold text-emerald-400">+{money(bustedSessionStats.biggestWin)}</span>
               </div>
               <div className="col-span-2">
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Loss</span>
-                <span className="font-bold text-rose-400">-{bustedSessionStats.biggestLoss.toLocaleString()}</span>
+                <span className="font-bold text-rose-400">-{money(bustedSessionStats.biggestLoss)}</span>
               </div>
             </div>
 
@@ -12866,13 +11098,13 @@ export default function CasinoGames() {
                           <span className="text-slate-200 font-sans font-bold truncate">{GAME_DISPLAY_NAMES[gk]}</span>
                           <span className="text-center text-amber-300">{gs.rounds}</span>
                           <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                            {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                           </span>
                           <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                            {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                           </span>
                           <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                            {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                           </span>
                         </div>
                       );
@@ -12881,13 +11113,13 @@ export default function CasinoGames() {
                       <span className="text-amber-300 font-sans">TOTAL</span>
                       <span className="text-center text-amber-300">{summary.totalRounds}</span>
                       <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                       </span>
                       <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                       </span>
                       <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                       </span>
                     </div>
                   </div>
@@ -13030,7 +11262,7 @@ export default function CasinoGames() {
                             </div>
                           )}
                           <div className="text-[11px] text-emerald-400 font-mono mt-1">
-                            Bankroll: <span className="font-black text-amber-300 text-xs">{s.bankroll.toLocaleString()}</span> · Rounds: {s.roundsPlayed || 0}
+                            Bankroll: <span className="font-black text-amber-300 text-xs">{money(s.bankroll)}</span> · Rounds: {s.roundsPlayed || 0}
                           </div>
                         </div>
 
@@ -13105,13 +11337,13 @@ export default function CasinoGames() {
                                   <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                   <span className="text-center text-amber-300">{gs.rounds}</span>
                                   <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                    {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                   </span>
                                   <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                    {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                   </span>
                                   <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                    {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                   </span>
                                 </div>
                               );
@@ -13121,13 +11353,13 @@ export default function CasinoGames() {
                             <span className="text-amber-300 font-sans">TOTAL</span>
                             <span className="text-center text-amber-300">{sSummary.totalRounds}</span>
                             <span className={`text-right ${sSummary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalMainNet > 0 ? `+${sSummary.totalMainNet.toLocaleString()}` : sSummary.totalMainNet.toLocaleString()}
+                              {sSummary.totalMainNet > 0 ? `+${money(sSummary.totalMainNet)}` : money(sSummary.totalMainNet)}
                             </span>
                             <span className={`text-right ${sSummary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalSideNet > 0 ? `+${sSummary.totalSideNet.toLocaleString()}` : sSummary.totalSideNet.toLocaleString()}
+                              {sSummary.totalSideNet > 0 ? `+${money(sSummary.totalSideNet)}` : money(sSummary.totalSideNet)}
                             </span>
                             <span className={`text-right ${sSummary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalNet > 0 ? `+${sSummary.totalNet.toLocaleString()}` : sSummary.totalNet.toLocaleString()}
+                              {sSummary.totalNet > 0 ? `+${money(sSummary.totalNet)}` : money(sSummary.totalNet)}
                             </span>
                           </div>
                         </div>
@@ -13331,7 +11563,7 @@ export default function CasinoGames() {
                   }}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-2"
                 >
-                  Continue to Select Game ({currentSession.name} · {bankroll.toLocaleString()}) →
+                  Continue to Select Game ({currentSession.name} · {money(bankroll)}) →
                 </button>
               </div>
             )}
@@ -13416,13 +11648,13 @@ export default function CasinoGames() {
                                     <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                     <span className="text-center text-amber-300">{gs.rounds}</span>
                                     <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                      {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                     </span>
                                     <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                      {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                     </span>
                                     <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                      {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                     </span>
                                   </div>
                                 );
@@ -13432,13 +11664,13 @@ export default function CasinoGames() {
                               <span className="text-amber-300 font-sans">TOTAL</span>
                               <span className="text-center text-amber-300">{sSummary.totalRounds}</span>
                               <span className={`text-right ${sSummary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalMainNet > 0 ? `+${sSummary.totalMainNet.toLocaleString()}` : sSummary.totalMainNet.toLocaleString()}
+                                {sSummary.totalMainNet > 0 ? `+${money(sSummary.totalMainNet)}` : money(sSummary.totalMainNet)}
                               </span>
                               <span className={`text-right ${sSummary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalSideNet > 0 ? `+${sSummary.totalSideNet.toLocaleString()}` : sSummary.totalSideNet.toLocaleString()}
+                                {sSummary.totalSideNet > 0 ? `+${money(sSummary.totalSideNet)}` : money(sSummary.totalSideNet)}
                               </span>
                               <span className={`text-right ${sSummary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalNet > 0 ? `+${sSummary.totalNet.toLocaleString()}` : sSummary.totalNet.toLocaleString()}
+                                {sSummary.totalNet > 0 ? `+${money(sSummary.totalNet)}` : money(sSummary.totalNet)}
                               </span>
                             </div>
                           </div>
@@ -13505,9 +11737,9 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({currentBjTier.minBet.toLocaleString()}-{currentBjTier.maxBet.toLocaleString()})</div>
-                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{currentBjTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBjTier.maxBet.toLocaleString()}</span></div>
-                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
+                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
                   <div className="text-[10px] text-amber-200/80">Dealer: {isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
                 </div>
               </div>
@@ -13542,8 +11774,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#120824] p-3 rounded-xl border border-purple-700/60 font-mono space-y-1">
-                  <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentRouletteTier.minBet.toLocaleString()}</span> · Straight Max: <span className="text-amber-400 font-bold">{getRouletteMaxBet('straight').toLocaleString()}</span></div>
+                  <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({money(currentRouletteTier.minBet)}-{money(currentRouletteTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentRouletteTier.minBet)}</span> · Straight Max: <span className="text-amber-400 font-bold">{money(getRouletteMaxBet('straight'))}</span></div>
                   <div>Wheel: <span className="text-purple-300 font-bold">{isRigged ? 'Triple Zero (39 Pockets · Straight 32:1)' : isUnfair ? 'American Double Zero (38 Pockets)' : 'European Single Zero (37 Pockets)'}</span></div>
                 </div>
               </div>
@@ -13577,8 +11809,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 font-mono space-y-1">
-                  <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({currentCrapsTier.minBet.toLocaleString()}-{currentCrapsTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentCrapsTier.minBet.toLocaleString()}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{currentCrapsTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({money(currentCrapsTier.minBet)}-{money(currentCrapsTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentCrapsTier.minBet)}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{money(currentCrapsTier.maxBet)}</span></div>
                   <div>Mode: <span className="text-cyan-300 font-bold">{isRigged ? 'Rigged (2/3/7/12 lose on Come-out, Free Odds banned)' : isUnfair ? 'Crapless Craps (2-12 Points)' : 'Standard Fair Craps'}</span></div>
                 </div>
               </div>
@@ -13610,9 +11842,9 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#24080b] p-3 rounded-xl border border-red-700/60 font-mono space-y-1">
-                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({currentBaccaratTier.minBet.toLocaleString()}-{currentBaccaratTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentBaccaratTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBaccaratTier.maxBet.toLocaleString()}</span></div>
-                  <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({money(currentBaccaratTier.minBet)}-{money(currentBaccaratTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
+                  <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => money(c)).join(', ')}</div>
                 </div>
               </div>
             ) : activeGame === 'ultimateth' ? (
@@ -13642,8 +11874,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-xs">{currentUthTier.name} ({currentUthTier.minBet.toLocaleString()}-{currentUthTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentUthTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentUthTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-emerald-300 font-bold text-xs">{currentUthTier.name} ({money(currentUthTier.minBet)}-{money(currentUthTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentUthTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentUthTier.maxBet)}</span></div>
                   <div>Dealer Qualifies: <span className="text-emerald-300 font-bold">{isRigged ? 'Pair of 4s or better' : 'Pair or better'}</span></div>
                 </div>
               </div>
@@ -13673,8 +11905,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
-                  <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {currentVpTier.coinValue.toLocaleString()})</div>
-                  <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{currentVpTier.coinValue.toLocaleString()} – {(currentVpTier.coinValue * 5).toLocaleString()}</span></div>
+                  <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {money(currentVpTier.coinValue)})</div>
+                  <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{money(currentVpTier.coinValue)} – {money((currentVpTier.coinValue * 5))}</span></div>
                   <div>Game: <span className="text-indigo-300 font-bold">{isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
                 </div>
               </div>
@@ -13705,7 +11937,7 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-xs">{currentPgTier.name} ({currentPgTier.minBet.toLocaleString()}-{currentPgTier.maxBet.toLocaleString()})</div>
+                  <div className="text-emerald-300 font-bold text-xs">{currentPgTier.name} ({money(currentPgTier.minBet)}-{money(currentPgTier.maxBet)})</div>
                   <div>Deck: 53 Cards (52 Standard + 1 Semi-Wild Joker) · Joker completes Straight/Flush or acts as Ace.</div>
                   <div>Auto-Push: <span className="text-emerald-300 font-bold">{isRigged ? 'Ace-High, King-High, Queen-High' : isUnfair ? 'Ace-High, King-High' : 'Ace-High only'}</span></div>
                 </div>
@@ -13738,8 +11970,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({currentMsTier.minBet.toLocaleString()}-{currentMsTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentMsTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentMsTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({money(currentMsTier.minBet)}-{money(currentMsTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentMsTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentMsTier.maxBet)}</span></div>
                   <div>Push Range: <span className="text-amber-300 font-bold">{isRigged ? 'Pair of 9s–Js (Q+ wins, 8s & below lose)' : isUnfair ? 'Pair of 7s–10s (J+ wins, 6s & below lose)' : 'Pair of 6s–10s (J+ wins, 5s & below lose)'}</span></div>
                 </div>
               </div>
@@ -13771,8 +12003,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 font-mono space-y-1">
-                  <div className="text-rose-300 font-bold text-xs">{currentSicboTier.name} ({currentSicboTier.minBet.toLocaleString()}-{currentSicboTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentSicboTier.minBet.toLocaleString()}</span> · Max Spot: <span className="text-amber-400 font-bold">{currentSicboTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-rose-300 font-bold text-xs">{currentSicboTier.name} ({money(currentSicboTier.minBet)}-{money(currentSicboTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentSicboTier.minBet)}</span> · Max Spot: <span className="text-amber-400 font-bold">{money(currentSicboTier.maxBet)}</span></div>
                   <div>Equipment: 3 Six-Sided Dice in Electronic Shaker · Mode: <span className="text-rose-300 font-bold">{isRigged ? 'Rigged (Combos 4:1, 3-match single 2:1, Small/Big/Odd/Even lose on any Double/Triple)' : isUnfair ? 'Unfair' : 'Fair'}</span></div>
                 </div>
               </div>
@@ -13793,7 +12025,7 @@ export default function CasinoGames() {
                 <div className="bg-[#1b0b2d] p-3.5 rounded-xl border border-violet-700/60 space-y-1.5">
                   <div className="text-violet-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-violet-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-violet-300">Number Grid (1–80):</strong> Click to toggle up to 10 spots.</li>
+                    <li><strong className="text-violet-300">Number Grid (1–{kenoMaxNumber}):</strong> Click to toggle up to 10 spots.</li>
                     <li><strong className="text-violet-300">Quick Pick 5 / 10:</strong> Randomly selects 5 or 10 numbers.</li>
                     <li><strong className="text-violet-300">Clear Spots:</strong> Clears all selected grid numbers.</li>
                     <li><strong className="text-violet-300">Autoplay (10 / 25 / &infin;):</strong> Runs consecutive draws with optional instant Skip.</li>
@@ -13802,8 +12034,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#1b0b2d] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
-                  <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({currentKenoTier.minBet.toLocaleString()}-{currentKenoTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.minBet.toLocaleString()}</span> · Max Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({money(currentKenoTier.minBet)}-{money(currentKenoTier.maxBet)})</div>
+                  <div>Min Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.minBet)}</span> · Max Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.maxBet)}</span></div>
                   <div>Draw: <span className="text-violet-300 font-bold">{isRigged ? '18 Balls Drawn (Rigged)' : '20 Balls Drawn'}</span> · Max Jackpot: <span className="text-amber-300 font-bold">10,000 for 1</span></div>
                 </div>
               </div>
@@ -13835,8 +12067,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({currentLirTier.minBet.toLocaleString()}-{currentLirTier.maxBet.toLocaleString()} per spot)</div>
-                  <div>Min Initial Risk: <span className="text-amber-400 font-bold">{(currentLirTier.minBet * 3).toLocaleString()}</span> (3 &times; {currentLirTier.minBet.toLocaleString()})</div>
+                  <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({money(currentLirTier.minBet)}-{money(currentLirTier.maxBet)} per spot)</div>
+                  <div>Min Initial Risk: <span className="text-amber-400 font-bold">{money((currentLirTier.minBet * 3))}</span> (3 &times; {money(currentLirTier.minBet)})</div>
                   <div>Minimum Hand to Win: <span className="text-teal-300 font-bold">{isRigged ? 'Pair of Jacks or Better (10s or less lose)' : 'Pair of 10s or Better (1:1)'}</span></div>
                   <div>Top Payout: <span className="text-amber-300 font-bold">Royal Flush {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span></div>
                 </div>
@@ -13867,8 +12099,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-xs">{currentTcpTier.name} ({currentTcpTier.minBet.toLocaleString()}-{currentTcpTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentTcpTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentTcpTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-teal-300 font-bold text-xs">{currentTcpTier.name} ({money(currentTcpTier.minBet)}-{money(currentTcpTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentTcpTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentTcpTier.maxBet)}</span></div>
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'King-High or better' : 'Queen-High or better'}</span></div>
                 </div>
               </div>
@@ -13932,7 +12164,7 @@ export default function CasinoGames() {
                               const val = t[sp]?.[hits];
                               return (
                                 <td key={`kpc-${hits}-${sp}`} className={`py-1 px-1 text-center ${val ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>
-                                  {hits > sp ? '' : val ? val.toLocaleString() : '—'}
+                                  {hits > sp ? '' : val ? money(val) : '—'}
                                 </td>
                               );
                             })}
@@ -14169,7 +12401,7 @@ export default function CasinoGames() {
                         <span>{row.perCoin * 2}</span>
                         <span>{row.perCoin * 3}</span>
                         <span>{row.perCoin * 4}</span>
-                        <span className="font-black text-amber-300">{row.fiveCoin.toLocaleString()}</span>
+                        <span className="font-black text-amber-300">{money(row.fiveCoin)}</span>
                       </div>
                     ))}
                   </div>
@@ -14438,19 +12670,19 @@ export default function CasinoGames() {
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
                       <span className={`font-black text-sm ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                       </span>
                     </div>
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Side Bets P/L</span>
                       <span className={`font-black text-sm ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                       </span>
                     </div>
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
                       <span className={`font-black text-sm ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                       </span>
                     </div>
                   </div>
@@ -14515,13 +12747,13 @@ export default function CasinoGames() {
                               <span className="text-white font-sans font-bold">{GAME_DISPLAY_NAMES[gk]}</span>
                               <span className="text-center text-amber-300 font-bold">{gs.rounds}</span>
                               <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                               </span>
                               <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                               </span>
                               <span className={`text-right font-black ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                               </span>
                             </div>
                           );
@@ -14531,13 +12763,13 @@ export default function CasinoGames() {
                         <span className="text-amber-300 font-sans">TOTAL</span>
                         <span className="text-center text-amber-300">{summary.totalRounds}</span>
                         <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                          {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                         </span>
                         <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                          {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                         </span>
                         <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                          {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                         </span>
                       </div>
                     </div>
@@ -14570,13 +12802,13 @@ export default function CasinoGames() {
                                       <span className="text-slate-300 font-sans">{GAME_DISPLAY_NAMES[gk]}</span>
                                       <span className="text-center text-amber-300">{gs.rounds}</span>
                                       <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                        {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                       </span>
                                       <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                        {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                       </span>
                                       <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                        {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                       </span>
                                     </div>
                                   );
@@ -14585,13 +12817,13 @@ export default function CasinoGames() {
                                   <span className="text-amber-300 font-sans">TOTAL</span>
                                   <span className="text-center text-amber-300">{pSum.totalRounds}</span>
                                   <span className={`text-right ${pSum.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalMainNet > 0 ? `+${pSum.totalMainNet.toLocaleString()}` : pSum.totalMainNet.toLocaleString()}
+                                    {pSum.totalMainNet > 0 ? `+${money(pSum.totalMainNet)}` : money(pSum.totalMainNet)}
                                   </span>
                                   <span className={`text-right ${pSum.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalSideNet > 0 ? `+${pSum.totalSideNet.toLocaleString()}` : pSum.totalSideNet.toLocaleString()}
+                                    {pSum.totalSideNet > 0 ? `+${money(pSum.totalSideNet)}` : money(pSum.totalSideNet)}
                                   </span>
                                   <span className={`text-right ${pSum.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalNet > 0 ? `+${pSum.totalNet.toLocaleString()}` : pSum.totalNet.toLocaleString()}
+                                    {pSum.totalNet > 0 ? `+${money(pSum.totalNet)}` : money(pSum.totalNet)}
                                   </span>
                                 </div>
                               </div>
@@ -14667,19 +12899,19 @@ export default function CasinoGames() {
                       </div>
 
                       <div className={`text-center font-mono ${mainNet > 0 ? 'text-emerald-400' : mainNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {mainNet > 0 ? `+${mainNet.toLocaleString()}` : mainNet < 0 ? `-${Math.abs(mainNet).toLocaleString()}` : '0'}
+                        {mainNet > 0 ? `+${money(mainNet)}` : mainNet < 0 ? `-${money(Math.abs(mainNet))}` : '0'}
                       </div>
 
                       <div className={`text-center font-mono ${sideNet > 0 ? 'text-emerald-400' : sideNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {sideNet > 0 ? `+${sideNet.toLocaleString()}` : sideNet < 0 ? `-${Math.abs(sideNet).toLocaleString()}` : '0'}
+                        {sideNet > 0 ? `+${money(sideNet)}` : sideNet < 0 ? `-${money(Math.abs(sideNet))}` : '0'}
                       </div>
 
                       <div className={`text-center font-mono font-black ${profit > 0 ? 'text-emerald-400' : profit < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {profit > 0 ? `+${profit.toLocaleString()}` : profit < 0 ? `-${Math.abs(profit).toLocaleString()}` : '0'}
+                        {profit > 0 ? `+${money(profit)}` : profit < 0 ? `-${money(Math.abs(profit))}` : '0'}
                       </div>
 
                       <div className="text-right font-mono text-amber-300 font-extrabold text-sm">
-                        {p.bankroll.toLocaleString()}
+                        {money(p.bankroll)}
                       </div>
                     </div>
                   );
@@ -14887,11 +13119,11 @@ export default function CasinoGames() {
                 <>
                   <span>{isUnfair ? 'Casino Blackjack 6:5' : 'Casino Blackjack 3:2'}</span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-lg border border-emerald-700/60">
-                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current})
+                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current || 'None'}){isAdvantage ? ` · Hi-Lo: ${bjRunningCount > 0 ? '+' : ''}${bjRunningCount}` : ''}
                   </span>
                 </>
               ) : activeGame === 'roulette' ? (
-                <span>{isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (Double Zero 00)' : 'European Roulette (Single Zero 0)'}</span>
+                <span>{isAdvantage ? 'Roulette (No Zero)' : isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (Double Zero 00)' : 'European Roulette (Single Zero 0)'}</span>
               ) : activeGame === 'craps' ? (
                 <span>{isUnfair ? 'Crapless Craps (Dice Table)' : 'Craps (Dice Table)'}</span>
               ) : activeGame === 'baccarat' ? (
@@ -14914,77 +13146,77 @@ export default function CasinoGames() {
               ) : activeGame === 'sicbo' ? (
                 <span>Sic Bo (3-Dice Table)</span>
               ) : activeGame === 'keno' ? (
-                <span>Keno (1–80 Casino Draw)</span>
+                <span>{isAdvantage ? 'Keno (1–74 Casino Draw)' : 'Keno (1–80 Casino Draw)'}</span>
               ) : (
                 <span>3 Card Poker</span>
               )}
             </h1>
             <p className="text-[11px] text-emerald-400/80 font-semibold">
               {activeGame === 'blackjack'
-                ? (isRigged
+                ? (isAdvantage ? '4-Deck · No Cut Card · Live Hi-Lo Count · 5-Card Charlie · S17 · 3:2 BJ · DAS · Multi-Side Bets' : isRigged
                     ? 'H17 · 6:5 BJ · No Resplit Aces · No DAS · Double 10/11 · Push on 22 · Multi-Side Bets'
                     : isUnfair
                     ? 'H17 · 6:5 BJ · No Resplit Aces · DAS · Multi-Side Bets'
                     : 'S17 · 3:2 BJ · DAS · Late Surrender · Multi-Side Bets')
                 : activeGame === 'roulette'
-                ? (isRigged
+                ? (isAdvantage ? 'No Zero · 36 Numbers · 2% Win Bonus · Straight, Split, Corner, Street' : isRigged
                     ? 'Triple Zero 0/00/000 · Straight 32:1 · Basket 6:1 · Green 11:1 · Split, Corner, Street'
                     : isUnfair
                     ? 'Double Zero 0/00 · Basket Bet 6:1 · Straight, Split, Corner, Street'
                     : 'Single Zero 0 · First 4 8:1 · Straight, Split, Corner, Street')
                 : activeGame === 'craps'
-                ? (isRigged
+                ? (isAdvantage ? 'Standard Craps · 2 Pushes Pass · 11 Pushes Don\'t Pass · Field 12 (3:1)' : isRigged
                     ? 'Crapless Craps · 2,3,7,12 Lose Come-Out · Place 2–12 (7:6/7:5/9:5) · No Odds · Field 12 (2:1)'
                     : isUnfair
                     ? 'Crapless Craps (2,3,11,12 Points) · Place 2-12 · Field 12 (2:1)'
                     : 'Standard Craps · Pass Line · Free Odds · Place Bets · Field 12 (3:1)')
                 : activeGame === 'baccarat'
-                ? (isRigged
+                ? (isAdvantage ? 'Player 1:1 · Natural 9 Pays 3:2 · Banker 1:1 (No Commission) · Tie 9:1 · Pairs 11:1' : isRigged
                     ? 'Player 1:1 · Banker 0.95:1 (Win 6=1:2 · Win 7=Push) · Tie 7:1 · Pairs 9:1 · Dragon Win 7 (5:1)'
                     : isUnfair
                     ? 'Player 1:1 · Banker 0.95:1 · Tie 8:1 · Pairs 10:1 · Dragon Win 7 (5:1)'
                     : 'Player 1:1 · Banker 0.95:1 · Tie 9:1 · Pairs 11:1 · Dragon Win 7 (6:1)')
                 : activeGame === 'ultimateth'
-                ? (isRigged
+                ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x / 3x · Trips Flush 7:1, Straight 4:1' : isRigged
                     ? '4s+ Qualifies · Blind: Straight Push, Flush 1:1, Royal 100:1 · Trips: Straight 4:1, Flush 5:1, Trips 2:1'
                     : isUnfair
                     ? 'Equal Ante & Blind · Preflop 3x/4x, Flop 2x, River 1x · Trips Flush 6:1, Straight 5:1'
                     : 'Equal Ante & Blind · Preflop 3x/4x, Flop 2x, River 1x · Trips Flush 7:1, Straight 4:1')
                 : activeGame === 'videopoker'
-                ? (isRigged
+                ? (isAdvantage ? '9/6 Jacks or Better · 53-Card Deck with Joker · Payouts For 1 · 5-Coin Royal 4,000' : isRigged
                     ? '6/5 Queens or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 2,000'
                     : isUnfair
                     ? '8/5 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000'
                     : '9/6 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000')
                 : activeGame === 'paigow'
-                ? (isRigged
+                ? (isAdvantage ? '53 Cards · Semi-Wild Joker · Player Wins Copies · No Commission 1:1' : isRigged
                     ? '53 Cards · Semi-Wild Joker · Dealer A/K/Q-High Push · 2,500:1 7-Card SF · 30:1 Both A-High'
                     : isUnfair
                     ? '53 Cards · Semi-Wild Joker · Dealer A/K-High Push · 4,000:1 7-Card SF · 30:1 Both Ace-High'
                     : '53 Cards · Semi-Wild Joker · Dealer Ace-High Push · No Commission 1:1 · Ace-High & Fortune Bonus')
                 : activeGame === 'mississippistud'
-                ? (isRigged
+                ? (isAdvantage ? '3 Streets (1x–3x) · Pair of 10s Wins · Royal 500:1 · 3 Card Bonus (50:1)' : isRigged
                     ? '3 Streets (1x–3x) · Royal 200:1 · Q+ 1:1 · 9–J Push (7s/8s Lose) · Two Pair 3:2 · 3 Card Bonus'
                     : isUnfair
                     ? '3 Streets (1x–3x) · Royal 300:1 · J+ 1:1 · 7–10 Push (6s Lose) · 3 Card Bonus'
                     : '3 Streets (1x–3x) · Royal 500:1 · J+ 1:1 · 6–10 Push · 3 Card Bonus (50:1)')
                 : activeGame === 'letitride'
-                ? (isRigged
+                ? (isAdvantage ? '3 Equal Bets · 8s or Better 1:1 · Royal 1,000:1 · SF 200:1 · Pull Back #1 & #2' : isRigged
                     ? '3 Equal Bets · J+ 1:1 · Royal 250:1 · SF 150:1 · Pull Back #1 & #2 · 3 Card Bonus (30:1)'
                     : isUnfair
                     ? '3 Equal Bets · 10+ 1:1 · Royal 500:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (50:1)'
                     : '3 Equal Bets · 10+ 1:1 · Royal 1,000:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (100:1)')
                 : activeGame === 'sicbo'
-                ? (isUnfair
+                ? (isAdvantage ? 'Big/Small/Odd/Even Win on Triples · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1' : isUnfair
                     ? 'Big/Small/Odd/Even 1:1 · Specific Triple 150:1 · Any Triple 24:1 · Total 4/17 50:1'
                     : 'Big/Small/Odd/Even 1:1 · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1')
                 : activeGame === 'keno'
-                ? (isRigged
+                ? (isAdvantage ? 'Pick 1–10 Spots · Numbers 1–74 · 20 Drawn · Payouts FOR 1 · Max 10,000' : isRigged
                     ? 'Pick 1–10 Spots · 18 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
                     : isUnfair
                     ? 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
                     : 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 10,000')
-                : (isRigged
+                : (isAdvantage ? 'Ante & Play 1:1 (Q-High Qualifies) · One Dealer Card Exposed · Pair Plus · 6-Card Bonus' : isRigged
                     ? 'Ante & Play 1:1 (K-High Qualifies) · Ante Bonus · Pair Plus (30:1) · 6-Card Bonus (500:1)'
                     : 'Ante & Play 1:1 (Q-High Qualifies) · Ante Bonus · Pair Plus · 6-Card Bonus')}
             </p>
@@ -15043,8 +13275,8 @@ export default function CasinoGames() {
                 return (
                   <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
                     {activeGame === 'videopoker'
-                      ? `${tier.name} (Coin: ${formatChipLabel(tier.coinValue)})`
-                      : `${tier.name} (${tier.minBet.toLocaleString()}-${tier.maxBet.toLocaleString()})`}
+                      ? `${tier.name} (Coin: ${formatBetAmount(tier.coinValue, tier.id)})`
+                      : `${tier.name} (${formatStakeRange(tier.minBet, tier.maxBet, tier.id)})`}
                     {!isUnlocked ? ' 🔒' : ''}
                   </option>
                 );
@@ -15087,7 +13319,7 @@ export default function CasinoGames() {
                 {isMultiplayer ? (currentMpBettor?.name || 'Bankroll') : 'Bankroll'}
               </div>
               <div className="text-base font-black font-mono text-amber-300 leading-none">
-                {bankroll.toLocaleString()}
+                {money(bankroll)}
               </div>
             </div>
           </div>
@@ -15146,7 +13378,7 @@ export default function CasinoGames() {
                     <span>Current Turn:</span>
                     <span className="text-amber-300 font-mono underline decoration-amber-400">{currentMpBettor.name}</span>
                     <span className="text-xs font-mono text-emerald-400 font-bold bg-black/40 px-2 py-0.5 rounded border border-emerald-500/40">
-                      Bankroll: {currentMpBettor.bankroll.toLocaleString()}
+                      Bankroll: {money(currentMpBettor.bankroll)}
                     </span>
                   </>
                 ) : (
@@ -15200,6857 +13432,29 @@ export default function CasinoGames() {
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
       {activeGame === 'blackjack' ? (
-        <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
-          <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
-            <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.25em] text-xs sm:text-base uppercase drop-shadow-md">
-              {isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2'}
-            </div>
-            <div className="text-emerald-200 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
-              {isRigged
-                ? 'DEALER HITS SOFT 17 · PUSHES ON 22 · NO DAS · DOUBLE 10/11 ONLY · INSURANCE 2:1'
-                : isUnfair
-                ? 'DEALER DRAWS TO 16 AND HITS SOFT 17 · INSURANCE PAYS 2 TO 1'
-                : 'DEALER DRAWS TO 16 AND STANDS ON ALL 17S · INSURANCE PAYS 2 TO 1'}
-            </div>
-          </div>
-
-          <div className="hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed border-amber-400/30 rounded-t-full pointer-events-none" />
-
-          {/* DEALER AREA */}
-          <div className="text-center space-y-2 z-10 pt-3 sm:pt-6">
-            {dealerCards.length > 0 && (
-              <div className="space-y-1.5 animate-fade-in">
-                <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
-                  {dealerCards.map((c, i) => (
-                    <CardView key={i} card={c} />
-                  ))}
-                </div>
-                <div className="text-xs font-mono font-black text-amber-300">
-                  Total: {calculateHandTotal(dealerCards).total}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* ERROR ALERT */}
-          {dealError && (
-            <div className="my-2 z-20 text-center animate-shake">
-              <span className="inline-block px-5 py-2 rounded-xl bg-rose-900 border-2 border-rose-500 text-rose-100 font-bold text-xs shadow-2xl">
-                ⚠️ {dealError}
-              </span>
-            </div>
-          )}
-
-          {/* PAYOUT RESULT BANNER */}
-          {resultBanner && (
-            <div className="my-2 z-20 text-center animate-bounce">
-              <span className={`inline-block px-6 py-2 rounded-2xl font-black text-base shadow-2xl border ${
-                resultBanner.type === 'win'
-                  ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.6)]'
-                  : resultBanner.type === 'loss'
-                  ? 'bg-rose-950 text-rose-200 border-rose-500'
-                  : 'bg-slate-800 text-slate-200 border-slate-600'
-              }`}>
-                {resultBanner.text}
-              </span>
-            </div>
-          )}
-
-          {/* INSURANCE / EVEN MONEY BANNER (CENTERED SINGLE HAND) */}
-          {gamePhase === 'insurance' && (() => {
-            const insSlot = slots[0];
-            const firstHand = insSlot?.hands?.[0];
-            const hasPlayerBJ = Boolean(firstHand && calculateHandTotal(firstHand.cards, false).isBlackjack);
-            const insCost = insSlot ? Math.round(insSlot.originalBet / 2) : 0;
-            const playerLabel = isMultiplayer ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand` : 'Your Hand';
-
-            return (
-              <div className="my-2 bg-[#120e06] p-4 rounded-2xl border-2 border-amber-500 text-center space-y-3 z-20 animate-fade-in max-w-md mx-auto w-full shadow-2xl">
-                {hasPlayerBJ ? (
-                  <>
-                    <div className="text-amber-300 font-black text-sm uppercase">
-                      Dealer Ace vs Your Blackjack!
-                    </div>
-                    <div className="text-xs text-slate-200">
-                      {playerLabel}: Take guaranteed <span className="text-emerald-300 font-bold">Even Money (1:1)</span> or decline and check dealer card?
-                    </div>
-                    <div className="flex items-center justify-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleEvenMoneyDecision(true)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs cursor-pointer shadow"
-                      >
-                        Even Money (1:1) [I]
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEvenMoneyDecision(false)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-amber-300 font-black text-sm uppercase">
-                      Dealer Upcard is Ace! Take Insurance? (Pays 2:1)
-                    </div>
-                    {insSlot?.active && insSlot.originalBet > 0 && (
-                      <div className="bg-[#1e170a] p-3 rounded-xl border border-amber-500/40 text-xs flex items-center justify-between gap-3">
-                        <span className="font-bold text-white">
-                          {playerLabel} ({insSlot.originalBet.toLocaleString()})
-                        </span>
-                        <span className="text-amber-400 font-mono font-bold">
-                          Cost: {insCost.toLocaleString()}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleInsuranceDecision(true, 0)}
-                        disabled={!insSlot?.active || insCost <= 0 || insCost > bankroll || insSlot.insuranceBet > 0}
-                        className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black text-xs cursor-pointer shadow"
-                      >
-                        {insCost > bankroll ? 'Insufficient Bankroll' : `Take Insurance (${insCost.toLocaleString()}) [I]`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleInsuranceDecision(false, 0)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
-                      >
-                        No Insurance
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* SINGLE HAND FELT PLAYING AREA */}
-          <div className="w-full max-w-xl mx-auto my-3 z-10">
-            {visibleBjSlots.map((slot) => {
-              const slotIdx = slot.slotIndex;
-              const isCurrentSlot = gamePhase === 'player_turn' && activeSlotIdx === slotIdx;
-              const showClearSlotBtn = gamePhase === 'betting' && (wagers[slotIdx] > 0 || Object.values(sideWagers[slotIdx]).some((v) => v > 0));
-              const hasActiveCards = slot.active && slot.hands.length > 0;
-              const focalHandIdx = hasActiveCards
-                ? Math.min(Math.max(0, activeHandIdx), slot.hands.length - 1)
-                : 0;
-              const focalHand = hasActiveCards ? slot.hands[focalHandIdx] : null;
-              const otherSplits = hasActiveCards && slot.hands.length > 1
-                ? slot.hands.map((h, idx) => ({ h, idx })).filter(({ idx }) => idx !== focalHandIdx)
-                : [];
-
-              return (
-                <div
-                  key={slotIdx}
-                  className={`rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 border-2 transition-all flex flex-col gap-2.5 sm:gap-3 relative ${
-                    gamePhase === 'betting' ? 'min-h-[220px] sm:min-h-[260px] justify-between' : ''
-                  } ${
-                    isCurrentSlot
-                      ? 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
-                      : slot.active
-                      ? 'border-emerald-600/80 bg-[#092b16]'
-                      : 'border-emerald-700/50 bg-[#061d0e]/80'
-                  }`}
-                >
-                  {showClearSlotBtn && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSlot(slotIdx)}
-                      className="absolute top-3 right-3 p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors shadow z-20"
-                      title="Clear this hand's bets"
-                    >
-                      <Trash2 size={12} /> Clear
-                    </button>
-                  )}
-
-                  <div className={`flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-emerald-800/60 ${showClearSlotBtn ? 'pr-16' : ''}`}>
-                    <span className="truncate">
-                      {isMultiplayer
-                        ? (mpStage === 'action'
-                            ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand`
-                            : `${currentMpBettor?.name}'s Wager`)
-                        : `Hand ${slotIdx + 1}`}
-                    </span>
-                    {slot.active && (
-                      <span className="font-mono text-emerald-300 shrink-0">
-                        Main Bet: {slot.originalBet.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* BETTING PHASE */}
-                  {gamePhase === 'betting' && (
-                    <div className="my-auto space-y-3 sm:space-y-4 text-center pt-1 sm:pt-2">
-                      <div className="flex items-center justify-center gap-1.5 sm:gap-3 flex-wrap">
-                        {activeSideBetTypes.map((sideId) => {
-                          const sideDef = BJ_SIDE_BET_DEFINITIONS.find((d) => d.id === sideId);
-                          if (!sideDef) return null;
-
-                          return (
-                            <div key={sideId} className="flex flex-col items-center">
-                              <div
-                                onClick={() => handleClickBjSideSpot(slotIdx, sideId)}
-                                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 bg-[#0b2413] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
-                                  (sideWagers[slotIdx]?.[sideId] || 0) > 0
-                                    ? 'border-amber-400 ring-2 ring-amber-400/30'
-                                    : 'border-amber-400/60 hover:border-amber-300'
-                                }`}
-                                title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : formatChipLabel(bjSelectedChip)} to ${sideDef.name}`}
-                              >
-                                <span className="text-[8px] sm:text-[9px] font-black text-amber-300 uppercase leading-none">{sideDef.name}</span>
-                                <span className="text-[8px] text-emerald-400 font-bold">{sideDef.label}</span>
-                                <input
-                                  type="text"
-                                  value={bjSideInputTexts[slotIdx]?.[sideId] ?? ''}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={(e) => handleSideWagerChange(slotIdx, sideId, e.target.value)}
-                                  onBlur={() => handleBjSideBlur(slotIdx, sideId)}
-                                  placeholder="0"
-                                  className="w-10 sm:w-12 bg-black/40 rounded text-center font-mono font-bold text-amber-300 text-[11px] sm:text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-col items-center">
-                        <div
-                          onClick={() => handleClickBjMainSpot(slotIdx)}
-                          className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#0d3b1f] to-[#072412] shadow-2xl flex flex-col items-center justify-center space-y-1 relative group cursor-pointer transition-all hover:scale-105 ${
-                            wagers[slotIdx] > 0
-                              ? 'border-amber-400 ring-4 ring-amber-400/30'
-                              : 'border-amber-400/70 hover:border-amber-300'
-                          }`}
-                          title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : formatChipLabel(bjSelectedChip)} to Main Bet`}
-                        >
-                          <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Main Bet</span>
-                          <input
-                            type="text"
-                            value={wagerInputTexts[slotIdx]}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => handleWagerInputChange(slotIdx, e.target.value)}
-                            onBlur={() => handleBjMainBlur(slotIdx)}
-                            placeholder="0"
-                            className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
-                          />
-                          <span className="text-[8px] text-emerald-300/80 font-bold">
-                            {bjSelectedChip === 'clear' ? 'Tap to Clear' : bjSelectedChip === 'max' ? 'Tap for MAX' : `+${formatChipLabel(bjSelectedChip)}`}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ACTIVE HAND DISPLAY (ONE FOCAL HAND + OTHER SPLITS COMPACT ON SIDE) */}
-                  {hasActiveCards && focalHand && (() => {
-                    const hInfo = calculateHandTotal(focalHand.cards, focalHand.isSplit);
-                    const handProfit = focalHand.payout - focalHand.bet;
-                    const isFocalActive = isCurrentSlot && activeHandIdx === focalHandIdx;
-
-                    return (
-                      <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div
-                            className={`p-2.5 sm:p-3 rounded-2xl border transition-all ${
-                              isFocalActive
-                                ? 'bg-amber-950/40 border-amber-400 ring-2 ring-amber-400'
-                                : 'bg-[#0e2c18] border-emerald-700/60'
-                            }`}
-                          >
-                            {slot.hands.length > 1 && (
-                              <div className="text-[10px] font-black uppercase tracking-wider text-amber-300 text-center mb-1.5">
-                                Hand {focalHandIdx + 1} of {slot.hands.length}
-                              </div>
-                            )}
-                            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
-                              {focalHand.cards.map((c, ci) => (
-                                <CardView key={ci} card={c} size="small" />
-                              ))}
-                            </div>
-
-                            <div className="text-center mt-2 flex items-center justify-center gap-1.5 flex-wrap text-xs font-mono font-bold">
-                              <span className={hInfo.isBust ? 'text-rose-400' : 'text-emerald-300'}>
-                                {hInfo.isBust ? `Bust (${hInfo.total})` : `Total: ${hInfo.total}`}
-                              </span>
-                              {focalHand.isDoubled && <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">2x</span>}
-
-                              {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{handProfit.toLocaleString()})</span>}
-                              {focalHand.outcome === 'bj' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">Blackjack (+{handProfit.toLocaleString()})</span>}
-                              {focalHand.outcome === 'push' && <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 font-bold">Push (0)</span>}
-                              {focalHand.outcome === 'surrender' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-bold">Surrender (-{Math.abs(handProfit).toLocaleString()})</span>}
-                              {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{focalHand.bet.toLocaleString()})</span>}
-                              {focalHand.outcome === 'loss' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Loss (-{focalHand.bet.toLocaleString()})</span>}
-                            </div>
-                          </div>
-                        </div>
-
-                        {(otherSplits.length > 0 || Object.values(slot.sideWagers).some((v) => v > 0)) && (
-                          <div className="w-full sm:w-40 flex flex-col gap-2 shrink-0">
-                            {otherSplits.length > 0 && (
-                              <div className="bg-[#061e0e] border border-emerald-700/60 rounded-2xl p-2 space-y-1.5">
-                                <div className="font-extrabold text-amber-300 uppercase tracking-wider text-[9px] pb-1 border-b border-emerald-800/60">
-                                  Other Splits
-                                </div>
-                                {otherSplits.map(({ h: sh, idx: sIdx }) => {
-                                  const sProfit = sh.payout - sh.bet;
-                                  return (
-                                    <button
-                                      key={sIdx}
-                                      type="button"
-                                      onClick={() => {
-                                        if (gamePhase === 'settled') setActiveHandIdx(sIdx);
-                                      }}
-                                      className={`w-full text-left bg-[#0b2916] rounded-lg px-2 py-1 border border-emerald-800/60 flex flex-col gap-1 ${
-                                        gamePhase === 'settled' ? 'cursor-pointer hover:border-amber-400/60' : 'cursor-default'
-                                      }`}
-                                    >
-                                      <div className="flex items-center justify-between text-[10px]">
-                                        <span className="font-bold text-slate-300">Hand {sIdx + 1}</span>
-                                        {sh.outcome && (
-                                          <span className={`font-mono font-bold ${
-                                            sProfit > 0 ? 'text-emerald-400' : sProfit < 0 ? 'text-rose-400' : 'text-slate-300'
-                                          }`}>
-                                            {sProfit > 0 ? `+${sProfit.toLocaleString()}` : sProfit < 0 ? `-${Math.abs(sProfit).toLocaleString()}` : '0'}
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="flex flex-wrap gap-1">
-                                        {sh.cards.map((c, ci) => {
-                                          const isRed = c.suit === 'h' || c.suit === 'd';
-                                          return (
-                                            <span
-                                              key={ci}
-                                              className={`px-1 py-0.2 rounded bg-white text-[10px] font-mono font-black leading-tight ${
-                                                isRed ? 'text-red-600' : 'text-slate-950'
-                                              }`}
-                                            >
-                                              {c.rank}{SUIT_SYMBOL[c.suit]}
-                                            </span>
-                                          );
-                                        })}
-                                      </div>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {Object.values(slot.sideWagers).some((v) => v > 0) && (
-                              <div className="bg-[#061e0e] border border-amber-500/30 rounded-2xl p-2.5 text-[11px] space-y-1.5">
-                                <div className="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] pb-1 border-b border-amber-500/20">
-                                  Side Bets
-                                </div>
-
-                                {Object.entries(slot.sideWagers).map(([sideId, wVal]) => {
-                                  if (wVal <= 0) return null;
-                                  const res = slot.sideResults?.[sideId];
-                                  const sideDef = BJ_SIDE_BET_DEFINITIONS.find((d) => d.id === sideId);
-
-                                  return (
-                                    <div key={sideId} className="flex justify-between items-center text-slate-300">
-                                      <span>{sideDef?.name || sideId}:</span>
-                                      <span className={res?.win ? 'text-amber-400 font-black' : 'text-rose-400 font-bold'}>
-                                        {res?.win ? `+${Math.round(wVal * res.multiplier).toLocaleString()}` : `-${wVal.toLocaleString()}`}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* BOTTOM ACTION BAR */}
-          <div className="z-20 bg-[#091a0e] p-2.5 sm:p-4 rounded-2xl border border-emerald-700/80 shadow-2xl">
-            {gamePhase === 'betting' ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-emerald-300 mr-0.5">Chip:</span>
-                  {currentBjTier.chips.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => setBjSelectedChip(chip)}
-                      className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                        bjSelectedChip === chip
-                          ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                          : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
-                      }`}
-                    >
-                      {formatChipLabel(chip)}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setBjSelectedChip('max')}
-                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      bjSelectedChip === 'max'
-                        ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                        : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                    }`}
-                  >
-                    MAX
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBjSelectedChip('clear')}
-                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      bjSelectedChip === 'clear'
-                        ? 'bg-rose-500 text-white border-rose-300 scale-105 shadow-lg'
-                        : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700'
-                    }`}
-                  >
-                    CLEAR
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleClearAllWagers}
-                    disabled={totalBjWagerPlaced === 0}
-                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                  >
-                    Clear Wagers
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRebet}
-                    disabled={lastWagers.reduce((s, w) => s + w, 0) === 0}
-                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                  >
-                    Same Bet [S]
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDoubleWagers}
-                    disabled={totalBjWagerPlaced === 0}
-                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                  >
-                    2x Bets
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-emerald-800/50">
-                  <div className="text-left sm:text-right">
-                    <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
-                    <div className="text-sm sm:text-base font-black font-mono text-amber-300">
-                      {totalBjWagerPlaced.toLocaleString()}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleDeal}
-                    disabled={totalBjWagerPlaced <= 0 || totalBjWagerPlaced > bankroll}
-                    className="px-5 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm sm:text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-                  >
-                    {isMultiplayer && mpStage === 'wager' ? (
-                      mpCurrentBetIndex < activeBettors.length - 1 ? (
-                        <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                      ) : (
-                        <>Start Hands →</>
-                      )
-                    ) : (
-                      'Deal Cards'
-                    )}
-                  </button>
-                </div>
-              </div>
-            ) : gamePhase === 'player_turn' && activeHand ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                <div className="text-xs font-bold text-amber-300">
-                  {isMultiplayer
-                    ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand${activeSlot?.hands?.length > 1 ? ` ${activeHandIdx + 1}` : ''} · Playing (Total: ${activeHandInfo?.total})`
-                    : `Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}
-                </div>
-
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleHit}
-                    disabled={isActionPending || activeHand.isFinished}
-                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
-                  >
-                    Hit [H]
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleStand}
-                    disabled={isActionPending || activeHand.isFinished}
-                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
-                  >
-                    Stand [S]
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleDouble}
-                    disabled={isActionPending || activeHand.isFinished || activeHand.cards.length !== 2 || activeHand.bet > bankroll || (isRigged && (activeHand.isSplit || (activeHandInfo?.total !== 10 && activeHandInfo?.total !== 11)))}
-                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
-                  >
-                    Double ({activeHand.bet.toLocaleString()}) [D]
-                  </button>
-
-                  {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (
-                    <button
-                      type="button"
-                      onClick={handleSplit}
-                      disabled={isActionPending || activeHand.isFinished || activeHand.bet > bankroll || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
-                      className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Split ({activeHand.bet.toLocaleString()}) [P]
-                    </button>
-                  )}
-
-                  {activeHand.cards.length === 2 && !activeHand.isSplit && (
-                    <button
-                      type="button"
-                      onClick={handleSurrender}
-                      disabled={isActionPending || activeHand.isFinished}
-                      className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950 disabled:opacity-40 text-rose-300 border border-rose-500/40 font-bold text-xs cursor-pointer transition-colors"
-                    >
-                      Surrender [R]
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="text-xs text-slate-300 font-bold">
-                  Round Complete
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleResetForNextRound}
-                    className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm sm:text-base shadow-xl cursor-pointer transition-transform active:scale-95"
-                  >
-                    Deal Next Hand
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers }} />
       ) : activeGame === 'roulette' ? (
-        /* ============================================================== */
-        /* GAME VIEW 2: EUROPEAN ROULETTE FELT                            */
-        /* ============================================================== */
-        <div className="max-w-6xl mx-auto w-full my-4 flex-1 rounded-3xl bg-gradient-to-b from-[#180e29] via-[#110822] to-[#080412] border-8 border-[#321752] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden">
-          {rouletteError && (
-            <div className="mb-3 p-2.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-              ⚠️ {rouletteError}
-            </div>
-          )}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 my-2 z-10">
-            <div className="flex flex-col items-center gap-3 shrink-0">
-              <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
-                <div
-                  className="w-full h-full rounded-full border-4 border-amber-400 shadow-2xl transition-all duration-[3500ms] cubic-bezier(0.15, 0.85, 0.35, 1.05)"
-                  style={{ transform: `rotate(${wheelAngle}deg)` }}
-                >
-                  {(() => {
-                    const activeWheelNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
-                    const pocketCount = activeWheelNumbers.length;
-                    return (
-                      <svg viewBox="0 0 100 100" className="w-full h-full rounded-full">
-                        <circle cx="50" cy="50" r="48" fill="#080412" stroke="#f59e0b" strokeWidth="2" />
-                        {activeWheelNumbers.map((num, i) => {
-                          const angle = (i * 360) / pocketCount;
-                          const rad = (angle * Math.PI) / 180;
-                          const color = (num === 0 || num === '00' || num === '000') ? '#10b981' : isRedNumber(num) ? '#dc2626' : '#18181b';
-
-                          return (
-                            <g key={String(num)}>
-                              <path
-                                d={`M 50 50 L ${50 + 46 * Math.sin(((i - 0.5) * 360 / pocketCount) * Math.PI / 180)} ${50 - 46 * Math.cos(((i - 0.5) * 360 / pocketCount) * Math.PI / 180)} A 46 46 0 0 1 ${50 + 46 * Math.sin(((i + 0.5) * 360 / pocketCount) * Math.PI / 180)} ${50 - 46 * Math.cos(((i + 0.5) * 360 / pocketCount) * Math.PI / 180)} Z`}
-                                fill={color}
-                                stroke="#3f3f46"
-                                strokeWidth="0.5"
-                              />
-                              <text
-                                x={50 + 36 * Math.sin(rad)}
-                                y={50 - 36 * Math.cos(rad)}
-                                fill="#ffffff"
-                                fontSize={pocketCount > 37 ? '2.8' : '3.5'}
-                                fontWeight="bold"
-                                textAnchor="middle"
-                                dominantBaseline="middle"
-                                transform={`rotate(${angle}, ${50 + 36 * Math.sin(rad)}, ${50 - 36 * Math.cos(rad)})`}
-                              >
-                                {num}
-                              </text>
-                            </g>
-                          );
-                        })}
-                        <circle cx="50" cy="50" r="16" fill="#180e29" stroke="#f59e0b" strokeWidth="1.5" />
-                      </svg>
-                    );
-                  })()}
-                </div>
-
-                <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-4 h-5 bg-amber-400 border border-amber-600 shadow-xl z-20 polygon-triangle clip-triangle" style={{ clipPath: 'polygon(50% 100%, 0 0, 100% 0)' }} />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSpinRoulette}
-                disabled={(mpStage === 'wager' && rouletteBets.length === 0) || rouletteSpinning}
-                className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-1.5"
-              >
-                <Play size={16} />
-                {rouletteSpinning ? 'Spinning...' : 'Spin Wheel 🎲'}
-              </button>
-            </div>
-
-            <div className="flex-1 text-center md:text-left space-y-3">
-              <div className="bg-[#120824]/90 border border-purple-800/80 rounded-2xl p-3 space-y-2 text-xs">
-                <div className="text-amber-300 font-black uppercase tracking-wider text-[11px] pb-1 border-b border-purple-800 flex justify-between items-center">
-                  <span>{isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (0 & 00)' : 'European Roulette (0)'} Payouts & Limits</span>
-                  <span className="text-emerald-400 font-mono text-[10px]">Tier: {currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</span>
-                </div>
-                <div className="grid grid-cols-1 gap-1 text-[11px] font-mono">
-                  <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                    <span>Straight ({isRigged ? '32:1' : '35:1'})</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('straight').toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                    <span>Split (17:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('split').toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                    <span>Street / Trio{isRigged ? ' / Green' : ''} (11:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('street').toLocaleString()}</span>
-                  </div>
-                  {isUnfair ? (
-                    <>
-                      <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                        <span>Corner (8:1)</span>
-                        <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('corner').toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                        <span className="text-amber-300 font-bold">{isRigged ? 'Basket (0-00-000-1-2-3) (6:1)' : 'Basket (0-00-1-2-3) (6:1)'}</span>
-                        <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('basket').toLocaleString()}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                      <span>Corner / First 4 (8:1)</span>
-                      <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('corner').toLocaleString()}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                    <span>Six Line (5:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('sixline').toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                    <span>Dozen / Column (2:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('dozen').toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-300">
-                    <span>Even Money (1:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('evenmoney').toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-
-              {winningNumber !== null && (
-                <div className="flex items-center justify-center md:justify-start gap-3">
-                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl text-white shadow-2xl border-2 ${
-                    winningNumber === 0 || winningNumber === '00' || winningNumber === '000' ? 'bg-emerald-600 border-emerald-400' : isRedNumber(winningNumber) ? 'bg-red-600 border-red-400' : 'bg-slate-900 border-slate-600'
-                  }`}>
-                    {winningNumber}
-                  </div>
-                  <div>
-                    <div className="text-base font-black text-amber-300">
-                      {winningNumber === 0 ? 'Green Zero' : winningNumber === '00' ? 'Green Double Zero' : winningNumber === '000' ? 'Green Triple Zero' : isRedNumber(winningNumber) ? 'Red' : 'Black'}
-                    </div>
-                    <div className="text-xs text-slate-300 font-mono">
-                      {winningNumber === 0 || winningNumber === '00' || winningNumber === '000'
-                        ? 'Zero'
-                        : `${Number(winningNumber) % 2 === 0 ? 'Even' : 'Odd'} · ${Number(winningNumber) <= 18 ? 'Low (1-18)' : 'High (19-36)'}`}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {rouletteResultBanner && (
-                <div className={`p-3.5 rounded-2xl border text-sm font-black shadow-xl flex flex-col items-center gap-2 ${
-                  rouletteResultBanner.type === 'win'
-                    ? 'bg-amber-400 text-black border-amber-300'
-                    : rouletteResultBanner.type === 'loss'
-                    ? 'bg-rose-950 text-rose-200 border-rose-500'
-                    : 'bg-purple-950 text-purple-200 border-purple-500'
-                }`}>
-                  <div>{rouletteResultBanner.text}</div>
-                  {isMultiplayer && mpPendingRouletteResults && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateMpRoundSettlement(mpPendingRouletteResults);
-                        setMpPendingRouletteResults(null);
-                      }}
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black text-xs hover:brightness-110 cursor-pointer shadow-lg animate-pulse"
-                    >
-                      View Leaderboard →
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* RECENT NUMBERS MARQUEE (LAST 18 HIT NUMBERS) */}
-          <div className="my-2 z-10 bg-[#120921] p-3 rounded-2xl border border-purple-800/80 shadow-xl flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-black text-purple-300 uppercase tracking-wider">Recent (Last 18):</span>
-            </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
-              {rouletteHistory.length === 0 ? (
-                <span className="text-[10px] text-slate-500 italic font-mono">No spins recorded yet</span>
-              ) : (
-                rouletteHistory.map((num, i) => {
-                  const isZero = num === 0 || num === '00' || num === '000';
-                  const isRed = isRedNumber(num);
-                  return (
-                    <div
-                      key={i}
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs text-white shadow shrink-0 border-2 transition-transform hover:scale-110 ${
-                        isZero
-                          ? 'bg-emerald-600 border-emerald-400'
-                          : isRed
-                          ? 'bg-red-600 border-red-400 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
-                          : 'bg-slate-950 border-slate-700'
-                      }`}
-                      title={`Spin #${rouletteHistory.length - i}: ${num} (${isZero ? 'Green' : isRed ? 'Red' : 'Black'})`}
-                    >
-                      {num}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* ALL PLAYERS ROULETTE BETS DISPLAY IN MULTIPLAYER REVEAL STAGE */}
-          {isMultiplayer && mpStage === 'reveal' && (
-            <div className="my-2 z-10 bg-[#130724] p-3.5 rounded-2xl border border-purple-500/60 shadow-xl space-y-2">
-              <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-purple-900/40 pb-1">
-                All Players Placed Bets — Ready to Spin Wheel!
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                {activeBettors.map((p) => {
-                  const pBets = mpWagersPerPlayer[p.id] || [];
-                  const playerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-                  const betItems = pBets.map((b) => `${b.label}: ${b.wager.toLocaleString()}`);
-                  return (
-                    <div key={p.id} className="bg-[#1b0a33] p-2.5 rounded-xl border border-purple-800/60 flex flex-col gap-1">
-                      <div className="flex justify-between font-bold text-white border-b border-purple-900/40 pb-0.5">
-                        <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
-                      </div>
-                      <div className="text-[11px] text-purple-200/90 leading-tight">
-                        {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ROULETTE GRID */}
-          <div className="my-2 z-10 overflow-x-auto">
-            <div className="min-w-[760px] bg-[#0d0718] p-4 rounded-3xl border-2 border-purple-500/50 shadow-2xl space-y-3">
-              <div className="flex border-2 border-purple-400/80 rounded-2xl overflow-hidden font-mono text-sm font-bold relative bg-purple-950/40">
-                {/* 0 / 00 / 000 COLUMN */}
-                <div className={`bg-emerald-900 border-r-2 border-purple-400/80 flex flex-col justify-between relative p-1 ${isRigged ? 'w-36' : isUnfair ? 'w-24' : 'w-20'}`}>
-                  <div className="relative h-[208px] flex flex-col">
-                    {isRigged ? (
-                      <div className="flex-1 flex flex-row gap-1 h-full">
-                        {/* LEFT SUB-COLUMN: 000 */}
-                        <div className="w-1/2 h-full flex flex-col">
-                          <button
-                            type="button"
-                            onClick={() => handlePlaceRouletteBet('straight', ['000'], 'Triple Zero (000)')}
-                            className="flex-1 w-full h-full bg-emerald-800/90 hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-400/50"
-                          >
-                            <span className="text-sm tracking-wider">000</span>
-                            {(() => {
-                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Triple Zero (000)');
-                              return b ? (
-                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                  {b.wager}
-                                </span>
-                              ) : null;
-                            })()}
-                          </button>
-                        </div>
-
-                        {/* RIGHT SUB-COLUMN: 00 (top) & 0 (bottom) */}
-                        <div className="w-1/2 h-full flex flex-col gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
-                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                          >
-                            <span>00</span>
-                            {(() => {
-                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Double Zero (00)');
-                              return b ? (
-                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                  {b.wager}
-                                </span>
-                              ) : null;
-                            })()}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                          >
-                            <span>0</span>
-                            {(() => {
-                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Zero (0)');
-                              return b ? (
-                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                  {b.wager}
-                                </span>
-                              ) : null;
-                            })()}
-                          </button>
-                        </div>
-                      </div>
-                    ) : isUnfair ? (
-                      <div className="flex-1 flex flex-col gap-2 h-full">
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                        >
-                          <span>00</span>
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Double Zero (00)');
-                            return b ? (
-                              <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                {b.wager}
-                              </span>
-                            ) : null;
-                          })()}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                        >
-                          <span>0</span>
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Zero (0)');
-                            return b ? (
-                              <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                {b.wager}
-                              </span>
-                            ) : null;
-                          })()}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                        className="flex-1 w-full h-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                      >
-                        <span>0</span>
-                        {(() => {
-                          const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Zero (0)');
-                          return b ? (
-                            <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                              {b.wager}
-                            </span>
-                          ) : null;
-                        })()}
-                      </button>
-                    )}
-
-                    {/* SPLIT & TRIO BUTTONS CENTERED ON BORDER / INTERSECTIONS */}
-                    {isRigged ? (
-                      <>
-                        {/* Split 000/00 between left and right column (top half) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['000', '00'], 'Split 000-00')}
-                          className="absolute top-[52px] left-[50%] -translate-x-1/2 -translate-y-1/2 w-8 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[6px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 000-00 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 000-00');
-                            return b ? `${b.wager}` : '000/00';
-                          })()}
-                        </button>
-
-                        {/* Split 000/0 between left and right column (bottom half) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['000', 0], 'Split 000-0')}
-                          className="absolute top-[156px] left-[50%] -translate-x-1/2 -translate-y-1/2 w-8 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[6px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 000-0 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 000-0');
-                            return b ? `${b.wager}` : '000/0';
-                          })()}
-                        </button>
-
-                        {/* Split 00/3 (centered on Row 3: 32px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['00', 3], 'Split 00-3')}
-                          className="absolute top-[32px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 00-3 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-3');
-                            return b ? `${b.wager}` : '00/3';
-                          })()}
-                        </button>
-
-                        {/* Split 00/2 (centered on Row 2: 86px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['00', 2], 'Split 00-2')}
-                          className="absolute top-[86px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 00-2 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-2');
-                            return b ? `${b.wager}` : '00/2';
-                          })()}
-                        </button>
-
-                        {/* Split 0/2 (centered on Row 2: 122px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 2], 'Split 0-2')}
-                          className="absolute top-[122px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-2 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-2');
-                            return b ? `${b.wager}` : '0/2';
-                          })()}
-                        </button>
-
-                        {/* Split 0/1 (centered on Row 1: 176px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 1], 'Split 0-1')}
-                          className="absolute top-[176px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-1 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-1');
-                            return b ? `${b.wager}` : '0/1';
-                          })()}
-                        </button>
-                      </>
-                    ) : isUnfair ? (
-                      <>
-                        {/* Split 00/3 (centered on Row 3: 32px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['00', 3], 'Split 00-3')}
-                          className="absolute top-[32px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 00-3 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-3');
-                            return b ? `${b.wager}` : '00/3';
-                          })()}
-                        </button>
-
-                        {/* Trio 00-2-3 (intersection of 00, 2, 3: 68px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('trio', ['00', 2, 3], 'Trio 00-2-3')}
-                          className="absolute top-[68px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-emerald-950/95 hover:bg-amber-400 border border-amber-400 text-amber-300 hover:text-black rounded-full z-30 flex items-center justify-center text-[6px] font-black cursor-pointer shadow"
-                          title="Trio 00-2-3 (11:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'trio' && bet.label === 'Trio 00-2-3');
-                            return b ? `${b.wager}` : '0023';
-                          })()}
-                        </button>
-
-                        {/* Split 00/2 (centered on overlap of 00 & Row 2: 86px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['00', 2], 'Split 00-2')}
-                          className="absolute top-[86px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 00-2 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-2');
-                            return b ? `${b.wager}` : '00/2';
-                          })()}
-                        </button>
-
-                        {/* Split 0/2 (centered on overlap of 0 & Row 2: 122px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 2], 'Split 0-2')}
-                          className="absolute top-[122px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-2 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-2');
-                            return b ? `${b.wager}` : '0/2';
-                          })()}
-                        </button>
-
-                        {/* Trio 0-1-2 (intersection of 0, 1, 2: 140px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('trio', [0, 1, 2], 'Trio 0-1-2')}
-                          className="absolute top-[140px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-emerald-950/95 hover:bg-amber-400 border border-amber-400 text-amber-300 hover:text-black rounded-full z-30 flex items-center justify-center text-[6px] font-black cursor-pointer shadow"
-                          title="Trio 0-1-2 (11:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'trio' && bet.label === 'Trio 0-1-2');
-                            return b ? `${b.wager}` : '012';
-                          })()}
-                        </button>
-
-                        {/* Split 0/1 (centered on Row 1: 176px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 1], 'Split 0-1')}
-                          className="absolute top-[176px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-1 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-1');
-                            return b ? `${b.wager}` : '0/1';
-                          })()}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        {/* Split 0/3 (centered on Row 3: 32px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 3], 'Split 0-3')}
-                          className="absolute top-[32px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-3 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-3');
-                            return b ? `${b.wager}` : '0/3';
-                          })()}
-                        </button>
-
-                        {/* Trio 0-2-3 (intersection corner of 0, 2, 3: 68px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('trio', [0, 2, 3], 'Trio 0-2-3')}
-                          className="absolute top-[68px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-emerald-950/95 hover:bg-amber-400 border border-amber-400 text-amber-300 hover:text-black rounded-full z-30 flex items-center justify-center text-[6px] font-black cursor-pointer shadow"
-                          title="Trio 0-2-3 (11:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'trio' && bet.label === 'Trio 0-2-3');
-                            return b ? `${b.wager}` : '023';
-                          })()}
-                        </button>
-
-                        {/* Split 0/2 (centered on Row 2: 104px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 2], 'Split 0-2')}
-                          className="absolute top-[104px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-2 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-2');
-                            return b ? `${b.wager}` : '0/2';
-                          })()}
-                        </button>
-
-                        {/* Trio 0-1-2 (intersection corner of 0, 1, 2: 140px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('trio', [0, 1, 2], 'Trio 0-1-2')}
-                          className="absolute top-[140px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-emerald-950/95 hover:bg-amber-400 border border-amber-400 text-amber-300 hover:text-black rounded-full z-30 flex items-center justify-center text-[6px] font-black cursor-pointer shadow"
-                          title="Trio 0-1-2 (11:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'trio' && bet.label === 'Trio 0-1-2');
-                            return b ? `${b.wager}` : '012';
-                          })()}
-                        </button>
-
-                        {/* Split 0/1 (centered on Row 1: 176px) */}
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('split', [0, 1], 'Split 0-1')}
-                          className="absolute top-[176px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 0-1 (17:1)"
-                        >
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-1');
-                            return b ? `${b.wager}` : '0/1';
-                          })()}
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* BASKET / FIRST 4 ALIGNED WITH STREET ROW */}
-                  <div className="pt-2 border-t border-emerald-700/40">
-                    {isRigged ? (
-                      <button
-                        type="button"
-                        onClick={() => handlePlaceRouletteBet('basket', [0, '00', '000', 1, 2, 3], 'Basket (0-00-000-1-2-3)')}
-                        className="w-full py-1.5 text-[9px] bg-emerald-950 hover:bg-amber-400 hover:text-black border border-amber-400/60 text-amber-300 font-black rounded-lg cursor-pointer shadow relative"
-                        title="Basket Bet (0, 00, 000, 1, 2, 3) 6:1"
-                      >
-                        {(() => {
-                          const b = rouletteBets.find((bet) => bet.type === 'basket' && bet.label === 'Basket (0-00-000-1-2-3)');
-                          return b ? `Basket ${b.wager}` : 'Basket (6:1)';
-                        })()}
-                      </button>
-                    ) : isUnfair ? (
-                      <button
-                        type="button"
-                        onClick={() => handlePlaceRouletteBet('basket', [0, '00', 1, 2, 3], 'Basket (0-00-1-2-3)')}
-                        className="w-full py-1.5 text-[9px] bg-emerald-950 hover:bg-amber-400 hover:text-black border border-amber-400/60 text-amber-300 font-black rounded-lg cursor-pointer shadow relative"
-                        title="Basket Bet (0, 00, 1, 2, 3) 6:1"
-                      >
-                        {(() => {
-                          const b = rouletteBets.find((bet) => bet.type === 'basket' && bet.label === 'Basket (0-00-1-2-3)');
-                          return b ? `Basket ${b.wager}` : 'Basket (6:1)';
-                        })()}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handlePlaceRouletteBet('first4', [0, 1, 2, 3], 'First 4 (0-1-2-3)')}
-                        className="w-full py-1.5 text-[9px] bg-emerald-950 hover:bg-amber-400 hover:text-black border border-amber-400/60 text-amber-300 font-black rounded-lg cursor-pointer shadow relative"
-                        title="First 4 (0,1,2,3) 8:1"
-                      >
-                        {(() => {
-                          const b = rouletteBets.find((bet) => bet.type === 'first4' && bet.label === 'First 4 (0-1-2-3)');
-                          return b ? `First 4 ${b.wager}` : 'First 4 (8:1)';
-                        })()}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* 12 COLUMNS */}
-                <div className="flex-1 flex flex-col justify-between bg-purple-950/30 p-1 space-y-2">
-                  {[3, 2, 1].map((rIndex) => (
-                    <div key={rIndex} className="grid grid-cols-12 gap-2 relative">
-                      {Array.from({ length: 12 }, (_, colIdx) => {
-                        const cIndex = colIdx + 1;
-                        const num = getStraightNum(rIndex, cIndex);
-                        const isRed = isRedNumber(num);
-
-                        const straightBet = rouletteBets.find((b) => b.type === 'straight' && b.label === `Straight #${num}`);
-                        const vertNums = rIndex < 3 ? getVertSplitNums(rIndex, cIndex) : null;
-                        const vertBet = vertNums ? rouletteBets.find((b) => b.type === 'split' && b.label === `Split ${vertNums.join('-')}`) : null;
-
-                        const horizNums = cIndex < 12 ? getHorizSplitNums(rIndex, cIndex) : null;
-                        const horizBet = horizNums ? rouletteBets.find((b) => b.type === 'split' && b.label === `Split ${horizNums.join('-')}`) : null;
-
-                        const cornerNums = (rIndex < 3 && cIndex < 12) ? getCornerNums(rIndex, cIndex) : null;
-                        const cornerBet = cornerNums ? rouletteBets.find((b) => b.type === 'corner' && b.label === `Corner ${cornerNums.join(',')}`) : null;
-
-                        return (
-                          <div key={num} className="relative h-16">
-                            <button
-                              type="button"
-                              onClick={() => handlePlaceRouletteBet('straight', [num], `Straight #${num}`)}
-                              className={`w-full h-full flex items-center justify-center transition-transform hover:scale-105 cursor-pointer font-black border border-purple-900/60 rounded-xl shadow relative ${
-                                isRed ? 'bg-red-700 hover:bg-red-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'
-                              }`}
-                            >
-                              <span>{num}</span>
-                              {straightBet && (
-                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                  {straightBet.wager}
-                                </span>
-                              )}
-                            </button>
-
-                            {vertNums && (
-                              <button
-                                type="button"
-                                onClick={() => handlePlaceRouletteBet('split', vertNums, `Split ${vertNums.join('-')}`)}
-                                className={`absolute -top-[4px] left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-4 rounded z-20 flex items-center justify-center text-[7px] font-black cursor-pointer shadow transition-all ${
-                                  vertBet
-                                    ? 'bg-amber-400 text-black ring-1 ring-amber-300'
-                                    : 'bg-purple-950/85 hover:bg-amber-400 hover:text-black border border-amber-400/50 text-amber-300'
-                                }`}
-                                title={`Split ${vertNums.join('-')} (17:1)`}
-                              >
-                                {vertBet ? `${vertBet.wager}` : 'S'}
-                              </button>
-                            )}
-
-                            {horizNums && (
-                              <button
-                                type="button"
-                                onClick={() => handlePlaceRouletteBet('split', horizNums, `Split ${horizNums.join('-')}`)}
-                                className={`absolute top-1/2 -right-[4px] translate-x-1/2 -translate-y-1/2 w-4 h-8 rounded z-20 flex items-center justify-center text-[7px] font-black cursor-pointer shadow transition-all ${
-                                  horizBet
-                                    ? 'bg-amber-400 text-black ring-1 ring-amber-300'
-                                    : 'bg-purple-950/85 hover:bg-amber-400 hover:text-black border border-amber-400/50 text-amber-300'
-                                }`}
-                                title={`Split ${horizNums.join('-')} (17:1)`}
-                              >
-                                {horizBet ? `${horizBet.wager}` : 'S'}
-                              </button>
-                            )}
-
-                            {cornerNums && (
-                              <button
-                                type="button"
-                                onClick={() => handlePlaceRouletteBet('corner', cornerNums, `Corner ${cornerNums.join(',')}`)}
-                                className={`absolute -top-[4px] -right-[4px] translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full z-30 flex items-center justify-center text-[7px] font-black cursor-pointer shadow transition-all ${
-                                  cornerBet
-                                    ? 'bg-amber-400 text-black ring-2 ring-amber-300'
-                                    : 'bg-purple-950 hover:bg-amber-400 hover:text-black border border-amber-400 text-amber-300'
-                                }`}
-                                title={`Corner ${cornerNums.join(',')} (8:1)`}
-                              >
-                                {cornerBet ? `${cornerBet.wager}` : 'C'}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-
-                  {/* STREET & SIX LINE ROW */}
-                  <div className="grid grid-cols-12 gap-2 pt-2 border-t border-purple-800/40 relative">
-                    {Array.from({ length: 12 }, (_, colIdx) => {
-                      const cIndex = colIdx + 1;
-                      const streetNums = getStreetNums(cIndex);
-                      const streetBet = rouletteBets.find((b) => b.type === 'street' && b.label === `Street ${streetNums[0]}-${streetNums[2]}`);
-
-                      const sixLineNums = cIndex < 12 ? getSixLineNums(cIndex) : null;
-                      const sixLineBet = sixLineNums ? rouletteBets.find((b) => b.type === 'sixline' && b.label === `Six Line ${sixLineNums[0]}-${sixLineNums[5]}`) : null;
-
-                      return (
-                        <div key={cIndex} className="relative text-center">
-                          <button
-                            type="button"
-                            onClick={() => handlePlaceRouletteBet('street', streetNums, `Street ${streetNums[0]}-${streetNums[2]}`)}
-                            className={`w-full py-1.5 rounded-lg text-[9px] font-black cursor-pointer border shadow transition-colors ${
-                              streetBet
-                                ? 'bg-amber-400 text-black border-amber-300'
-                                : 'bg-[#1a0c33] hover:bg-purple-800 text-purple-200 border-purple-600/60'
-                            }`}
-                            title={`Street ${streetNums[0]}-${streetNums[2]} (11:1)`}
-                          >
-                            {streetBet ? `${streetBet.wager}` : `St ${streetNums[0]}`}
-                          </button>
-
-                          {sixLineNums && (
-                            <button
-                              type="button"
-                              onClick={() => handlePlaceRouletteBet('sixline', sixLineNums, `Six Line ${sixLineNums[0]}-${sixLineNums[5]}`)}
-                              className={`absolute -right-[4px] top-1/2 translate-x-1/2 -translate-y-1/2 w-5 h-6 rounded z-30 flex items-center justify-center text-[7px] font-black cursor-pointer shadow transition-all ${
-                                sixLineBet
-                                  ? 'bg-amber-400 text-black ring-1 ring-amber-300'
-                                  : 'bg-purple-950 hover:bg-amber-400 hover:text-black border border-amber-400/80 text-amber-300'
-                              }`}
-                              title={`Six Line ${sixLineNums[0]}-${sixLineNums[5]} (5:1)`}
-                            >
-                              {sixLineBet ? `${sixLineBet.wager}` : '6L'}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* COLUMN BETS */}
-                <div className="w-20 flex flex-col justify-between border-l-2 border-purple-400/80 bg-[#120824] p-1 space-y-1">
-                  {[3, 2, 1].map((colRow) => {
-                    const colNums = Array.from({ length: 12 }, (_, i) => i * 3 + colRow);
-                    const colLabel = `Column ${colRow}`;
-                    const colBet = rouletteBets.find((b) => b.type === 'column' && b.label === colLabel);
-                    const colKey = getRouletteBetKey('column', colLabel);
-
-                    return (
-                      <div
-                        key={colRow}
-                        onClick={() => handlePlaceRouletteBet('column', colNums, colLabel)}
-                        className={`flex-1 rounded-xl border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer relative transition-colors ${
-                          colBet
-                            ? 'border-amber-400 bg-purple-900/60 text-amber-200'
-                            : 'border-purple-700/60 hover:bg-purple-800 text-purple-200'
-                        }`}
-                      >
-                        <span className="font-bold text-[10px]">2:1</span>
-                        <input
-                          type="text"
-                          disabled={rouletteSpinning}
-                          value={rouletteInputTexts[colKey] ?? (colBet ? String(colBet.wager) : '0')}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handleDirectRouletteBetChange('column', colNums, colLabel, e.target.value)}
-                          onBlur={() => handleDirectRouletteBetBlur('column', colNums, colLabel)}
-                          placeholder="0"
-                          className="w-14 bg-black/50 border border-purple-500/40 rounded text-center font-mono font-black text-amber-300 text-[10px] py-0.5 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* DOZENS */}
-              <div className="grid grid-cols-3 gap-2 font-bold text-xs">
-                {[
-                  { label: '1st 12', nums: Array.from({ length: 12 }, (_, i) => i + 1) },
-                  { label: '2nd 12', nums: Array.from({ length: 12 }, (_, i) => i + 13) },
-                  { label: '3rd 12', nums: Array.from({ length: 12 }, (_, i) => i + 25) },
-                ].map((doz, i) => {
-                  const dozBet = rouletteBets.find((b) => b.type === 'dozen' && b.label === doz.label);
-                  const dozKey = getRouletteBetKey('dozen', doz.label);
-
-                  return (
-                    <div
-                      key={i}
-                      onClick={() => handlePlaceRouletteBet('dozen', doz.nums, doz.label)}
-                      className={`py-2 px-3 rounded-xl border font-bold flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer shadow transition-colors ${
-                        dozBet
-                          ? 'bg-purple-900/70 border-amber-400 text-white'
-                          : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200'
-                      }`}
-                    >
-                      <span className="text-center font-black">{doz.label}</span>
-                      <input
-                        type="text"
-                        disabled={rouletteSpinning}
-                        value={rouletteInputTexts[dozKey] ?? (dozBet ? String(dozBet.wager) : '0')}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleDirectRouletteBetChange('dozen', doz.nums, doz.label, e.target.value)}
-                        onBlur={() => handleDirectRouletteBetBlur('dozen', doz.nums, doz.label)}
-                        placeholder="0"
-                        className="w-20 bg-black/50 border border-purple-500/40 rounded-lg text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* EVEN MONEY */}
-              <div className={`grid grid-cols-3 ${isRigged ? 'sm:grid-cols-7' : 'sm:grid-cols-6'} gap-2 font-bold text-xs`}>
-                {[
-                  { label: '1-18', type: 'evenmoney', nums: Array.from({ length: 18 }, (_, i) => i + 1) },
-                  { label: 'Even', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => n % 2 === 0) },
-                  { label: 'Red', type: 'evenmoney', nums: Array.from(RED_NUMBERS) },
-                  ...(isRigged ? [{ label: 'Green', type: 'trio', nums: [0, '00', '000'] }] : []),
-                  { label: 'Black', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => !RED_NUMBERS.has(n)) },
-                  { label: 'Odd', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => n % 2 !== 0) },
-                  { label: '19-36', type: 'evenmoney', nums: Array.from({ length: 18 }, (_, i) => i + 19) },
-                ].map((em, i) => {
-                  const emBet = rouletteBets.find((b) => b.type === em.type && b.label === em.label);
-                  const emKey = getRouletteBetKey(em.type, em.label);
-
-                  return (
-                    <div
-                      key={i}
-                      onClick={() => handlePlaceRouletteBet(em.type, em.nums, em.label)}
-                      className={`py-2 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 cursor-pointer font-extrabold text-xs shadow transition-colors ${
-                        em.label === 'Red'
-                          ? 'bg-red-800 hover:bg-red-700 border-red-500 text-white'
-                          : em.label.startsWith('Green')
-                          ? 'bg-emerald-800 hover:bg-emerald-700 border-emerald-500 text-white'
-                          : em.label === 'Black'
-                          ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-white'
-                          : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200'
-                      } ${emBet ? 'ring-2 ring-amber-400' : ''}`}
-                    >
-                      <span className="text-center leading-tight">{em.label}</span>
-                      <input
-                        type="text"
-                        disabled={rouletteSpinning}
-                        value={rouletteInputTexts[emKey] ?? (emBet ? String(emBet.wager) : '0')}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleDirectRouletteBetChange(em.type, em.nums, em.label, e.target.value)}
-                        onBlur={() => handleDirectRouletteBetBlur(em.type, em.nums, em.label)}
-                        placeholder="0"
-                        className="w-16 bg-black/50 border border-white/20 rounded text-center font-mono font-black text-amber-300 text-[11px] py-0.5 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* EDITABLE PLACED BETS STRIP (SUPPORTS TYPING FOR EVERY STRAIGHT/SPLIT/STREET/CORNER/LINE BET) */}
-              {rouletteBets.length > 0 && (
-                <div className="bg-[#120822] border border-purple-700/60 rounded-2xl p-2.5 space-y-1.5">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-purple-300">
-                    Active Bets (Edit Amount Directly)
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {rouletteBets.map((b) => {
-                      const bKey = getRouletteBetKey(b.type, b.label);
-                      return (
-                        <div
-                          key={b.id || bKey}
-                          className="flex items-center gap-1.5 bg-[#1b0b33] border border-amber-500/40 rounded-xl px-2 py-1 text-[11px]"
-                        >
-                          <span className="font-bold text-purple-100">{b.label}</span>
-                          <input
-                            type="text"
-                            disabled={rouletteSpinning}
-                            value={rouletteInputTexts[bKey] ?? String(b.wager || 0)}
-                            onChange={(e) => handleDirectRouletteBetChange(b.type, b.numbers, b.label, e.target.value)}
-                            onBlur={() => handleDirectRouletteBetBlur(b.type, b.numbers, b.label)}
-                            className="w-16 bg-black/50 border border-amber-400/50 rounded text-center font-mono font-black text-amber-300 text-[11px] py-0.5 focus:outline-none focus:border-amber-300"
-                          />
-                          <button
-                            type="button"
-                            disabled={rouletteSpinning}
-                            onClick={() => handleDirectRouletteBetChange(b.type, b.numbers, b.label, '0')}
-                            className="text-rose-400 hover:text-rose-300 font-black text-xs px-1 cursor-pointer"
-                            title={`Remove ${b.label}`}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* BOTTOM ROULETTE CONTROLS */}
-          <div className="z-20 bg-[#120822] p-4 rounded-2xl border border-purple-700/80 shadow-2xl flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-purple-300">Chip:</span>
-              {currentRouletteTier.chips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setRouletteSelectedChip(chip)}
-                  className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                    rouletteSelectedChip === chip
-                      ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                      : 'bg-purple-950 hover:bg-purple-900 text-purple-200 border-purple-700'
-                  }`}
-                >
-                  {formatChipLabel(chip)}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => setRouletteSelectedChip('max')}
-                className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                  rouletteSelectedChip === 'max'
-                    ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                    : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                }`}
-              >
-                MAX
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setRouletteSelectedChip('clear')}
-                className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                  rouletteSelectedChip === 'clear'
-                    ? 'bg-rose-500 text-white border-rose-300 scale-105 shadow-lg'
-                    : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700'
-                }`}
-              >
-                CLEAR
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearRouletteBets}
-                disabled={rouletteBets.length === 0 || rouletteSpinning}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer ml-2"
-              >
-                Clear Bets
-              </button>
-              <button
-                type="button"
-                onClick={handleRebetRoulette}
-                disabled={lastRouletteBets.length === 0 || rouletteSpinning}
-                className="px-3 py-1.5 rounded-xl bg-purple-900 hover:bg-purple-800 text-purple-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-              >
-                Same Bet [S]
-              </button>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
-                <div className="text-base font-black font-mono text-amber-300">
-                  {rouletteBets.reduce((s, b) => s + b.wager, 0).toLocaleString()}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSpinRoulette}
-                disabled={(mpStage === 'wager' && rouletteBets.length === 0) || rouletteSpinning}
-                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-              >
-                <Play size={18} />
-                {isMultiplayer ? (
-                  mpStage === 'wager' ? (
-                    mpCurrentBetIndex < activeBettors.length - 1 ? (
-                      <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                    ) : (
-                      <>Show Bets →</>
-                    )
-                  ) : (
-                    <>Spin Wheel</>
-                  )
-                ) : (
-                  'Spin Wheel'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
-        /* ============================================================== */
-        /* GAME VIEW 3: BACCARAT (PUNTO BANCO) FELT                       */
-        /* ============================================================== */
-        <div className="max-w-6xl mx-auto w-full my-4 flex-1 rounded-3xl bg-gradient-to-b from-[#2e0b10] via-[#1a060a] to-[#0c0305] border-8 border-[#4d141b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden">
-          {/* HIGH-VISIBILITY FELT RULES */}
-          <div className="absolute inset-x-0 top-3 text-center pointer-events-none select-none space-y-1 z-0">
-            <div className="text-amber-300 font-serif font-black tracking-[0.25em] text-sm sm:text-base uppercase drop-shadow-md">
-              BACCARAT · PUNTO BANCO
-            </div>
-            <div className="text-red-300 font-mono font-bold text-xs tracking-widest uppercase drop-shadow">
-              {isRigged ? 'BANKER PAYS 0.95 TO 1 (6=1:2 · 7=PUSH) · PLAYER PAYS 1 TO 1 · TIE PAYS 7 TO 1' : isUnfair ? 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 8 TO 1' : 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 9 TO 1'}
-            </div>
-          </div>
-
-          {/* ROADMAP BEAD PLATE DISPLAY & TOP DEAL BUTTON */}
-          <div className="my-2 z-10 flex flex-wrap items-center justify-between gap-3 bg-[#130406] p-2.5 rounded-2xl border border-red-800/50">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[10px] font-black text-red-300 uppercase tracking-wider">Roadmap:</span>
-              <div className="flex items-center gap-1 overflow-x-auto max-w-[340px] py-1">
-                {baccaratRoadmap.length === 0 ? (
-                  <span className="text-[10px] text-slate-500 italic">No hands played yet</span>
-                ) : (
-                  baccaratRoadmap.map((r, i) => (
-                    <div
-                      key={i}
-                      className={`w-5 h-5 rounded-full flex items-center justify-center font-black text-[9px] text-white shadow shrink-0 ${
-                        r.winner === 'banker'
-                          ? 'bg-red-600 border border-red-400'
-                          : r.winner === 'player'
-                          ? 'bg-blue-600 border border-blue-400'
-                          : 'bg-emerald-600 border border-emerald-400'
-                      }`}
-                      title={`${r.winner.toUpperCase()} (${r.pFinal} vs ${r.bFinal})`}
-                    >
-                      {r.winner === 'banker' ? 'B' : r.winner === 'player' ? 'P' : 'T'}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="text-[10px] font-mono text-red-300/80 flex items-center gap-3">
-                <span>Player: <strong className="text-blue-400">{baccaratRoadmap.filter((r) => r.winner === 'player').length}</strong></span>
-                <span>Banker: <strong className="text-red-400">{baccaratRoadmap.filter((r) => r.winner === 'banker').length}</strong></span>
-                <span>Tie: <strong className="text-emerald-400">{baccaratRoadmap.filter((r) => r.winner === 'tie').length}</strong></span>
-              </div>
-
-              {/* TOP DEAL HAND BUTTON */}
-              <button
-                type="button"
-                onClick={handleDealBaccarat}
-                disabled={(mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing}
-                className={`px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                  (mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing
-                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 shadow-[0_0_15px_rgba(245,158,11,0.5)] active:scale-95'
-                }`}
-              >
-                <span>🎴</span>
-                <span>
-                  {isMultiplayer ? (
-                    mpStage === 'wager' ? (
-                      mpCurrentBetIndex < activeBettors.length - 1 ? (
-                        <>Lock Wager & Pass →</>
-                      ) : (
-                        <>Lock Wager & Show Bets →</>
-                      )
-                    ) : (
-                      <>Deal Hand</>
-                    )
-                  ) : (
-                    'Deal Hand'
-                  )}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* SUSPENSE STAGE BANNER */}
-          {baccaratDealingStageText && (
-            <div className="z-20 text-center animate-pulse my-1">
-              <span className="inline-block px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-mono font-bold text-xs shadow-lg">
-                ⏳ {baccaratDealingStageText}
-              </span>
-            </div>
-          )}
-
-          {/* BACCARAT HAND CARDS AREA */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 my-2 z-10 max-w-3xl mx-auto w-full">
-            {/* Player Hand Box */}
-            <div className={`p-4 rounded-3xl border-2 flex flex-col items-center justify-between min-h-[170px] transition-all shadow-xl ${
-              baccaratHandState?.winner === 'player'
-                ? 'bg-[#0f1f3a] border-blue-400 ring-4 ring-blue-400/40 shadow-[0_0_25px_rgba(59,130,246,0.4)]'
-                : 'bg-[#18080c] border-red-900/60'
-            }`}>
-              <div className="text-xs font-black text-blue-300 uppercase tracking-widest mb-2 flex items-center gap-2">
-                <span>PLAYER</span>
-                {baccaratHandState && (
-                  <span className="px-2 py-0.5 rounded-lg bg-blue-950 border border-blue-500/40 font-mono text-sm text-blue-300">
-                    {baccaratHandState.pFinal}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center justify-center gap-2 min-h-[88px]">
-                {baccaratHandState?.playerCards?.map((c, i) => (
-                  <CardView key={i} card={c} />
-                )) || (
-                  <div className="flex gap-2 opacity-40">
-                    <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">1</div>
-                    <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">2</div>
-                  </div>
-                )}
-              </div>
-              <div className="text-xs font-mono font-bold text-blue-200 mt-2">
-                {baccaratHandState?.isNatural && baccaratHandState.pFinal >= 8 ? 'Natural 8/9' : ''}
-              </div>
-            </div>
-
-            {/* Banker Hand Box */}
-            <div className={`p-4 rounded-3xl border-2 flex flex-col items-center justify-between min-h-[170px] transition-all shadow-xl ${
-              baccaratHandState?.winner === 'banker'
-                ? 'bg-[#330f14] border-red-400 ring-4 ring-red-400/40 shadow-[0_0_25px_rgba(239,68,68,0.4)]'
-                : 'bg-[#18080c] border-red-900/60'
-            }`}>
-              <div className="text-xs font-black text-red-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                <span>BANKER</span>
-                {baccaratHandState && (
-                  <span className="px-2 py-0.5 rounded-lg bg-red-950 border border-red-500/40 font-mono text-sm text-red-300">
-                    {baccaratHandState.bFinal}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center justify-center gap-2 min-h-[88px]">
-                {baccaratHandState?.bankerCards?.map((c, i) => (
-                  <CardView key={i} card={c} />
-                )) || (
-                  <div className="flex gap-2 opacity-40">
-                    <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">1</div>
-                    <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">2</div>
-                  </div>
-                )}
-              </div>
-              <div className="text-xs font-mono font-bold text-red-300 mt-2">
-                {baccaratHandState?.isNatural && baccaratHandState.bFinal >= 8 ? 'Natural 8/9' : ''}
-              </div>
-            </div>
-          </div>
-
-          {/* ALL PLAYERS WAGERS DISPLAY IN MULTIPLAYER REVEAL STAGE */}
-          {isMultiplayer && mpStage === 'reveal' && (
-            <div className="my-2 z-10 max-w-3xl mx-auto w-full bg-[#120508] p-3.5 rounded-2xl border border-amber-500/60 shadow-xl space-y-2">
-              <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-amber-900/40 pb-1">
-                All Players Placed Wagers — Ready to Deal Cards!
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                {activeBettors.map((p) => {
-                  const pWagers = mpWagersPerPlayer[p.id];
-                  if (!pWagers) return null;
-                  const betsList = [];
-                  if (pWagers.mainBets?.player > 0) betsList.push(`Player: ${pWagers.mainBets.player.toLocaleString()}`);
-                  if (pWagers.mainBets?.banker > 0) betsList.push(`Banker: ${pWagers.mainBets.banker.toLocaleString()}`);
-                  if (pWagers.mainBets?.tie > 0) betsList.push(`Tie: ${pWagers.mainBets.tie.toLocaleString()}`);
-
-                  if (pWagers.pairSide?.wager > 0) {
-                    const pChoice = pWagers.pairSide.choice === 'playerPair' ? 'Player Pair' : pWagers.pairSide.choice === 'bankerPair' ? 'Banker Pair' : 'Either Pair';
-                    betsList.push(`${pChoice}: ${pWagers.pairSide.wager.toLocaleString()}`);
-                  }
-                  if (pWagers.dragonSide?.wager > 0) {
-                    const dChoice = pWagers.dragonSide.choice === 'playerDragon' ? 'Player Dragon' : 'Banker Dragon';
-                    betsList.push(`${dChoice}: ${pWagers.dragonSide.wager.toLocaleString()}`);
-                  }
-                  if (pWagers.bigSmallSide?.wager > 0) {
-                    const bsChoice = pWagers.bigSmallSide.choice === 'big' ? 'Big' : 'Small';
-                    betsList.push(`${bsChoice}: ${pWagers.bigSmallSide.wager.toLocaleString()}`);
-                  }
-
-                  const playerTotal = (pWagers.mainBets?.player || 0) + (pWagers.mainBets?.banker || 0) + (pWagers.mainBets?.tie || 0) + (pWagers.pairSide?.wager || 0) + (pWagers.dragonSide?.wager || 0) + (pWagers.bigSmallSide?.wager || 0);
-
-                  return (
-                    <div key={p.id} className="bg-[#1c080b] p-2.5 rounded-xl border border-red-900/60 flex flex-col gap-1">
-                      <div className="flex justify-between font-bold text-white border-b border-red-900/40 pb-0.5">
-                        <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
-                      </div>
-                      <div className="text-[11px] text-rose-200/90 leading-tight">
-                        {betsList.length > 0 ? betsList.join(' · ') : 'No bets'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ERROR ALERT */}
-          {baccaratError && (
-            <div className="my-1.5 z-20 text-center animate-shake">
-              <span className="inline-block px-5 py-1.5 rounded-xl bg-rose-900 border-2 border-rose-500 text-rose-100 font-bold text-xs shadow-2xl">
-                ⚠️ {baccaratError}
-              </span>
-            </div>
-          )}
-
-          {/* RESULT BANNER */}
-          {baccaratResultBanner && (
-            <div className="my-1.5 z-20 text-center animate-bounce">
-              <span className={`inline-block px-6 py-2 rounded-2xl font-black text-base shadow-2xl border ${
-                baccaratResultBanner.type === 'win'
-                  ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.6)]'
-                  : baccaratResultBanner.type === 'loss'
-                  ? 'bg-rose-950 text-rose-200 border-rose-500'
-                  : 'bg-slate-800 text-slate-200 border-slate-600'
-              }`}>
-                {baccaratResultBanner.text}
-              </span>
-            </div>
-          )}
-
-          {/* BACCARAT FELT BETTING AREAS: SELECT CHIP FIRST OR TYPE DIRECTLY */}
-          <div className="my-2 z-10 max-w-4xl mx-auto w-full space-y-3">
-            {/* MAIN 3 BETTING CIRCLES */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* PLAYER BET CIRCLE */}
-              <div
-                onClick={() => handleClickBaccaratMainSpot('player')}
-                className={`bg-[#120508] p-4 rounded-3xl border-2 flex flex-col justify-between text-center relative group shadow-xl cursor-pointer transition-all hover:scale-[1.01] ${
-                  baccaratMainBets.player > 0
-                    ? 'border-blue-400 ring-2 ring-blue-400/40'
-                    : 'border-blue-500/70 hover:border-blue-400'
-                }`}
-              >
-                {baccaratMainBets.player > 0 && !baccaratDealing && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClearSingleBaccaratBet('player');
-                    }}
-                    className="absolute top-2.5 right-2.5 p-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-600/50 text-rose-300 text-[10px] font-bold cursor-pointer"
-                    title="Clear Player Bet"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-
-                <div className="space-y-1.5">
-                  <span className="text-xs font-black text-blue-400 uppercase tracking-widest block">PLAYER (1:1)</span>
-
-                  <div className="flex items-center justify-center gap-0.5 my-1">
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.player}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratMainInputChange('player', e.target.value)}
-                      onBlur={() => handleBaccaratMainInputBlur('player')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-blue-500/50 rounded-lg text-center font-mono font-black text-white text-base py-1 focus:outline-none focus:border-blue-400"
-                    />
-                  </div>
-                  <div className="text-[10px] text-blue-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
-                  </div>
-                </div>
-              </div>
-
-              {/* TIE BET CIRCLE */}
-              <div
-                onClick={() => handleClickBaccaratMainSpot('tie')}
-                className={`bg-[#120508] p-4 rounded-3xl border-2 flex flex-col justify-between text-center relative group shadow-xl cursor-pointer transition-all hover:scale-[1.01] ${
-                  baccaratMainBets.tie > 0
-                    ? 'border-emerald-400 ring-2 ring-emerald-400/40'
-                    : 'border-emerald-500/70 hover:border-emerald-400'
-                }`}
-              >
-                {baccaratMainBets.tie > 0 && !baccaratDealing && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClearSingleBaccaratBet('tie');
-                    }}
-                    className="absolute top-2.5 right-2.5 p-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-600/50 text-rose-300 text-[10px] font-bold cursor-pointer"
-                    title="Clear Tie Bet"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-
-                <div className="space-y-1.5">
-                  <span className="text-xs font-black text-emerald-400 uppercase tracking-widest block">{isRigged ? 'TIE (7:1)' : isUnfair ? 'TIE (8:1)' : 'TIE (9:1)'}</span>
-
-                  <div className="flex items-center justify-center gap-0.5 my-1">
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.tie}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratMainInputChange('tie', e.target.value)}
-                      onBlur={() => handleBaccaratMainInputBlur('tie')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-emerald-500/50 rounded-lg text-center font-mono font-black text-white text-base py-1 focus:outline-none focus:border-emerald-400"
-                    />
-                  </div>
-                  <div className="text-[10px] text-emerald-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
-                  </div>
-                </div>
-              </div>
-
-              {/* BANKER BET CIRCLE */}
-              <div
-                onClick={() => handleClickBaccaratMainSpot('banker')}
-                className={`bg-[#120508] p-4 rounded-3xl border-2 flex flex-col justify-between text-center relative group shadow-xl cursor-pointer transition-all hover:scale-[1.01] ${
-                  baccaratMainBets.banker > 0
-                    ? 'border-red-400 ring-2 ring-red-400/40'
-                    : 'border-red-500/70 hover:border-red-400'
-                }`}
-              >
-                {baccaratMainBets.banker > 0 && !baccaratDealing && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClearSingleBaccaratBet('banker');
-                    }}
-                    className="absolute top-2.5 right-2.5 p-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-600/50 text-rose-300 text-[10px] font-bold cursor-pointer"
-                    title="Clear Banker Bet"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-
-                <div className="space-y-1.5">
-                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block">BANKER (0.95:1)</span>
-
-                  <div className="flex items-center justify-center gap-0.5 my-1">
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.banker}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratMainInputChange('banker', e.target.value)}
-                      onBlur={() => handleBaccaratMainInputBlur('banker')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-red-500/50 rounded-lg text-center font-mono font-black text-white text-base py-1 focus:outline-none focus:border-red-400"
-                    />
-                  </div>
-                  <div className="text-[10px] text-red-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* SIDE BETS WITH INDIVIDUAL PROFIT/LOSS & DIRECT TYPING / CLICK TO APPLY SELECTED CHIP */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              {/* PAIRS SIDE BET */}
-              {baccaratOfferedSides.includes('pairs') && (
-                <div className="bg-[#120508] p-3 rounded-2xl border border-amber-500/40 flex flex-col justify-between text-xs space-y-2 relative">
-                  <div className="flex justify-between items-center text-amber-300 font-bold gap-2">
-                    <span className="flex items-center gap-1.5 flex-wrap">
-                      Pairs Side Bet
-                      {baccaratSideResults?.pairs && (
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
-                          baccaratSideResults.pairs.profit > 0 ? 'bg-emerald-500 text-black' : 'bg-rose-950 text-rose-300 border border-rose-500/40'
-                        }`}>
-                          {baccaratSideResults.pairs.profit > 0 ? `+${baccaratSideResults.pairs.profit.toLocaleString()}` : `-${Math.abs(baccaratSideResults.pairs.profit).toLocaleString()}`} {baccaratSideResults.pairs.desc}
-                        </span>
-                      )}
-                    </span>
-                    {baccaratPairSide.wager > 0 && !baccaratDealing && (
-                      <button
-                        type="button"
-                        onClick={handleClearPairSide}
-                        className="p-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-[10px] cursor-pointer"
-                        title="Clear Pairs Bet"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {[
-                      { id: 'playerPair', name: 'Player Pair', label: isRigged ? '9:1' : isUnfair ? '10:1' : '11:1' },
-                      { id: 'bankerPair', name: 'Banker Pair', label: isRigged ? '9:1' : isUnfair ? '10:1' : '11:1' },
-                      { id: 'eitherPair', name: 'Either Pair', label: '5:1' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={baccaratDealing}
-                        onClick={() => handleClickBaccaratSideSpot('pair', opt.id)}
-                        className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
-                          baccaratPairSide.choice === opt.id
-                            ? 'bg-amber-400 text-black border-amber-300 font-black shadow-md'
-                            : 'bg-black/30 border-red-900/60 text-slate-300 hover:bg-black/50'
-                        }`}
-                      >
-                        <div className="text-[10px] leading-tight">{opt.name}</div>
-                        <div className="text-[9px] font-mono font-bold mt-0.5">{opt.label}</div>
-                        {baccaratPairSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratPairSide.wager.toLocaleString()}</div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-900/40">
-                    <span className="text-[10px] text-amber-300/80 font-semibold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.pair}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratSideInputChange('pair', e.target.value)}
-                      onBlur={() => handleBaccaratSideInputBlur('pair')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-amber-500/50 rounded text-center font-mono font-bold text-white text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                      title="Type wager (e.g. 25, 5k, 1m)"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* DRAGON BONUS SIDE BET */}
-              {baccaratOfferedSides.includes('dragonBonus') && (
-                <div className="bg-[#120508] p-3 rounded-2xl border border-amber-500/40 flex flex-col justify-between text-xs space-y-2 relative">
-                  <div className="flex justify-between items-center text-amber-300 font-bold gap-2">
-                    <span className="flex items-center gap-1.5 flex-wrap">
-                      Dragon Bonus (30:1)
-                      {baccaratSideResults?.dragon && (
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
-                          baccaratSideResults.dragon.profit > 0
-                            ? 'bg-emerald-500 text-black'
-                            : baccaratSideResults.dragon.profit === 0
-                            ? 'bg-slate-800 text-slate-200'
-                            : 'bg-rose-950 text-rose-300 border border-rose-500/40'
-                        }`}>
-                          {baccaratSideResults.dragon.profit > 0
-                            ? `+${baccaratSideResults.dragon.profit.toLocaleString()}`
-                            : baccaratSideResults.dragon.profit === 0
-                            ? '0'
-                            : `-${Math.abs(baccaratSideResults.dragon.profit).toLocaleString()}`} {baccaratSideResults.dragon.desc}
-                        </span>
-                      )}
-                    </span>
-                    {baccaratDragonSide.wager > 0 && !baccaratDealing && (
-                      <button
-                        type="button"
-                        onClick={handleClearDragonSide}
-                        className="p-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-[10px] cursor-pointer"
-                        title="Clear Dragon Bet"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'playerDragon', name: 'Player Dragon', desc: 'Win 4-9 / Natural' },
-                      { id: 'bankerDragon', name: 'Banker Dragon', desc: 'Win 4-9 / Natural' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={baccaratDealing}
-                        onClick={() => handleClickBaccaratSideSpot('dragon', opt.id)}
-                        className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
-                          baccaratDragonSide.choice === opt.id
-                            ? 'bg-amber-400 text-black border-amber-300 font-black shadow-md'
-                            : 'bg-black/30 border-red-900/60 text-slate-300 hover:bg-black/50'
-                        }`}
-                      >
-                        <div className="text-[11px] leading-tight font-bold">{opt.name}</div>
-                        <div className="text-[9px] text-slate-400 mt-0.5">{opt.desc}</div>
-                        {baccaratDragonSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratDragonSide.wager.toLocaleString()}</div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-900/40">
-                    <span className="text-[10px] text-amber-300/80 font-semibold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.dragon}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratSideInputChange('dragon', e.target.value)}
-                      onBlur={() => handleBaccaratSideInputBlur('dragon')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-amber-500/50 rounded text-center font-mono font-bold text-white text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                      title="Type wager (e.g. 25, 5k, 1m)"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* BIG & SMALL SIDE BET */}
-              {baccaratOfferedSides.includes('bigSmall') && (
-                <div className="bg-[#120508] p-3 rounded-2xl border border-amber-500/40 flex flex-col justify-between text-xs space-y-2 relative">
-                  <div className="flex justify-between items-center text-amber-300 font-bold gap-2">
-                    <span className="flex items-center gap-1.5 flex-wrap">
-                      Big & Small
-                      {baccaratSideResults?.bigSmall && (
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
-                          baccaratSideResults.bigSmall.profit > 0 ? 'bg-emerald-500 text-black' : 'bg-rose-950 text-rose-300 border border-rose-500/40'
-                        }`}>
-                          {baccaratSideResults.bigSmall.profit > 0 ? `+${baccaratSideResults.bigSmall.profit.toLocaleString()}` : `-${Math.abs(baccaratSideResults.bigSmall.profit).toLocaleString()}`} {baccaratSideResults.bigSmall.desc}
-                        </span>
-                      )}
-                    </span>
-                    {baccaratBigSmallSide.wager > 0 && !baccaratDealing && (
-                      <button
-                        type="button"
-                        onClick={handleClearBigSmallSide}
-                        className="p-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-[10px] cursor-pointer"
-                        title="Clear Big/Small Bet"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'small', name: 'Small (1.5:1)', desc: '4 cards total' },
-                      { id: 'big', name: 'Big (0.54:1)', desc: '5-6 cards total' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={baccaratDealing}
-                        onClick={() => handleClickBaccaratSideSpot('bigSmall', opt.id)}
-                        className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
-                          baccaratBigSmallSide.choice === opt.id
-                            ? 'bg-amber-400 text-black border-amber-300 font-black shadow-md'
-                            : 'bg-black/30 border-red-900/60 text-slate-300 hover:bg-black/50'
-                        }`}
-                      >
-                        <div className="text-[11px] leading-tight font-bold">{opt.name}</div>
-                        <div className="text-[9px] text-slate-400 mt-0.5">{opt.desc}</div>
-                        {baccaratBigSmallSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratBigSmallSide.wager.toLocaleString()}</div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-900/40">
-                    <span className="text-[10px] text-amber-300/80 font-semibold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={baccaratDealing}
-                      value={baccaratInputTexts.bigSmall}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleBaccaratSideInputChange('bigSmall', e.target.value)}
-                      onBlur={() => handleBaccaratSideInputBlur('bigSmall')}
-                      placeholder="0"
-                      className="w-24 bg-black/40 border border-amber-500/50 rounded text-center font-mono font-bold text-white text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                      title="Type wager (e.g. 25, 5k, 1m)"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* BOTTOM BACCARAT BAR */}
-          <div className="z-20 bg-[#160608] p-3.5 sm:p-4 rounded-2xl border border-red-700/80 shadow-2xl flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-red-300 mr-1">Chip:</span>
-              {currentBaccaratTier.chips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  disabled={baccaratDealing}
-                  onClick={() => setBaccaratSelectedChip(chip)}
-                  className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                    baccaratSelectedChip === chip
-                      ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                      : 'bg-red-950 hover:bg-red-900 text-red-200 border-red-700'
-                  }`}
-                >
-                  {formatChipLabel(chip)}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={baccaratDealing}
-                onClick={() => setBaccaratSelectedChip('max')}
-                className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                  baccaratSelectedChip === 'max'
-                    ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                    : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                }`}
-              >
-                MAX
-              </button>
-              <button
-                type="button"
-                disabled={baccaratDealing}
-                onClick={() => setBaccaratSelectedChip('clear')}
-                className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                  baccaratSelectedChip === 'clear'
-                    ? 'bg-rose-500 text-white border-rose-300 scale-105 shadow-lg'
-                    : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700'
-                }`}
-              >
-                CLEAR
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearAllBaccaratBets}
-                disabled={totalBaccaratWagers === 0 || baccaratDealing}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer ml-1"
-              >
-                Clear All Bets
-              </button>
-              <button
-                type="button"
-                onClick={handleRebetBaccarat}
-                disabled={(baccaratLastMainBets.player + baccaratLastMainBets.banker + baccaratLastMainBets.tie) === 0 || baccaratDealing}
-                className="px-3 py-1.5 rounded-xl bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-              >
-                Same Bet [S]
-              </button>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
-                <div className="text-base font-black font-mono text-amber-300">
-                  {totalBaccaratWagers.toLocaleString()}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleDealBaccarat}
-                disabled={(mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing}
-                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-red-600 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-              >
-                <Play size={18} />
-                {baccaratDealing ? (
-                  'Dealing...'
-                ) : isMultiplayer ? (
-                  mpStage === 'wager' ? (
-                    mpCurrentBetIndex < activeBettors.length - 1 ? (
-                      <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                    ) : (
-                      <>Show Bets →</>
-                    )
-                  ) : (
-                    <>Deal Cards</>
-                  )
-                ) : (
-                  'Deal Hand'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <BaccaratGame ctx={{ activeBettors, baccaratBigSmallSide, baccaratDealing, baccaratDealingStageText, baccaratDragonSide, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratMainBets, baccaratOfferedSides, baccaratPairSide, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBigSmallSide, handleClearDragonSide, handleClearPairSide, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
-        /* ============================================================== */
-        /* GAME VIEW 4: CRAPS (DICE) FELT LAYOUT                          */
-        /* ============================================================== */
-        <div className="max-w-6xl mx-auto w-full my-4 flex-1 rounded-3xl bg-gradient-to-b from-[#082030] via-[#051622] to-[#020b12] border-8 border-[#0e3b56] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
-          
-          {/* 3D DICE THROW ANIMATION OVERLAY WHEN ROLLING */}
-          {crapsRolling && (
-            <div className="absolute inset-0 z-40 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center space-y-5 animate-fade-in pointer-events-none">
-              <div className="text-amber-300 font-serif font-black tracking-[0.2em] text-xl uppercase animate-pulse">
-                🎲 Shooter Throwing Dice Across Felt...
-              </div>
-              <div className="flex items-center gap-8">
-                <div className="dice-throw-1 w-20 h-20 rounded-2xl bg-gradient-to-br from-red-500 via-red-600 to-rose-950 border-4 border-white text-white font-black font-mono flex items-center justify-center text-4xl shadow-[0_0_35px_rgba(239,68,68,0.9)]">
-                  {crapsLastDice[0]}
-                </div>
-                <div className="dice-throw-2 w-20 h-20 rounded-2xl bg-gradient-to-br from-red-500 via-red-600 to-rose-950 border-4 border-white text-white font-black font-mono flex items-center justify-center text-4xl shadow-[0_0_35px_rgba(239,68,68,0.9)]">
-                  {crapsLastDice[1]}
-                </div>
-              </div>
-              <div className="text-xs font-mono font-bold text-cyan-300 tracking-wider">
-                Rolling: {crapsLastDice[0]} + {crapsLastDice[1]} = {crapsLastDice[0] + crapsLastDice[1]}
-              </div>
-            </div>
-          )}
-
-          {/* TABLE HEADER: SHOOTER BADGE, POINT PUCK & DICE HISTORY */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-800/60 pb-3 mb-3 z-10">
-            <div className="flex items-center gap-3 flex-wrap">
-              {/* SHOOTER BADGE (DEALER IS SHOOTER IN MULTIPLAYER) */}
-              <div className="flex items-center gap-2 bg-[#041624] border border-cyan-500/60 px-3.5 py-1.5 rounded-2xl shadow">
-                <span className="text-base">🎲</span>
-                <div>
-                  <div className="text-[9px] text-cyan-400 font-black uppercase tracking-wider">Shooter (Dealer)</div>
-                  <div className="text-xs font-black text-amber-300">
-                    {isMultiplayer ? (currentSession?.assignedDealer || 'House Dealer') : 'Shooter'}
-                    {isMultiplayer && <span className="text-[9px] text-slate-400 ml-1 font-normal">(Does Not Bet)</span>}
-                  </div>
-                </div>
-              </div>
-
-              {/* POINT PUCK */}
-              <div className={`px-4 py-2 rounded-2xl border-2 shadow-lg flex items-center gap-2 font-black ${
-                crapsPoint !== null ? 'bg-amber-400 text-black border-amber-300 animate-pulse' : 'bg-slate-900 text-slate-400 border-slate-700'
-              }`}>
-                <div className="text-xs uppercase tracking-wider">{crapsPoint !== null ? 'POINT ON' : 'OFF (COME OUT)'}</div>
-                {crapsPoint !== null && (
-                  <div className="text-xl font-mono font-black bg-black text-amber-300 px-2.5 py-0.5 rounded-xl">
-                    {crapsPoint}
-                  </div>
-                )}
-              </div>
-
-              {/* RECENT DICE ROLL DISPLAY */}
-              <div className="flex items-center gap-2 bg-[#04111c] border border-cyan-900/60 px-3 py-1.5 rounded-2xl">
-                <span className="text-[10px] text-cyan-400 uppercase font-black">Last Roll:</span>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-7 h-7 rounded-lg bg-rose-600 border border-white text-white font-black font-mono flex items-center justify-center text-sm shadow">
-                    {crapsLastDice[0]}
-                  </div>
-                  <div className="w-7 h-7 rounded-lg bg-rose-600 border border-white text-white font-black font-mono flex items-center justify-center text-sm shadow">
-                    {crapsLastDice[1]}
-                  </div>
-                  <span className="text-base font-black text-amber-300 font-mono ml-1">
-                    ({crapsLastDice[0] + crapsLastDice[1]})
-                  </span>
-                </div>
-              </div>
-
-              {/* TOP ROLL DICE BUTTON */}
-              <button
-                type="button"
-                onClick={handleRollCraps}
-                disabled={
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
-                }
-                className={`px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
-                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 shadow-[0_0_15px_rgba(20,184,166,0.5)] active:scale-95'
-                }`}
-              >
-                <span>🎲</span>
-                <span>
-                  {isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? (mpCrapsBettingMode === 'editing_player' ? 'Done Adjusting Bets ✓' : 'Select Player Below')
-                        : 'Shooter Roll Dice 🎲')
-                    : 'Roll Dice 🎲'}
-                </span>
-              </button>
-            </div>
-
-            {/* RECENT ROLL HISTORY TRACKER */}
-            <div className="flex items-center gap-1.5 overflow-x-auto max-w-xs py-1">
-              {crapsHistory.map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center bg-[#092233] border border-cyan-800/40 px-2 py-0.5 rounded-lg shrink-0">
-                  <span className="text-xs font-black font-mono text-amber-300">{item.sum}</span>
-                  <span className="text-[8px] font-mono text-cyan-400">{item.d1}+{item.d2}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ALL PLAYERS CRAPS BETS DISPLAY IN MULTIPLAYER REVEAL STAGE */}
-          {isMultiplayer && mpStage === 'reveal' && (
-            <div className="my-2 z-10 bg-[#061726] p-3.5 rounded-2xl border border-cyan-500/60 shadow-xl space-y-2">
-              <div className="flex items-center justify-between gap-2 border-b border-cyan-900/40 pb-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMpStage('wager');
-                    setMpCrapsBettingMode('select_player');
-                  }}
-                  disabled={crapsRolling}
-                  className="px-3 py-1 rounded-lg bg-cyan-950 hover:bg-cyan-900 border border-cyan-700/60 text-cyan-300 text-[11px] font-bold cursor-pointer disabled:opacity-40"
-                >
-                  ← Change Bets
-                </button>
-                <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center">
-                  All Players Placed Bets — Ready for Shooter Roll!
-                </div>
-                <div className="w-20 hidden sm:block" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                {activeBettors.map((p) => {
-                  const pBetsObj = mpWagersPerPlayer[p.id] || {};
-                  const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
-                  const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${v.toLocaleString()}`);
-                  return (
-                    <div key={p.id} className="bg-[#092235] p-2.5 rounded-xl border border-cyan-800/60 flex flex-col gap-1">
-                      <div className="flex justify-between font-bold text-white border-b border-cyan-900/40 pb-0.5">
-                        <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
-                      </div>
-                      <div className="text-[11px] text-cyan-200/90 leading-tight">
-                        {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* MULTIPLAYER CRAPS PLAYER SELECTION SCREEN & ACTIVE EDITING BANNER */}
-          {isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode === 'select_player' ? (
-            <div className="z-30 bg-[#061826]/95 backdrop-blur-md p-6 rounded-3xl border-2 border-cyan-500/80 shadow-2xl flex flex-col gap-5 my-4 animate-fade-in">
-              <div className="text-center space-y-1">
-                <div className="text-xs font-black text-cyan-400 uppercase tracking-widest">
-                  🎲 Play With Friends — Craps Betting Phase
-                </div>
-                <h3 className="text-xl font-black text-amber-300 font-serif">
-                  Select a Player to Change or Place Bets
-                </h3>
-                <p className="text-xs text-slate-300">
-                  Each player can click their name below to adjust wagers on the felt, then press Done.
-                </p>
-              </div>
-
-              {crapsResultBanner && (
-                <div className="bg-[#092235] border border-cyan-700/80 rounded-2xl p-3 text-xs font-mono text-center space-y-1">
-                  <div className="font-black text-amber-300">
-                    Last Roll: {crapsResultBanner.d1} + {crapsResultBanner.d2} = {crapsResultBanner.sum} ·{' '}
-                    <span className={crapsResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      Table Net: {crapsResultBanner.netProfit >= 0 ? `+${crapsResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(crapsResultBanner.netProfit).toLocaleString()}`}
-                    </span>
-                  </div>
-                  {crapsResultBanner.notes?.length > 0 && (
-                    <div className="text-[11px] text-cyan-200/90">{crapsResultBanner.notes.join(' · ')}</div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {activeBettors.map((p, idx) => {
-                  const pBetsObj = mpWagersPerPlayer[p.id] || {};
-                  const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
-                  const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${v.toLocaleString()}`);
-
-                  return (
-                    <div
-                      key={p.id}
-                      className="bg-[#0a2336] p-4 rounded-2xl border border-cyan-700/80 hover:border-amber-400 transition-all flex flex-col justify-between gap-3 shadow-lg"
-                    >
-                      <div>
-                        <div className="flex justify-between items-center border-b border-cyan-900/60 pb-2 mb-2">
-                          <span className="font-extrabold text-white text-sm flex items-center gap-2">
-                            <span>👤</span> {p.name}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-cyan-300 bg-[#04111c] px-2 py-0.5 rounded-lg border border-cyan-800">
-                            {p.bankroll?.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="text-xs font-mono space-y-1">
-                          <div className="text-slate-400 text-[11px]">Active Wagers:</div>
-                          <div className="text-amber-300 font-bold min-h-[32px] text-[11px] leading-tight">
-                            {betItems.length > 0 ? betItems.join(' · ') : 'No bets placed yet'}
-                          </div>
-                          <div className="text-cyan-400 font-black text-xs pt-1 border-t border-cyan-950">
-                            Total Wager: {playerTotal.toLocaleString()}
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCrapsError('');
-                          setMpCrapsEditingPlayerId(p.id);
-                          setMpCurrentBetIndex(idx);
-                          const existingBets = { ...(mpWagersPerPlayer[p.id] || {}) };
-                          setCrapsBets(existingBets);
-                          syncCrapsInputTextsFromBets(existingBets);
-                          setMpCrapsBettingMode('editing_player');
-                        }}
-                        className="w-full py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-                      >
-                        <span>🎲</span> Change / Place Bets
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const totalAll = activeBettors.reduce(
-                      (sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0),
-                      0
-                    );
-                    if (totalAll < currentCrapsTier.minBet) {
-                      setCrapsError(`At least ${currentCrapsTier.minBet.toLocaleString()} in total bets must be placed before rolling.`);
-                      return;
-                    }
-                    setCrapsError('');
-                    setMpStage('reveal');
-                    setMpCrapsBettingMode('ready_to_roll');
-                  }}
-                  className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                >
-                  <span>🎲</span> All Players Done — Return to Table & Roll →
-                </button>
-              </div>
-            </div>
-          ) : isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode === 'editing_player' ? (
-            <div className="my-1.5 z-10 bg-gradient-to-r from-cyan-900 via-[#0a273c] to-cyan-900 p-3 rounded-2xl border-2 border-amber-400/80 text-center flex items-center justify-between gap-3 flex-wrap shadow-xl">
-              <div className="text-xs font-black text-amber-300 flex items-center gap-2">
-                <span className="text-base">👤</span>
-                <span>Currently Editing Bets For: <strong className="text-white text-sm uppercase tracking-wide">{currentMpBettor?.name || 'Player'}</strong></span>
-              </div>
-              <button
-                type="button"
-                onClick={handleSaveCurrentCrapsPlayerBets}
-                className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 flex items-center gap-1.5"
-              >
-                <span>✓</span> Done Adjusting Bets
-              </button>
-            </div>
-          ) : null}
-
-          {/* TRENDS PANEL: SHOOTER STREAK, GLOWING ALL TALL/SMALL GRID & PASS vs DON'T PASS RATIO */}
-          <div className="my-2 z-10 bg-[#061726] p-3 rounded-2xl border border-cyan-800/80 shadow-xl space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-              
-              {/* SHOOTER STREAK */}
-              <div className="flex items-center gap-2 bg-[#09243b] px-3 py-1.5 rounded-xl border border-cyan-700/60 font-mono">
-                <span className="text-amber-400 font-black">🔥 Shooter Streak:</span>
-                <span className="text-amber-300 font-black text-sm">{crapsShooterStreak} Rolls</span>
-                <span className="text-[10px] text-cyan-400/80 font-normal">Without 7</span>
-              </div>
-
-              {/* PASS vs DON'T PASS RATIO PERCENTAGE BAR */}
-              {(() => {
-                const totalHits = crapsPassHits + crapsDontPassHits;
-                const passPct = totalHits > 0 ? Math.round((crapsPassHits / totalHits) * 100) : 50;
-                const dontPct = totalHits > 0 ? 100 - passPct : 50;
-
-                return (
-                  <div className="flex-1 min-w-[200px] bg-[#030d17] p-2 rounded-xl border border-cyan-900/60 space-y-1">
-                    <div className="flex justify-between text-[10px] font-black font-mono">
-                      <span className="text-emerald-400">Pass Line {passPct}% ({crapsPassHits} {crapsPassHits === 1 ? 'hit' : 'hits'})</span>
-                      <span className="text-rose-400">Don't Pass {dontPct}% ({crapsDontPassHits} {crapsDontPassHits === 1 ? 'hit' : 'hits'})</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden flex">
-                      <div className="bg-emerald-500 h-full transition-all duration-300" style={{ width: `${passPct}%` }} />
-                      <div className="bg-rose-500 h-full transition-all duration-300" style={{ width: `${dontPct}%` }} />
-                    </div>
-                  </div>
-                );
-              })()}
-
-            </div>
-
-            {/* GLOWING ALL SMALL / ALL TALL / MAKE 'EM ALL TRACKER GRID */}
-            <div className="space-y-1 pt-1 border-t border-cyan-900/60">
-              <div className="flex justify-between items-center text-[10px] font-black text-cyan-300 uppercase tracking-wider">
-                <span>All Small (2-6) & All Tall (8-12) Live Sequence Tracker</span>
-                <span className="text-amber-400 font-mono font-bold">
-                  {crapsHitsTracker.size}/10 Numbers Hit
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-1 overflow-x-auto py-1">
-                {/* SMALL NUMBERS: 2, 3, 4, 5, 6 */}
-                <div className="flex items-center gap-1 bg-[#092235] p-1.5 rounded-xl border border-emerald-900/60">
-                  <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest mr-1">SMALL</span>
-                  {[2, 3, 4, 5, 6].map((num) => {
-                    const hit = crapsHitsTracker.has(num);
-                    return (
-                      <div
-                        key={num}
-                        className={`w-8 h-8 rounded-xl font-mono flex flex-col items-center justify-center transition-all ${
-                          hit
-                            ? 'bg-gradient-to-b from-amber-400 via-amber-500 to-amber-600 text-black font-black shadow-[0_0_15px_rgba(245,158,11,0.9)] border-2 border-amber-300 scale-105'
-                            : 'bg-black/50 text-slate-500 font-bold border border-cyan-900/60 opacity-60'
-                        }`}
-                      >
-                        <span className="text-[9px] leading-none font-black">{hit ? '✓' : '•'}</span>
-                        <span className="text-xs font-black">{num}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="text-xs text-slate-500 font-bold px-1">7 (Reset)</div>
-
-                {/* TALL NUMBERS: 8, 9, 10, 11, 12 */}
-                <div className="flex items-center gap-1 bg-[#092235] p-1.5 rounded-xl border border-purple-900/60">
-                  <span className="text-[9px] font-black text-purple-400 uppercase tracking-widest mr-1">TALL</span>
-                  {[8, 9, 10, 11, 12].map((num) => {
-                    const hit = crapsHitsTracker.has(num);
-                    return (
-                      <div
-                        key={num}
-                        className={`w-8 h-8 rounded-xl font-mono flex flex-col items-center justify-center transition-all ${
-                          hit
-                            ? 'bg-gradient-to-b from-amber-400 via-amber-500 to-amber-600 text-black font-black shadow-[0_0_15px_rgba(245,158,11,0.9)] border-2 border-amber-300 scale-105'
-                            : 'bg-black/50 text-slate-500 font-bold border border-cyan-900/60 opacity-60'
-                        }`}
-                      >
-                        <span className="text-[9px] leading-none font-black">{hit ? '✓' : '•'}</span>
-                        <span className="text-xs font-black">{num}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* RESULT BANNER */}
-          {crapsResultBanner && (
-            <div className={`p-3 rounded-2xl border-2 mb-3 text-center shadow-xl space-y-1 z-10 ${
-              crapsResultBanner.netProfit > 0
-                ? 'bg-emerald-950/90 border-emerald-500 text-emerald-200'
-                : crapsResultBanner.netProfit < 0
-                ? 'bg-rose-950/90 border-rose-500 text-rose-200'
-                : 'bg-slate-900/90 border-amber-500/60 text-amber-300'
-            }`}>
-              <div className="text-base font-black flex items-center justify-center gap-2">
-                <span>Rolled {crapsResultBanner.d1} + {crapsResultBanner.d2} = <strong className="text-amber-300 font-mono text-lg">{crapsResultBanner.sum}</strong></span>
-                <span className="text-sm font-extrabold font-mono">
-                  ({crapsResultBanner.netProfit >= 0 ? `+${crapsResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(crapsResultBanner.netProfit).toLocaleString()}`})
-                </span>
-              </div>
-              {crapsResultBanner.notes?.length > 0 && (
-                <div className="text-xs text-slate-300 flex flex-wrap justify-center gap-2 pt-1 font-mono">
-                  {crapsResultBanner.notes.map((note, nIdx) => (
-                    <span key={nIdx} className="bg-black/40 px-2 py-0.5 rounded border border-white/10">{note}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* MAIN CRAPS FELT BETTING GRID */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 my-2 z-10">
-            
-            {/* COLUMN 1: PLACE BETS & LINE BETS */}
-            <div className="space-y-4 lg:col-span-2">
-              
-              {/* PLACE BETS (4, 5, 6, 8, 9, 10 + 2, 3, 11, 12 in Unfair Crapless Craps) */}
-              <div>
-                <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>{isUnfair ? 'Place Bets (Crapless Craps 2-12)' : 'Place Bets (Stays across rolls)'}</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {currentCrapsTier.maxBet.toLocaleString()}</span>
-                </div>
-                <div className={`grid gap-2 ${isUnfair ? 'grid-cols-5 sm:grid-cols-10' : 'grid-cols-6'}`}>
-                  {(isUnfair
-                    ? [
-                        { num: 2, odds: '11:2', key: 'place2' },
-                        { num: 3, odds: '11:4', key: 'place3' },
-                        { num: 4, odds: '9:5', key: 'place4' },
-                        { num: 5, odds: '7:5', key: 'place5' },
-                        { num: 6, odds: '7:6', key: 'place6' },
-                        { num: 8, odds: '7:6', key: 'place8' },
-                        { num: 9, odds: '7:5', key: 'place9' },
-                        { num: 10, odds: '9:5', key: 'place10' },
-                        { num: 11, odds: '11:4', key: 'place11' },
-                        { num: 12, odds: '11:2', key: 'place12' },
-                      ]
-                    : [
-                        { num: 4, odds: '9:5', key: 'place4' },
-                        { num: 5, odds: '7:5', key: 'place5' },
-                        { num: 6, odds: '7:6', key: 'place6' },
-                        { num: 8, odds: '7:6', key: 'place8' },
-                        { num: 9, odds: '7:5', key: 'place9' },
-                        { num: 10, odds: '9:5', key: 'place10' },
-                      ]
-                  ).map((item) => {
-                    const wager = crapsBets[item.key] || 0;
-                    const isPoint = crapsPoint === item.num;
-                    return (
-                      <div
-                        key={item.key}
-                        onClick={() => handleAddCrapsBet(item.key, crapsSelectedChip)}
-                        className={`p-2 rounded-2xl border-2 flex flex-col items-center justify-between cursor-pointer transition-all shadow-md relative group ${
-                          isPoint
-                            ? 'bg-amber-950/80 border-amber-400 text-amber-300'
-                            : wager > 0
-                            ? 'bg-cyan-950 border-cyan-400 text-white'
-                            : 'bg-[#081a28] border-cyan-800/60 text-cyan-200 hover:border-cyan-400'
-                        }`}
-                      >
-                        {isPoint && (
-                          <span className="absolute -top-2.5 bg-amber-400 text-black text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase">
-                            POINT
-                          </span>
-                        )}
-                        <span className="text-xl sm:text-2xl font-black font-mono">{item.num}</span>
-                        <span className="text-[9px] font-mono text-cyan-300 font-bold">{item.odds}</span>
-                        <input
-                          type="text"
-                          disabled={crapsRolling}
-                          value={crapsInputTexts[item.key] ?? (wager > 0 ? String(wager) : '0')}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handleCrapsInputChange(item.key, e.target.value)}
-                          onBlur={() => handleCrapsInputBlur(item.key)}
-                          placeholder="0"
-                          className="w-full mt-1 bg-black/50 border border-cyan-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* LINE BETS & ODDS */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* PASS LINE */}
-                <div
-                  onClick={() => handleAddCrapsBet('passLine', crapsSelectedChip)}
-                  className={`p-4 rounded-2xl border-2 flex flex-col justify-between cursor-pointer transition-all shadow-md ${
-                    (crapsBets.passLine || 0) > 0
-                      ? 'bg-emerald-950 border-emerald-400 text-white'
-                      : 'bg-[#061c16] border-emerald-800/60 text-emerald-200 hover:border-emerald-400'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-black text-sm text-emerald-300 uppercase">PASS LINE</span>
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold">1:1</span>
-                  </div>
-                  <p className="text-[10px] text-slate-300 my-1">
-                    {crapsPoint === null
-                      ? isRigged
-                        ? 'Win 11 · Lose 2,3,7,12 · Points 4-6, 8-10'
-                        : isUnfair
-                        ? 'Win 7 · Points 2-6, 8-12'
-                        : 'Win 7/11 · Lose 2/3/12'
-                      : `Win on ${crapsPoint} · Lose on 7`}
-                  </p>
-                  <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-emerald-800/40">
-                    <span className="text-[10px] text-emerald-400 font-bold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={crapsRolling}
-                      value={crapsInputTexts.passLine ?? ((crapsBets.passLine || 0) > 0 ? String(crapsBets.passLine) : '0')}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleCrapsInputChange('passLine', e.target.value)}
-                      onBlur={() => handleCrapsInputBlur('passLine')}
-                      placeholder="0"
-                      className="w-24 bg-black/50 border border-emerald-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-                </div>
-
-                {/* DON'T PASS */}
-                <div
-                  onClick={() => handleAddCrapsBet('dontPass', crapsSelectedChip)}
-                  className={`p-4 rounded-2xl border-2 flex flex-col justify-between cursor-pointer transition-all shadow-md ${
-                    (crapsBets.dontPass || 0) > 0
-                      ? 'bg-rose-950 border-rose-400 text-white'
-                      : 'bg-[#1c080b] border-rose-800/60 text-rose-200 hover:border-rose-400'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-black text-sm text-rose-300 uppercase">DON'T PASS</span>
-                    <span className="text-[10px] font-mono text-rose-400 font-bold">1:1</span>
-                  </div>
-                  <p className="text-[10px] text-slate-300 my-1">
-                    {crapsPoint === null
-                      ? isRigged
-                        ? 'Win 2/3 · Push 12 · Lose 7/11 · Points 4-6, 8-10'
-                        : isUnfair
-                        ? 'Lose 7 · Points 2-6, 8-12'
-                        : 'Win 2/3 · Push 12 · Lose 7/11'
-                      : `Win on 7 · Lose on ${crapsPoint}`}
-                  </p>
-                  <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-rose-800/40">
-                    <span className="text-[10px] text-rose-400 font-bold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={crapsRolling}
-                      value={crapsInputTexts.dontPass ?? ((crapsBets.dontPass || 0) > 0 ? String(crapsBets.dontPass) : '0')}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleCrapsInputChange('dontPass', e.target.value)}
-                      onBlur={() => handleCrapsInputBlur('dontPass')}
-                      placeholder="0"
-                      className="w-24 bg-black/50 border border-rose-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-                </div>
-
-                {/* FREE ODDS */}
-                <div
-                  onClick={() => {
-                    if (!isRigged && crapsPoint !== null) handleAddCrapsBet('takeOdds', crapsSelectedChip);
-                  }}
-                  className={`p-3 rounded-2xl border-2 flex flex-col justify-between transition-all shadow-md ${
-                    isRigged || crapsPoint === null
-                      ? 'opacity-40 cursor-not-allowed bg-slate-900 border-slate-800'
-                      : (crapsBets.takeOdds || 0) > 0
-                      ? 'bg-amber-950 border-amber-400 text-white cursor-pointer'
-                      : 'bg-[#1a1406] border-amber-700/60 text-amber-200 hover:border-amber-400 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-black text-xs text-amber-300 uppercase">FREE ODDS</span>
-                    <span className="text-[9px] font-mono text-amber-400 font-bold">
-                      {isRigged
-                        ? 'Disabled in Rigged Mode'
-                        : crapsPoint === 2 || crapsPoint === 12
-                        ? '6:1 (2.5x Line)'
-                        : crapsPoint === 3 || crapsPoint === 11
-                        ? '3:1 (3x Line)'
-                        : crapsPoint === 4 || crapsPoint === 10
-                        ? '2:1 (3x Line)'
-                        : crapsPoint === 5 || crapsPoint === 9
-                        ? '3:2 (4x Line)'
-                        : '6:5 (5x Line)'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-amber-800/40 mt-1">
-                    <span className="text-[10px] text-amber-400 font-bold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={isRigged || crapsRolling || crapsPoint === null}
-                      value={isRigged ? '0' : (crapsInputTexts.takeOdds ?? ((crapsBets.takeOdds || 0) > 0 ? String(crapsBets.takeOdds) : '0'))}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleCrapsInputChange('takeOdds', e.target.value)}
-                      onBlur={() => handleCrapsInputBlur('takeOdds')}
-                      placeholder="0"
-                      className="w-20 bg-black/50 border border-amber-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-50"
-                    />
-                  </div>
-                </div>
-
-                {/* LAY ODDS */}
-                <div
-                  onClick={() => {
-                    if (!isRigged && crapsPoint !== null) handleAddCrapsBet('layOdds', crapsSelectedChip);
-                  }}
-                  className={`p-3 rounded-2xl border-2 flex flex-col justify-between transition-all shadow-md ${
-                    isRigged || crapsPoint === null
-                      ? 'opacity-40 cursor-not-allowed bg-slate-900 border-slate-800'
-                      : (crapsBets.layOdds || 0) > 0
-                      ? 'bg-purple-950 border-purple-400 text-white cursor-pointer'
-                      : 'bg-[#180624] border-purple-700/60 text-purple-200 hover:border-purple-400 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-black text-xs text-purple-300 uppercase">LAYING ODDS</span>
-                    <span className="text-[9px] font-mono text-purple-400 font-bold">
-                      {isRigged
-                        ? 'Disabled in Rigged Mode'
-                        : crapsPoint === 2 || crapsPoint === 12
-                        ? '1:6'
-                        : crapsPoint === 3 || crapsPoint === 11
-                        ? '1:3'
-                        : crapsPoint === 4 || crapsPoint === 10
-                        ? '1:2'
-                        : crapsPoint === 5 || crapsPoint === 9
-                        ? '2:3'
-                        : '5:6'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-purple-800/40 mt-1">
-                    <span className="text-[10px] text-purple-400 font-bold">Wager:</span>
-                    <input
-                      type="text"
-                      disabled={isRigged || crapsRolling || crapsPoint === null}
-                      value={isRigged ? '0' : (crapsInputTexts.layOdds ?? ((crapsBets.layOdds || 0) > 0 ? String(crapsBets.layOdds) : '0'))}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleCrapsInputChange('layOdds', e.target.value)}
-                      onBlur={() => handleCrapsInputBlur('layOdds')}
-                      placeholder="0"
-                      className="w-20 bg-black/50 border border-purple-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-50"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* FIELD BET (SINGLE ROLL) */}
-              <div
-                onClick={() => handleAddCrapsBet('field', crapsSelectedChip)}
-                className={`p-4 rounded-2xl border-2 flex flex-col justify-between cursor-pointer transition-all shadow-md ${
-                  (crapsBets.field || 0) > 0
-                    ? 'bg-amber-950 border-amber-400 text-white'
-                    : 'bg-[#140f04] border-amber-600/60 text-amber-200 hover:border-amber-400'
-                }`}
-              >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="font-black text-base text-amber-300 tracking-wider">FIELD BET (SINGLE ROLL)</span>
-                  <div className="flex gap-2 text-xs font-mono font-bold flex-wrap">
-                    <span className="bg-amber-500 text-black px-2 py-0.5 rounded">2 (2:1)</span>
-                    <span className="bg-cyan-900 text-cyan-200 px-2 py-0.5 rounded">3,4,9,10,11 (1:1)</span>
-                    <span className="bg-purple-600 text-white px-2 py-0.5 rounded">
-                      {isUnfair ? '12 (2:1)' : '12 (3:1)'}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center gap-2 pt-2 border-t border-amber-700/40 mt-2">
-                  <span className="text-xs text-amber-300 font-bold">Field Wager (Tap card or type):</span>
-                  <input
-                    type="text"
-                    disabled={crapsRolling}
-                    value={crapsInputTexts.field ?? ((crapsBets.field || 0) > 0 ? String(crapsBets.field) : '0')}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleCrapsInputChange('field', e.target.value)}
-                    onBlur={() => handleCrapsInputBlur('field')}
-                    placeholder="0"
-                    className="w-28 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-amber-300 text-sm py-0.5 focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-              </div>
-
-            </div>
-
-            {/* COLUMN 2: HARDWAYS, PROPS, HORN BET & BONUS BETS */}
-            <div className="space-y-4">
-              
-              {/* HARDWAYS (4, 6, 8, 10) */}
-              <div>
-                <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
-                  <span>Hardways (Stays across rolls)</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {(currentCrapsTier.minBet * 10).toLocaleString()}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: 'Hard 4 (2+2)', odds: '7:1', key: 'hard4' },
-                    { label: 'Hard 6 (3+3)', odds: '9:1', key: 'hard6' },
-                    { label: 'Hard 8 (4+4)', odds: '9:1', key: 'hard8' },
-                    { label: 'Hard 10 (5+5)', odds: '7:1', key: 'hard10' },
-                  ].map((hw) => {
-                    const wager = crapsBets[hw.key] || 0;
-                    return (
-                      <div
-                        key={hw.key}
-                        onClick={() => handleAddCrapsBet(hw.key, crapsSelectedChip)}
-                        className={`p-3 rounded-2xl border-2 flex flex-col justify-between gap-1.5 cursor-pointer transition-all shadow-md ${
-                          wager > 0
-                            ? 'bg-cyan-950 border-cyan-400 text-white'
-                            : 'bg-[#081a28] border-cyan-800/60 text-cyan-200 hover:border-cyan-400'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center text-xs font-bold">
-                          <span>{hw.label}</span>
-                          <span className="font-mono text-amber-300">{hw.odds}</span>
-                        </div>
-                        <input
-                          type="text"
-                          disabled={crapsRolling}
-                          value={crapsInputTexts[hw.key] ?? (wager > 0 ? String(wager) : '0')}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handleCrapsInputChange(hw.key, e.target.value)}
-                          onBlur={() => handleCrapsInputBlur(hw.key)}
-                          placeholder="0"
-                          className="w-full bg-black/50 border border-cyan-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* SINGLE-ROLL PROPS & DEDICATED HORN BET BOX */}
-              <div>
-                <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
-                  <span>Single-Roll Props & Horn Bet</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Cleared after roll (Max {(currentCrapsTier.minBet * 10).toLocaleString()})</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: 'Any 7', odds: '4:1', key: 'propSeven' },
-                    { label: 'Any Craps (2,3,12)', odds: '7:1', key: 'propCraps' },
-                    { label: '11 or 3', odds: '15:1', key: 'prop11or3' },
-                    { label: '2 or 12', odds: '30:1', key: 'prop2or12' },
-                  ].map((pr) => {
-                    const wager = crapsBets[pr.key] || 0;
-                    return (
-                      <div
-                        key={pr.key}
-                        onClick={() => handleAddCrapsBet(pr.key, crapsSelectedChip)}
-                        className={`p-3 rounded-2xl border-2 flex flex-col justify-between gap-1.5 cursor-pointer transition-all shadow-md ${
-                          wager > 0
-                            ? 'bg-amber-950 border-amber-400 text-white'
-                            : 'bg-[#181105] border-amber-700/60 text-amber-200 hover:border-amber-400'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center text-xs font-bold">
-                          <span>{pr.label}</span>
-                          <span className="font-mono text-amber-300">{pr.odds}</span>
-                        </div>
-                        <input
-                          type="text"
-                          disabled={crapsRolling}
-                          value={crapsInputTexts[pr.key] ?? (wager > 0 ? String(wager) : '0')}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handleCrapsInputChange(pr.key, e.target.value)}
-                          onBlur={() => handleCrapsInputBlur(pr.key)}
-                          placeholder="0"
-                          className="w-full bg-black/50 border border-amber-500/40 rounded text-center font-mono font-black text-amber-300 text-xs py-0.5 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    );
-                  })}
-
-                  {/* DEDICATED HORN BET BOX */}
-                  <div
-                    onClick={() => handleAddCrapsBet('horn', crapsSelectedChip)}
-                    className={`p-3 rounded-2xl border-2 col-span-2 flex items-center justify-between gap-2 cursor-pointer transition-all shadow-md ${
-                      (crapsBets.horn || 0) > 0
-                        ? 'bg-amber-950 border-amber-400 text-white ring-2 ring-amber-400/50'
-                        : 'bg-[#1f1604] border-amber-500/70 text-amber-200 hover:border-amber-300'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-xs text-amber-300 uppercase">HORN BET (2, 3, 11, 12)</span>
-                        <span className="text-[10px] font-mono font-bold bg-amber-500 text-black px-1.5 py-0.2 rounded">
-                          15:1 / 30:1 (x4 Split)
-                        </span>
-                      </div>
-                      <div className="text-[9px] text-slate-300 mt-0.5">
-                        Splits wager equally across 2, 3, 11 & 12 (auto-rounds to multiple of 4)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      disabled={crapsRolling}
-                      value={crapsInputTexts.horn ?? ((crapsBets.horn || 0) > 0 ? String(crapsBets.horn) : '0')}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleCrapsInputChange('horn', e.target.value)}
-                      onBlur={() => handleCrapsInputBlur('horn')}
-                      placeholder="0"
-                      className="w-24 shrink-0 bg-black/50 border border-amber-500/50 rounded-lg text-center font-mono font-black text-amber-300 text-xs py-1 focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* BONUS BETS (ALL SMALL / ALL TALL / MAKE 'EM ALL) */}
-              <div>
-                <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
-                  <span>Bonus Craps Bets (Max {(currentCrapsTier.minBet * 5).toLocaleString()})</span>
-                </div>
-                <div className="space-y-2">
-                  {[
-                    { label: 'All Small (2-6 before 7)', odds: '30:1', key: 'allSmall', nums: [2,3,4,5,6] },
-                    { label: 'All Tall (8-12 before 7)', odds: '30:1', key: 'allTall', nums: [8,9,10,11,12] },
-                    { label: "Make 'Em All (2-12 before 7)", odds: '150:1', key: 'makeEmAll', nums: [2,3,4,5,6,8,9,10,11,12] },
-                  ].map((bBet) => {
-                    const wager = crapsBets[bBet.key] || 0;
-                    const hitCount = bBet.nums.filter((n) => crapsHitsTracker.has(n)).length;
-                    return (
-                      <div
-                        key={bBet.key}
-                        onClick={() => handleAddCrapsBet(bBet.key, crapsSelectedChip)}
-                        className={`p-3 rounded-2xl border-2 flex items-center justify-between gap-2 cursor-pointer transition-all shadow-md ${
-                          wager > 0
-                            ? 'bg-purple-950 border-purple-400 text-white'
-                            : 'bg-[#12081f] border-purple-800/60 text-purple-200 hover:border-purple-400'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-purple-300">{bBet.label}</span>
-                            <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-950 px-1.5 py-0.2 rounded border border-amber-600/40">
-                              {bBet.odds}
-                            </span>
-                          </div>
-                          <div className="text-[9px] text-slate-300 mt-0.5">
-                            Progress: {hitCount}/{bBet.nums.length} hit ({bBet.nums.map(n => crapsHitsTracker.has(n) ? `✓${n}` : n).join(' ')})
-                          </div>
-                        </div>
-                        <input
-                          type="text"
-                          disabled={crapsRolling}
-                          value={crapsInputTexts[bBet.key] ?? (wager > 0 ? String(wager) : '0')}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handleCrapsInputChange(bBet.key, e.target.value)}
-                          onBlur={() => handleCrapsInputBlur(bBet.key)}
-                          placeholder="0"
-                          className="w-24 shrink-0 bg-black/50 border border-purple-500/40 rounded-lg text-center font-mono font-black text-amber-300 text-xs py-1 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-
-          {/* BOTTOM CONTROL BAR: CHIP SELECTOR, CLEARS & ROLL DICE BUTTON */}
-          <div className="mt-4 pt-4 border-t border-cyan-800/60 flex flex-col sm:flex-row items-center justify-between gap-4 z-10">
-            
-            {/* CHIP SELECTOR */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-cyan-300 uppercase">Select Chip:</span>
-              {currentCrapsTier.chips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  disabled={crapsRolling}
-                  onClick={() => setCrapsSelectedChip(chip)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow ${
-                    crapsSelectedChip === chip
-                      ? 'bg-amber-400 text-black border-2 border-amber-300 scale-105'
-                      : 'bg-cyan-950 hover:bg-cyan-900 text-cyan-200 border border-cyan-700/60'
-                  }`}
-                >
-                  {formatChipLabel(chip)}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={crapsRolling}
-                onClick={() => setCrapsSelectedChip('max')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow ${
-                  crapsSelectedChip === 'max'
-                    ? 'bg-amber-400 text-black border-2 border-amber-300 scale-105'
-                    : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border border-rose-500/60'
-                }`}
-              >
-                MAX
-              </button>
-              <button
-                type="button"
-                disabled={crapsRolling}
-                onClick={() => setCrapsSelectedChip('clear')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow ${
-                  crapsSelectedChip === 'clear'
-                    ? 'bg-rose-500 text-white border-2 border-rose-300 scale-105'
-                    : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700/60'
-                }`}
-              >
-                CLEAR
-              </button>
-            </div>
-
-            {/* BET CONTROLS & ROLL BUTTON */}
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleClearSingleRollBets}
-                disabled={crapsRolling}
-                className="px-3 py-1.5 rounded-xl bg-purple-950 hover:bg-purple-900 border border-purple-700/60 text-purple-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-              >
-                Clear Single-Roll
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRebetCraps}
-                disabled={
-                  crapsRolling ||
-                  Object.values(crapsLastBets).reduce((s, v) => s + v, 0) === 0 ||
-                  (isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode !== 'editing_player')
-                }
-                className="px-3 py-1.5 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-700/60 text-cyan-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-              >
-                Same Bet [S]
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearAllCrapsBets}
-                disabled={crapsRolling}
-                className="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-300 text-xs font-bold disabled:opacity-40 cursor-pointer"
-              >
-                Clear All
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRollCraps}
-                disabled={
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
-                }
-                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-              >
-                <Play size={18} />
-                {crapsRolling ? (
-                  'Shooter Rolling...'
-                ) : isMultiplayer ? (
-                  mpStage === 'wager' ? (
-                    mpCrapsBettingMode === 'editing_player' ? (
-                      <>Done Adjusting Bets ✓</>
-                    ) : (
-                      <>Select Player Above</>
-                    )
-                  ) : (
-                    <>Shooter Roll Dice 🎲</>
-                  )
-                ) : (
-                  'Roll Dice 🎲'
-                )}
-              </button>
-            </div>
-
-          </div>
-
-        </div>
+        <CrapsGame ctx={{ activeBettors, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (
-        /* ============================================================== */
-        /* GAME VIEW 5: ULTIMATE TEXAS HOLD 'EM FELT LAYOUT               */
-        /* ============================================================== */
-        <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-3xl bg-gradient-to-b from-[#140b2b] via-[#0e0720] to-[#080314] border-8 border-[#3b1c66] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-3 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-          {/* ERROR BANNER */}
-          {uthError && (
-            <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-              ⚠️ {uthError}
-            </div>
-          )}
-
-          {/* COMPACT TOP ROW: DEALER HOLE CARDS + COMMUNITY BOARD SIDE BY SIDE */}
-          <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#120726]/70 border border-purple-800/50 rounded-2xl p-2.5 z-10">
-            {/* DEALER CARDS */}
-            <div className="flex flex-col items-center gap-1.5 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] uppercase tracking-widest text-purple-300 font-black">Dealer</span>
-                {uthDealerHandEval && (
-                  <span className="text-[11px] font-bold text-amber-300 font-mono">
-                    ({uthDealerHandEval.name}){!uthDealerQualifies ? ' · No Qualify' : ''}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {uthDealerCards.length > 0 ? (
-                  uthDealerCards.map((c, i) => (
-                    <CardView
-                      key={`d-card-${i}`}
-                      card={c}
-                      size="small"
-                      highlight={uthStage === 'showdown' && !!uthDealerHandEval?.bestCardIds?.includes(c.id)}
-                    />
-                  ))
-                ) : (
-                  <>
-                    <CardView key="d-back-1" card={{ hidden: true }} size="small" />
-                    <CardView key="d-back-2" card={{ hidden: true }} size="small" />
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="hidden md:block w-px h-16 bg-purple-800/60" />
-
-            {/* COMMUNITY CARDS */}
-            <div className="flex flex-col items-center gap-1.5">
-              <span className="text-[10px] uppercase font-black tracking-widest text-amber-400">Board</span>
-              <div className="flex items-center justify-center gap-2">
-                {Array.from({ length: 5 }).map((_, idx) => {
-                  const card = uthCommunityCards[idx];
-                  return card ? (
-                    <CardView
-                      key={`comm-${idx}`}
-                      card={card}
-                      size="small"
-                      highlight={uthStage === 'showdown' && !!uthDealerHandEval?.bestCardIds?.includes(card.id)}
-                    />
-                  ) : (
-                    <div key={idx} className="w-11 h-16 rounded-xl border-2 border-dashed border-purple-800/80 bg-[#0d041c] flex items-center justify-center text-purple-500 font-black text-[9px]">
-                      {idx < 3 ? 'FLOP' : idx === 3 ? 'TURN' : 'RIVER'}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* COMPACT SHOWDOWN RESULT BANNER */}
-          {uthResultBanner && (
-            <div className="p-2.5 rounded-2xl bg-gradient-to-r from-purple-950 via-[#1b0a33] to-purple-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-black text-amber-300">🏆 {uthResultBanner.text}</span>
-                <span className="text-purple-200 font-mono text-[11px]">{uthResultBanner.qualifyNote}</span>
-              </div>
-              <div className={`text-sm font-mono font-black ${uthResultBanner.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {uthResultBanner.totalNet >= 0 ? `+${uthResultBanner.totalNet.toLocaleString()}` : `-${Math.abs(uthResultBanner.totalNet).toLocaleString()}`}
-              </div>
-              {uthResultBanner.notes?.length > 0 && (
-                <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-purple-800/60 pt-1">
-                  {uthResultBanner.notes.map((note, i) => (
-                    <span key={i}><span className="text-amber-400">▪</span> {note}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* MAIN COMPACT 2-COLUMN WORKSPACE: NARROW LEFT BETTING LAYOUT + RIGHT PLAYER CARDS & ACTIONS */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-
-            {/* LEFT COLUMN: NARROW BETTING LAYOUT (TRIPS TOP, ANTE/BLIND MID, PLAY BOTTOM) */}
-            <div className="lg:col-span-5 bg-[#160933] p-3 rounded-2xl border-2 border-purple-600/60 shadow-2xl flex flex-col justify-center gap-2.5">
-              {/* TRIPS (TOP) */}
-              <div
-                onClick={() => handleAddUthChip('trips', uthSelectedChip)}
-                className={`w-48 mx-auto py-2 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow ${
-                  uthBets.trips > 0
-                    ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-                    : 'bg-[#0f0521] border-purple-700/60 hover:border-purple-400'
-                }`}
-              >
-                <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">TRIPS</span>
-                <input
-                  type="text"
-                  disabled={uthStage !== 'betting' || uthDealing}
-                  value={uthInputTexts.trips}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => handleUthInputChange('trips', e.target.value)}
-                  onBlur={() => handleUthInputBlur('trips')}
-                  placeholder="0"
-                  className="w-28 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                />
-              </div>
-
-              {/* MIDDLE: ANTE (LEFT) & BLIND (RIGHT) */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  onClick={() => handleAddUthChip('ante', uthSelectedChip)}
-                  className={`py-2.5 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow ${
-                    uthBets.ante > 0
-                      ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
-                      : 'bg-[#0f0521] border-purple-700/60 hover:border-purple-400'
-                  }`}
-                >
-                  <span className="text-[11px] font-black text-cyan-300 tracking-wider uppercase">ANTE</span>
-                  <input
-                    type="text"
-                    disabled={uthStage !== 'betting' || uthDealing}
-                    value={uthInputTexts.ante}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleUthInputChange('ante', e.target.value)}
-                    onBlur={() => handleUthInputBlur('ante')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-cyan-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-cyan-300 disabled:opacity-70"
-                  />
-                </div>
-
-                <div
-                  onClick={() => handleAddUthChip('blind', uthSelectedChip)}
-                  className={`py-2.5 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow ${
-                    uthBets.blind > 0
-                      ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.35)]'
-                      : 'bg-[#0f0521] border-purple-700/60 hover:border-purple-400'
-                  }`}
-                >
-                  <span className="text-[11px] font-black text-emerald-300 tracking-wider uppercase">BLIND</span>
-                  <input
-                    type="text"
-                    disabled={uthStage !== 'betting' || uthDealing}
-                    value={uthInputTexts.blind}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleUthInputChange('blind', e.target.value)}
-                    onBlur={() => handleUthInputBlur('blind')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-300 disabled:opacity-70"
-                  />
-                </div>
-              </div>
-
-              {/* PLAY (BOTTOM) */}
-              <div
-                className={`w-48 mx-auto py-2 px-3 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
-                  uthBets.play > 0
-                    ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
-                    : 'bg-[#0d041c] border-purple-900/80'
-                }`}
-              >
-                <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PLAY</span>
-                <span className="text-base font-mono font-black text-amber-300">
-                  {(uthBets.play || 0).toLocaleString()}
-                </span>
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN: PLAYER HOLE CARDS + FOLD/CHECK/1X/2X/3X/4X + BETTING CHIPS */}
-            <div className="lg:col-span-7 bg-[#120726]/90 p-3 rounded-2xl border border-purple-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-
-              {/* PLAYER HOLE CARDS + SHOW CARDS BUTTON */}
-              <div className="flex items-center justify-between gap-3 bg-[#0c041a] p-2.5 rounded-xl border border-purple-800/60">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] uppercase tracking-widest text-purple-300 font-black">
-                    {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Cards` : 'Player Cards'}
-                  </span>
-                  {uthCardsRevealed && uthPlayerCards.length > 0 && uthCommunityCards.length >= 3 && (
-                    <span className="text-xs font-bold text-emerald-400 font-mono">
-                      {evaluate7CardPokerHand([...uthPlayerCards, ...uthCommunityCards]).name}
-                    </span>
-                  )}
-                  {isMultiplayer && !uthCardsRevealed && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'river') && (
-                    <button
-                      type="button"
-                      onClick={handleShowUthCards}
-                      disabled={uthDealing}
-                      className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Show Cards
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {uthPlayerCards.length > 0 ? (
-                    uthPlayerCards.map((c, i) => <CardView key={`p-card-${i}`} card={c} size="small" />)
-                  ) : (
-                    <>
-                      <CardView key="p-back-1" card={{ hidden: true }} size="small" />
-                      <CardView key="p-back-2" card={{ hidden: true }} size="small" />
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* STREET-SPECIFIC AVAILABLE ACTIONS ONLY */}
-              {!uthDealing && (!isMultiplayer || uthCardsRevealed) && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'river') && (
-                <div className={`grid gap-2 ${uthStage === 'preflop' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                  {uthStage === 'preflop' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleUthPreflopCheck}
-                        className="py-2.5 px-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Check [C]
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUthPreflopPlay(3)}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 3 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-cyan-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>3x</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 3).toLocaleString()}</span>}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUthPreflopPlay(4)}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 4 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>4x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 4).toLocaleString()}</span>}
-                      </button>
-                    </>
-                  )}
-
-                  {uthStage === 'flop' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleUthFlopCheck}
-                        className="py-2.5 px-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Check [C]
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleUthFlopPlay}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>2x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 2).toLocaleString()}</span>}
-                      </button>
-                    </>
-                  )}
-
-                  {uthStage === 'river' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleUthRiverFold}
-                        className="py-2.5 px-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Fold [F]
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleUthRiverPlay}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 1 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>1x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 1).toLocaleString()}</span>}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* BOTTOM RIGHT CONTROLS: BETTING CHIPS + DEAL HAND OR SHOWDOWN NEXT HAND */}
-              {uthStage === 'betting' ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0416] p-2.5 rounded-xl border border-purple-800/80">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setUthSelectedChip('clear')}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                        uthSelectedChip === 'clear'
-                          ? 'bg-rose-600 text-white shadow ring-2 ring-rose-400'
-                          : 'bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900'
-                      }`}
-                    >
-                      ✕ Clear
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setUthSelectedChip('max')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                        uthSelectedChip === 'max'
-                          ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                          : 'bg-rose-900/80 text-rose-100 border border-rose-500/60 hover:bg-rose-800'
-                      }`}
-                    >
-                      MAX
-                    </button>
-
-                    {currentUthTier.chips.map((chipVal) => (
-                      <button
-                        key={chipVal}
-                        type="button"
-                        onClick={() => setUthSelectedChip(chipVal)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                          uthSelectedChip === chipVal
-                            ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                            : 'bg-[#211042] text-purple-200 border border-purple-700 hover:bg-[#2e175b]'
-                        }`}
-                      >
-                        {formatChipLabel(chipVal)}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 ml-auto">
-                    <button
-                      type="button"
-                      onClick={handleClearAllUthBets}
-                      disabled={uthDealing || (uthBets.ante <= 0 && uthBets.trips <= 0)}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
-                    >
-                      Clear All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRebetUth}
-                      disabled={
-                        uthDealing ||
-                        ((isMultiplayer && currentMpBettor
-                          ? (uthLastBetsByPlayer[currentMpBettor.id]?.ante || 0)
-                          : (uthLastBets.ante || 0)) <= 0)
-                      }
-                      className="px-2.5 py-1.5 rounded-lg bg-purple-900 hover:bg-purple-800 disabled:opacity-40 text-purple-200 text-[11px] font-bold cursor-pointer"
-                    >
-                      Same Bet [S]
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDealUth}
-                      disabled={uthDealing || uthBets.ante <= 0}
-                      className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                        uthDealing || uthBets.ante <= 0
-                          ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                      }`}
-                    >
-                      <Play size={14} />
-                      <span>{uthDealing ? 'Dealing...' : 'Deal Hand'}</span>
-                    </button>
-                  </div>
-                </div>
-              ) : uthStage === 'showdown' ? (
-                <div className="flex items-center justify-end gap-2 bg-[#0b0416] p-2.5 rounded-xl border border-purple-800/80">
-                  {isMultiplayer ? (
-                    <button
-                      type="button"
-                      onClick={() => setMpStage('results')}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      View Leaderboard →
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleNextUthHand}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Start Next Hand →
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center justify-between bg-[#0b0416] px-3 py-2 rounded-xl border border-purple-800/80 text-xs font-mono text-purple-200">
-                  <span>
-                    {uthDealing
-                      ? 'Dealing cards...'
-                      : isMultiplayer && !uthCardsRevealed
-                      ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                      : uthStage === 'preflop'
-                      ? 'Choose Check, 3x, or 4x'
-                      : uthStage === 'flop'
-                      ? 'Choose Check or 2x'
-                      : 'Choose Fold or 1x'}
-                  </span>
-                  <span className="font-black text-amber-300">
-                    Total In: {((uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0) + (uthBets.play || 0)).toLocaleString()}
-                  </span>
-                </div>
-              )}
-
-            </div>
-          </div>
-        </div>
+        <UltimateTexasHoldemGame ctx={{ bankroll, currentMpBettor, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleShowUthCards, handleUthFlopCheck, handleUthFlopPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isMultiplayer, money, setMpStage, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthLastBetsByPlayer, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
       ) : activeGame === 'threecard' ? (
-        /* ============================================================== */
-        /* GAME VIEW 6: 3 CARD POKER FELT LAYOUT                          */
-        /* ============================================================== */
-        <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0a2d2d] via-[#072122] to-[#041415] border-4 sm:border-8 border-[#134e4e] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-          {/* ERROR BANNER */}
-          {tcpError && (
-            <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-              ⚠️ {tcpError}
-            </div>
-          )}
-
-          {/* TOP ROW: DEALER HAND & QUICK RULE STRIP */}
-          <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#061c1d]/80 border border-teal-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
-            <div className="flex flex-col items-center gap-1.5 shrink-0">
-              <div className="flex items-center gap-1.5 flex-wrap justify-center">
-                <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Dealer</span>
-                {tcpStage === 'showdown' && tcpDealerCards.length === 3 && !tcpDealerCards[0]?.hidden && (() => {
-                  const dEval = evaluate3CardPokerHand(tcpDealerCards);
-                  const qualifies = isDealerQualifies3CP(dEval, isRigged);
-                  return (
-                    <span className="text-[11px] font-bold text-amber-300 font-mono">
-                      ({dEval.name}){!qualifies ? ' · No Qualify' : ''}
-                    </span>
-                  );
-                })()}
-              </div>
-              <div className="flex items-center gap-2">
-                {tcpDealerCards.length > 0 ? (
-                  tcpDealerCards.map((c, i) => (
-                    <CardView key={`tcp-d-${i}`} card={c} size="small" />
-                  ))
-                ) : (
-                  <>
-                    <CardView key="tcp-db-1" card={{ hidden: true }} size="small" />
-                    <CardView key="tcp-db-2" card={{ hidden: true }} size="small" />
-                    <CardView key="tcp-db-3" card={{ hidden: true }} size="small" />
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="hidden md:block w-px h-16 bg-teal-800/60" />
-
-            <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
-              <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                {isRigged ? 'King-High Qualifies' : 'Queen-High Qualifies'} · Ante Bonus Always Live With Play
-              </div>
-              <div className="text-[11px] text-teal-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
-                <span>Ante Bonus: SF 5:1 · Trips 4:1 · Str 1:1</span>
-                <span>Pair Plus: up to {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}</span>
-                <span>6-Card: up to {isRigged ? '500:1' : '1,000:1'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* SHOWDOWN RESULT BANNER */}
-          {tcpResultBanner && (
-            <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950 via-[#082c2c] to-teal-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-black text-amber-300">🏆 {tcpResultBanner.text}</span>
-                <span className="text-teal-200 font-mono text-[11px]">{tcpResultBanner.qualifyNote}</span>
-              </div>
-              <div className={`text-sm font-mono font-black ${tcpResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {tcpResultBanner.netProfit >= 0 ? `+${tcpResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(tcpResultBanner.netProfit).toLocaleString()}`}
-              </div>
-              {tcpResultBanner.notes?.length > 0 && (
-                <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
-                  {tcpResultBanner.notes.map((note, i) => (
-                    <span key={i}><span className="text-amber-400">▪</span> {note}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* MAIN WORKSPACE: LEFT BETTING LAYOUT + RIGHT PLAYER CARDS & ACTIONS */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-
-            {/* LEFT COLUMN: PAIR PLUS, 6-CARD BONUS, ANTE, PLAY */}
-            <div className="lg:col-span-5 bg-[#082425] p-3 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-center gap-2.5">
-              {/* TOP ROW: SIDE BETS (PAIR PLUS + 6-CARD BONUS) */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  onClick={() => handleAddTcpChip('pairPlus', tcpSelectedChip)}
-                  className={`py-2 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                    tcpBets.pairPlus > 0
-                      ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
-                  }`}
-                >
-                  {tcpStage === 'betting' && !tcpDealing && tcpBets.pairPlus > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearTcpBet('pairPlus');
-                      }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                      title="Clear Pair Plus"
-                    >
-                      <X size={11} />
-                    </button>
-                  )}
-                  <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PAIR PLUS</span>
-                  <input
-                    type="text"
-                    disabled={tcpStage !== 'betting' || tcpDealing}
-                    value={tcpInputTexts.pairPlus}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleTcpInputChange('pairPlus', e.target.value)}
-                    onBlur={() => handleTcpInputBlur('pairPlus')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                  />
-                </div>
-
-                <div
-                  onClick={() => handleAddTcpChip('sixCard', tcpSelectedChip)}
-                  className={`py-2 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                    tcpBets.sixCard > 0
-                      ? 'bg-purple-500/20 border-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
-                  }`}
-                >
-                  {tcpStage === 'betting' && !tcpDealing && tcpBets.sixCard > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearTcpBet('sixCard');
-                      }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                      title="Clear 6-Card Bonus"
-                    >
-                      <X size={11} />
-                    </button>
-                  )}
-                  <span className="text-[11px] font-black text-purple-300 tracking-wider uppercase">6-CARD BONUS</span>
-                  <input
-                    type="text"
-                    disabled={tcpStage !== 'betting' || tcpDealing}
-                    value={tcpInputTexts.sixCard}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleTcpInputChange('sixCard', e.target.value)}
-                    onBlur={() => handleTcpInputBlur('sixCard')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-purple-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-purple-400 disabled:opacity-70"
-                  />
-                </div>
-              </div>
-
-              {/* BOTTOM ROW: ANTE & PLAY */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  onClick={() => handleAddTcpChip('ante', tcpSelectedChip)}
-                  className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                    tcpBets.ante > 0
-                      ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
-                  }`}
-                >
-                  {tcpStage === 'betting' && !tcpDealing && tcpBets.ante > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearTcpBet('ante');
-                      }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                      title="Clear Ante"
-                    >
-                      <X size={11} />
-                    </button>
-                  )}
-                  <span className="text-[11px] font-black text-cyan-300 tracking-wider uppercase">ANTE</span>
-                  <input
-                    type="text"
-                    disabled={tcpStage !== 'betting' || tcpDealing}
-                    value={tcpInputTexts.ante}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleTcpInputChange('ante', e.target.value)}
-                    onBlur={() => handleTcpInputBlur('ante')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-cyan-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-cyan-300 disabled:opacity-70"
-                  />
-                </div>
-
-                <div
-                  className={`py-2.5 px-2.5 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
-                    tcpBets.play > 0
-                      ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
-                      : 'bg-[#031314] border-teal-900/80'
-                  }`}
-                >
-                  <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PLAY</span>
-                  <span className="text-base font-mono font-black text-amber-300">
-                    {(tcpBets.play || 0).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN: PLAYER 3 CARDS + PLAY/FOLD + CHIP CONTROLS */}
-            <div className="lg:col-span-7 bg-[#061c1d]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-
-              {/* PLAYER CARDS + SHOW CARDS */}
-              <div className="flex items-center justify-between gap-3 bg-[#041415] p-2.5 rounded-xl border border-teal-800/60">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
-                    {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Cards` : 'Player Cards'}
-                  </span>
-                  {tcpCardsRevealed && tcpPlayerCards.length === 3 && !tcpPlayerCards[0]?.hidden && (
-                    <span className="text-xs font-bold text-emerald-400 font-mono">
-                      {evaluate3CardPokerHand(tcpPlayerCards).name}
-                    </span>
-                  )}
-                  {isMultiplayer && !tcpCardsRevealed && tcpStage === 'decision' && (
-                    <button
-                      type="button"
-                      onClick={handleShowTcpCards}
-                      disabled={tcpDealing}
-                      className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Show Cards
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  {tcpPlayerCards.length > 0 ? (
-                    tcpPlayerCards.map((c, i) => <CardView key={`tcp-p-${i}`} card={c} size="small" />)
-                  ) : (
-                    <>
-                      <CardView key="tcp-pb-1" card={{ hidden: true }} size="small" />
-                      <CardView key="tcp-pb-2" card={{ hidden: true }} size="small" />
-                      <CardView key="tcp-pb-3" card={{ hidden: true }} size="small" />
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* DECISION BUTTONS */}
-              {!tcpDealing && tcpStage === 'decision' && (!isMultiplayer || tcpCardsRevealed) && (
-                tcpBets.ante > 0 ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleTcpFold}
-                      className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                    >
-                      Fold (Forfeit Ante) [F]
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleTcpPlay}
-                      disabled={(tcpBets.ante || 0) * 2 + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) > bankroll}
-                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                    >
-                      <span>Play [P]</span>
-                      <span className="text-[10px] font-mono">{tcpBets.ante.toLocaleString()}</span>
-                    </button>
-                  </div>
-                ) : isMultiplayer ? (
-                  <button
-                    type="button"
-                    onClick={handleTcpPassNext}
-                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                  >
-                    {mpCurrentBetIndex < activeBettors.length - 1
-                      ? `Side Bets Locked · Pass to ${activeBettors[mpCurrentBetIndex + 1]?.name} →`
-                      : 'Reveal Dealer Hand →'}
-                  </button>
-                ) : null
-              )}
-
-              {/* BOTTOM CONTROLS */}
-              {tcpStage === 'betting' ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setTcpSelectedChip('clear')}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                        tcpSelectedChip === 'clear'
-                          ? 'bg-rose-600 text-white shadow ring-2 ring-rose-400'
-                          : 'bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900'
-                      }`}
-                    >
-                      ✕ Clear
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setTcpSelectedChip('max')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                        tcpSelectedChip === 'max'
-                          ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                          : 'bg-rose-900/80 text-rose-100 border border-rose-500/60 hover:bg-rose-800'
-                      }`}
-                    >
-                      MAX
-                    </button>
-
-                    {currentTcpTier.chips.map((chipVal) => (
-                      <button
-                        key={chipVal}
-                        type="button"
-                        onClick={() => setTcpSelectedChip(chipVal)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                          tcpSelectedChip === chipVal
-                            ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                            : 'bg-[#0d3335] text-teal-200 border border-teal-700 hover:bg-[#14474a]'
-                        }`}
-                      >
-                        {formatChipLabel(chipVal)}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 ml-auto">
-                    <button
-                      type="button"
-                      onClick={handleClearAllTcpBets}
-                      disabled={tcpDealing || ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) <= 0)}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
-                    >
-                      Clear All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRebetTcp}
-                      disabled={
-                        tcpDealing ||
-                        ((() => {
-                          const prevB = isMultiplayer && currentMpBettor
-                            ? (tcpLastBetsByPlayer[currentMpBettor.id] || {})
-                            : tcpLastBets;
-                          return (prevB.ante || 0) + (prevB.pairPlus || 0) + (prevB.sixCard || 0) <= 0;
-                        })())
-                      }
-                      className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
-                    >
-                      Same Bet [S]
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDealTcp}
-                      disabled={tcpDealing || ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) <= 0)}
-                      className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                        tcpDealing || ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) <= 0)
-                          ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                      }`}
-                    >
-                      <Play size={14} />
-                      <span>{tcpDealing ? 'Dealing...' : 'Deal Hand'}</span>
-                    </button>
-                  </div>
-                </div>
-              ) : tcpStage === 'showdown' ? (
-                <div className="flex items-center justify-end gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
-                  {isMultiplayer ? (
-                    <button
-                      type="button"
-                      onClick={() => setMpStage('results')}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      View Leaderboard →
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleNextTcpHand}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Start Next Hand →
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center justify-between bg-[#041415] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
-                  <span>
-                    {tcpDealing
-                      ? 'Dealing cards...'
-                      : isMultiplayer && !tcpCardsRevealed
-                      ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                      : tcpBets.ante > 0
-                      ? 'Choose Play [P] or Fold [F]'
-                      : 'Side bets active · Advance when ready'}
-                  </span>
-                  <span className="font-black text-amber-300">
-                    Total In: {((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + (tcpBets.play || 0)).toLocaleString()}
-                  </span>
-                </div>
-              )}
-
-            </div>
-          </div>
-        </div>
+        <ThreeCardPokerGame ctx={{ activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'videopoker' ? (
-        /* ============================================================== */
-        /* GAME VIEW 7: VIDEO POKER (JACKS OR BETTER) MACHINE             */
-        /* ============================================================== */
-        (() => {
-          const paytableRows = getVpPaytableRows(isUnfair, isRigged);
-          const activeCoins = Math.min(5, Math.max(1, Math.round(vpCoins)));
-          const totalWager = activeCoins * currentVpTier.coinValue;
-          const liveEval = vpHand.length === 5 && vpHand.every((c) => !c.hidden)
-            ? evaluateVideoPokerHand(vpHand, isUnfair, isRigged)
-            : null;
-          const winningKey = vpStage === 'settled' && vpResultBanner ? vpResultBanner.handKey : null;
-          const winningIdSet = new Set(vpStage === 'settled' && vpResultBanner ? vpResultBanner.winningCardIds : []);
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#12163b] via-[#0c0f29] to-[#07081a] border-4 sm:border-8 border-[#252b69] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden text-white font-sans">
-
-              {/* ERROR BANNER */}
-              {vpError && (
-                <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-                  ⚠️ {vpError}
-                </div>
-              )}
-
-              {/* PAYTABLE DISPLAY (ALL PAYOUTS FOR 1) */}
-              <div className="bg-[#07091e] border-2 border-indigo-600/60 rounded-2xl p-2 sm:p-3.5 shadow-xl z-10">
-                <div className="flex items-center justify-between mb-2 gap-1.5 flex-wrap">
-                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <span className="text-[11px] sm:text-sm font-black text-amber-300 uppercase tracking-wider">
-                      {isRigged ? 'Queens or Better (6/5)' : `Jacks or Better (${isUnfair ? '8/5' : '9/6'})`}
-                    </span>
-                    <span className="text-[9px] sm:text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 sm:px-2 py-0.5 rounded border border-indigo-700/60">
-                      FOR 1 (Coins)
-                    </span>
-                  </div>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-indigo-200 flex items-center gap-2 sm:gap-3 tabular-nums">
-                    <span>Coin: <strong className="text-amber-300">{currentVpTier.coinValue.toLocaleString()}</strong></span>
-                    <span>Bet: <strong className="text-amber-300">{totalWager.toLocaleString()}</strong></span>
-                  </div>
-                </div>
-
-                <div className="w-full text-[10px] sm:text-xs font-mono tabular-nums">
-                  <div className="grid grid-cols-[minmax(0,2.1fr)_repeat(4,minmax(0,0.75fr))_minmax(0,1.25fr)] gap-x-0.5 sm:gap-x-1.5 items-center border-b border-indigo-800/80 pb-1 text-[9px] sm:text-[11px] font-black text-indigo-300">
-                    <span className="font-sans uppercase truncate">Hand</span>
-                    {[1, 2, 3, 4, 5].map((col) => {
-                      const isColActive = activeCoins === col;
-                      return (
-                        <button
-                          key={`vp-col-${col}`}
-                          type="button"
-                          disabled={vpDealing || vpStage === 'hold' || col * currentVpTier.coinValue > bankroll}
-                          onClick={() => handleSelectVpCoins(col)}
-                          className={`py-0.5 px-1 sm:px-1.5 rounded text-right transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap ${
-                            isColActive
-                              ? 'bg-amber-400 text-black font-black shadow'
-                              : 'hover:text-amber-300'
-                          }`}
-                        >
-                          {col === 5 ? (
-                            <>
-                              <span className="sm:hidden">5 MAX</span>
-                              <span className="hidden sm:inline">5 (MAX)</span>
-                            </>
-                          ) : (
-                            <>
-                              <span className="sm:hidden">{col}c</span>
-                              <span className="hidden sm:inline">{col} Coin{col > 1 ? 's' : ''}</span>
-                            </>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="divide-y divide-indigo-900/40">
-                    {paytableRows.map((row) => {
-                      const isRowWin = winningKey === row.key;
-                      return (
-                        <div
-                          key={row.key}
-                          className={`grid grid-cols-[minmax(0,2.1fr)_repeat(4,minmax(0,0.75fr))_minmax(0,1.25fr)] gap-x-0.5 sm:gap-x-1.5 items-center py-0.5 px-0.5 sm:px-1 rounded transition-colors ${
-                            isRowWin
-                              ? 'bg-amber-400/20 text-amber-300 font-black ring-1 ring-amber-400/70'
-                              : 'text-slate-200'
-                          }`}
-                        >
-                          <span className="font-sans font-bold text-[10px] sm:text-xs truncate pr-1">
-                            {row.label}
-                          </span>
-                          {[1, 2, 3, 4, 5].map((col) => {
-                            const coinsPayout = row.key === 'royalFlush' && col === 5 ? row.fiveCoin : row.perCoin * col;
-                            const isCellActive = activeCoins === col;
-                            return (
-                              <span
-                                key={`${row.key}-${col}`}
-                                className={`text-right px-0.5 sm:px-1 truncate ${
-                                  isRowWin && isCellActive
-                                    ? 'text-amber-300 font-black underline'
-                                    : isCellActive
-                                    ? 'bg-indigo-800/40 text-amber-300 font-black rounded'
-                                    : col === 5 && row.key === 'royalFlush'
-                                    ? 'text-amber-300 font-bold'
-                                    : ''
-                                }`}
-                              >
-                                {coinsPayout.toLocaleString()}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* RESULT BANNER / HAND STATUS */}
-              <div className="flex flex-col items-center justify-center gap-1.5 z-10 min-h-[38px]">
-                {vpResultBanner ? (
-                  <div
-                    className={`w-full max-w-2xl px-4 py-2 rounded-2xl border-2 shadow-xl flex items-center justify-between gap-3 flex-wrap text-xs sm:text-sm ${
-                      vpResultBanner.payoutCoins > 0
-                        ? 'bg-gradient-to-r from-indigo-950 via-[#191d4f] to-indigo-950 border-amber-400'
-                        : 'bg-[#120b24] border-rose-500/70'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`font-black ${vpResultBanner.payoutCoins > 0 ? 'text-amber-300' : 'text-rose-300'}`}>
-                        {vpResultBanner.payoutCoins > 0 ? `🏆 ${vpResultBanner.handName}` : vpResultBanner.handName}
-                      </span>
-                      {vpResultBanner.payoutCoins > 0 && (
-                        <span className="text-[11px] font-mono text-indigo-200">
-                          Pays {vpResultBanner.payoutCoins.toLocaleString()} coin{vpResultBanner.payoutCoins > 1 ? 's' : ''} ({vpResultBanner.totalReturn.toLocaleString()} returned)
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className={`font-mono font-black text-sm sm:text-base ${
-                        vpResultBanner.netProfit > 0
-                          ? 'text-emerald-400'
-                          : vpResultBanner.netProfit === 0
-                          ? 'text-amber-300'
-                          : 'text-rose-400'
-                      }`}
-                    >
-                      {vpResultBanner.netProfit > 0
-                        ? `+${vpResultBanner.netProfit.toLocaleString()}`
-                        : vpResultBanner.netProfit < 0
-                        ? `-${Math.abs(vpResultBanner.netProfit).toLocaleString()}`
-                        : '0 (Push)'}
-                    </span>
-                  </div>
-                ) : vpStage === 'hold' ? (
-                  <div className="flex items-center gap-2 flex-wrap justify-center">
-                    <span className="px-3 py-1 rounded-xl bg-indigo-950/90 border border-indigo-500/60 text-xs font-bold text-indigo-200">
-                      Tap cards (or press 1–5) to HOLD, then press DRAW
-                    </span>
-                    {liveEval && liveEval.perCoin > 0 && (
-                      <span className="px-3 py-1 rounded-xl bg-amber-400/20 border border-amber-400 text-xs font-black text-amber-300">
-                        Dealt: {liveEval.name}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-xs font-bold text-indigo-300/90">
-                    Select 1 to 5 coins and press Deal [Enter]
-                  </span>
-                )}
-              </div>
-
-              {/* 5-CARD DISPLAY & HOLD TOGGLE AREA */}
-              <div className="grid grid-cols-5 justify-items-center gap-1.5 sm:flex sm:items-center sm:justify-center sm:gap-4 my-1 z-10">
-                {[0, 1, 2, 3, 4].map((idx) => {
-                  const card = vpHand[idx] || { hidden: true };
-                  const isHeld = vpStage === 'hold' && vpHeld[idx];
-                  const isWinHighlight = winningIdSet.has(card.id);
-                  const canToggle = vpStage === 'hold' && !vpDealing && !card.hidden;
-
-                  return (
-                    <button
-                      key={`vp-card-slot-${idx}`}
-                      type="button"
-                      disabled={!canToggle}
-                      onClick={() => canToggle && handleToggleVpHold(idx)}
-                      className={`flex flex-col items-center gap-1 sm:gap-1.5 transition-transform focus:outline-none ${
-                        canToggle ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-default'
-                      } ${isHeld ? '-translate-y-2' : ''}`}
-                    >
-                      <div className="h-5 flex items-center justify-center">
-                        {isHeld ? (
-                          <span className="px-2 sm:px-2.5 py-0.5 rounded-md bg-amber-400 text-black text-[9px] sm:text-[10px] font-black tracking-widest uppercase shadow">
-                            HELD
-                          </span>
-                        ) : vpStage === 'hold' ? (
-                          <span className="text-[10px] font-mono font-bold text-indigo-300/70">
-                            [{idx + 1}]
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div
-                        className={`rounded-xl transition-all ${
-                          isHeld
-                            ? 'ring-2 ring-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.65)]'
-                            : isWinHighlight
-                            ? 'ring-2 ring-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.65)]'
-                            : ''
-                        }`}
-                      >
-                        <CardView card={card} highlight={isHeld || isWinHighlight} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* BOTTOM CONTROLS: 5 COIN BUTTONS + DEAL / DRAW */}
-              <div className="bg-[#07091e] p-2.5 sm:p-3 rounded-2xl border border-indigo-700/70 flex flex-wrap items-center justify-between gap-2.5 z-10">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-black text-indigo-300 uppercase mr-1">Coins:</span>
-                  {[1, 2, 3, 4, 5].map((coinNum) => {
-                    const isMaxBtn = coinNum === 5;
-                    const isSelected = activeCoins === coinNum;
-                    const cost = coinNum * currentVpTier.coinValue;
-                    const isDisabled = vpDealing || vpStage === 'hold' || cost > bankroll;
-                    return (
-                      <button
-                        key={`vp-coin-btn-${coinNum}`}
-                        type="button"
-                        disabled={isDisabled}
-                        onClick={() => handleSelectVpCoins(coinNum)}
-                        className={`px-3 py-1.5 rounded-xl font-black text-xs transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                          isSelected
-                            ? 'bg-amber-400 text-black ring-2 ring-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]'
-                            : isMaxBtn
-                            ? 'bg-indigo-800 hover:bg-indigo-700 text-amber-300 border border-amber-400/60'
-                            : 'bg-[#111642] hover:bg-[#19205e] text-indigo-100 border border-indigo-700'
-                        }`}
-                      >
-                        {isMaxBtn ? '5 (MAX)' : `${coinNum}`}
-                      </button>
-                    );
-                  })}
-                  <span className="ml-2 text-xs font-mono text-indigo-200">
-                    Total Wager: <strong className="text-amber-300">{totalWager.toLocaleString()}</strong>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  {vpStage === 'hold' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleClearVpHolds}
-                        disabled={vpDealing || vpHeld.every((h) => !h)}
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-bold cursor-pointer"
-                      >
-                        Clear Holds
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDrawVp}
-                        disabled={vpDealing}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-50 text-slate-950 font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                      >
-                        <Play size={14} />
-                        <span>{vpDealing ? 'Drawing...' : 'Draw [Enter]'}</span>
-                      </button>
-                    </>
-                  ) : vpStage === 'settled' && isMultiplayer ? (
-                    <button
-                      type="button"
-                      onClick={handleAdvanceVpMp}
-                      disabled={vpDealing}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition-all active:scale-95"
-                    >
-                      {mpCurrentBetIndex + 1 < activeBettors.length
-                        ? `Next Player: ${activeBettors[mpCurrentBetIndex + 1]?.name} →`
-                        : 'View Leaderboard →'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleDealVp}
-                      disabled={vpDealing || totalWager > bankroll}
-                      className={`px-5 py-2 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                        vpDealing || totalWager > bankroll
-                          ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                      }`}
-                    >
-                      <Play size={14} />
-                      <span>{vpDealing ? 'Dealing...' : vpStage === 'settled' ? 'Deal Next Hand [Enter]' : 'Deal [Enter]'}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <VideoPokerGame ctx={{ activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
       ) : activeGame === 'paigow' ? (
-        /* ============================================================== */
-        /* GAME VIEW 8: FACE UP PAI GOW POKER FELT LAYOUT                 */
-        /* ============================================================== */
-        (() => {
-          const indexedPlayerCards = pgPlayerCards.map((card, idx) => ({
-            card,
-            idx,
-            loc: pgCardLocations[idx] || 'hi',
-          }));
-          const playerHiItems = indexedPlayerCards.filter((item) => item.loc === 'hi');
-          const playerLoItems = indexedPlayerCards.filter((item) => item.loc === 'lo');
-          const playerHiCards = playerHiItems.map((item) => item.card);
-          const playerLoCards = playerLoItems.map((item) => item.card);
-          const isSplitComplete = playerHiCards.length === 5 && playerLoCards.length === 2;
-          const playerHiEval = playerHiCards.length === 5 ? evaluatePaiGow5CardHand(playerHiCards) : null;
-          const playerLoEval = playerLoCards.length === 2 ? evaluatePaiGow2CardHand(playerLoCards) : null;
-          const isSplitFoul = isSplitComplete && !isValidPaiGowSplit(playerHiCards, playerLoCards);
-          const dealerHiEval = pgDealerHigh.length === 5 ? evaluatePaiGow5CardHand(pgDealerHigh) : null;
-          const dealerLoEval = pgDealerLow.length === 2 ? evaluatePaiGow2CardHand(pgDealerLow) : null;
-          const totalPgBet = (pgBets.main || 0) + (pgBets.aceHigh || 0) + (pgBets.fortune || 0);
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0b3324] via-[#07241a] to-[#04140e] border-4 sm:border-8 border-[#14533c] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-              {/* ERROR BANNER */}
-              {pgError && (
-                <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-                  ⚠️ {pgError}
-                </div>
-              )}
-
-              {/* DEALER AREA (7 FACE-UP CARDS -> ANIMATES INTO 5 HI BLACK BACKDROP + 2 LO) */}
-              <div className="bg-[#051a12]/85 border border-emerald-700/60 rounded-2xl p-2.5 sm:p-3 z-10 space-y-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] uppercase tracking-widest text-emerald-300 font-black">
-                      Dealer (Face Up)
-                    </span>
-                    {pgDealerAutoPush && (pgStage === 'setting' || pgStage === 'showdown') && (
-                      <span className="text-[10px] sm:text-xs font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/60">
-                        DEALER {pgDealerCards.length === 7 && evaluatePaiGow7CardBest5(pgDealerCards).tie[0] === 12 ? 'QUEEN-HIGH' : pgDealerCards.length === 7 && evaluatePaiGow7CardBest5(pgDealerCards).tie[0] === 13 ? 'KING-HIGH' : 'ACE-HIGH'} · AUTOMATIC PUSH ON MAIN BET
-                      </span>
-                    )}
-                    {!pgDealerAutoPush && pgDealerSplitShown && dealerHiEval && dealerLoEval && (
-                      <span className="text-[11px] font-mono text-amber-300 font-bold">
-                        Hi: {dealerHiEval.name} · Lo: {dealerLoEval.name}
-                      </span>
-                    )}
-                    {!pgDealerAutoPush && pgDealing && pgDealerCards.length === 7 && !pgDealerSplitShown && (
-                      <span className="text-[11px] font-mono text-emerald-300 animate-pulse">
-                        Setting House Way...
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] font-mono text-emerald-300/80">
-                    53-Card Deck · Copy = Dealer · No 5% Commission
-                  </span>
-                </div>
-
-                {pgDealerSplitShown && !pgDealerAutoPush ? (
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
-                    {/* Dealer 5-Card Hi Hand (Black Backdrop) */}
-                    <div className="bg-black/80 border-2 border-amber-500/50 rounded-2xl px-3 py-2 flex flex-col items-center gap-1.5 shadow-inner">
-                      <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider font-black text-amber-300">
-                        <span>Dealer Hi (Back · 5)</span>
-                        {dealerHiEval && (
-                          <span className="font-mono text-emerald-300">({dealerHiEval.name})</span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        {pgDealerHigh.map((c, i) => (
-                          <CardView key={c.id || `pg-dh-${i}`} card={c} size="small" />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Dealer 2-Card Lo Hand */}
-                    <div className="bg-[#08261b] border border-emerald-600/60 rounded-2xl px-3 py-2 flex flex-col items-center gap-1.5 shadow">
-                      <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider font-black text-emerald-300">
-                        <span>Dealer Lo (Front · 2)</span>
-                        {dealerLoEval && (
-                          <span className="font-mono text-amber-300">({dealerLoEval.name})</span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5">
-                        {pgDealerLow.map((c, i) => (
-                          <CardView key={c.id || `pg-dl-${i}`} card={c} size="small" />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                    {pgDealerCards.length > 0 ? (
-                      pgDealerCards.map((c, i) => (
-                        <CardView key={c.id || `pg-d-${i}`} card={c} size="small" />
-                      ))
-                    ) : (
-                      Array.from({ length: 7 }).map((_, i) => (
-                        <CardView key={`pg-db-${i}`} card={{ hidden: true }} size="small" />
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* SHOWDOWN RESULT BANNER */}
-              {pgResultBanner && (
-                <div className="p-2.5 rounded-2xl bg-gradient-to-r from-emerald-950 via-[#082c1e] to-emerald-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-amber-300">🏆 {pgResultBanner.text}</span>
-                  </div>
-                  <div className={`text-sm font-mono font-black ${pgResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {pgResultBanner.netProfit >= 0
-                      ? `+${pgResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(pgResultBanner.netProfit).toLocaleString()}`}
-                  </div>
-                  {pgResultBanner.notes?.length > 0 && (
-                    <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-emerald-800/60 pt-1">
-                      {pgResultBanner.notes.map((note, i) => (
-                        <span key={i}><span className="text-amber-400">▪</span> {note}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* MAIN WORKSPACE: LEFT BETTING LAYOUT + RIGHT PLAYER HI/LO BOARD */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-
-                {/* LEFT COLUMN: BETS, CHIPS & ROUND ACTIONS */}
-                <div className="lg:col-span-5 bg-[#072419] p-3 rounded-2xl border-2 border-emerald-600/60 shadow-2xl flex flex-col justify-between gap-2.5">
-                  <div className="space-y-2.5">
-                    {/* MAIN BET */}
-                    <div
-                      onClick={() => handleAddPgChip('main', pgSelectedChip)}
-                      className={`py-2.5 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        pgBets.main > 0
-                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
-                          : 'bg-[#041710] border-emerald-700/60 hover:border-emerald-400'
-                      }`}
-                    >
-                      {pgStage === 'betting' && !pgDealing && pgBets.main > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearPgBet('main');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear Main Bet"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[11px] font-black text-emerald-300 tracking-wider uppercase">
-                        MAIN PAI GOW BET (1:1 · No Comm)
-                      </span>
-                      <input
-                        type="text"
-                        disabled={pgStage !== 'betting' || pgDealing}
-                        value={pgInputTexts.main}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handlePgInputChange('main', e.target.value)}
-                        onBlur={() => handlePgInputBlur('main')}
-                        placeholder="0"
-                        className="w-28 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
-                      />
-                    </div>
-
-                    {/* SIDE BETS: ACE-HIGH & FORTUNE BONUS */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div
-                        onClick={() => handleAddPgChip('aceHigh', pgSelectedChip)}
-                        className={`py-2 px-2 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                          pgBets.aceHigh > 0
-                            ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-                            : 'bg-[#041710] border-emerald-700/60 hover:border-amber-400'
-                        }`}
-                      >
-                        {pgStage === 'betting' && !pgDealing && pgBets.aceHigh > 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleClearPgBet('aceHigh');
-                            }}
-                            className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                            title="Clear Ace-High"
-                          >
-                            <X size={11} />
-                          </button>
-                        )}
-                        <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">
-                          ACE-HIGH ({isUnfair ? '30:1' : '40:1'})
-                        </span>
-                        <input
-                          type="text"
-                          disabled={pgStage !== 'betting' || pgDealing}
-                          value={pgInputTexts.aceHigh}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handlePgInputChange('aceHigh', e.target.value)}
-                          onBlur={() => handlePgInputBlur('aceHigh')}
-                          placeholder="0"
-                          className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                        />
-                      </div>
-
-                      <div
-                        onClick={() => handleAddPgChip('fortune', pgSelectedChip)}
-                        className={`py-2 px-2 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                          pgBets.fortune > 0
-                            ? 'bg-purple-500/20 border-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.35)]'
-                            : 'bg-[#041710] border-emerald-700/60 hover:border-purple-400'
-                        }`}
-                      >
-                        {pgStage === 'betting' && !pgDealing && pgBets.fortune > 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleClearPgBet('fortune');
-                            }}
-                            className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                            title="Clear Fortune Bonus"
-                          >
-                            <X size={11} />
-                          </button>
-                        )}
-                        <span className="text-[10px] font-black text-purple-300 tracking-wider uppercase">
-                          FORTUNE ({isRigged ? '2.5K:1' : isUnfair ? '4K:1' : '5K:1'})
-                        </span>
-                        <input
-                          type="text"
-                          disabled={pgStage !== 'betting' || pgDealing}
-                          value={pgInputTexts.fortune}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => handlePgInputChange('fortune', e.target.value)}
-                          onBlur={() => handlePgInputBlur('fortune')}
-                          placeholder="0"
-                          className="w-24 bg-black/50 border border-purple-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-purple-400 disabled:opacity-70"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CHIPS / DEAL CONTROLS */}
-                  {pgStage === 'betting' ? (
-                    <div className="space-y-2.5 bg-[#04150e] p-2.5 rounded-xl border border-emerald-800/70">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setPgSelectedChip('clear')}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            pgSelectedChip === 'clear'
-                              ? 'bg-rose-500 text-white shadow ring-2 ring-rose-300'
-                              : 'bg-rose-950 text-rose-300 border border-rose-700 hover:bg-rose-900'
-                          }`}
-                        >
-                          Clear
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPgSelectedChip('max')}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            pgSelectedChip === 'max'
-                              ? 'bg-amber-400 text-black shadow ring-2 ring-amber-200'
-                              : 'bg-amber-950 text-amber-300 border border-amber-700 hover:bg-amber-900'
-                          }`}
-                        >
-                          MAX
-                        </button>
-                        {currentPgTier.chips.map((chipVal) => (
-                          <button
-                            key={chipVal}
-                            type="button"
-                            onClick={() => setPgSelectedChip(chipVal)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                              pgSelectedChip === chipVal
-                                ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                                : 'bg-[#0c3525] text-emerald-200 border border-emerald-700 hover:bg-[#134a35]'
-                            }`}
-                          >
-                            {formatChipLabel(chipVal)}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={handleClearAllPgBets}
-                            disabled={pgDealing || totalPgBet <= 0}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
-                          >
-                            Clear All
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleRebetPg}
-                            disabled={
-                              pgDealing ||
-                              ((() => {
-                                const prevB = isMultiplayer && currentMpBettor
-                                  ? (pgLastBetsByPlayer[currentMpBettor.id] || {})
-                                  : pgLastBets;
-                                return (prevB.main || 0) + (prevB.aceHigh || 0) + (prevB.fortune || 0) <= 0;
-                              })())
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 disabled:opacity-40 text-emerald-200 text-[11px] font-bold cursor-pointer"
-                          >
-                            Same Bet [S]
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleDealPaiGow}
-                          disabled={pgDealing || (pgBets.main || 0) <= 0}
-                          className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ml-auto ${
-                            pgDealing || (pgBets.main || 0) <= 0
-                              ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                          }`}
-                        >
-                          <Play size={14} />
-                          <span>{pgDealing ? 'Dealing...' : 'Deal [Enter]'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : pgStage === 'showdown' ? (
-                    <div className="flex items-center justify-between gap-2 bg-[#04150e] p-2.5 rounded-xl border border-emerald-800/80">
-                      <span className="text-xs font-mono font-black text-amber-300">
-                        Total Wagered: {totalPgBet.toLocaleString()}
-                      </span>
-                      {isMultiplayer ? (
-                        <button
-                          type="button"
-                          onClick={() => setMpStage('results')}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          View Leaderboard →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleNextPgHand}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          Start Next Hand [Enter] →
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between bg-[#04150e] px-3 py-2 rounded-xl border border-emerald-800/80 text-xs font-mono text-emerald-200">
-                      <span>
-                        {pgDealing
-                          ? 'Dealing...'
-                          : isMultiplayer && !pgCardsRevealed
-                          ? `Pass to ${currentMpBettor?.name || 'player'} & Show Cards`
-                          : pgDealerAutoPush
-                          ? `${pgDealerCards.length === 7 && evaluatePaiGow7CardBest5(pgDealerCards).tie[0] === 12 ? 'Dealer Queen-High' : pgDealerCards.length === 7 && evaluatePaiGow7CardBest5(pgDealerCards).tie[0] === 13 ? 'Dealer King-High' : 'Dealer Ace-High'} · Auto Push`
-                          : 'Tap 2 cards (or 1–7) to move to Lo'}
-                      </span>
-                      <span className="font-black text-amber-300">
-                        In: {totalPgBet.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* RIGHT COLUMN: PLAYER LO (FRONT 2) & PLAYER HI (BACK 5 IN BLACK BACKDROP) */}
-                <div className="lg:col-span-7 bg-[#061f16]/90 p-3 rounded-2xl border-2 border-emerald-600/60 shadow-2xl flex flex-col justify-between gap-3">
-                  {pgPlayerCards.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center py-8 text-center gap-3">
-                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        {Array.from({ length: 7 }).map((_, i) => (
-                          <CardView key={`pg-pb-${i}`} card={{ hidden: true }} size="small" />
-                        ))}
-                      </div>
-                      <p className="text-xs text-emerald-300/80 font-mono">
-                        Place your Main Bet (and optional Ace-High / Fortune Bonus) to deal 7 cards.
-                      </p>
-                    </div>
-                  ) : isMultiplayer && !pgCardsRevealed && pgStage === 'setting' ? (
-                    <div className="flex-1 flex flex-col items-center justify-center py-8 text-center gap-3">
-                      <div className="text-xs font-black uppercase tracking-widest text-amber-300">
-                        {currentMpBettor?.name}'s Hand (Hidden)
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        {Array.from({ length: 7 }).map((_, i) => (
-                          <CardView key={`pg-mp-h-${i}`} card={{ hidden: true }} size="small" />
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleShowPgCards}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow-lg cursor-pointer transition-transform active:scale-95"
-                      >
-                        Show {currentMpBettor?.name}'s Cards
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      {/* TOP: PLAYER LO HAND (FRONT · 2 CARDS) */}
-                      <div className="bg-[#082b1e] border border-emerald-600/60 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center gap-2">
-                        <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-[11px] uppercase tracking-wider font-black text-emerald-300">
-                            Lo Hand (Front · 2 Cards)
-                          </span>
-                          <span className="text-[11px] font-mono font-bold text-amber-300">
-                            {playerLoEval ? playerLoEval.name : `${playerLoItems.length} / 2 Selected`}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-2 sm:gap-3 min-h-[76px] sm:min-h-[92px]">
-                          {playerLoItems.map(({ card, idx }) => (
-                            <button
-                              key={card.id || `pg-lo-${idx}`}
-                              type="button"
-                              disabled={pgStage !== 'setting' || pgDealing || pgDealerAutoPush}
-                              onClick={() => handleTogglePgCard(idx)}
-                              className="relative group cursor-pointer disabled:cursor-default transition-transform hover:-translate-y-0.5 active:scale-95"
-                              title={pgStage === 'setting' ? 'Move back to Hi' : undefined}
-                            >
-                              <CardView card={card} highlight={pgStage === 'setting'} />
-                              {pgStage === 'setting' && !pgDealerAutoPush && (
-                                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-400 text-black font-black text-[9px] flex items-center justify-center shadow">
-                                  {idx + 1}
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                          {Array.from({ length: Math.max(0, 2 - playerLoItems.length) }).map((_, slotIdx) => (
-                            <div
-                              key={`pg-lo-empty-${slotIdx}`}
-                              className="w-12 sm:w-16 h-[70px] sm:h-22 rounded-xl border-2 border-dashed border-emerald-500/40 bg-black/25 flex items-center justify-center text-[10px] font-mono text-emerald-400/60"
-                            >
-                              LO
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* FOUL WARNING */}
-                      {pgStage === 'setting' && isSplitFoul && (
-                        <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-black shadow">
-                          ⚠️ FOUL: Your Lo hand beats your Hi hand! Main bet will lose unless fixed.
-                        </div>
-                      )}
-
-                      {/* BOTTOM: PLAYER HI HAND (BACK · 5 CARDS ON BLACK BACKDROP) */}
-                      <div className="bg-black/85 border-2 border-amber-500/55 rounded-2xl p-2.5 sm:p-3.5 flex flex-col items-center gap-2 shadow-inner">
-                        <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-[11px] uppercase tracking-wider font-black text-amber-300">
-                            Hi Hand (Back · 5 Cards)
-                          </span>
-                          <span className="text-[11px] font-mono font-bold text-emerald-300">
-                            {playerHiEval ? playerHiEval.name : `${playerHiItems.length} / 5 Cards (Pick ${Math.max(0, 2 - playerLoItems.length)} for Lo)`}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[76px] sm:min-h-[92px]">
-                          {playerHiItems.map(({ card, idx }) => {
-                            const loFull = playerLoItems.length >= 2;
-                            const canClick = pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && !loFull;
-                            return (
-                              <button
-                                key={card.id || `pg-hi-${idx}`}
-                                type="button"
-                                disabled={!canClick}
-                                onClick={() => handleTogglePgCard(idx)}
-                                className={`relative transition-transform ${
-                                  canClick
-                                    ? 'cursor-pointer hover:-translate-y-1 active:scale-95'
-                                    : 'cursor-default opacity-95'
-                                }`}
-                                title={canClick ? 'Move to Lo hand' : undefined}
-                              >
-                                <CardView card={card} />
-                                {pgStage === 'setting' && !pgDealerAutoPush && (
-                                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-800 border border-amber-400/70 text-amber-300 font-black text-[9px] flex items-center justify-center shadow">
-                                    {idx + 1}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* PLAYER SETTING ACTIONS */}
-                      {pgStage === 'setting' && (
-                        <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-                          {!pgDealerAutoPush ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={handleApplyPgHouseWay}
-                                disabled={pgDealing}
-                                className="px-4 py-2 rounded-xl bg-[#0e3828] hover:bg-[#15523b] border border-emerald-500/60 text-emerald-200 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                              >
-                                House Way [H]
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleSubmitPgHand}
-                                disabled={pgDealing || !isSplitComplete}
-                                className={`px-6 py-2 rounded-xl font-black text-xs shadow-lg transition-all ml-auto ${
-                                  pgDealing || !isSplitComplete
-                                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                                    : isSplitFoul
-                                    ? 'bg-rose-600 hover:bg-rose-500 text-white cursor-pointer active:scale-95'
-                                    : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 cursor-pointer active:scale-95'
-                                }`}
-                              >
-                                {isSplitFoul ? 'Submit Foul [Enter]' : 'Done [Enter]'}
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={handleSubmitPgHand}
-                              disabled={pgDealing}
-                              className="px-6 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer ml-auto active:scale-95"
-                            >
-                              Continue (Auto Push) [Enter] →
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <PaiGowGame ctx={{ currentMpBettor, currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleShowPgCards, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isMultiplayer, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgLastBetsByPlayer, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setMpStage, setPgSelectedChip }} />
       ) : activeGame === 'mississippistud' ? (
-        /* ============================================================== */
-        /* GAME VIEW 9: MISSISSIPPI STUD FELT LAYOUT                      */
-        /* ============================================================== */
-        (() => {
-          const allCommRevealed = msCommunityCards.length === 3 && msCommunityCards.every((c) => !c.hidden);
-          const revealedCommCount = msCommunityCards.filter((c) => !c.hidden).length;
-          const totalMsInvested = (msBets.ante || 0) + (msBets.bonus3 || 0) + (msBets.street3 || 0) + (msBets.street4 || 0) + (msBets.street5 || 0);
-          const street1xCost = msBets.ante || 0;
-          const street2xCost = (msBets.ante || 0) * 2;
-          const street3xCost = (msBets.ante || 0) * 3;
-          const liveEval = msCardsRevealed && msPlayerCards.length === 2 && allCommRevealed
-            ? evaluateMississippiStudHand([...msPlayerCards, ...msCommunityCards], isUnfair, isRigged)
-            : null;
-          const bonusEval = allCommRevealed ? evaluateMsThreeCardBonus(msCommunityCards, isUnfair, isRigged) : null;
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#2b1f09] via-[#1b1407] to-[#100c04] border-4 sm:border-8 border-[#5c4317] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-              {/* ERROR BANNER */}
-              {msError && (
-                <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-                  ⚠️ {msError}
-                </div>
-              )}
-
-              {/* TOP BAR: 3 COMMUNITY CARDS + QUICK PAYOUT REFERENCE */}
-              <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-[#120d04]/85 border border-amber-700/60 rounded-2xl p-2.5 sm:p-3 z-10">
-                <div className="flex flex-col items-center md:items-start gap-1.5 w-full md:w-auto">
-                  <div className="flex items-center gap-2 flex-wrap justify-center md:justify-start">
-                    <span className="text-[10px] uppercase tracking-widest text-amber-300 font-black">
-                      Community Cards ({revealedCommCount}/3 Revealed)
-                    </span>
-                    {bonusEval && bonusEval.win && (
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50">
-                        3 Card Bonus: {bonusEval.name} ({bonusEval.mult}:1)
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 justify-center">
-                    {msCommunityCards.length > 0 ? (
-                      msCommunityCards.map((c, i) => (
-                        <div key={`ms-c-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={c} size="small" />
-                          <span className="text-[9px] font-mono text-amber-300/70">
-                            {i === 0 ? '3rd Street' : i === 1 ? '4th Street' : '5th Street'}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      ['3rd Street', '4th Street', '5th Street'].map((lbl, i) => (
-                        <div key={`ms-cb-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={{ hidden: true }} size="small" />
-                          <span className="text-[9px] font-mono text-amber-300/60">{lbl}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center md:items-end gap-1 text-center md:text-right">
-                  <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                    All Active Bets Pay Same Odds · {isRigged ? 'Q+ 1:1 · 9–J Push · 7s/8s Lose' : `J+ 1:1 · ${isUnfair ? '7–10 Push' : '6–10 Push'}`}
-                  </div>
-                  <div className="text-[10px] text-amber-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
-                    <span>RF {isRigged ? '200:1' : isUnfair ? '300:1' : '500:1'}</span>
-                    <span>SF {isRigged ? '80:1' : '100:1'}</span>
-                    <span>4K {isRigged ? '35:1' : '40:1'}</span>
-                    <span>FH {isRigged ? '8:1' : '10:1'}</span>
-                    <span>FL {isRigged ? '5:1' : '6:1'}</span>
-                    <span>ST 4:1</span>
-                    <span>3K 3:1</span>
-                    <span>2P {isRigged ? '3:2' : '2:1'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* SHOWDOWN RESULT BANNER */}
-              {msResultBanner && (
-                <div className="p-2.5 rounded-2xl bg-gradient-to-r from-amber-950 via-[#2a1d06] to-amber-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-amber-300">🏆 {msResultBanner.text}</span>
-                    {msResultBanner.handName && (
-                      <span className="text-amber-100 font-mono text-[11px]">{msResultBanner.handName}</span>
-                    )}
-                  </div>
-                  <div className={`text-sm font-mono font-black ${msResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {msResultBanner.netProfit >= 0
-                      ? `+${msResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(msResultBanner.netProfit).toLocaleString()}`}
-                  </div>
-                  {msResultBanner.notes?.length > 0 && (
-                    <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-amber-800/60 pt-1">
-                      {msResultBanner.notes.map((note, i) => (
-                        <span key={i}><span className="text-amber-400">▪</span> {note}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* MAIN TABLE WORKSPACE: LEFT BET SPOTS + RIGHT PLAYER CARDS & ACTIONS */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-
-                {/* LEFT COLUMN: ANTE, 3 CARD BONUS, AND 3RD/4TH/5TH STREET BET SPOTS */}
-                <div className="lg:col-span-5 bg-[#161005]/90 p-3 rounded-2xl border-2 border-amber-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {/* ANTE SPOT */}
-                    <div
-                      onClick={() => handleAddMsChip('ante', msSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        msBets.ante > 0
-                          ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-                          : 'bg-[#0e0a03] border-amber-800/60 hover:border-amber-400'
-                      }`}
-                    >
-                      {msStage === 'betting' && !msDealing && msBets.ante > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearMsBet('ante');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear Ante"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">ANTE</span>
-                      <input
-                        type="text"
-                        disabled={msStage !== 'betting' || msDealing}
-                        value={msInputTexts.ante}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleMsInputChange('ante', e.target.value)}
-                        onBlur={() => handleMsInputBlur('ante')}
-                        placeholder="0"
-                        className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                      />
-                    </div>
-
-                    {/* 3 CARD BONUS SIDE BET */}
-                    <div
-                      onClick={() => handleAddMsChip('bonus3', msSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        msBets.bonus3 > 0
-                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
-                          : 'bg-[#0e0a03] border-amber-800/60 hover:border-emerald-400'
-                      }`}
-                    >
-                      {msStage === 'betting' && !msDealing && msBets.bonus3 > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearMsBet('bonus3');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear 3 Card Bonus"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[10px] font-black text-emerald-300 tracking-wider uppercase">3 CARD BONUS ({isRigged ? '35:1' : '50:1'})</span>
-                      <input
-                        type="text"
-                        disabled={msStage !== 'betting' || msDealing}
-                        value={msInputTexts.bonus3}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleMsInputChange('bonus3', e.target.value)}
-                        onBlur={() => handleMsInputBlur('bonus3')}
-                        placeholder="0"
-                        className="w-24 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 3RD / 4TH / 5TH STREET BET SPOTS */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { key: 'street3', label: '3rd Street', stageKey: 'street3' },
-                      { key: 'street4', label: '4th Street', stageKey: 'street4' },
-                      { key: 'street5', label: '5th Street', stageKey: 'street5' },
-                    ].map((spot) => {
-                      const amt = msBets[spot.key] || 0;
-                      const isCurrentStreet = msStage === spot.stageKey;
-                      return (
-                        <div
-                          key={spot.key}
-                          className={`py-2 px-2 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
-                            amt > 0
-                              ? 'bg-amber-400/20 border-amber-400'
-                              : isCurrentStreet
-                              ? 'bg-cyan-500/15 border-cyan-400 animate-pulse'
-                              : 'bg-[#0b0802] border-amber-900/70'
-                          }`}
-                        >
-                          <span className="text-[10px] font-black text-amber-200 uppercase tracking-wide">{spot.label}</span>
-                          <span className="text-sm font-mono font-black text-amber-300">
-                            {amt.toLocaleString()}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* RIGHT COLUMN: PLAYER HOLE CARDS + STREET ACTIONS / CHIPS */}
-                <div className="lg:col-span-7 bg-[#161005]/90 p-3 rounded-2xl border border-amber-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-
-                  {/* PLAYER HOLE CARDS + SHOW CARDS BUTTON */}
-                  <div className="flex items-center justify-between gap-3 bg-[#0c0802] p-2.5 rounded-xl border border-amber-800/60">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[10px] uppercase tracking-widest text-amber-300 font-black">
-                        {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Hole Cards` : 'Your Hole Cards'}
-                      </span>
-                      {liveEval ? (
-                        <span className={`text-xs font-bold font-mono ${liveEval.win ? 'text-emerald-400' : liveEval.push ? 'text-amber-300' : 'text-rose-400'}`}>
-                          {liveEval.handName} · {liveEval.outcomeLabel}
-                        </span>
-                      ) : msCardsRevealed && msPlayerCards.length === 2 ? (
-                        <span className="text-[11px] font-mono text-amber-200/80">
-                          {msStage === 'street3'
-                            ? '3rd Street: Bet 1x, 2x, 3x or Fold'
-                            : msStage === 'street4'
-                            ? '4th Street: Bet 1x, 2x, 3x or Fold'
-                            : msStage === 'street5'
-                            ? '5th Street: Bet 1x, 2x, 3x or Fold'
-                            : ''}
-                        </span>
-                      ) : null}
-                      {isMultiplayer && !msCardsRevealed && ['street3', 'street4', 'street5'].includes(msStage) && (
-                        <button
-                          type="button"
-                          onClick={handleShowMsCards}
-                          disabled={msDealing}
-                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95 w-fit"
-                        >
-                          Show Cards
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {msPlayerCards.length > 0 ? (
-                        msPlayerCards.map((c, i) => <CardView key={`ms-p-${i}`} card={c} size="small" />)
-                      ) : (
-                        <>
-                          <CardView key="ms-pb-1" card={{ hidden: true }} size="small" />
-                          <CardView key="ms-pb-2" card={{ hidden: true }} size="small" />
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* STREET DECISION BUTTONS */}
-                  {!msDealing && (!isMultiplayer || msCardsRevealed) && ['street3', 'street4', 'street5'].includes(msStage) && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <button
-                        type="button"
-                        onClick={handleMsFold}
-                        className="py-2.5 px-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Fold [F]
-                      </button>
-                      {[1, 2, 3].map((mult) => {
-                        const cost = mult === 1 ? street1xCost : mult === 2 ? street2xCost : street3xCost;
-                        const cantAfford = totalMsInvested + cost > bankroll;
-                        return (
-                          <button
-                            key={mult}
-                            type="button"
-                            onClick={() => handleMsStreetBet(mult)}
-                            disabled={cantAfford}
-                            className={`py-2.5 px-2 rounded-xl font-black text-xs shadow transition-all flex flex-col items-center justify-center leading-tight ${
-                              cantAfford
-                                ? 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'
-                                : mult === 3
-                                ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 border border-amber-300/60 text-slate-950 cursor-pointer active:scale-95'
-                                : mult === 2
-                                ? 'bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-110 border border-emerald-300/60 text-slate-950 cursor-pointer active:scale-95'
-                                : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 border border-cyan-300/60 text-slate-950 cursor-pointer active:scale-95'
-                            }`}
-                          >
-                            <span>Bet {mult}x [{mult}]</span>
-                            {msBets.ante > 0 && <span className="text-[10px] font-mono">{cost.toLocaleString()}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* BOTTOM CONTROLS: CHIPS + DEAL OR SHOWDOWN NEXT HAND */}
-                  {msStage === 'betting' ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0c0802] p-2.5 rounded-xl border border-amber-800/80">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setMsSelectedChip('clear')}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            msSelectedChip === 'clear'
-                              ? 'bg-rose-600 text-white shadow ring-2 ring-rose-400'
-                              : 'bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900'
-                          }`}
-                        >
-                          ✕ Clear
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setMsSelectedChip('max')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            msSelectedChip === 'max'
-                              ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                              : 'bg-amber-950 text-amber-200 border border-amber-600/60 hover:bg-amber-900'
-                          }`}
-                        >
-                          MAX
-                        </button>
-
-                        {currentMsTier.chips.map((chipVal) => (
-                          <button
-                            key={chipVal}
-                            type="button"
-                            onClick={() => setMsSelectedChip(chipVal)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                              msSelectedChip === chipVal
-                                ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                                : 'bg-[#2a1d07] text-amber-200 border border-amber-700 hover:bg-[#3c2a0a]'
-                            }`}
-                          >
-                            {formatChipLabel(chipVal)}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 ml-auto">
-                        <button
-                          type="button"
-                          onClick={handleClearAllMsBets}
-                          disabled={msDealing || (msBets.ante <= 0 && msBets.bonus3 <= 0)}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
-                        >
-                          Clear All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleRebetMs}
-                          disabled={
-                            msDealing ||
-                            ((isMultiplayer && currentMpBettor
-                              ? (msLastBetsByPlayer[currentMpBettor.id]?.ante || 0)
-                              : (msLastBets.ante || 0)) <= 0)
-                          }
-                          className="px-2.5 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-800 disabled:opacity-40 text-amber-200 text-[11px] font-bold cursor-pointer"
-                        >
-                          Same Bet [S]
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleDealMs}
-                          disabled={msDealing || msBets.ante <= 0}
-                          className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                            msDealing || msBets.ante <= 0
-                              ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                          }`}
-                        >
-                          <Play size={14} />
-                          <span>{msDealing ? 'Dealing...' : 'Deal Hand [Enter]'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : msStage === 'showdown' ? (
-                    <div className="flex items-center justify-between gap-2 bg-[#0c0802] p-2.5 rounded-xl border border-amber-800/80">
-                      <span className="text-xs font-mono font-black text-amber-300">
-                        Total Wagered: {totalMsInvested.toLocaleString()}
-                      </span>
-                      {isMultiplayer ? (
-                        <button
-                          type="button"
-                          onClick={() => setMpStage('results')}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          View Leaderboard →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleNextMsHand}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          Next Hand [Enter] →
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between bg-[#0c0802] px-3 py-2 rounded-xl border border-amber-800/80 text-xs font-mono text-amber-200">
-                      <span>
-                        {msDealing
-                          ? 'Revealing cards...'
-                          : isMultiplayer && !msCardsRevealed
-                          ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                          : 'Choose Bet 1x, 2x, 3x or Fold'}
-                      </span>
-                      <span className="font-black text-amber-300">
-                        Total In: {totalMsInvested.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <MississippiStudGame ctx={{ bankroll, currentMpBettor, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, handleShowMsCards, isAdvantage, isMultiplayer, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msLastBetsByPlayer, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMpStage, setMsSelectedChip }} />
       ) : activeGame === 'sicbo' ? (
-        /* ============================================================== */
-        /* GAME VIEW 10: SIC BO (3-DICE TABLE GAME) FELT LAYOUT           */
-        /* ============================================================== */
-        (() => {
-          const totalSicboWager = sicboBets.reduce((s, b) => s + b.wager, 0);
-          const displayDice = sicboSettledDice || sicboDice;
-          const displaySum = displayDice[0] + displayDice[1] + displayDice[2];
-          const displayIsTriple = displayDice[0] === displayDice[1] && displayDice[1] === displayDice[2];
-          const getBetAmt = (type, nums) => {
-            const k = getSicboBetKey(type, nums);
-            return sicboBets.find((b) => b.key === k)?.wager || 0;
-          };
-          const isWinnerSpot = (type, nums) => {
-            if (!sicboSettledDice || sicboRolling) return false;
-            return evaluateSicBoBetOutcome({ type, nums, wager: 1 }, sicboSettledDice, isUnfair, isRigged).win;
-          };
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#2b0912] via-[#19050b] to-[#0d0205] border-4 sm:border-8 border-[#5c1627] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-              {/* ANIMATED DICE SHAKER OVERLAY */}
-              {sicboRolling && (
-                <div className="absolute inset-0 z-40 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-4 pointer-events-none animate-fade-in">
-                  <div className="text-amber-300 font-serif font-black tracking-[0.2em] text-base sm:text-xl uppercase animate-pulse">
-                    Shaking Sic Bo Dome...
-                  </div>
-                  <div className="p-5 sm:p-6 rounded-full bg-gradient-to-b from-amber-500/20 to-rose-950/60 border-4 border-amber-400/80 shadow-[0_0_50px_rgba(251,191,36,0.45)] flex items-center gap-4 sm:gap-6">
-                    <SicBoDie value={sicboDice[0]} size="lg" />
-                    <SicBoDie value={sicboDice[1]} size="lg" />
-                    <SicBoDie value={sicboDice[2]} size="lg" />
-                  </div>
-                  <div className="text-xs font-mono font-bold text-amber-200 tracking-wider">
-                    Rolling: {sicboDice[0]} + {sicboDice[1]} + {sicboDice[2]} = {sicboDice[0] + sicboDice[1] + sicboDice[2]}
-                  </div>
-                </div>
-              )}
-
-              {/* ERROR BANNER */}
-              {sicboError && (
-                <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-                  ⚠️ {sicboError}
-                </div>
-              )}
-
-              {/* TOP BAR: LIVE DICE SHAKER DISPLAY + RESULT BANNER + HISTORY */}
-              <div className="flex flex-col lg:flex-row items-center justify-between gap-3 bg-[#140409]/90 border border-rose-800/70 rounded-2xl p-3 z-10">
-                <div className="flex items-center gap-3 flex-wrap justify-center">
-                  <div className="flex items-center gap-2 bg-[#230910] border border-amber-500/40 rounded-2xl px-3 py-2 shadow-inner">
-                    <SicBoDie value={displayDice[0]} size="md" />
-                    <SicBoDie value={displayDice[1]} size="md" />
-                    <SicBoDie value={displayDice[2]} size="md" />
-                  </div>
-                  <div className="text-center sm:text-left">
-                    <div className="text-[10px] uppercase tracking-widest font-black text-rose-300/80">
-                      {sicboSettledDice ? 'Settled Roll' : 'Sic Bo Shaker'}
-                    </div>
-                    <div className="text-lg font-black font-mono text-amber-300 leading-tight">
-                      Total: {displaySum}
-                    </div>
-                    <div className="text-[11px] font-bold text-rose-200">
-                      {displayIsTriple
-                        ? `Triple ${displayDice[0]}s · Big/Small/Odd/Even Lose`
-                        : `${displaySum <= 10 ? 'Small (4–10)' : 'Big (11–17)'} · ${displaySum % 2 === 0 ? 'Even' : 'Odd'}`}
-                    </div>
-                  </div>
-                </div>
-
-                {/* RESULT BANNER */}
-                {sicboResultBanner && (
-                  <div className={`px-3.5 py-2 rounded-xl border text-center space-y-1 flex-1 max-w-md ${
-                    sicboResultBanner.type === 'win'
-                      ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
-                      : sicboResultBanner.type === 'push'
-                      ? 'bg-amber-950/80 border-amber-400 text-amber-200'
-                      : 'bg-rose-950/90 border-rose-500 text-rose-200'
-                  }`}>
-                    <div className="text-xs font-black">{sicboResultBanner.text}</div>
-                    {sicboResultBanner.notes && sicboResultBanner.notes.length > 0 && (
-                      <div className="text-[10px] font-mono text-amber-300">
-                        {sicboResultBanner.notes.join(' · ')}
-                      </div>
-                    )}
-                    {isMultiplayer && mpPendingSicboResults && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateMpRoundSettlement(mpPendingSicboResults);
-                          setMpPendingSicboResults(null);
-                        }}
-                        className="mt-1 px-5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black text-xs hover:brightness-110 cursor-pointer shadow animate-pulse"
-                      >
-                        View Leaderboard →
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* RECENT HISTORY */}
-                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full lg:max-w-xs py-0.5">
-                  {sicboHistory.length === 0 ? (
-                    <span className="text-[10px] text-rose-300/60 font-mono">No shakes yet</span>
-                  ) : (
-                    sicboHistory.map((h, i) => (
-                      <div
-                        key={i}
-                        className={`flex flex-col items-center px-2 py-1 rounded-lg border shrink-0 font-mono ${
-                          h.isTriple
-                            ? 'bg-amber-950/80 border-amber-400 text-amber-300'
-                            : h.sum <= 10
-                            ? 'bg-sky-950/80 border-sky-700 text-sky-200'
-                            : 'bg-rose-950/80 border-rose-700 text-rose-200'
-                        }`}
-                        title={`Roll #${sicboHistory.length - i}: ${h.dice.join('-')} (${h.sum})`}
-                      >
-                        <span className="text-xs font-black leading-none">{h.sum}</span>
-                        <span className="text-[9px] opacity-80 leading-tight">{h.dice.join('-')}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* MULTIPLAYER ALL PLAYERS BETS IN REVEAL STAGE */}
-              {isMultiplayer && mpStage === 'reveal' && (
-                <div className="bg-[#18060b] p-3 rounded-2xl border border-rose-500/60 shadow-xl space-y-2 z-10">
-                  <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-rose-900/50 pb-1">
-                    All Players Placed Bets — Ready to Shake Dice!
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                    {activeBettors.map((p) => {
-                      const pBets = mpWagersPerPlayer[p.id] || [];
-                      const playerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-                      return (
-                        <div key={p.id} className="bg-[#260912] p-2 rounded-xl border border-rose-800/60 flex flex-col gap-1">
-                          <div className="flex justify-between font-bold text-white border-b border-rose-900/40 pb-0.5">
-                            <span>{p.name}:</span>
-                            <span className="text-amber-300 font-black">{playerTotal.toLocaleString()}</span>
-                          </div>
-                          <div className="text-[11px] text-rose-200/90 leading-tight">
-                            {pBets.length > 0 ? pBets.map((b) => `${b.label}: ${b.wager.toLocaleString()}`).join(' · ') : 'No bets'}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* SIC BO BETTING FELT */}
-              <div className="space-y-2.5 z-10">
-                {/* SECTION 1: SMALL / ODD / SPECIFIC DOUBLES / TRIPLES / EVEN / BIG */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
-                  {/* SMALL */}
-                  {(() => {
-                    const amt = getBetAmt('small', []);
-                    const won = isWinnerSpot('small', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('small', [], 'Small (4–10)')}
-                        className={`lg:col-span-2 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">SMALL</span>
-                        <span className="text-[10px] font-mono text-rose-200">Total 4–10 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-
-                  {/* ODD */}
-                  {(() => {
-                    const amt = getBetAmt('odd', []);
-                    const won = isWinnerSpot('odd', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('odd', [], 'Odd')}
-                        className={`lg:col-span-1 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-sm sm:text-base font-black text-white">ODD</span>
-                        <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-
-                  {/* CENTER BLOCK: SPECIFIC DOUBLES + ANY TRIPLE + SPECIFIC TRIPLES */}
-                  <div className="col-span-2 sm:col-span-4 lg:col-span-6 bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
-                      {[1, 2, 3, 4, 5, 6].map((n) => {
-                        const amt = getBetAmt('double', [n]);
-                        const won = isWinnerSpot('double', [n]);
-                        return (
-                          <button
-                            key={`dbl-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
-                            className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Double ${n}-${n} (${isUnfair ? '8:1' : '11:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '8:1' : '11:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-7 gap-1 items-stretch">
-                      {[1, 2, 3].map((n) => {
-                        const amt = getBetAmt('triple', [n]);
-                        const won = isWinnerSpot('triple', [n]);
-                        return (
-                          <button
-                            key={`trp-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
-                            className={`p-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Triple ${n}-${n}-${n} (${isUnfair ? '150:1' : '180:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '150:1' : '180:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-
-                      {/* ANY TRIPLE */}
-                      {(() => {
-                        const amt = getBetAmt('anytriple', []);
-                        const won = isWinnerSpot('anytriple', []);
-                        return (
-                          <button
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('anytriple', [], 'Any Triple')}
-                            className={`p-1 rounded-lg border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-amber-950/40 border-amber-500/60 hover:border-amber-300'
-                            }`}
-                            title={`Any Triple (${isUnfair ? '24:1' : '30:1'})`}
-                          >
-                            <span className="text-[9px] font-black text-amber-300 uppercase leading-tight text-center">
-                              Any Triple
-                            </span>
-                            <span className="text-[10px] font-mono font-black text-white">
-                              {isUnfair ? '24:1' : '30:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })()}
-
-                      {[4, 5, 6].map((n) => {
-                        const amt = getBetAmt('triple', [n]);
-                        const won = isWinnerSpot('triple', [n]);
-                        return (
-                          <button
-                            key={`trp-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
-                            className={`p-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Triple ${n}-${n}-${n} (${isUnfair ? '150:1' : '180:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '150:1' : '180:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* EVEN */}
-                  {(() => {
-                    const amt = getBetAmt('even', []);
-                    const won = isWinnerSpot('even', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('even', [], 'Even')}
-                        className={`lg:col-span-1 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-sm sm:text-base font-black text-white">EVEN</span>
-                        <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-
-                  {/* BIG */}
-                  {(() => {
-                    const amt = getBetAmt('big', []);
-                    const won = isWinnerSpot('big', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('big', [], 'Big (11–17)')}
-                        className={`lg:col-span-2 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">BIG</span>
-                        <span className="text-[10px] font-mono text-rose-200">Total 11–17 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-                </div>
-
-                {/* SECTION 2: TOTAL SUM (4 TO 17) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                    Total Sum Bets (4–17)
-                  </div>
-                  <div className="grid grid-cols-7 lg:grid-cols-14 gap-1">
-                    {[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((tot) => {
-                      const amt = getBetAmt('total', [tot]);
-                      const won = isWinnerSpot('total', [tot]);
-                      const oddsSpec = SICBO_TOTAL_ODDS[tot];
-                      const oddsVal = isUnfair ? oddsSpec.unfair : oddsSpec.fair;
-                      return (
-                        <button
-                          key={`tot-${tot}`}
-                          type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handlePlaceSicboBet('total', [tot], `Total ${tot}`)}
-                          className={`py-1.5 px-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                            won
-                              ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                              : amt > 0
-                              ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                          }`}
-                        >
-                          <span className="text-sm font-black font-mono text-white leading-none">{tot}</span>
-                          <span className="text-[9px] font-mono text-amber-300 font-bold mt-0.5">{oddsVal}:1</span>
-                          {amt > 0 && (
-                            <span className="mt-0.5 px-1 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                              {formatChipLabel(amt)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* SECTION 3: TWO-DICE COMBOS (15 PAIRS) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                      Two-Dice Combos ({isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'})
-                    </span>
-                    <span className="text-[10px] font-mono text-rose-300/75">Both selected numbers appear on dice</span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-15 gap-1">
-                    {SICBO_TWO_DICE_COMBOS.map(([a, b]) => {
-                      const amt = getBetAmt('combo', [a, b]);
-                      const won = isWinnerSpot('combo', [a, b]);
-                      return (
-                        <button
-                          key={`cmb-${a}-${b}`}
-                          type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handlePlaceSicboBet('combo', [a, b], `Combo ${a}&${b}`)}
-                          className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                            won
-                              ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                              : amt > 0
-                              ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                          }`}
-                        >
-                          <div className="flex items-center gap-0.5">
-                            <SicBoDie value={a} size="xs" />
-                            <SicBoDie value={b} size="xs" />
-                          </div>
-                          {amt > 0 && (
-                            <span className="mt-1 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                              {formatChipLabel(amt)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* SECTION 4: SINGLE NUMBERS (1 TO 6) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="flex items-center justify-between flex-wrap gap-1">
-                    <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                      Single Number Bets (1–6)
-                    </span>
-                    <span className="text-[10px] font-mono text-rose-300/75">1:1 (1 die) · 2:1 (2 dice) · {isRigged ? '2:1 (3 dice)' : '3:1 (3 dice)'}</span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                    {[1, 2, 3, 4, 5, 6].map((n) => {
-                      const amt = getBetAmt('single', [n]);
-                      const won = isWinnerSpot('single', [n]);
-                      return (
-                        <button
-                          key={`sgl-${n}`}
-                          type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handlePlaceSicboBet('single', [n], `Single ${n}`)}
-                          className={`p-2 rounded-xl border-2 flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                            won
-                              ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                              : amt > 0
-                              ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                          }`}
-                        >
-                          <SicBoDie value={n} size="sm" />
-                          <div className="text-left">
-                            <div className="text-xs font-black text-white">No. {n}</div>
-                            {amt > 0 ? (
-                              <div className="text-[10px] font-mono font-black text-amber-300">{amt.toLocaleString()}</div>
-                            ) : (
-                              <div className="text-[9px] font-mono text-rose-300/80">{isRigged ? '1x–2x' : '1x–3x'}</div>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* ACTIVE PLACED BETS QUICK EDIT STRIP */}
-                {sicboBets.length > 0 && (
-                  <div className="bg-[#120408] p-2.5 rounded-xl border border-rose-800/70 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-black text-amber-300 uppercase tracking-wider">
-                      <span>Active Bets ({sicboBets.length})</span>
-                      <span className="text-rose-300/75 font-normal">Edit amounts directly or click × to remove</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {sicboBets.map((b) => (
-                        <div key={b.key} className="flex items-center gap-1.5 bg-[#250811] border border-rose-700/60 px-2 py-1 rounded-lg text-xs">
-                          <span className="font-bold text-rose-100 text-[11px]">{b.label}</span>
-                          <input
-                            type="text"
-                            disabled={sicboRolling}
-                            value={sicboInputTexts[b.key] ?? String(b.wager || 0)}
-                            onChange={(e) => handleDirectSicboBetChange(b, e.target.value)}
-                            onBlur={() => handleDirectSicboBetBlur(b)}
-                            className="w-16 bg-black/50 border border-amber-400/50 rounded text-center font-mono font-black text-amber-300 text-[11px] py-0.5 focus:outline-none focus:border-amber-300"
-                          />
-                          <button
-                            type="button"
-                            disabled={sicboRolling}
-                            onClick={() => handleDirectSicboBetChange(b, '0')}
-                            className="text-rose-400 hover:text-rose-300 font-black text-xs px-1 cursor-pointer"
-                            title={`Remove ${b.label}`}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* BOTTOM CONTROLS: CHIPS + SHAKE DICE */}
-              <div className="z-20 bg-[#120408] p-3 rounded-2xl border border-rose-800/80 shadow-2xl flex items-center justify-between gap-2.5 flex-wrap">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-rose-300 mr-1">Chip:</span>
-                  {currentSicboTier.chips.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      disabled={sicboRolling}
-                      onClick={() => setSicboSelectedChip(chip)}
-                      className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                        sicboSelectedChip === chip
-                          ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                          : 'bg-rose-950 hover:bg-rose-900 text-rose-200 border-rose-700'
-                      }`}
-                    >
-                      {formatChipLabel(chip)}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={sicboRolling}
-                    onClick={() => setSicboSelectedChip('max')}
-                    className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      sicboSelectedChip === 'max'
-                        ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                        : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                    }`}
-                  >
-                    MAX
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={sicboRolling}
-                    onClick={() => setSicboSelectedChip('clear')}
-                    className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      sicboSelectedChip === 'clear'
-                        ? 'bg-rose-500 text-white border-rose-300 scale-105 shadow-lg'
-                        : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700'
-                    }`}
-                  >
-                    CLEAR
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleClearSicboBets}
-                    disabled={sicboBets.length === 0 || sicboRolling}
-                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer ml-1"
-                  >
-                    Clear Bets
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRebetSicbo}
-                    disabled={sicboLastBets.length === 0 || sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                    className="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                  >
-                    Same Bet [S]
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-4 ml-auto">
-                  <div className="text-right">
-                    <div className="text-[10px] text-rose-300/80 font-bold">Total Wager</div>
-                    <div className="text-base font-black font-mono text-amber-300">
-                      {totalSicboWager.toLocaleString()}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleRollSicbo}
-                    disabled={(mpStage === 'wager' && sicboBets.length === 0) || sicboRolling}
-                    className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                  >
-                    <Play size={16} />
-                    {sicboRolling ? (
-                      'Shaking...'
-                    ) : isMultiplayer ? (
-                      mpStage === 'wager' ? (
-                        mpCurrentBetIndex < activeBettors.length - 1 ? (
-                          <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                        ) : (
-                          <>Show Bets →</>
-                        )
-                      ) : (
-                        <>Shake Dice [Enter]</>
-                      )
-                    ) : (
-                      'Shake Dice [Enter]'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <SicBoGame ctx={{ activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement }} />
       ) : activeGame === 'keno' ? (
-        /* ============================================================== */
-        /* GAME VIEW 11: KENO (1–80 CASINO DRAW & AUTOPLAY)               */
-        /* ============================================================== */
-        (() => {
-          const revealedDrawn = kenoDrawnNumbers.slice(0, kenoRevealedCount);
-          const revealedSet = new Set(revealedDrawn);
-          const selectedSet = new Set(kenoSelectedSpots);
-          const liveCatches = kenoSelectedSpots.filter((n) => revealedSet.has(n)).length;
-          const activeSpotCount = kenoSelectedSpots.length;
-          const paytableMap = (isUnfair ? KENO_PAYOUTS_UNFAIR : KENO_PAYOUTS_FAIR)[activeSpotCount] || {};
-          const payRows = Object.entries(paytableMap)
-            .map(([c, m]) => ({ catches: Number(c), mult: Number(m) }))
-            .sort((a, b) => b.catches - a.catches);
-          const isControlsLocked = kenoDrawing || kenoAutoplayMode !== 'none';
-          const fixedCurrentRound = kenoAutoplayMode === 'fixed'
-            ? Math.min(kenoAutoplayTotal, kenoAutoplayTotal - kenoAutoplayRemaining + 1)
-            : 0;
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#200c36] via-[#130624] to-[#080212] border-4 sm:border-8 border-[#43196e] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-              {/* TOP STATUS / AUTOPLAY BAR / BANNERS */}
-              <div className="space-y-2 z-10">
-                {kenoError && (
-                  <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg">
-                    ⚠️ {kenoError}
-                  </div>
-                )}
-
-                {kenoAutoplayMode !== 'none' && (
-                  <div className="p-2.5 rounded-xl bg-[#1a0a2e] border-2 border-amber-400/80 flex items-center justify-between gap-3 flex-wrap shadow-xl">
-                    <div className="flex items-center gap-2.5 flex-wrap text-xs">
-                      <span className="px-2 py-0.5 rounded bg-amber-400 text-black font-black uppercase text-[10px] animate-pulse">
-                        {kenoAutoplayMode === 'fixed'
-                          ? `Autoplay ${fixedCurrentRound}/${kenoAutoplayTotal}`
-                          : `Autoplay ON (${kenoAutoplayStatsRef.current.rounds + (kenoDrawing ? 1 : 0)})`}
-                      </span>
-                      <span className="font-mono text-violet-200">
-                        N={kenoAutoplayNRef.current} · Wager: <strong className="text-amber-300">{kenoLockedWagerRef.current.toLocaleString()}</strong>
-                      </span>
-                      <span className="font-mono text-xs">
-                        Session Net:{' '}
-                        <strong className={kenoAutoplayStatsRef.current.netProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
-                          {kenoAutoplayStatsRef.current.netProfit >= 0
-                            ? `+${kenoAutoplayStatsRef.current.netProfit.toLocaleString()}`
-                            : `-${Math.abs(kenoAutoplayStatsRef.current.netProfit).toLocaleString()}`}
-                        </strong>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 ml-auto">
-                      {kenoAutoplayMode === 'fixed' && (
-                        <button
-                          type="button"
-                          onClick={handleSkipKenoAutoplay}
-                          className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs cursor-pointer shadow transition-transform active:scale-95"
-                        >
-                          Skip Remaining ({kenoAutoplayRemaining}) ⏭
-                        </button>
-                      )}
-                      {kenoAutoplayMode === 'endless' && (
-                        <button
-                          type="button"
-                          onClick={handleToggleContinuousKenoAutoplay}
-                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs cursor-pointer shadow"
-                        >
-                          Stop Autoplay
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {kenoAutoplaySummary && (
-                  <div className="p-3 rounded-xl bg-[#160829] border border-emerald-500/70 flex items-center justify-between gap-3 flex-wrap shadow-lg text-xs">
-                    <div className="space-y-0.5">
-                      <div className="font-black text-amber-300 flex items-center gap-2 flex-wrap">
-                        <span>Autoplay Summary ({kenoAutoplaySummary.rounds} Rounds)</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-violet-950 border border-violet-600/60 text-violet-200">
-                          {kenoAutoplaySummary.stoppedReason}
-                        </span>
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-200 flex items-center gap-3 flex-wrap">
-                        <span>Wagered: <strong className="text-white">{kenoAutoplaySummary.wagered.toLocaleString()}</strong></span>
-                        <span>Returned: <strong className="text-amber-300">{kenoAutoplaySummary.returned.toLocaleString()}</strong></span>
-                        <span>
-                          Net P/L:{' '}
-                          <strong className={kenoAutoplaySummary.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                            {kenoAutoplaySummary.netProfit >= 0
-                              ? `+${kenoAutoplaySummary.netProfit.toLocaleString()}`
-                              : `-${Math.abs(kenoAutoplaySummary.netProfit).toLocaleString()}`}
-                          </strong>
-                        </span>
-                        <span>Best Catch: <strong className="text-cyan-300">{kenoAutoplaySummary.bestCatch}</strong></span>
-                        <span>Best Payout: <strong className="text-emerald-300">{kenoAutoplaySummary.bestPayout.toLocaleString()}</strong></span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setKenoAutoplaySummary(null)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                )}
-
-                {/* RESULT / MULTIPLAYER REVEAL BANNER */}
-                {kenoResultBanner && (
-                  <div className="flex flex-col items-center gap-2">
-                    <div
-                      className={`px-4 py-1.5 rounded-xl border text-center font-black text-xs sm:text-sm shadow-lg ${
-                        kenoResultBanner.type === 'win'
-                          ? 'bg-emerald-950/90 border-emerald-400 text-emerald-300'
-                          : kenoResultBanner.type === 'push'
-                          ? 'bg-amber-950/90 border-amber-400 text-amber-300'
-                          : 'bg-rose-950/90 border-rose-500 text-rose-200'
-                      }`}
-                    >
-                      {kenoResultBanner.text}
-                    </div>
-
-                    {isMultiplayer && mpPendingKenoResults && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateMpRoundSettlement(mpPendingKenoResults);
-                          setMpPendingKenoResults(null);
-                        }}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs shadow-xl cursor-pointer transition-transform active:scale-95"
-                      >
-                        View Round Results &amp; Next →
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* 20-BALL DRAW TICKER */}
-                <div className="bg-[#0e041b] border border-violet-800/70 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-violet-300 mr-1">
-                      Drawn ({kenoRevealedCount}/{isRigged ? 18 : 20}):
-                    </span>
-                    {revealedDrawn.length === 0 ? (
-                      <span className="text-[11px] text-slate-400 italic">
-                        Pick 1–10 spots or Quick Pick, then click Draw
-                      </span>
-                    ) : (
-                      revealedDrawn.map((num, idx) => {
-                        const isCatch = selectedSet.has(num);
-                        return (
-                          <span
-                            key={`kball-${num}-${idx}`}
-                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-black border ${
-                              isCatch
-                                ? 'bg-amber-400 text-black border-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
-                                : 'bg-violet-900/80 text-violet-100 border-violet-500/60'
-                            }`}
-                          >
-                            {num}
-                          </span>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {activeSpotCount > 0 && kenoRevealedCount > 0 && (
-                    <div className="text-xs font-mono font-black text-amber-300 shrink-0 ml-auto">
-                      Catches: {liveCatches}/{activeSpotCount}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* MAIN CONTENT: 1–80 KENO BOARD + PAYTABLE / AUTOPLAY SIDEBAR */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start z-10">
-
-                {/* LEFT: 1–80 BOARD */}
-                <div className="lg:col-span-8 bg-[#0e041b] border-2 border-violet-700/70 rounded-2xl p-2 sm:p-3 space-y-2 shadow-inner">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-300 px-0.5">
-                    <span>Top (1–40)</span>
-                    <div className="flex items-center gap-3 text-[10px] font-semibold normal-case">
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 border border-indigo-300 inline-block" /> Spot
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600/70 border border-emerald-400 inline-block" /> Drawn
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 border border-amber-200 inline-block" /> Catch
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
-                    {Array.from({ length: 40 }, (_, i) => i + 1).map((num) => {
-                      const isSelected = selectedSet.has(num);
-                      const isDrawn = revealedSet.has(num);
-                      const isCatch = isSelected && isDrawn;
-                      return (
-                        <button
-                          key={`knum-${num}`}
-                          type="button"
-                          disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handleToggleKenoSpot(num)}
-                          className={`h-8 sm:h-10 rounded-lg font-mono font-black text-xs sm:text-sm border transition-all flex items-center justify-center relative cursor-pointer disabled:cursor-default ${
-                            isCatch
-                              ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-black border-amber-100 scale-[1.03] shadow-[0_0_12px_rgba(251,191,36,0.75)] ring-1 ring-emerald-300'
-                              : isSelected
-                              ? 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-300 shadow-md'
-                              : isDrawn
-                              ? 'bg-emerald-900/75 text-emerald-200 border-emerald-400/80'
-                              : 'bg-[#1a0a2e] hover:bg-[#271045] text-violet-200 border-violet-800/70'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="border-t border-violet-700/60 pt-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-300 px-0.5">
-                    <span>Bottom (41–80)</span>
-                    <span className="font-mono text-amber-300">
-                      Selected: {activeSpotCount}/10 Spots
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
-                    {Array.from({ length: 40 }, (_, i) => i + 41).map((num) => {
-                      const isSelected = selectedSet.has(num);
-                      const isDrawn = revealedSet.has(num);
-                      const isCatch = isSelected && isDrawn;
-                      return (
-                        <button
-                          key={`knum-${num}`}
-                          type="button"
-                          disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handleToggleKenoSpot(num)}
-                          className={`h-8 sm:h-10 rounded-lg font-mono font-black text-xs sm:text-sm border transition-all flex items-center justify-center relative cursor-pointer disabled:cursor-default ${
-                            isCatch
-                              ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-black border-amber-100 scale-[1.03] shadow-[0_0_12px_rgba(251,191,36,0.75)] ring-1 ring-emerald-300'
-                              : isSelected
-                              ? 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-300 shadow-md'
-                              : isDrawn
-                              ? 'bg-emerald-900/75 text-emerald-200 border-emerald-400/80'
-                              : 'bg-[#1a0a2e] hover:bg-[#271045] text-violet-200 border-violet-800/70'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* RIGHT: QUICK PICK, AUTOPLAY & LIVE PAYTABLE */}
-                <div className="lg:col-span-4 space-y-2.5">
-                  {/* QUICK PICK & SPOT CONTROLS */}
-                  <div className="bg-[#0e041b] border border-violet-700/70 rounded-2xl p-3 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                        Ticket Tools
-                      </span>
-                      <span className="text-[10px] font-mono text-violet-300">
-                        {isRigged ? 'Rigged · 18 Balls' : isUnfair ? 'Unfair Odds' : 'Fair Odds'} · FOR 1
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handleQuickPickKeno(5)}
-                        className="py-1.5 px-2 rounded-xl bg-violet-900 hover:bg-violet-800 border border-violet-500/70 text-white font-black text-xs cursor-pointer disabled:opacity-40"
-                      >
-                        Quick Pick 5
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handleQuickPickKeno(10)}
-                        className="py-1.5 px-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 border border-indigo-500/70 text-white font-black text-xs cursor-pointer disabled:opacity-40"
-                      >
-                        Quick Pick 10 [Q]
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={handleClearKenoSpots}
-                        className="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 font-bold text-xs cursor-pointer disabled:opacity-40"
-                      >
-                        Clear Board
-                      </button>
-                    </div>
-
-                    {/* AUTOPLAY CONTROLS (SOLO) */}
-                    {!isMultiplayer && (
-                      <div className="pt-2 border-t border-violet-800/70 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-[11px] font-bold text-violet-200">
-                            Random Spots (N):
-                          </label>
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              disabled={isControlsLocked}
-                              value={kenoRandomCountInput}
-                              onChange={(e) => handleKenoRandomCountChange(e.target.value)}
-                              onBlur={handleKenoRandomCountBlur}
-                              className="w-12 bg-black/50 border border-amber-400/60 rounded-lg text-center font-mono font-black text-amber-300 text-xs py-1 focus:outline-none focus:border-amber-300 disabled:opacity-50"
-                            />
-                            <span className="text-[10px] text-violet-300/80">(1–10)</span>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isControlsLocked}
-                            onClick={() => handleStartFixedKenoAutoplay(10)}
-                            className="py-1.5 px-2 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-black text-xs cursor-pointer disabled:opacity-40"
-                          >
-                            Autoplay 10
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isControlsLocked}
-                            onClick={() => handleStartFixedKenoAutoplay(25)}
-                            className="py-1.5 px-2 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-black text-xs cursor-pointer disabled:opacity-40"
-                          >
-                            Autoplay 25
-                          </button>
-                          <button
-                            type="button"
-                            disabled={kenoAutoplayMode === 'fixed' || (kenoDrawing && kenoAutoplayMode !== 'endless')}
-                            onClick={handleToggleContinuousKenoAutoplay}
-                            className={`py-1.5 px-2 rounded-xl border font-black text-xs cursor-pointer disabled:opacity-40 ${
-                              kenoAutoplayMode === 'endless'
-                                ? 'bg-emerald-500 text-black border-emerald-300 shadow-lg'
-                                : 'bg-violet-950 hover:bg-violet-900 border-violet-600/70 text-violet-200'
-                            }`}
-                          >
-                            Auto [A]: {kenoAutoplayMode === 'endless' ? 'ON' : 'OFF'}
-                          </button>
-                        </div>
-
-                        <label className="flex items-center gap-2 text-[10px] text-violet-300/90 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            disabled={isControlsLocked}
-                            checked={kenoContinuousRandomize}
-                            onChange={(e) => setKenoContinuousRandomize(e.target.checked)}
-                            className="rounded text-amber-400 bg-black/50 border-violet-600 focus:ring-0 cursor-pointer"
-                          />
-                          <span>Auto ON picks {getValidatedKenoN(kenoRandomCountInput)} random spots each round</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* LIVE PAYTABLE FOR CURRENT SPOT COUNT */}
-                  <div className="bg-[#0e041b] border border-violet-700/70 rounded-2xl p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                        {activeSpotCount > 0 ? `${activeSpotCount}-Spot Paytable` : 'Select 1–10 Spots'}
-                      </span>
-                      <span className="text-[10px] font-mono text-violet-300">
-                        {activeSpotCount > 0 ? 'Hits · For 1 · Payout' : ''}
-                      </span>
-                    </div>
-
-                    {activeSpotCount === 0 ? (
-                      <div className="text-[11px] text-slate-400 py-2 text-center">
-                        Click numbers on the 1–80 board or use Quick Pick 5 / 10 to view live payouts.
-                      </div>
-                    ) : (
-                      <div className="space-y-1 text-xs font-mono">
-                        {payRows.map((row) => {
-                          const isHitNow = kenoRevealedCount === (isRigged ? 18 : 20) && liveCatches === row.catches;
-                          const estReturn = Math.round(kenoWager * row.mult);
-                          return (
-                            <div
-                              key={`kpt-${row.catches}`}
-                              className={`flex items-center justify-between px-2 py-1 rounded-lg border ${
-                                isHitNow
-                                  ? 'bg-amber-400 text-black border-amber-200 font-black shadow'
-                                  : 'bg-[#17092b] text-slate-200 border-violet-900/60'
-                              }`}
-                            >
-                              <span>{row.catches} {row.catches === 1 ? 'Hit' : 'Hits'}</span>
-                              <span>{row.mult.toLocaleString()} for 1</span>
-                              <span className={isHitNow ? 'text-black font-black' : 'text-amber-300 font-bold'}>
-                                {estReturn.toLocaleString()}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* RECENT DRAWS HISTORY */}
-                  {kenoDrawHistory.length > 0 && (
-                    <div className="bg-[#0e041b] border border-violet-700/70 rounded-2xl p-3 space-y-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-violet-300 block">
-                        Recent Draws
-                      </span>
-                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1 text-[11px] font-mono">
-                        {kenoDrawHistory.slice(0, 6).map((h, idx) => (
-                          <div key={`kh-${idx}`} className="flex items-center justify-between px-2 py-0.5 rounded bg-[#160829]">
-                            <span className="text-violet-200">
-                              {h.catches}/{h.spots.length} hits {h.mult > 0 ? `(${h.mult}x)` : ''}
-                            </span>
-                            <span className={h.netProfit > 0 ? 'text-emerald-400 font-bold' : h.netProfit === 0 ? 'text-amber-300 font-bold' : 'text-rose-400'}>
-                              {h.netProfit > 0 ? `+${h.netProfit.toLocaleString()}` : h.netProfit === 0 ? '0' : `-${Math.abs(h.netProfit).toLocaleString()}`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* BOTTOM WAGER & DRAW CONTROLS */}
-              <div className="z-20 bg-[#0e041b] p-3 rounded-2xl border border-violet-800/80 shadow-2xl flex items-center justify-between gap-2.5 flex-wrap">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-violet-300 mr-1">Wager:</span>
-                  {currentKenoTier.chips.map((chip) => (
-                    <button
-                      key={`kchip-${chip}`}
-                      type="button"
-                      disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                      onClick={() => handleAddKenoChip(chip)}
-                      className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-violet-950 hover:bg-violet-900 text-violet-100 border-violet-700 disabled:opacity-40"
-                    >
-                      +{formatChipLabel(chip)}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                    onClick={() => handleAddKenoChip('max')}
-                    className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-violet-900/80 hover:bg-violet-800 text-amber-300 border-violet-500/70 disabled:opacity-40"
-                  >
-                    MAX
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                    onClick={() => handleAddKenoChip('clear')}
-                    className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600 disabled:opacity-40"
-                  >
-                    CLEAR
-                  </button>
-
-                  <input
-                    type="text"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
-                    value={kenoWagerInput}
-                    onChange={(e) => handleKenoWagerInputChange(e.target.value)}
-                    onBlur={handleKenoWagerInputBlur}
-                    className="w-24 bg-black/50 border border-amber-400/60 rounded-xl text-center font-mono font-black text-amber-300 text-xs py-1.5 focus:outline-none focus:border-amber-300 disabled:opacity-50"
-                  />
-
-                  {!isMultiplayer && (
-                    <button
-                      type="button"
-                      disabled={!kenoLastTicket || isControlsLocked}
-                      onClick={handleRebetKeno}
-                      className="px-3 py-1.5 rounded-xl bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                    >
-                      Same Bet [S]
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-4 ml-auto">
-                  <div className="text-right">
-                    <div className="text-[10px] text-violet-300/80 font-bold">Ticket Wager</div>
-                    <div className="text-base font-black font-mono text-amber-300">
-                      {kenoWager.toLocaleString()}
-                    </div>
-                  </div>
-
-                  {kenoAutoplayMode === 'fixed' ? (
-                    <button
-                      type="button"
-                      onClick={handleSkipKenoAutoplay}
-                      className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                    >
-                      Skip Remaining ({kenoAutoplayRemaining}) ⏭
-                    </button>
-                  ) : kenoAutoplayMode === 'endless' ? (
-                    <button
-                      type="button"
-                      onClick={handleToggleContinuousKenoAutoplay}
-                      className="px-6 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                    >
-                      Stop Autoplay
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={kenoDrawing || ((isMultiplayer ? mpStage === 'wager' : true) && (kenoSelectedSpots.length < 1 || kenoWager <= 0))}
-                      onClick={handleStartKenoDraw}
-                      className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                    >
-                      <Play size={16} />
-                      {kenoDrawing ? (
-                        `Drawing ${isRigged ? 18 : 20} Balls...`
-                      ) : isMultiplayer ? (
-                        mpStage === 'wager' ? (
-                          mpCurrentBetIndex < activeBettors.length - 1 ? (
-                            <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                          ) : (
-                            <>Lock Tickets →</>
-                          )
-                        ) : (
-                          <>Draw {isRigged ? 18 : 20} Balls [Enter]</>
-                        )
-                      ) : (
-                        'Draw [Enter]'
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <KenoGame ctx={{ activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoContinuousRandomize, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setKenoContinuousRandomize, setMpPendingKenoResults, updateMpRoundSettlement }} />
       ) : activeGame === 'letitride' ? (
-        /* ============================================================== */
-        /* GAME VIEW 12: LET IT RIDE FELT LAYOUT                          */
-        /* ============================================================== */
-        (() => {
-          const allCommRevealed = lirCommunityCards.length === 2 && lirCommunityCards.every((c) => !c.hidden);
-          const revealedCommCount = lirCommunityCards.filter((c) => !c.hidden).length;
-          const activeMainSpots = (lirSpot1Active ? 1 : 0) + (lirSpot2Active ? 1 : 0) + 1;
-          const activeMainWager = (lirBets.base || 0) * activeMainSpots;
-          const totalLirInAction = activeMainWager + (lirBets.bonus3 || 0);
-          const liveEval =
-            lirCardsRevealed && lirPlayerCards.length === 3 && allCommRevealed
-              ? evaluateLetItRideHand([...lirPlayerCards, ...lirCommunityCards], isUnfair, isRigged)
-              : null;
-          const bonusEval =
-            lirCardsRevealed && lirPlayerCards.length === 3 && lirStage === 'showdown'
-              ? evaluateLirThreeCardBonus(lirPlayerCards, isUnfair, isRigged)
-              : null;
-          const prevLastBets =
-            isMultiplayer && currentMpBettor
-              ? lirLastBetsByPlayer[currentMpBettor.id] || {}
-              : lirLastBets;
-
-          return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0b3328] via-[#07221b] to-[#041410] border-4 sm:border-8 border-[#145946] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
-
-              {/* ERROR BANNER */}
-              {lirError && (
-                <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
-                  ⚠️ {lirError}
-                </div>
-              )}
-
-              {/* TOP BAR: 2 COMMUNITY CARDS + PAYTABLE REFERENCE */}
-              <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-[#051a14]/85 border border-teal-700/60 rounded-2xl p-2.5 sm:p-3 z-10">
-                <div className="flex flex-col items-center md:items-start gap-1.5 w-full md:w-auto">
-                  <div className="flex items-center gap-2 flex-wrap justify-center md:justify-start">
-                    <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
-                      Community Cards ({revealedCommCount}/2 Revealed)
-                    </span>
-                    {bonusEval && bonusEval.win && (
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50">
-                        3 Card Bonus: {bonusEval.name} ({bonusEval.mult}:1)
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2.5 justify-center">
-                    {lirCommunityCards.length > 0 ? (
-                      lirCommunityCards.map((c, i) => (
-                        <div key={`lir-c-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={c} size="small" />
-                          <span className="text-[9px] font-mono text-teal-300/75">
-                            {i === 0 ? 'Community #1' : 'Community #2'}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      ['Community #1', 'Community #2'].map((lbl, i) => (
-                        <div key={`lir-cb-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={{ hidden: true }} size="small" />
-                          <span className="text-[9px] font-mono text-teal-300/60">{lbl}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center md:items-end gap-1 text-center md:text-right">
-                  <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                    Each Active Bet Paid Equally · {isRigged ? 'Pair of J+ (1:1)' : 'Pair of 10+ (1:1)'}
-                  </div>
-                  <div className="text-[10px] text-teal-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
-                    <span>RF {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span>
-                    <span>SF {isRigged ? '100:1' : '200:1'}</span>
-                    <span>4K {isRigged ? '40:1' : '50:1'}</span>
-                    <span>FH {isRigged ? '8:1' : isUnfair ? '10:1' : '11:1'}</span>
-                    <span>FL {isRigged ? '6:1' : isUnfair ? '7:1' : '8:1'}</span>
-                    <span>ST {isRigged ? '4:1' : '5:1'}</span>
-                    <span>3K 3:1</span>
-                    <span>2P 2:1</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* SHOWDOWN RESULT BANNER */}
-              {lirResultBanner && (
-                <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950 via-[#082d23] to-teal-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-amber-300">🏆 {lirResultBanner.text}</span>
-                    {lirResultBanner.handName && (
-                      <span className="text-teal-100 font-mono text-[11px]">{lirResultBanner.handName}</span>
-                    )}
-                  </div>
-                  <div className={`text-sm font-mono font-black ${lirResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {lirResultBanner.netProfit >= 0
-                      ? `+${lirResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(lirResultBanner.netProfit).toLocaleString()}`}
-                  </div>
-                  {lirResultBanner.notes?.length > 0 && (
-                    <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
-                      {lirResultBanner.notes.map((note, i) => (
-                        <span key={i}><span className="text-amber-400">▪</span> {note}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* MAIN TABLE WORKSPACE: LEFT BETTING SPOTS + RIGHT PLAYER CARDS & ACTIONS */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-
-                {/* LEFT COLUMN: 3 EQUAL SPOTS (1, 2, $) + 3 CARD BONUS */}
-                <div className="lg:col-span-5 bg-[#061f18]/90 p-3 rounded-2xl border-2 border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {/* PER-SPOT BASE BET INPUT (SETS 1, 2, AND $ EQUALLY) */}
-                    <div
-                      onClick={() => handleAddLirChip('base', lirSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        lirBets.base > 0
-                          ? 'bg-teal-500/20 border-teal-400 shadow-[0_0_15px_rgba(45,212,191,0.3)]'
-                          : 'bg-[#041410] border-teal-800/60 hover:border-teal-400'
-                      }`}
-                    >
-                      {lirStage === 'betting' && !lirDealing && lirBets.base > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearLirBet('base');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear Base Bet"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[10px] font-black text-teal-300 tracking-wider uppercase">
-                        BET PER SPOT (×3)
-                      </span>
-                      <input
-                        type="text"
-                        disabled={lirStage !== 'betting' || lirDealing}
-                        value={lirInputTexts.base}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleLirInputChange('base', e.target.value)}
-                        onBlur={() => handleLirInputBlur('base')}
-                        placeholder="0"
-                        className="w-24 bg-black/50 border border-teal-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-teal-400 disabled:opacity-70"
-                      />
-                    </div>
-
-                    {/* 3 CARD BONUS SIDE BET */}
-                    <div
-                      onClick={() => handleAddLirChip('bonus3', lirSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        lirBets.bonus3 > 0
-                          ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                          : 'bg-[#041410] border-teal-800/60 hover:border-amber-400'
-                      }`}
-                    >
-                      {lirStage === 'betting' && !lirDealing && lirBets.bonus3 > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearLirBet('bonus3');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear 3 Card Bonus"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">
-                        3 CARD BONUS ({isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'})
-                      </span>
-                      <input
-                        type="text"
-                        disabled={lirStage !== 'betting' || lirDealing}
-                        value={lirInputTexts.bonus3}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleLirInputChange('bonus3', e.target.value)}
-                        onBlur={() => handleLirInputBlur('bonus3')}
-                        placeholder="0"
-                        className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                      />
-                    </div>
-                  </div>
-
-                  {/* THREE EQUAL CIRCLES: BET #1, BET #2, $ SPOT */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { key: '1', label: 'Bet #1', active: lirSpot1Active, isCurrent: lirStage === 'decision1' },
-                      { key: '2', label: 'Bet #2', active: lirSpot2Active, isCurrent: lirStage === 'decision2' },
-                      { key: '$', label: '$ Spot (Locked)', active: true, isCurrent: false },
-                    ].map((spot) => {
-                      const spotAmt = spot.active ? lirBets.base || 0 : 0;
-                      return (
-                        <div
-                          key={spot.key}
-                          className={`py-2.5 px-2 rounded-xl border-2 flex flex-col items-center justify-center shadow transition-all ${
-                            !spot.active
-                              ? 'bg-slate-900/60 border-slate-700/70 opacity-55'
-                              : spot.isCurrent
-                              ? 'bg-amber-400/20 border-amber-400 animate-pulse'
-                              : spotAmt > 0
-                              ? 'bg-emerald-500/20 border-emerald-400'
-                              : 'bg-[#041410] border-teal-900/70'
-                          }`}
-                        >
-                          <span className="text-[10px] font-black text-teal-200 uppercase tracking-wide">{spot.label}</span>
-                          <span className="text-sm font-mono font-black text-amber-300">
-                            {spot.active ? spotAmt.toLocaleString() : 'PULLED'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="text-[11px] font-mono text-teal-200/80 text-center bg-[#041410] py-1.5 px-2 rounded-xl border border-teal-900/70">
-                    Initial Risk: <strong className="text-amber-300">{((lirBets.base || 0) * 3 + (lirBets.bonus3 || 0)).toLocaleString()}</strong> · Active Main: <strong className="text-emerald-300">{activeMainWager.toLocaleString()}</strong> ({activeMainSpots}/3 spots)
-                  </div>
-                </div>
-
-                {/* RIGHT COLUMN: PLAYER 3 CARDS + PULL BACK / LET IT RIDE + CHIPS */}
-                <div className="lg:col-span-7 bg-[#061f18]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-
-                  {/* PLAYER 3 HOLE CARDS */}
-                  <div className="flex items-center justify-between gap-3 bg-[#041410] p-2.5 rounded-xl border border-teal-800/60">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
-                        {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s 3 Cards` : 'Your 3 Cards'}
-                      </span>
-                      {liveEval ? (
-                        <span className={`text-xs font-bold font-mono ${liveEval.win ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {liveEval.handName} · {liveEval.outcomeLabel}
-                        </span>
-                      ) : lirCardsRevealed && lirPlayerCards.length === 3 ? (
-                        <span className="text-[11px] font-mono text-teal-200/85">
-                          {lirStage === 'decision1'
-                            ? 'After 3 Cards: Pull Back Bet #1 or Let It Ride'
-                            : lirStage === 'decision2'
-                            ? 'After 4 Cards: Pull Back Bet #2 or Let It Ride'
-                            : ''}
-                        </span>
-                      ) : null}
-                      {isMultiplayer && !lirCardsRevealed && (lirStage === 'decision1' || lirStage === 'decision2') && (
-                        <button
-                          type="button"
-                          onClick={handleShowLirCards}
-                          disabled={lirDealing}
-                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95 w-fit"
-                        >
-                          Show Cards
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {lirPlayerCards.length > 0 ? (
-                        lirPlayerCards.map((c, i) => <CardView key={`lir-p-${i}`} card={c} size="small" />)
-                      ) : (
-                        <>
-                          <CardView key="lir-pb-1" card={{ hidden: true }} size="small" />
-                          <CardView key="lir-pb-2" card={{ hidden: true }} size="small" />
-                          <CardView key="lir-pb-3" card={{ hidden: true }} size="small" />
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* DECISION BUTTONS */}
-                  {!lirDealing && (!isMultiplayer || lirCardsRevealed) && (lirStage === 'decision1' || lirStage === 'decision2') && (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleLirPullBack}
-                        className="py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 border border-cyan-300/60 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Pull Back {lirStage === 'decision1' ? 'Bet #1' : 'Bet #2'} [P]
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleLirLetItRide}
-                        className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 border border-amber-300/60 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                      >
-                        Let It Ride [L]
-                      </button>
-                    </div>
-                  )}
-
-                  {/* BOTTOM CONTROLS: CHIPS + DEAL OR SHOWDOWN NEXT HAND */}
-                  {lirStage === 'betting' ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#041410] p-2.5 rounded-xl border border-teal-800/80">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setLirSelectedChip('clear')}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            lirSelectedChip === 'clear'
-                              ? 'bg-rose-600 text-white shadow ring-2 ring-rose-400'
-                              : 'bg-rose-950 text-rose-300 border border-rose-800 hover:bg-rose-900'
-                          }`}
-                        >
-                          ✕ Clear
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setLirSelectedChip('max')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                            lirSelectedChip === 'max'
-                              ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                              : 'bg-teal-950 text-amber-200 border border-amber-500/60 hover:bg-teal-900'
-                          }`}
-                        >
-                          MAX
-                        </button>
-
-                        {currentLirTier.chips.map((chipVal) => (
-                          <button
-                            key={chipVal}
-                            type="button"
-                            onClick={() => setLirSelectedChip(chipVal)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                              lirSelectedChip === chipVal
-                                ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                                : 'bg-[#0b3429] text-teal-200 border border-teal-700 hover:bg-[#10493a]'
-                            }`}
-                          >
-                            {formatChipLabel(chipVal)}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 ml-auto">
-                        <button
-                          type="button"
-                          onClick={handleClearAllLirBets}
-                          disabled={lirDealing || (lirBets.base <= 0 && lirBets.bonus3 <= 0)}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
-                        >
-                          Clear All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleRebetLir}
-                          disabled={lirDealing || (prevLastBets.base || 0) <= 0}
-                          className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
-                        >
-                          Same Bet [S]
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleDealLir}
-                          disabled={lirDealing || lirBets.base <= 0}
-                          className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                            lirDealing || lirBets.base <= 0
-                              ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 active:scale-95'
-                          }`}
-                        >
-                          <Play size={14} />
-                          <span>{lirDealing ? 'Dealing...' : 'Deal Hand [Enter]'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : lirStage === 'showdown' ? (
-                    <div className="flex items-center justify-between gap-2 bg-[#041410] p-2.5 rounded-xl border border-teal-800/80">
-                      <span className="text-xs font-mono font-black text-amber-300">
-                        Total In Action: {totalLirInAction.toLocaleString()}
-                      </span>
-                      {isMultiplayer ? (
-                        <button
-                          type="button"
-                          onClick={() => setMpStage('results')}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          View Leaderboard →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleNextLirHand}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          Next Hand [Enter] →
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between bg-[#041410] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
-                      <span>
-                        {lirDealing
-                          ? 'Revealing cards...'
-                          : isMultiplayer && !lirCardsRevealed
-                          ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                          : 'Choose Pull Back [P] or Let It Ride [L]'}
-                      </span>
-                      <span className="font-black text-amber-300">
-                        In Action: {totalLirInAction.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()
+        <LetItRideGame ctx={{ currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage }} />
       ) : null}
     </div>
   );
