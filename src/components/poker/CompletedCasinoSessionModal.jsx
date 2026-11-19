@@ -6,11 +6,14 @@ import GameProfitChart from '@/components/casino/GameProfitChart';
 
 const GAME_LABELS = {
   blackjack: 'Blackjack',
+  freebet: 'Free Bet Blackjack',
+  spanish21: 'Spanish 21',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   craps: 'Craps',
   ultimateth: "Ultimate Hold 'Em",
   threecard: '3 Card Poker',
+  caribbeanstud: 'Caribbean Stud',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
   mississippistud: 'Mississippi Stud',

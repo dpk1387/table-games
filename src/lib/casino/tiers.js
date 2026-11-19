@@ -38,11 +38,14 @@ const VP_TABLE_TIERS = [
 
 const GAME_DISPLAY_NAMES = {
   blackjack: 'Blackjack',
+  freebet: 'Free Bet Blackjack',
+  spanish21: 'Spanish 21',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   craps: 'Craps',
   ultimateth: 'Ultimate TH',
   threecard: '3 Card Poker',
+  caribbeanstud: 'Caribbean Stud',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
   mississippistud: 'Mississippi Stud',

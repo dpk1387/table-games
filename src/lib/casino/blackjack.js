@@ -150,12 +150,55 @@ function getBjSideBetMax(type, tier) {
   return Math.min(tier.maxBet, tableMin * 25);
 }
 
+
+// Spanish 21 automatic 21 bonuses (void when the hand was doubled).
+// Returns the win ratio: 1.5 = 3:2, 2 = 2:1, 3 = 3:1. Super Bonus is separate.
+function evaluateSpanish21Bonus(cards = [], dealerUpcard = null) {
+  const n = cards.length;
+  const ranks = cards.map((c) => c.rank).sort().join(',');
+  const suits = cards.map((c) => c.suit);
+  const oneSuit = suits.every((s) => s === suits[0]);
+
+  if (n === 3 && ranks === '7,7,7' && oneSuit && suits[0] === 's' && dealerUpcard?.rank === '7') {
+    return { win: true, type: 'super', multiplier: 0, label: 'Super Bonus (Suited 7-7-7 vs dealer 7)' };
+  }
+  if (n === 3 && (ranks === '6,7,8' || ranks === '7,7,7')) {
+    if (oneSuit && suits[0] === 's') return { win: true, type: 'hand', multiplier: 3, label: 'Suited 6-7-8 / 7-7-7 in Spades (3:1)' };
+    if (oneSuit) return { win: true, type: 'hand', multiplier: 2, label: 'Suited 6-7-8 / 7-7-7 (2:1)' };
+    return { win: true, type: 'hand', multiplier: 1.5, label: '6-7-8 / 7-7-7 (3:2)' };
+  }
+  if (n >= 7) return { win: true, type: 'hand', multiplier: 3, label: '7+ Card 21 (3:1)' };
+  if (n === 6) return { win: true, type: 'hand', multiplier: 2, label: '6-Card 21 (2:1)' };
+  if (n === 5) return { win: true, type: 'hand', multiplier: 1.5, label: '5-Card 21 (3:2)' };
+  return { win: false, type: null, multiplier: 0, label: null };
+}
+
+const POT_OF_GOLD_PAYS = { 1: 3, 2: 10, 3: 30, 4: 60, 5: 100 };
+
+function evaluatePotOfGold(tokens = 0) {
+  const t = Math.max(0, Math.round(tokens));
+  if (t <= 0) return { win: false, multiplier: 0, label: null };
+  if (t >= 6) return { win: true, multiplier: 300, label: '6+ Free Bet tokens (300:1)' };
+  const mult = POT_OF_GOLD_PAYS[t];
+  return { win: true, multiplier: mult, label: `${t} Free Bet token${t > 1 ? 's' : ''} (${mult}:1)` };
+}
+
+// TriLux pays a flat 9:1 for any flush, straight, three of a kind or straight flush
+// made by the player's two cards plus the dealer's upcard.
+function evaluateTriLux(c1, c2, dCard) {
+  const base = evaluate21Plus3(c1, c2, dCard);
+  if (!base.win) return { win: false, multiplier: 0, label: null };
+  return { win: true, multiplier: 9, label: `TriLux ${base.label} (9:1)` };
+}
+
 const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'pairs', name: 'Pairs', label: '25:1' },
   { id: 'twentyOne', name: '21+3', label: '100:1' },
   { id: 'sevens', name: '777', label: '5k:1' },
   { id: 'buster', name: 'Buster', label: '2k:1' },
   { id: 'luckyLucky', name: 'Lucky', label: '200:1' },
+  { id: 'potOfGold', name: 'Pot of Gold', label: '300:1' },
+  { id: 'triLux', name: 'TriLux', label: '9:1' },
 ];
 
-export { evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS };
+export { evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };

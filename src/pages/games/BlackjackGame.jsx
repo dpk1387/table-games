@@ -4,16 +4,41 @@ import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/
 import { Trash2 } from 'lucide-react';
 
 export default function BlackjackGame({ ctx }) {
-  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+
+  const activeRank = activeHand?.cards?.[0]?.rank;
+  const isFreePair = !!activeHand && activeHand.cards.length === 2 && activeRank === activeHand.cards[1]?.rank;
+  const freeDoubleAvailable =
+    !!isFreeBet &&
+    !!activeHand &&
+    activeHand.cards.length === 2 &&
+    !activeHandInfo?.isSoft &&
+    [9, 10, 11].includes(activeHandInfo?.total) &&
+    !(isUnfair && activeHandInfo?.total === 9);
+  const freeSplitAvailable =
+    !!isFreeBet &&
+    isFreePair &&
+    !['10', 'J', 'Q', 'K'].includes(activeRank) &&
+    !(isRigged && (activeRank === 'A' || activeRank === '9'));
 
   return (
         <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
           <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
             <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.25em] text-xs sm:text-base uppercase drop-shadow-md">
-              {isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2'}
+              {isSpanish21
+                ? (isRigged ? '21 BONUSES VOID · SUPER BONUS ONLY' : 'PLAYER 21 ALWAYS WINS · 3 TO 2 BJ')
+                : isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2'}
             </div>
             <div className="text-emerald-200 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
-              {isRigged
+              {isSpanish21
+                ? (isAdvantage
+                    ? 'DEALER STANDS ON ALL 17S · DOUBLE ANY CARDS · RESCUE · 5-CARD CHARLIE'
+                    : isRigged
+                    ? 'DEALER HITS SOFT 17 · DOUBLE FIRST 2 CARDS · 21s PUSH · NO RESCUE'
+                    : isUnfair
+                    ? 'DEALER HITS SOFT 17 · DOUBLE ANY CARDS · RESCUE · NO RE-DOUBLING'
+                    : 'DEALER HITS SOFT 17 · DOUBLE ANY CARDS · DOUBLE DOWN RESCUE · LATE SURRENDER')
+                : isRigged
                 ? 'DEALER HITS SOFT 17 · PUSHES ON 22 · NO DAS · DOUBLE 10/11 ONLY · INSURANCE 2:1'
                 : isUnfair
                 ? 'DEALER DRAWS TO 16 AND HITS SOFT 17 · INSURANCE PAYS 2 TO 1'
@@ -30,6 +55,9 @@ export default function BlackjackGame({ ctx }) {
                 {bjTrueCount > 0 ? '+' : ''}{bjTrueCount.toFixed(1)}
               </div>
               <div className="text-[9px] font-mono text-slate-400">
+                Running {bjRunningCount > 0 ? '+' : ''}{bjRunningCount}
+              </div>
+              <div className="text-[9px] font-mono text-slate-500">
                 {bjDecksRemaining.toFixed(2)} decks left
               </div>
             </div>
@@ -221,7 +249,7 @@ export default function BlackjackGame({ ctx }) {
                                 }`}
                                 title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : money(bjSelectedChip)} to ${sideDef.name}`}
                               >
-                                <span className="text-[8px] sm:text-[9px] font-black text-amber-300 uppercase leading-none">{sideDef.name}</span>
+                                <span className="text-[7px] sm:text-[8px] font-black text-amber-300 uppercase leading-[1.05] px-1 text-center break-words">{sideDef.name}</span>
                                 <span className="text-[8px] text-emerald-400 font-bold">{sideDef.label}</span>
                                 <input
                                   type="text"
@@ -269,7 +297,8 @@ export default function BlackjackGame({ ctx }) {
                   {/* ACTIVE HAND DISPLAY (ONE FOCAL HAND + OTHER SPLITS COMPACT ON SIDE) */}
                   {hasActiveCards && focalHand && (() => {
                     const hInfo = calculateHandTotal(focalHand.cards, focalHand.isSplit);
-                    const handProfit = focalHand.payout - focalHand.bet;
+                    // Free bet tokens are never at risk, so profit excludes them.
+                    const handProfit = focalHand.payout - (focalHand.bet - (focalHand.freeStake || 0));
                     const isFocalActive = isCurrentSlot && activeHandIdx === focalHandIdx;
 
                     return (
@@ -287,7 +316,22 @@ export default function BlackjackGame({ ctx }) {
                                 Hand {focalHandIdx + 1} of {slot.hands.length}
                               </div>
                             )}
-                            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+                            <div className="relative flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+                              {(focalHand.freeTokens || 0) > 0 && (
+                                <div
+                                  className="absolute -top-2.5 -left-1 flex gap-0.5 pointer-events-none"
+                                  title={`House free bet token${focalHand.freeTokens > 1 ? 's' : ''} (${money(focalHand.freeStake)})`}
+                                >
+                                  {Array.from({ length: Math.min(focalHand.freeTokens, 4) }).map((_, ti) => (
+                                    <span
+                                      key={ti}
+                                      className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-100 text-[7px] font-black text-amber-950 flex items-center justify-center shadow-lg ring-1 ring-amber-300/70"
+                                    >
+                                      FB
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                               {focalHand.cards.map((c, ci) => (
                                 <CardView key={ci} card={c} size="small" />
                               ))}
@@ -298,14 +342,18 @@ export default function BlackjackGame({ ctx }) {
                                 {hInfo.isBust ? `Bust (${hInfo.total})` : `Total: ${hInfo.total}`}
                               </span>
                               {focalHand.isDoubled && <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">2x</span>}
+                              {(focalHand.freeStake || 0) > 0 && <span className="text-amber-200 text-[10px] px-1.5 rounded bg-amber-900/60 border border-amber-400/50 font-black">FREE {money(focalHand.freeStake)}</span>}
 
                               {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{money(handProfit)})</span>}
                               {focalHand.outcome === 'bj' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">Blackjack (+{money(handProfit)})</span>}
                               {focalHand.outcome === 'charlie' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-400/60 text-emerald-300 font-black">5-Card Charlie (+{money(handProfit)})</span>}
+                              {focalHand.outcome === 'bonus' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black" title={focalHand.bonusLabel}>{focalHand.bonusLabel || '21 Bonus'} (+{money(handProfit)})</span>}
+                              {focalHand.outcome === 'superbonus' && <span className="px-1.5 py-0.5 rounded bg-fuchsia-950 border border-fuchsia-400/60 text-fuchsia-300 font-black" title={focalHand.bonusLabel}>Super Bonus (+{money(handProfit)})</span>}
+                              {focalHand.outcome === 'rescue' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-rose-500/40 text-rose-300 font-bold">Rescued (-{money(Math.abs(handProfit))})</span>}
                               {focalHand.outcome === 'push' && <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 font-bold">Push (0)</span>}
                               {focalHand.outcome === 'surrender' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-bold">Surrender (-{money(Math.abs(handProfit))})</span>}
-                              {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{money(focalHand.bet)})</span>}
-                              {focalHand.outcome === 'loss' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Loss (-{money(focalHand.bet)})</span>}
+                              {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{money(focalHand.bet - (focalHand.freeStake || 0))})</span>}
+                              {focalHand.outcome === 'loss' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Loss (-{money(focalHand.bet - (focalHand.freeStake || 0))})</span>}
                             </div>
                           </div>
                         </div>
@@ -318,7 +366,7 @@ export default function BlackjackGame({ ctx }) {
                                   Other Splits
                                 </div>
                                 {otherSplits.map(({ h: sh, idx: sIdx }) => {
-                                  const sProfit = sh.payout - sh.bet;
+                                  const sProfit = sh.payout - (sh.bet - (sh.freeStake || 0));
                                   return (
                                     <button
                                       key={sIdx}
@@ -331,7 +379,12 @@ export default function BlackjackGame({ ctx }) {
                                       }`}
                                     >
                                       <div className="flex items-center justify-between text-[10px]">
-                                        <span className="font-bold text-slate-300">Hand {sIdx + 1}</span>
+                                        <span className="font-bold text-slate-300 flex items-center gap-1">
+                                          Hand {sIdx + 1}
+                                          {(sh.freeTokens || 0) > 0 && (
+                                            <span className="w-4 h-4 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-100 text-[6px] font-black text-amber-950 flex items-center justify-center" title={`${sh.freeTokens} house free bet token${sh.freeTokens > 1 ? 's' : ''}`}>FB</span>
+                                          )}
+                                        </span>
                                         {sh.outcome && (
                                           <span className={`font-mono font-bold ${
                                             sProfit > 0 ? 'text-emerald-400' : sProfit < 0 ? 'text-rose-400' : 'text-slate-300'
@@ -488,6 +541,28 @@ export default function BlackjackGame({ ctx }) {
                   </button>
                 </div>
               </div>
+            ) : gamePhase === 'player_turn' && rescuePrompt ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                <div className="text-xs font-bold text-amber-300">
+                  Doubled to {activeHandInfo?.total}. Rescue refunds your doubled stake and forfeits the original bet.
+                </div>
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleDoubleRescue}
+                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+                  >
+                    Double Down Rescue [R]
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRescueContinue}
+                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+                  >
+                    Keep Hand
+                  </button>
+                </div>
+              </div>
             ) : gamePhase === 'player_turn' && activeHand ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="text-xs font-bold text-amber-300">
@@ -518,24 +593,24 @@ export default function BlackjackGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleDouble}
-                    disabled={isActionPending || activeHand.isFinished || activeHand.cards.length !== 2 || activeHand.bet > bankroll || (isRigged && (activeHand.isSplit || (activeHandInfo?.total !== 10 && activeHandInfo?.total !== 11)))}
+                    disabled={isActionPending || activeHand.isFinished || (activeHand.cards.length !== 2 && !isSpanish21) || (isSpanish21 && isRigged && activeHand.cards.length !== 2) || (freeDoubleAvailable ? false : activeHand.bet > bankroll) || (isRigged && !isSpanish21 && (activeHand.isSplit || (activeHandInfo?.total !== 10 && activeHandInfo?.total !== 11)))}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    Double ({money(activeHand.bet)}) [D]
+                    {freeDoubleAvailable ? 'Free Double' : `Double (${money(activeHand.bet)})`} [D]
                   </button>
 
                   {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (
                     <button
                       type="button"
                       onClick={handleSplit}
-                      disabled={isActionPending || activeHand.isFinished || activeHand.bet > bankroll || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
+                      disabled={isActionPending || activeHand.isFinished || (freeSplitAvailable ? false : activeHand.bet > bankroll) || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
                       className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                     >
-                      Split ({money(activeHand.bet)}) [P]
+                      {freeSplitAvailable ? 'Free Split' : `Split (${money(activeHand.bet)})`} [P]
                     </button>
                   )}
 
-                  {activeHand.cards.length === 2 && !activeHand.isSplit && (
+                  {activeHand.cards.length === 2 && !activeHand.isSplit && !isFreeBet && (
                     <button
                       type="button"
                       onClick={handleSurrender}
