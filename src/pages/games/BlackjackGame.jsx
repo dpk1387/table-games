@@ -4,7 +4,7 @@ import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/
 import { Trash2 } from 'lucide-react';
 
 export default function BlackjackGame({ ctx }) {
-  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
 
   return (
         <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
@@ -22,6 +22,18 @@ export default function BlackjackGame({ ctx }) {
           </div>
 
           <div className="hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed border-amber-400/30 rounded-t-full pointer-events-none" />
+
+          {isAdvantage && (
+            <div className="absolute right-2.5 sm:right-5 top-2.5 z-20 rounded-xl bg-black/70 border border-sky-400/60 px-2.5 py-1.5 text-center shadow-lg">
+              <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-sky-300">True Count</div>
+              <div className="font-mono font-black text-sm sm:text-base text-white">
+                {bjTrueCount > 0 ? '+' : ''}{bjTrueCount.toFixed(1)}
+              </div>
+              <div className="text-[9px] font-mono text-slate-400">
+                {bjDecksRemaining.toFixed(2)} decks left
+              </div>
+            </div>
+          )}
 
           {/* DEALER AREA */}
           <div className="text-center space-y-2 z-10 pt-3 sm:pt-6">

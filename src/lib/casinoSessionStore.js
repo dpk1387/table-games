@@ -64,6 +64,34 @@ export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_B
   return safeInit === safeCur ? [safeInit] : [safeInit, safeCur];
 }
 
+export function createEmptyGameHistory() {
+  const out = {};
+  for (const key of GAME_KEYS) out[key] = [];
+  return out;
+}
+
+export function normalizeGameHistory(raw) {
+  const out = createEmptyGameHistory();
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of GAME_KEYS) {
+    const arr = raw[key];
+    if (Array.isArray(arr)) {
+      out[key] = arr.map((n) => Math.round(Number(n) || 0)).slice(-400);
+    }
+  }
+  return out;
+}
+
+// Per-game round nets, so a session can chart profit/loss for one game over time.
+export function appendGameHistory(rawHistory, gameKey, nets, maxLen = 400) {
+  const next = normalizeGameHistory(rawHistory);
+  if (!VALID_GAMES.has(gameKey)) return next;
+  const list = Array.isArray(nets) ? nets : [nets];
+  const cleaned = list.map((n) => Math.round(Number(n) || 0));
+  next[gameKey] = [...next[gameKey], ...cleaned].slice(-maxLen);
+  return next;
+}
+
 export function normalizeGameStats(raw) {
   const out = createEmptyGameStats();
   if (!raw || typeof raw !== 'object') return out;
@@ -144,6 +172,7 @@ export function getCasinoSessions() {
     roundsPlayed: 0,
     lastGame: 'blackjack',
     gameStats: createEmptyGameStats(),
+    gameHistory: createEmptyGameHistory(),
     chipHistory: [DEFAULT_STARTING_BANKROLL],
     createdAt: Date.now(),
     lastPlayed: Date.now(),
@@ -206,6 +235,7 @@ export function createCasinoSession({
         biggestWin: 0,
         biggestLoss: 0,
         gameStats: createEmptyGameStats(),
+        gameHistory: createEmptyGameHistory(),
         chipHistory: [b],
         status: 'active',
       };
@@ -239,6 +269,7 @@ export function createCasinoSession({
       roundsPlayed: 0,
       lastGame: initialGame,
       gameStats: createEmptyGameStats(),
+      gameHistory: createEmptyGameHistory(),
       chipHistory: [totalStartBal],
       createdAt: Date.now(),
       lastPlayed: Date.now(),
@@ -263,6 +294,7 @@ export function createCasinoSession({
       roundsPlayed: 0,
       lastGame: initialGame,
       gameStats: createEmptyGameStats(),
+      gameHistory: createEmptyGameHistory(),
       chipHistory: [startBal],
       createdAt: Date.now(),
       lastPlayed: Date.now(),
