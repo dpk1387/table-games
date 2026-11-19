@@ -7,7 +7,8 @@ const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 // ==========================================
 // SESSION MANAGEMENT HELPERS
 // ==========================================
-import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatCurrency, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
+import { formatBetAmount, formatStakeRange } from '@/lib/money';
+import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 
 // ==========================================
@@ -97,19 +98,6 @@ const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 
 
 function isRedNumber(n) {
   return RED_NUMBERS.has(n);
-}
-
-const originalToLocaleString = Number.prototype.toLocaleString;
-
-Number.prototype.toLocaleString = function(locales, options) {
-  if (options || locales) {
-    return originalToLocaleString.call(this, locales, options);
-  }
-  return formatCurrency(Number(this));
-};
-
-function formatChipLabel(val) {
-  return formatCurrency(val);
 }
 
 function parseBetInput(str) {
@@ -547,7 +535,7 @@ function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = f
   const hand = evaluate7CardPokerHand(fiveCards);
   if (hand.category === 9) {
     const mult = isRiggedMode ? 300 : isUnfairMode ? 500 : 1000;
-    return { win: true, mult, handName: 'Royal Flush', outcomeLabel: `WIN (${mult.toLocaleString()}:1)` };
+    return { win: true, mult, handName: 'Royal Flush', outcomeLabel: `WIN (${mult}:1)` };
   }
   if (hand.category === 8) {
     const mult = isRiggedMode ? 100 : 200;
@@ -1050,7 +1038,7 @@ function evaluatePaiGow7CardFortuneBonus(sevenCards, isUnfairMode = false, isRig
       return {
         win: true,
         mult: sf7NoJokerMult,
-        name: `7-Card Straight Flush No Joker (${sf7NoJokerMult.toLocaleString()}:1)`,
+        name: `7-Card Straight Flush No Joker (${sf7NoJokerMult}:1)`,
       };
     }
   }
@@ -1064,7 +1052,7 @@ function evaluatePaiGow7CardFortuneBonus(sevenCards, isUnfairMode = false, isRig
       if (!l0.isJoker && !l1.isJoker && l0.suit === l1.suit) {
         const rPair = [l0.rank, l1.rank].sort().join(',');
         if (rPair === 'K,Q') {
-          return { win: true, mult: royalMatchMult, name: `Royal Flush + Royal Match (${royalMatchMult.toLocaleString()}:1)` };
+          return { win: true, mult: royalMatchMult, name: `Royal Flush + Royal Match (${royalMatchMult}:1)` };
         }
       }
     }
@@ -1074,7 +1062,7 @@ function evaluatePaiGow7CardFortuneBonus(sevenCards, isUnfairMode = false, isRig
     const vals6 = nonJokers.map((c) => getPaiGowRankVal(c.rank));
     if (is7CardWindow(vals6, 6)) {
       const sf7JokerMult = isRiggedMode ? 800 : 1000;
-      return { win: true, mult: sf7JokerMult, name: `7-Card Straight Flush With Joker (${sf7JokerMult.toLocaleString()}:1)` };
+      return { win: true, mult: sf7JokerMult, name: `7-Card Straight Flush With Joker (${sf7JokerMult}:1)` };
     }
   }
 
@@ -2598,9 +2586,9 @@ export default function CasinoGames() {
       return {
         bets: { main, aceHigh, fortune },
         texts: {
-          main: main > 0 ? formatCurrency(main) : '0',
-          aceHigh: aceHigh > 0 ? formatCurrency(aceHigh) : '0',
-          fortune: fortune > 0 ? formatCurrency(fortune) : '0',
+          main: main > 0 ? money(main) : '0',
+          aceHigh: aceHigh > 0 ? money(aceHigh) : '0',
+          fortune: fortune > 0 ? money(fortune) : '0',
         },
       };
     }
@@ -2682,8 +2670,8 @@ export default function CasinoGames() {
       return {
         bets: { ante, bonus3, street3: 0, street4: 0, street5: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          bonus3: bonus3 > 0 ? money(bonus3) : '0',
         },
       };
     }
@@ -2695,6 +2683,28 @@ export default function CasinoGames() {
 
   // LET IT RIDE STATE & HELPERS
   const currentLirTier = LIR_TABLE_TIERS.find((t) => t.id === lirTierId) || LIR_TABLE_TIERS[0];
+
+  const currentBjTier = BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0];
+  const currentRouletteTier = ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0];
+  const currentBaccaratTier = BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0];
+  const currentSicboTier = SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0];
+  const currentKenoTier = KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0];
+
+  // Every amount displayed at a table is formatted for that table's stake tier.
+  const activeTier =
+    activeGame === 'roulette' ? currentRouletteTier
+    : activeGame === 'baccarat' ? currentBaccaratTier
+    : activeGame === 'craps' ? currentCrapsTier
+    : activeGame === 'ultimateth' ? currentUthTier
+    : activeGame === 'threecard' ? currentTcpTier
+    : activeGame === 'videopoker' ? currentVpTier
+    : activeGame === 'paigow' ? currentPgTier
+    : activeGame === 'mississippistud' ? currentMsTier
+    : activeGame === 'sicbo' ? currentSicboTier
+    : activeGame === 'keno' ? currentKenoTier
+    : activeGame === 'letitride' ? currentLirTier
+    : currentBjTier;
+  const money = (v) => formatBetAmount(v, activeTier.id);
   const [lirSelectedChip, setLirSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentLirTier.chips[0]));
 
   useEffect(() => {
@@ -2767,8 +2777,8 @@ export default function CasinoGames() {
       return {
         bets: { base, bonus3 },
         texts: {
-          base: base > 0 ? formatCurrency(base) : '0',
-          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+          base: base > 0 ? money(base) : '0',
+          bonus3: bonus3 > 0 ? money(bonus3) : '0',
         },
       };
     }
@@ -2810,9 +2820,9 @@ export default function CasinoGames() {
       return {
         bets: { ante, pairPlus, sixCard, play: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
-          sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
+          sixCard: sixCard > 0 ? money(sixCard) : '0',
         },
       };
     }
@@ -2831,9 +2841,9 @@ export default function CasinoGames() {
       return {
         bets: { ante, blind, trips, play: 0 },
         texts: {
-          ante: ante > 0 ? formatCurrency(ante) : '0',
-          blind: blind > 0 ? formatCurrency(blind) : '0',
-          trips: trips > 0 ? formatCurrency(trips) : '0',
+          ante: ante > 0 ? money(ante) : '0',
+          blind: blind > 0 ? money(blind) : '0',
+          trips: trips > 0 ? money(trips) : '0',
         },
       };
     }
@@ -2851,7 +2861,7 @@ export default function CasinoGames() {
   const syncCrapsInputTextsFromBets = (betsObj) => {
     const texts = {};
     Object.entries(betsObj || {}).forEach(([k, v]) => {
-      if (v > 0) texts[k] = formatCurrency(v);
+      if (v > 0) texts[k] = money(v);
     });
     setCrapsInputTexts(texts);
   };
@@ -2956,7 +2966,7 @@ export default function CasinoGames() {
       ...prev,
       [betKey]: newBet,
     }));
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: formatCurrency(newBet) }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: money(newBet) }));
     setCrapsError('');
   };
 
@@ -2991,7 +3001,7 @@ export default function CasinoGames() {
       else delete copy[betKey];
       return copy;
     });
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? formatCurrency(adjusted) : '' }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? money(adjusted) : '' }));
   };
 
   const handleClearCrapsBet = (betKey) => {
@@ -3057,38 +3067,38 @@ export default function CasinoGames() {
         if (sum === 11) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (11) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (11) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (11) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (11) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (7) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (7) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 2 || sum === 3) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps ${sum}) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps ${sum}) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (2/3) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (2/3) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 12) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 12) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 12) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
@@ -3099,11 +3109,11 @@ export default function CasinoGames() {
         if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (7) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (7) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         }
@@ -3111,24 +3121,24 @@ export default function CasinoGames() {
         if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (7) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (7) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${money(pBets.dontPass)}`);
             delete nextBets.dontPass;
           }
         } else if (sum === 11) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (11) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (11) +${money(pBets.passLine)}`);
           }
           if (pBets.dontPass > 0) {
             if (isAdvantageMode) {
               outcomeNotes.push(`Don't Pass Push (11)`);
             } else {
               mainNet -= pBets.dontPass;
-              outcomeNotes.push(`Don't Pass Loss (11) -${pBets.dontPass.toLocaleString()}`);
+              outcomeNotes.push(`Don't Pass Loss (11) -${money(pBets.dontPass)}`);
               delete nextBets.dontPass;
             }
           }
@@ -3138,28 +3148,28 @@ export default function CasinoGames() {
               outcomeNotes.push(`Pass Line Push (2)`);
             } else {
               mainNet -= pBets.passLine;
-              outcomeNotes.push(`Pass Line Loss (Craps 2) -${pBets.passLine.toLocaleString()}`);
+              outcomeNotes.push(`Pass Line Loss (Craps 2) -${money(pBets.passLine)}`);
               delete nextBets.passLine;
             }
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (2) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (2) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 3) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 3) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 3) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (3) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (3) +${money(pBets.dontPass)}`);
           }
         } else if (sum === 12) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps 12) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 12) -${money(pBets.passLine)}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
@@ -3171,7 +3181,7 @@ export default function CasinoGames() {
       if (sum === pointBeforeRoll) {
         if (pBets.passLine > 0) {
           mainNet += pBets.passLine;
-          outcomeNotes.push(`Pass Line Point Hit! +${pBets.passLine.toLocaleString()}`);
+          outcomeNotes.push(`Pass Line Point Hit! +${money(pBets.passLine)}`);
         }
         if (pBets.takeOdds > 0) {
           let mult = 1;
@@ -3182,33 +3192,33 @@ export default function CasinoGames() {
           else if (pointBeforeRoll === 6 || pointBeforeRoll === 8) mult = 1.2;
           const profit = Math.round(pBets.takeOdds * mult);
           mainNet += profit;
-          outcomeNotes.push(`Take Odds Win +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Take Odds Win +${money(profit)}`);
           delete nextBets.takeOdds;
         }
         if (pBets.dontPass > 0) {
           mainNet -= pBets.dontPass;
-          outcomeNotes.push(`Don't Pass Loss -${pBets.dontPass.toLocaleString()}`);
+          outcomeNotes.push(`Don't Pass Loss -${money(pBets.dontPass)}`);
           delete nextBets.dontPass;
         }
         if (pBets.layOdds > 0) {
           mainNet -= pBets.layOdds;
-          outcomeNotes.push(`Lay Odds Loss -${pBets.layOdds.toLocaleString()}`);
+          outcomeNotes.push(`Lay Odds Loss -${money(pBets.layOdds)}`);
           delete nextBets.layOdds;
         }
       } else if (sum === 7) {
         if (pBets.passLine > 0) {
           mainNet -= pBets.passLine;
-          outcomeNotes.push(`Pass Line Loss (7-Out) -${pBets.passLine.toLocaleString()}`);
+          outcomeNotes.push(`Pass Line Loss (7-Out) -${money(pBets.passLine)}`);
           delete nextBets.passLine;
         }
         if (pBets.takeOdds > 0) {
           mainNet -= pBets.takeOdds;
-          outcomeNotes.push(`Take Odds Loss -${pBets.takeOdds.toLocaleString()}`);
+          outcomeNotes.push(`Take Odds Loss -${money(pBets.takeOdds)}`);
           delete nextBets.takeOdds;
         }
         if (pBets.dontPass > 0) {
           mainNet += pBets.dontPass;
-          outcomeNotes.push(`Don't Pass Win (7-Out) +${pBets.dontPass.toLocaleString()}`);
+          outcomeNotes.push(`Don't Pass Win (7-Out) +${money(pBets.dontPass)}`);
         }
         if (pBets.layOdds > 0) {
           let mult = 0.5;
@@ -3219,36 +3229,36 @@ export default function CasinoGames() {
           else if (pointBeforeRoll === 6 || pointBeforeRoll === 8) mult = 5 / 6;
           const profit = Math.round(pBets.layOdds * mult);
           mainNet += profit;
-          outcomeNotes.push(`Lay Odds Win +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Lay Odds Win +${money(profit)}`);
           delete nextBets.layOdds;
         }
         ['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].forEach((pKey) => {
           if (pBets[pKey] > 0) {
             mainNet -= pBets[pKey];
-            outcomeNotes.push(`Place ${pKey.replace('place', '')} Loss -${pBets[pKey].toLocaleString()}`);
+            outcomeNotes.push(`Place ${pKey.replace('place', '')} Loss -${money(pBets[pKey])}`);
             delete nextBets[pKey];
           }
         });
         ['hard4', 'hard6', 'hard8', 'hard10'].forEach((hKey) => {
           if (pBets[hKey] > 0) {
             sideNet -= pBets[hKey];
-            outcomeNotes.push(`${CRAPS_BET_NAMES[hKey] || hKey} Loss -${pBets[hKey].toLocaleString()}`);
+            outcomeNotes.push(`${CRAPS_BET_NAMES[hKey] || hKey} Loss -${money(pBets[hKey])}`);
             delete nextBets[hKey];
           }
         });
         if (pBets.allSmall > 0) {
           sideNet -= pBets.allSmall;
-          outcomeNotes.push(`All Small Loss -${pBets.allSmall.toLocaleString()}`);
+          outcomeNotes.push(`All Small Loss -${money(pBets.allSmall)}`);
           delete nextBets.allSmall;
         }
         if (pBets.allTall > 0) {
           sideNet -= pBets.allTall;
-          outcomeNotes.push(`All Tall Loss -${pBets.allTall.toLocaleString()}`);
+          outcomeNotes.push(`All Tall Loss -${money(pBets.allTall)}`);
           delete nextBets.allTall;
         }
         if (pBets.makeEmAll > 0) {
           sideNet -= pBets.makeEmAll;
-          outcomeNotes.push(`Make 'Em All Loss -${pBets.makeEmAll.toLocaleString()}`);
+          outcomeNotes.push(`Make 'Em All Loss -${money(pBets.makeEmAll)}`);
           delete nextBets.makeEmAll;
         }
       }
@@ -3257,22 +3267,22 @@ export default function CasinoGames() {
     if (pBets.come > 0) {
       if (sum === 7 || sum === 11) {
         mainNet += pBets.come;
-        outcomeNotes.push(`Come Win +${pBets.come.toLocaleString()}`);
+        outcomeNotes.push(`Come Win +${money(pBets.come)}`);
       } else if (sum === 2 || sum === 3 || sum === 12) {
         mainNet -= pBets.come;
-        outcomeNotes.push(`Come Loss -${pBets.come.toLocaleString()}`);
+        outcomeNotes.push(`Come Loss -${money(pBets.come)}`);
         delete nextBets.come;
       }
     }
     if (pBets.dontCome > 0) {
       if (sum === 2 || sum === 3) {
         mainNet += pBets.dontCome;
-        outcomeNotes.push(`Don't Come Win +${pBets.dontCome.toLocaleString()}`);
+        outcomeNotes.push(`Don't Come Win +${money(pBets.dontCome)}`);
       } else if (sum === 12) {
         outcomeNotes.push(`Don't Come Push (12)`);
       } else if (sum === 7 || sum === 11) {
         mainNet -= pBets.dontCome;
-        outcomeNotes.push(`Don't Come Loss -${pBets.dontCome.toLocaleString()}`);
+        outcomeNotes.push(`Don't Come Loss -${money(pBets.dontCome)}`);
         delete nextBets.dontCome;
       }
     }
@@ -3289,7 +3299,7 @@ export default function CasinoGames() {
         else if (sum === 6 || sum === 8) odds = 7 / 6;
         const profit = Math.round(pBets[placeKey] * odds);
         mainNet += profit;
-        outcomeNotes.push(`Place ${sum} Hit! +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Place ${sum} Hit! +${money(profit)}`);
       }
     }
 
@@ -3299,10 +3309,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard4 * 7);
           sideNet += profit;
-          outcomeNotes.push(`Hard 4 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 4 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard4;
-          outcomeNotes.push(`Hard 4 Loss -${pBets.hard4.toLocaleString()}`);
+          outcomeNotes.push(`Hard 4 Loss -${money(pBets.hard4)}`);
           delete nextBets.hard4;
         }
       }
@@ -3310,10 +3320,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard6 * 9);
           sideNet += profit;
-          outcomeNotes.push(`Hard 6 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 6 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard6;
-          outcomeNotes.push(`Hard 6 Loss -${pBets.hard6.toLocaleString()}`);
+          outcomeNotes.push(`Hard 6 Loss -${money(pBets.hard6)}`);
           delete nextBets.hard6;
         }
       }
@@ -3321,10 +3331,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard8 * 9);
           sideNet += profit;
-          outcomeNotes.push(`Hard 8 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 8 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard8;
-          outcomeNotes.push(`Hard 8 Loss -${pBets.hard8.toLocaleString()}`);
+          outcomeNotes.push(`Hard 8 Loss -${money(pBets.hard8)}`);
           delete nextBets.hard8;
         }
       }
@@ -3332,10 +3342,10 @@ export default function CasinoGames() {
         if (isHard) {
           const profit = Math.round(pBets.hard10 * 7);
           sideNet += profit;
-          outcomeNotes.push(`Hard 10 Hit! +${profit.toLocaleString()}`);
+          outcomeNotes.push(`Hard 10 Hit! +${money(profit)}`);
         } else {
           sideNet -= pBets.hard10;
-          outcomeNotes.push(`Hard 10 Loss -${pBets.hard10.toLocaleString()}`);
+          outcomeNotes.push(`Hard 10 Loss -${money(pBets.hard10)}`);
           delete nextBets.hard10;
         }
       }
@@ -3350,19 +3360,19 @@ export default function CasinoGames() {
     if (pBets.allSmall > 0 && hasAllSmall) {
       const profit = Math.round(pBets.allSmall * 30);
       sideNet += profit;
-      outcomeNotes.push(`ALL SMALL HIT (30:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`ALL SMALL HIT (30:1)! +${money(profit)}`);
       delete nextBets.allSmall;
     }
     if (pBets.allTall > 0 && hasAllTall) {
       const profit = Math.round(pBets.allTall * 30);
       sideNet += profit;
-      outcomeNotes.push(`ALL TALL HIT (30:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`ALL TALL HIT (30:1)! +${money(profit)}`);
       delete nextBets.allTall;
     }
     if (pBets.makeEmAll > 0 && hasAllSmall && hasAllTall) {
       const profit = Math.round(pBets.makeEmAll * 150);
       sideNet += profit;
-      outcomeNotes.push(`MAKE 'EM ALL HIT (150:1)! +${profit.toLocaleString()}`);
+      outcomeNotes.push(`MAKE 'EM ALL HIT (150:1)! +${money(profit)}`);
       delete nextBets.makeEmAll;
     }
 
@@ -3371,19 +3381,19 @@ export default function CasinoGames() {
       if ([3, 4, 9, 10, 11].includes(sum)) {
         const profit = Math.round(pBets.field * 1);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (1:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (1:1) +${money(profit)}`);
       } else if (sum === 2) {
         const profit = Math.round(pBets.field * 2);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (2:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (2:1) +${money(profit)}`);
       } else if (sum === 12) {
         const fieldMult = isUnfairMode ? 2 : 3;
         const profit = Math.round(pBets.field * fieldMult);
         sideNet += profit;
-        outcomeNotes.push(`Field Win (${fieldMult}:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Field Win (${fieldMult}:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.field;
-        outcomeNotes.push(`Field Loss -${pBets.field.toLocaleString()}`);
+        outcomeNotes.push(`Field Loss -${money(pBets.field)}`);
       }
       delete nextBets.field;
     }
@@ -3392,10 +3402,10 @@ export default function CasinoGames() {
       if (sum === 7) {
         const profit = Math.round(pBets.propSeven * 4);
         sideNet += profit;
-        outcomeNotes.push(`Any 7 Hit (4:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Any 7 Hit (4:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.propSeven;
-        outcomeNotes.push(`Any 7 Loss -${pBets.propSeven.toLocaleString()}`);
+        outcomeNotes.push(`Any 7 Loss -${money(pBets.propSeven)}`);
       }
       delete nextBets.propSeven;
     }
@@ -3403,10 +3413,10 @@ export default function CasinoGames() {
       if ([2, 3, 12].includes(sum)) {
         const profit = Math.round(pBets.propCraps * 7);
         sideNet += profit;
-        outcomeNotes.push(`Any Craps Hit (7:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`Any Craps Hit (7:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.propCraps;
-        outcomeNotes.push(`Any Craps Loss -${pBets.propCraps.toLocaleString()}`);
+        outcomeNotes.push(`Any Craps Loss -${money(pBets.propCraps)}`);
       }
       delete nextBets.propCraps;
     }
@@ -3414,10 +3424,10 @@ export default function CasinoGames() {
       if (sum === 11 || sum === 3) {
         const profit = Math.round(pBets.prop11or3 * 15);
         sideNet += profit;
-        outcomeNotes.push(`11 / 3 Hit (15:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`11 / 3 Hit (15:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.prop11or3;
-        outcomeNotes.push(`11 / 3 Loss -${pBets.prop11or3.toLocaleString()}`);
+        outcomeNotes.push(`11 / 3 Loss -${money(pBets.prop11or3)}`);
       }
       delete nextBets.prop11or3;
     }
@@ -3425,10 +3435,10 @@ export default function CasinoGames() {
       if (sum === 2 || sum === 12) {
         const profit = Math.round(pBets.prop2or12 * 30);
         sideNet += profit;
-        outcomeNotes.push(`2 / 12 Hit (30:1) +${profit.toLocaleString()}`);
+        outcomeNotes.push(`2 / 12 Hit (30:1) +${money(profit)}`);
       } else {
         sideNet -= pBets.prop2or12;
-        outcomeNotes.push(`2 / 12 Loss -${pBets.prop2or12.toLocaleString()}`);
+        outcomeNotes.push(`2 / 12 Loss -${money(pBets.prop2or12)}`);
       }
       delete nextBets.prop2or12;
     }
@@ -3439,15 +3449,15 @@ export default function CasinoGames() {
         const totalRet = Math.round(splitWager * 31);
         const netWin = Math.round(totalRet - pBets.horn);
         sideNet += netWin;
-        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${netWin.toLocaleString()}` : `-${Math.abs(netWin).toLocaleString()}`}`);
+        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${money(netWin)}` : `-${money(Math.abs(netWin))}`}`);
       } else if (sum === 3 || sum === 11) {
         const totalRet = Math.round(splitWager * 16);
         const netWin = Math.round(totalRet - pBets.horn);
         sideNet += netWin;
-        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${netWin.toLocaleString()}` : `-${Math.abs(netWin).toLocaleString()}`}`);
+        outcomeNotes.push(`Horn Hit ${sum} ${netWin >= 0 ? `+${money(netWin)}` : `-${money(Math.abs(netWin))}`}`);
       } else {
         sideNet -= pBets.horn;
-        outcomeNotes.push(`Horn Bet Loss -${pBets.horn.toLocaleString()}`);
+        outcomeNotes.push(`Horn Bet Loss -${money(pBets.horn)}`);
       }
       delete nextBets.horn;
     }
@@ -3495,7 +3505,7 @@ export default function CasinoGames() {
       : Object.values(activeSoloBets).reduce((s, v) => s + v, 0);
 
     if (overallTotalBets < currentCrapsTier.minBet) {
-      setCrapsError(`Minimum table wager is ${currentCrapsTier.minBet.toLocaleString()}`);
+      setCrapsError(`Minimum table wager is ${money(currentCrapsTier.minBet)}`);
       return;
     }
     if (!isMultiplayer && overallTotalBets > bankroll) {
@@ -3768,9 +3778,9 @@ export default function CasinoGames() {
       if (tripsWin > 0) {
         tripsWin = Math.round(tripsWin);
         tripsReturn = Math.round(tripsWager + tripsWin);
-        notes.push(`Trips (${pHand.name}): +${tripsWin.toLocaleString()}`);
+        notes.push(`Trips (${pHand.name}): +${money(tripsWin)}`);
       } else {
-        notes.push(`Trips: -${tripsWager.toLocaleString()}`);
+        notes.push(`Trips: -${money(tripsWager)}`);
       }
     }
 
@@ -3781,7 +3791,7 @@ export default function CasinoGames() {
       : `Dealer: ${dHand.name} (No Qualify)`;
 
     if (isFold) {
-      notes.push(`Folded: Ante (-${anteWager.toLocaleString()}) & Blind (-${blindWager.toLocaleString()})`);
+      notes.push(`Folded: Ante (-${money(anteWager)}) & Blind (-${money(blindWager)})`);
       summaryText = 'FOLDED';
     } else {
       const pScore = pHand.score;
@@ -3789,11 +3799,11 @@ export default function CasinoGames() {
 
       if (pScore > dScore) {
         mainReturns += playWager * 2;
-        notes.push(`Play: +${playWager.toLocaleString()}`);
+        notes.push(`Play: +${money(playWager)}`);
 
         if (dealerQualifies) {
           mainReturns += anteWager * 2;
-          notes.push(`Ante: +${anteWager.toLocaleString()}`);
+          notes.push(`Ante: +${money(anteWager)}`);
         } else {
           mainReturns += anteWager;
           notes.push('Ante: Push');
@@ -3809,7 +3819,7 @@ export default function CasinoGames() {
           else if (pHand.category === 4) mult = 1;
           const blindWin = Math.round(blindWager * mult);
           mainReturns += blindWager + blindWin;
-          notes.push(`Blind (${pHand.name}): +${blindWin.toLocaleString()}`);
+          notes.push(`Blind (${pHand.name}): +${money(blindWin)}`);
         } else {
           mainReturns += blindWager;
           notes.push('Blind: Push');
@@ -3821,13 +3831,13 @@ export default function CasinoGames() {
         notes.push('Ante, Blind & Play: Push');
         summaryText = 'PUSH';
       } else {
-        notes.push(`Play: -${playWager.toLocaleString()}`);
-        notes.push(`Blind: -${blindWager.toLocaleString()}`);
+        notes.push(`Play: -${money(playWager)}`);
+        notes.push(`Blind: -${money(blindWager)}`);
         if (!dealerQualifies) {
           mainReturns += anteWager;
           notes.push('Ante: Push');
         } else {
-          notes.push(`Ante: -${anteWager.toLocaleString()}`);
+          notes.push(`Ante: -${money(anteWager)}`);
         }
         summaryText = 'LOSS';
       }
@@ -3912,7 +3922,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, ante: next, blind: next }));
-      setUthInputTexts((prev) => ({ ...prev, ante: formatCurrency(next), blind: formatCurrency(next) }));
+      setUthInputTexts((prev) => ({ ...prev, ante: money(next), blind: money(next) }));
     } else if (betType === 'trips') {
       const current = uthBets.trips || 0;
       const totalOthers = (uthBets.ante || 0) + (uthBets.blind || 0);
@@ -3928,7 +3938,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, trips: next }));
-      setUthInputTexts((prev) => ({ ...prev, trips: formatCurrency(next) }));
+      setUthInputTexts((prev) => ({ ...prev, trips: money(next) }));
     }
     setUthError('');
   };
@@ -3971,7 +3981,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setUthBets((prev) => ({ ...prev, ante: adj, blind: adj }));
-      setUthInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0', blind: adj > 0 ? formatCurrency(adj) : '0' }));
+      setUthInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0', blind: adj > 0 ? money(adj) : '0' }));
     } else if (betType === 'trips') {
       const rawVal = parseBetInput(uthInputTexts.trips);
       if (rawVal <= 0) {
@@ -3987,7 +3997,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollTrips,
       });
       setUthBets((prev) => ({ ...prev, trips: adj }));
-      setUthInputTexts((prev) => ({ ...prev, trips: adj > 0 ? formatCurrency(adj) : '0' }));
+      setUthInputTexts((prev) => ({ ...prev, trips: adj > 0 ? money(adj) : '0' }));
     }
   };
 
@@ -4023,9 +4033,9 @@ export default function CasinoGames() {
     }
     setUthBets({ ...prevPlayerBets, play: 0 });
     setUthInputTexts({
-      ante: (prevPlayerBets.ante || 0) > 0 ? formatCurrency(prevPlayerBets.ante) : '0',
-      blind: (prevPlayerBets.blind || 0) > 0 ? formatCurrency(prevPlayerBets.blind) : '0',
-      trips: (prevPlayerBets.trips || 0) > 0 ? formatCurrency(prevPlayerBets.trips) : '0',
+      ante: (prevPlayerBets.ante || 0) > 0 ? money(prevPlayerBets.ante) : '0',
+      blind: (prevPlayerBets.blind || 0) > 0 ? money(prevPlayerBets.blind) : '0',
+      trips: (prevPlayerBets.trips || 0) > 0 ? money(prevPlayerBets.trips) : '0',
     });
     setUthError('');
   };
@@ -4086,7 +4096,7 @@ export default function CasinoGames() {
       const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
       const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
       const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-      const playerBreakdownNotes = roundResultsList.map((r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`);
+      const playerBreakdownNotes = roundResultsList.map((r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`);
 
       // Update player bankrolls directly (since UTH wagers were not pre-deducted from bankroll)
       setSessions((prev) => {
@@ -4195,17 +4205,17 @@ export default function CasinoGames() {
     if (normAnte !== uthBets.ante || normTrips !== uthBets.trips) {
       setUthBets(effectiveBets);
       setUthInputTexts({
-        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        blind: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        trips: normTrips > 0 ? formatCurrency(normTrips) : '0',
+        ante: normAnte > 0 ? money(normAnte) : '0',
+        blind: normAnte > 0 ? money(normAnte) : '0',
+        trips: normTrips > 0 ? money(normTrips) : '0',
       });
     }
     if (effectiveBets.ante <= 0) {
-      setUthError(`Ante bet is required (Minimum ${currentUthTier.minBet.toLocaleString()})`);
+      setUthError(`Ante bet is required (Minimum ${money(currentUthTier.minBet)})`);
       return;
     }
     if (effectiveBets.ante < currentUthTier.minBet) {
-      setUthError(`Minimum Ante bet is ${currentUthTier.minBet.toLocaleString()}`);
+      setUthError(`Minimum Ante bet is ${money(currentUthTier.minBet)}`);
       return;
     }
     const totalBet = effectiveBets.ante + effectiveBets.blind + effectiveBets.trips;
@@ -4361,9 +4371,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4390,7 +4400,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * multiplier;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play ${multiplier}x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play ${multiplier}x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4472,9 +4482,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
+        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4503,9 +4513,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4525,7 +4535,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * safeMult;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play ${safeMult}x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play ${safeMult}x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4607,9 +4617,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
+        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4627,7 +4637,7 @@ export default function CasinoGames() {
     const playWager = uthBets.ante * 1;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play 1x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play 1x (${money(playWager)})`);
       return;
     }
     setUthError('');
@@ -4786,7 +4796,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, ante: next }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: formatCurrency(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: money(next) }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const current = tcpBets[betType] || 0;
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
@@ -4803,7 +4813,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, [betType]: next }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: formatCurrency(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: money(next) }));
     }
     setTcpError('');
   };
@@ -4847,7 +4857,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setTcpBets((prev) => ({ ...prev, ante: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0' }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0' }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
       const maxBankrollSide = Math.max(0, bankroll - (tcpBets.ante || 0) * 2 - otherSide);
@@ -4858,7 +4868,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollSide,
       });
       setTcpBets((prev) => ({ ...prev, [betType]: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? formatCurrency(adj) : '0' }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? money(adj) : '0' }));
     }
   };
 
@@ -4891,9 +4901,9 @@ export default function CasinoGames() {
     }
     setTcpBets({ ante, pairPlus, sixCard, play: 0 });
     setTcpInputTexts({
-      ante: ante > 0 ? formatCurrency(ante) : '0',
-      pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
-      sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+      ante: ante > 0 ? money(ante) : '0',
+      pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
+      sixCard: sixCard > 0 ? money(sixCard) : '0',
     });
     setTcpError('');
   };
@@ -4916,7 +4926,7 @@ export default function CasinoGames() {
 
     if (anteWager > 0) {
       if (isFold) {
-        notes.push(`Folded: Ante -${anteWager.toLocaleString()}`);
+        notes.push(`Folded: Ante -${money(anteWager)}`);
         summaryText = 'FOLDED';
       } else {
         // Ante Bonus (always paid when Play bet placed, regardless of dealer hand!)
@@ -4927,26 +4937,26 @@ export default function CasinoGames() {
 
         if (!dealerQualifies) {
           mainReturns += anteWager * 2 + playWager;
-          notes.push(`Ante: +${anteWager.toLocaleString()}`);
+          notes.push(`Ante: +${money(anteWager)}`);
           notes.push('Play: Push');
           summaryText = 'WIN';
         } else if (pHand.score > dHand.score) {
           mainReturns += anteWager * 2 + playWager * 2;
-          notes.push(`Ante & Play: +${(anteWager + playWager).toLocaleString()}`);
+          notes.push(`Ante & Play: +${money((anteWager + playWager))}`);
           summaryText = 'WIN';
         } else if (pHand.score === dHand.score) {
           mainReturns += anteWager + playWager;
           notes.push('Ante & Play: Push');
           summaryText = 'PUSH';
         } else {
-          notes.push(`Ante & Play: -${(anteWager + playWager).toLocaleString()}`);
+          notes.push(`Ante & Play: -${money((anteWager + playWager))}`);
           summaryText = 'LOSS';
         }
 
         if (anteBonusWin > 0) {
           anteBonusWin = Math.round(anteBonusWin);
           mainReturns += anteBonusWin;
-          notes.push(`Ante Bonus (${pHand.name}): +${anteBonusWin.toLocaleString()}`);
+          notes.push(`Ante Bonus (${pHand.name}): +${money(anteBonusWin)}`);
         }
       }
     } else {
@@ -4960,9 +4970,9 @@ export default function CasinoGames() {
       if (ppRes.win) {
         const winAmt = Math.round(pairPlusWager * ppRes.mult);
         sideReturns += pairPlusWager + winAmt;
-        notes.push(`Pair Plus (${ppRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Pair Plus (${ppRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Pair Plus: -${pairPlusWager.toLocaleString()}`);
+        notes.push(`Pair Plus: -${money(pairPlusWager)}`);
       }
     }
 
@@ -4972,9 +4982,9 @@ export default function CasinoGames() {
       if (sixRes.win) {
         const winAmt = Math.round(sixCardWager * sixRes.mult);
         sideReturns += sixCardWager + winAmt;
-        notes.push(`6-Card (${sixRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`6-Card (${sixRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`6-Card: -${sixCardWager.toLocaleString()}`);
+        notes.push(`6-Card: -${money(sixCardWager)}`);
       }
     }
 
@@ -5117,7 +5127,7 @@ export default function CasinoGames() {
       const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
       const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
       const playerBreakdownNotes = roundResultsList.map(
-        (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+        (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
       );
 
       setSessions((prev) => {
@@ -5258,9 +5268,9 @@ export default function CasinoGames() {
     if (normAnte !== tcpBets.ante || normPairPlus !== tcpBets.pairPlus || normSixCard !== tcpBets.sixCard) {
       setTcpBets(effectiveBets);
       setTcpInputTexts({
-        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
-        pairPlus: normPairPlus > 0 ? formatCurrency(normPairPlus) : '0',
-        sixCard: normSixCard > 0 ? formatCurrency(normSixCard) : '0',
+        ante: normAnte > 0 ? money(normAnte) : '0',
+        pairPlus: normPairPlus > 0 ? money(normPairPlus) : '0',
+        sixCard: normSixCard > 0 ? money(normSixCard) : '0',
       });
     }
 
@@ -5379,7 +5389,7 @@ export default function CasinoGames() {
     const playWager = tcpBets.ante;
     if (playWager <= 0) return;
     if ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + playWager > bankroll) {
-      setTcpError(`Insufficient bankroll for Play (${playWager.toLocaleString()})`);
+      setTcpError(`Insufficient bankroll for Play (${money(playWager)})`);
       return;
     }
     setTcpError('');
@@ -5466,7 +5476,7 @@ export default function CasinoGames() {
     if (vpDealing || vpStage === 'hold') return;
     const c = Math.min(5, Math.max(1, Math.round(coinCount)));
     if (c * currentVpTier.coinValue > bankroll) {
-      setVpError(`Insufficient bankroll for ${c} coin${c > 1 ? 's' : ''} (${(c * currentVpTier.coinValue).toLocaleString()})`);
+      setVpError(`Insufficient bankroll for ${c} coin${c > 1 ? 's' : ''} (${money((c * currentVpTier.coinValue))})`);
       return;
     }
     setVpCoins(c);
@@ -5488,7 +5498,7 @@ export default function CasinoGames() {
     const activeCoins = Math.min(5, Math.max(1, Math.round(vpCoins)));
     const wager = activeCoins * currentVpTier.coinValue;
     if (wager <= 0 || wager > bankroll) {
-      setVpError(`Insufficient bankroll for ${activeCoins} coin${activeCoins > 1 ? 's' : ''} (${wager.toLocaleString()})`);
+      setVpError(`Insufficient bankroll for ${activeCoins} coin${activeCoins > 1 ? 's' : ''} (${money(wager)})`);
       return;
     }
 
@@ -5827,7 +5837,7 @@ export default function CasinoGames() {
       if (!validSplit) {
         mainReturns = 0;
         summaryText = 'FOUL (LOSS)';
-        notes.push(`Foul (Lo > Hi): Main -${mainWager.toLocaleString()}`);
+        notes.push(`Foul (Lo > Hi): Main -${money(mainWager)}`);
       } else {
         const pHiEval = evaluatePaiGow5CardHand(pHighCards);
         const pLoEval = evaluatePaiGow2CardHand(pLowCards);
@@ -5841,7 +5851,7 @@ export default function CasinoGames() {
         if (pHiWin && pLoWin) {
           mainReturns = mainWager * 2;
           summaryText = 'WIN (2/2)';
-          notes.push(`Main (1:1): +${mainWager.toLocaleString()}`);
+          notes.push(`Main (1:1): +${money(mainWager)}`);
         } else if (pHiWin || pLoWin) {
           mainReturns = mainWager;
           summaryText = 'PUSH (1/2)';
@@ -5849,7 +5859,7 @@ export default function CasinoGames() {
         } else {
           mainReturns = 0;
           summaryText = 'LOSS (0/2)';
-          notes.push(`Main: -${mainWager.toLocaleString()}`);
+          notes.push(`Main: -${money(mainWager)}`);
         }
       }
     }
@@ -5860,9 +5870,9 @@ export default function CasinoGames() {
       if (ahRes.win) {
         const winAmt = Math.round(aceHighWager * ahRes.mult);
         sideReturns += aceHighWager + winAmt;
-        notes.push(`Ace-High (${ahRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Ace-High (${ahRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Ace-High: -${aceHighWager.toLocaleString()}`);
+        notes.push(`Ace-High: -${money(aceHighWager)}`);
       }
     }
 
@@ -5871,9 +5881,9 @@ export default function CasinoGames() {
       if (fbRes.win) {
         const winAmt = Math.round(fortuneWager * fbRes.mult);
         sideReturns += fortuneWager + winAmt;
-        notes.push(`Fortune (${fbRes.name}): +${winAmt.toLocaleString()}`);
+        notes.push(`Fortune (${fbRes.name}): +${money(winAmt)}`);
       } else {
-        notes.push(`Fortune: -${fortuneWager.toLocaleString()}`);
+        notes.push(`Fortune: -${money(fortuneWager)}`);
       }
     }
 
@@ -5954,7 +5964,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -6074,7 +6084,7 @@ export default function CasinoGames() {
     }
 
     if (normMain <= 0) {
-      setPgError(`Place at least ${currentPgTier.minBet.toLocaleString()} on Main Bet to deal.`);
+      setPgError(`Place at least ${money(currentPgTier.minBet)} on Main Bet to deal.`);
       return;
     }
     if (normMain + normAceHigh + normFortune > bankroll) {
@@ -6377,7 +6387,7 @@ export default function CasinoGames() {
           maxBankroll: availAfterBonus,
         });
         if (maxAllowed <= 0) {
-          setMsError(`Need at least ${currentMsTier.minBet.toLocaleString()} bankroll for Ante.`);
+          setMsError(`Need at least ${money(currentMsTier.minBet)} bankroll for Ante.`);
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: maxAllowed }));
@@ -6392,7 +6402,7 @@ export default function CasinoGames() {
           maxBankroll: availAfterBonus,
         });
         if (next <= 0) {
-          setMsError(`Need at least ${currentMsTier.minBet.toLocaleString()} bankroll for Ante.`);
+          setMsError(`Need at least ${money(currentMsTier.minBet)} bankroll for Ante.`);
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: next }));
@@ -6509,14 +6519,14 @@ export default function CasinoGames() {
     let summaryText = '';
 
     if (foldedStreet) {
-      notes.push(`Folded on ${foldedStreet}: Main -${mainInvested.toLocaleString()}`);
+      notes.push(`Folded on ${foldedStreet}: Main -${money(mainInvested)}`);
       summaryText = 'FOLDED';
     } else {
       handEval = evaluateMississippiStudHand([...pCards, ...commCards], isUnfairMode, isRiggedMode);
       if (handEval.win) {
         const profit = Math.round(mainInvested * handEval.mult);
         mainReturns = mainInvested + profit;
-        notes.push(`${handEval.handName} (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`}): +${profit.toLocaleString()}`);
+        notes.push(`${handEval.handName} (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`}): +${money(profit)}`);
         summaryText = `WIN (${handEval.mult === 1.5 ? '3:2' : `${handEval.mult}:1`})`;
       } else if (handEval.push) {
         mainReturns = mainInvested;
@@ -6524,7 +6534,7 @@ export default function CasinoGames() {
         summaryText = 'PUSH';
       } else {
         mainReturns = 0;
-        notes.push(`${handEval.handName}: -${mainInvested.toLocaleString()}`);
+        notes.push(`${handEval.handName}: -${money(mainInvested)}`);
         summaryText = 'LOSS';
       }
     }
@@ -6536,9 +6546,9 @@ export default function CasinoGames() {
       if (bonusEval.win) {
         const winAmt = Math.round(bonus3Wager * bonusEval.mult);
         sideReturns = bonus3Wager + winAmt;
-        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${winAmt.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${money(winAmt)}`);
       } else {
-        notes.push(`3 Card Bonus (${bonusEval.name}): -${bonus3Wager.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name}): -${money(bonus3Wager)}`);
       }
     }
 
@@ -6664,7 +6674,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -6890,7 +6900,7 @@ export default function CasinoGames() {
     }
 
     if (normAnte <= 0) {
-      setMsError(`Place at least ${currentMsTier.minBet.toLocaleString()} on Ante to deal.`);
+      setMsError(`Place at least ${money(currentMsTier.minBet)} on Ante to deal.`);
       return;
     }
     if (normAnte + normBonus3 > bankroll) {
@@ -6999,7 +7009,7 @@ export default function CasinoGames() {
     const streetWager = (msBets.ante || 0) * multiplier;
     const committed = (msBets.ante || 0) + (msBets.bonus3 || 0) + (msBets.street3 || 0) + (msBets.street4 || 0) + (msBets.street5 || 0);
     if (committed + streetWager > bankroll) {
-      setMsError(`Insufficient bankroll to bet ${multiplier}x (${streetWager.toLocaleString()}).`);
+      setMsError(`Insufficient bankroll to bet ${multiplier}x (${money(streetWager)}).`);
       return;
     }
     setMsError('');
@@ -7115,7 +7125,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) {
         if (rawTarget > 0) {
-          setLirError(`Insufficient bankroll for 3 equal spots (min ${(currentLirTier.minBet * 3).toLocaleString()}).`);
+          setLirError(`Insufficient bankroll for 3 equal spots (min ${money((currentLirTier.minBet * 3))}).`);
         }
         return;
       }
@@ -7235,11 +7245,11 @@ export default function CasinoGames() {
     if (handEval.win) {
       const mainProfit = Math.round(mainInvested * handEval.mult);
       mainReturns = mainInvested + mainProfit;
-      notes.push(`${handEval.handName} (${handEval.mult}:1 × ${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): +${mainProfit.toLocaleString()}`);
+      notes.push(`${handEval.handName} (${handEval.mult}:1 × ${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): +${money(mainProfit)}`);
       summaryText = `WIN (${handEval.mult}:1)`;
     } else {
       mainReturns = 0;
-      notes.push(`${handEval.handName} (${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): -${mainInvested.toLocaleString()}`);
+      notes.push(`${handEval.handName} (${activeSpots} ${activeSpots === 1 ? 'bet' : 'bets'}): -${money(mainInvested)}`);
       summaryText = 'LOSS';
     }
 
@@ -7250,9 +7260,9 @@ export default function CasinoGames() {
       if (bonusEval.win) {
         const winAmt = Math.round(sideInvested * bonusEval.mult);
         sideReturns = sideInvested + winAmt;
-        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${winAmt.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name} ${bonusEval.mult}:1): +${money(winAmt)}`);
       } else {
-        notes.push(`3 Card Bonus (${bonusEval.name}): -${sideInvested.toLocaleString()}`);
+        notes.push(`3 Card Bonus (${bonusEval.name}): -${money(sideInvested)}`);
       }
     }
 
@@ -7370,7 +7380,7 @@ export default function CasinoGames() {
     const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
     const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
     const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${r.netProfit.toLocaleString()}` : `-${Math.abs(r.netProfit).toLocaleString()}`})`
+      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
     );
 
     setSessions((prev) => {
@@ -7550,7 +7560,7 @@ export default function CasinoGames() {
     }
 
     if (normBase <= 0) {
-      setLirError(`Place at least ${currentLirTier.minBet.toLocaleString()} per spot (${(currentLirTier.minBet * 3).toLocaleString()} total across 3 spots) to deal.`);
+      setLirError(`Place at least ${money(currentLirTier.minBet)} per spot (${money((currentLirTier.minBet * 3))} total across 3 spots) to deal.`);
       return;
     }
     if (normBase * 3 + normBonus3 > bankroll) {
@@ -7770,12 +7780,6 @@ export default function CasinoGames() {
     setLirInputTexts(restored.texts);
   };
 
-  const currentBjTier = BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0];
-  const currentRouletteTier = ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0];
-  const currentBaccaratTier = BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0];
-  const currentSicboTier = SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0];
-  const currentKenoTier = KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0];
-
   // ==========================================
   // SIC BO STATE & HANDLERS (3-DICE TABLE GAME)
   // ==========================================
@@ -7861,7 +7865,7 @@ export default function CasinoGames() {
     }
 
     if (currentWager + betVal > maxBet) {
-      setSicboError(`Max bet per spot at this tier is ${maxBet.toLocaleString()}.`);
+      setSicboError(`Max bet per spot at this tier is ${money(maxBet)}.`);
       return;
     }
 
@@ -7978,7 +7982,7 @@ export default function CasinoGames() {
         const normalizedBets = normalizeSicboBetsBeforeRoll();
         const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
         if (totalWager < currentSicboTier.minBet) {
-          setSicboError(`Minimum total wager for this table tier is ${currentSicboTier.minBet.toLocaleString()}.`);
+          setSicboError(`Minimum total wager for this table tier is ${money(currentSicboTier.minBet)}.`);
           return;
         }
         if (totalWager > bankroll) {
@@ -8072,7 +8076,7 @@ export default function CasinoGames() {
               sideReturns: 0,
               sideNet: 0,
               netProfit: netWin,
-              summaryText: netWin > 0 ? `+${netWin.toLocaleString()}` : netWin < 0 ? `-${Math.abs(netWin).toLocaleString()}` : '0',
+              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
             };
           });
 
@@ -8100,7 +8104,7 @@ export default function CasinoGames() {
     const normalizedBets = normalizeSicboBetsBeforeRoll();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
     if (totalWager < currentSicboTier.minBet) {
-      setSicboError(`Minimum total wager for this table tier is ${currentSicboTier.minBet.toLocaleString()}.`);
+      setSicboError(`Minimum total wager for this table tier is ${money(currentSicboTier.minBet)}.`);
       return;
     }
     if (totalWager > bankroll) {
@@ -8148,7 +8152,7 @@ export default function CasinoGames() {
         if (res.win) {
           totalPayout += res.payoutReturn;
           const profitAmt = Math.round(b.wager * res.mult);
-          winNotes.push(`${b.label} (${res.mult}:1): +${profitAmt.toLocaleString()}`);
+          winNotes.push(`${b.label} (${res.mult}:1): +${money(profitAmt)}`);
         }
       });
 
@@ -8171,19 +8175,19 @@ export default function CasinoGames() {
       if (netWin > 0) {
         setSicboResultBanner({
           type: 'win',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Won +${netWin.toLocaleString()}!`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Won +${money(netWin)}!`,
           notes: winNotes,
         });
       } else if (totalPayout > 0) {
         setSicboResultBanner({
           type: 'push',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Net ${netWin === 0 ? 'Even (0)' : `-${Math.abs(netWin).toLocaleString()}`}`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — Net ${netWin === 0 ? 'Even (0)' : `-${money(Math.abs(netWin))}`}`,
           notes: winNotes,
         });
       } else {
         setSicboResultBanner({
           type: 'loss',
-          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — No Hits (-${totalWager.toLocaleString()})`,
+          text: `Rolled ${finalDice.join('-')} (Total ${sum} · ${outcomeTag}) — No Hits (-${money(totalWager)})`,
           notes: [],
         });
       }
@@ -8339,7 +8343,7 @@ export default function CasinoGames() {
     }
     const next = Math.min(currentKenoTier.maxBet, Math.min(bankroll, kenoWager + chipVal));
     if (next === kenoWager && kenoWager + chipVal > currentKenoTier.maxBet) {
-      setKenoError(`Maximum wager for ${currentKenoTier.name} is ${currentKenoTier.maxBet.toLocaleString()}.`);
+      setKenoError(`Maximum wager for ${currentKenoTier.name} is ${money(currentKenoTier.maxBet)}.`);
       return;
     }
     if (next === kenoWager && kenoWager + chipVal > bankroll) {
@@ -8457,8 +8461,8 @@ export default function CasinoGames() {
 
         const bannerType = outcome.netProfit > 0 ? 'win' : outcome.payoutReturn > 0 ? 'push' : 'loss';
         const bannerText = outcome.isWin
-          ? `${catches} of ${sortedSpots.length} Catches (${outcome.mult} for 1) — Returned ${outcome.payoutReturn.toLocaleString()} (${outcome.netProfit > 0 ? `+${outcome.netProfit.toLocaleString()}` : outcome.netProfit === 0 ? 'Push' : `-${Math.abs(outcome.netProfit).toLocaleString()}`})!`
-          : `${catches} of ${sortedSpots.length} Catches — No Win (-${wager.toLocaleString()})`;
+          ? `${catches} of ${sortedSpots.length} Catches (${outcome.mult} for 1) — Returned ${money(outcome.payoutReturn)} (${outcome.netProfit > 0 ? `+${money(outcome.netProfit)}` : outcome.netProfit === 0 ? 'Push' : `-${money(Math.abs(outcome.netProfit))}`})!`
+          : `${catches} of ${sortedSpots.length} Catches — No Win (-${money(wager)})`;
 
         setKenoResultBanner({
           type: bannerType,
@@ -8530,7 +8534,7 @@ export default function CasinoGames() {
         }
         const wager = normalizeKenoWagerBeforePlay();
         if (wager < currentKenoTier.minBet) {
-          setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+          setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
           return;
         }
         if (wager > bankroll) {
@@ -8616,7 +8620,7 @@ export default function CasinoGames() {
             const totalTableNet = roundResultsList.reduce((s, r) => s + r.netProfit, 0);
             setKenoResultBanner({
               type: totalTableNet > 0 ? 'win' : totalTableNet < 0 ? 'loss' : 'push',
-              text: `${targetDrawCount} Keno Numbers Drawn — Table Net: ${totalTableNet > 0 ? `+${totalTableNet.toLocaleString()}` : totalTableNet.toLocaleString()}`,
+              text: `${targetDrawCount} Keno Numbers Drawn — Table Net: ${totalTableNet > 0 ? `+${money(totalTableNet)}` : money(totalTableNet)}`,
             });
             setMpPendingKenoResults(roundResultsList);
           }
@@ -8631,7 +8635,7 @@ export default function CasinoGames() {
     }
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8646,7 +8650,7 @@ export default function CasinoGames() {
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8700,7 +8704,7 @@ export default function CasinoGames() {
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
-      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${currentKenoTier.minBet.toLocaleString()}.`);
+      setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
       return;
     }
     if (wager > bankroll) {
@@ -8806,7 +8810,7 @@ export default function CasinoGames() {
         payoutReturn: lastVisual.outcome.payoutReturn,
         wager,
         netProfit: lastVisual.outcome.netProfit,
-        text: `Final Round: ${lastVisual.catches} of ${lastVisual.spots.length} Catches — ${lastVisual.outcome.netProfit >= 0 ? `+${lastVisual.outcome.netProfit.toLocaleString()}` : `-${Math.abs(lastVisual.outcome.netProfit).toLocaleString()}`}`,
+        text: `Final Round: ${lastVisual.catches} of ${lastVisual.spots.length} Catches — ${lastVisual.outcome.netProfit >= 0 ? `+${money(lastVisual.outcome.netProfit)}` : `-${money(Math.abs(lastVisual.outcome.netProfit))}`}`,
       });
     }
 
@@ -9023,7 +9027,7 @@ export default function CasinoGames() {
       maxBankroll: Math.max(0, bankroll - sideSum),
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? adjusted : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (adjusted > 0 ? formatCurrency(adjusted) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (adjusted > 0 ? money(adjusted) : '0') : txt)));
     setDealError('');
   };
 
@@ -9058,7 +9062,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: adjusted } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: adjusted > 0 ? formatCurrency(adjusted) : '0' } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: adjusted > 0 ? money(adjusted) : '0' } : st))
     );
     setDealError('');
   };
@@ -9108,7 +9112,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: nextVal } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: nextVal > 0 ? formatCurrency(nextVal) : '0' } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: nextVal > 0 ? money(nextVal) : '0' } : st))
     );
     setDealError('');
   };
@@ -9347,7 +9351,7 @@ export default function CasinoGames() {
       sideWagers.reduce((s, sw) => s + sw.pairs + sw.twentyOne + sw.sevens + sw.buster + sw.luckyLucky, 0);
     if (totalCurrentBet + val > bankroll) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? formatCurrency(next) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? money(next) : '0') : txt)));
     setDealError('');
   };
 
@@ -9363,7 +9367,7 @@ export default function CasinoGames() {
       maxBankroll: availableForSlot,
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? maxAllowed : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (maxAllowed > 0 ? formatCurrency(maxAllowed) : '0') : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (maxAllowed > 0 ? money(maxAllowed) : '0') : txt)));
     setDealError('');
   };
 
@@ -9399,18 +9403,18 @@ export default function CasinoGames() {
     const totalLast = totalLastMain + totalLastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
     setWagers([totalLastMain, 0]);
-    setWagerInputTexts([totalLastMain > 0 ? formatCurrency(totalLastMain) : '0', '0']);
+    setWagerInputTexts([totalLastMain > 0 ? money(totalLastMain) : '0', '0']);
     setSideWagers([
       { ...sw0 },
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: sw0.pairs > 0 ? formatCurrency(sw0.pairs) : '0',
-        twentyOne: sw0.twentyOne > 0 ? formatCurrency(sw0.twentyOne) : '0',
-        sevens: sw0.sevens > 0 ? formatCurrency(sw0.sevens) : '0',
-        buster: sw0.buster > 0 ? formatCurrency(sw0.buster) : '0',
-        luckyLucky: sw0.luckyLucky > 0 ? formatCurrency(sw0.luckyLucky) : '0',
+        pairs: sw0.pairs > 0 ? money(sw0.pairs) : '0',
+        twentyOne: sw0.twentyOne > 0 ? money(sw0.twentyOne) : '0',
+        sevens: sw0.sevens > 0 ? money(sw0.sevens) : '0',
+        buster: sw0.buster > 0 ? money(sw0.buster) : '0',
+        luckyLucky: sw0.luckyLucky > 0 ? money(sw0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9431,18 +9435,18 @@ export default function CasinoGames() {
     const total = doubled0 + doubledSide0.pairs + doubledSide0.twentyOne + doubledSide0.sevens + doubledSide0.buster + doubledSide0.luckyLucky;
     if (total > bankroll) return;
     setWagers([doubled0, 0]);
-    setWagerInputTexts([doubled0 > 0 ? formatCurrency(doubled0) : '0', '0']);
+    setWagerInputTexts([doubled0 > 0 ? money(doubled0) : '0', '0']);
     setSideWagers([
       doubledSide0,
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: doubledSide0.pairs > 0 ? formatCurrency(doubledSide0.pairs) : '0',
-        twentyOne: doubledSide0.twentyOne > 0 ? formatCurrency(doubledSide0.twentyOne) : '0',
-        sevens: doubledSide0.sevens > 0 ? formatCurrency(doubledSide0.sevens) : '0',
-        buster: doubledSide0.buster > 0 ? formatCurrency(doubledSide0.buster) : '0',
-        luckyLucky: doubledSide0.luckyLucky > 0 ? formatCurrency(doubledSide0.luckyLucky) : '0',
+        pairs: doubledSide0.pairs > 0 ? money(doubledSide0.pairs) : '0',
+        twentyOne: doubledSide0.twentyOne > 0 ? money(doubledSide0.twentyOne) : '0',
+        sevens: doubledSide0.sevens > 0 ? money(doubledSide0.sevens) : '0',
+        buster: doubledSide0.buster > 0 ? money(doubledSide0.buster) : '0',
+        luckyLucky: doubledSide0.luckyLucky > 0 ? money(doubledSide0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9530,7 +9534,7 @@ export default function CasinoGames() {
         sideReturns,
         sideNet,
         netProfit,
-        summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+        summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
       };
     });
 
@@ -9564,15 +9568,15 @@ export default function CasinoGames() {
       remBankroll = Math.max(0, remBankroll - val);
     });
     setWagers([normMain, 0]);
-    setWagerInputTexts([normMain > 0 ? formatCurrency(normMain) : '0', '0']);
+    setWagerInputTexts([normMain > 0 ? money(normMain) : '0', '0']);
     setSideWagers([normSide, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }]);
     setBjSideInputTexts([
       {
-        pairs: normSide.pairs > 0 ? formatCurrency(normSide.pairs) : '0',
-        twentyOne: normSide.twentyOne > 0 ? formatCurrency(normSide.twentyOne) : '0',
-        sevens: normSide.sevens > 0 ? formatCurrency(normSide.sevens) : '0',
-        buster: normSide.buster > 0 ? formatCurrency(normSide.buster) : '0',
-        luckyLucky: normSide.luckyLucky > 0 ? formatCurrency(normSide.luckyLucky) : '0',
+        pairs: normSide.pairs > 0 ? money(normSide.pairs) : '0',
+        twentyOne: normSide.twentyOne > 0 ? money(normSide.twentyOne) : '0',
+        sevens: normSide.sevens > 0 ? money(normSide.sevens) : '0',
+        buster: normSide.buster > 0 ? money(normSide.buster) : '0',
+        luckyLucky: normSide.luckyLucky > 0 ? money(normSide.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9587,7 +9591,7 @@ export default function CasinoGames() {
 
     if (isMultiplayer) {
       if (mainW < currentBjTier.minBet) {
-        setDealError(`Main bet must be at least ${currentBjTier.minBet.toLocaleString()}. Side bets only are not allowed.`);
+        setDealError(`Main bet must be at least ${money(currentBjTier.minBet)}. Side bets only are not allowed.`);
         return;
       }
       const totalBet = mainW + sideSum;
@@ -9710,7 +9714,7 @@ export default function CasinoGames() {
     }
 
     if (mainW < currentBjTier.minBet) {
-      setDealError(`Main bet must be at least ${currentBjTier.minBet.toLocaleString()}. Side bets only are not allowed.`);
+      setDealError(`Main bet must be at least ${money(currentBjTier.minBet)}. Side bets only are not allowed.`);
       return;
     }
 
@@ -10529,7 +10533,7 @@ export default function CasinoGames() {
           sideReturns: Math.round(sideReturns),
           sideNet,
           netProfit,
-          summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+          summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
         };
       });
 
@@ -10650,9 +10654,9 @@ export default function CasinoGames() {
     });
 
     const outcomeLabel = netProfit > 0
-      ? `Win +${netProfit.toLocaleString()}`
+      ? `Win +${money(netProfit)}`
       : netProfit < 0
-      ? `Lose -${Math.abs(netProfit).toLocaleString()}`
+      ? `Lose -${money(Math.abs(netProfit))}`
       : 'Push';
 
     setResultBanner({
@@ -10741,7 +10745,7 @@ export default function CasinoGames() {
     }
 
     if (currentWager + betVal > maxBet) {
-      setRouletteError(`Max bet for ${type.toUpperCase()} at this tier is ${maxBet.toLocaleString()}.`);
+      setRouletteError(`Max bet for ${type.toUpperCase()} at this tier is ${money(maxBet)}.`);
       return;
     }
 
@@ -10864,7 +10868,7 @@ export default function CasinoGames() {
         const normalizedBets = normalizeRouletteBetsBeforeSpin();
         const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
         if (totalWager < currentRouletteTier.minBet) {
-          setRouletteError(`Minimum total wager for this table tier is ${currentRouletteTier.minBet.toLocaleString()}.`);
+          setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
           return;
         }
         if (totalWager > bankroll) {
@@ -10967,7 +10971,7 @@ export default function CasinoGames() {
               sideReturns: 0,
               sideNet: 0,
               netProfit: netWin,
-              summaryText: netWin > 0 ? `+${netWin.toLocaleString()}` : netWin < 0 ? `-${Math.abs(netWin).toLocaleString()}` : '0',
+              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
             };
           });
 
@@ -10980,7 +10984,7 @@ export default function CasinoGames() {
     const normalizedBets = normalizeRouletteBetsBeforeSpin();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
     if (totalWager < currentRouletteTier.minBet) {
-      setRouletteError(`Minimum total wager for this table tier is ${currentRouletteTier.minBet.toLocaleString()}.`);
+      setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
       return;
     }
     if (totalWager > bankroll) {
@@ -11042,11 +11046,11 @@ export default function CasinoGames() {
       setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
 
       if (netWin > 0) {
-        setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${netWin.toLocaleString()}!` });
+        setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${money(netWin)}!` });
       } else if (totalPayout > 0) {
-        setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${totalPayout.toLocaleString()}` });
+        setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${money(totalPayout)}` });
       } else {
-        setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${totalWager.toLocaleString()})` });
+        setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${money(totalWager)})` });
       }
     }, 3500);
   };
@@ -11449,7 +11453,7 @@ export default function CasinoGames() {
     if (isMultiplayer) {
       if (mpStage === 'wager') {
         if (totalMain < currentBaccaratTier.minBet) {
-          setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${currentBaccaratTier.minBet.toLocaleString()}`);
+          setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
           return;
         }
 
@@ -11507,7 +11511,7 @@ export default function CasinoGames() {
 
     if (!isMultiplayer) {
       if (totalMain < currentBaccaratTier.minBet) {
-        setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${currentBaccaratTier.minBet.toLocaleString()}`);
+        setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
         return;
       }
 
@@ -11763,7 +11767,7 @@ export default function CasinoGames() {
             sideReturns,
             sideNet,
             netProfit,
-            summaryText: netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0',
+            summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
           };
         });
 
@@ -11809,7 +11813,7 @@ export default function CasinoGames() {
       ]);
 
       const winnerText = winner === 'player' ? 'Player Wins!' : winner === 'banker' ? 'Banker Wins!' : 'Tie!';
-      const netStr = netProfit > 0 ? `+${netProfit.toLocaleString()}` : netProfit < 0 ? `-${Math.abs(netProfit).toLocaleString()}` : '0';
+      const netStr = netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0';
 
       setBaccaratResultBanner({
         type: netProfit > 0 ? 'win' : netProfit < 0 ? 'loss' : 'push',
@@ -12355,7 +12359,7 @@ export default function CasinoGames() {
                 <Layers size={13} className="text-amber-400" />
                 <span>Session: <strong className="text-amber-300">{currentSession?.name || 'Active Session'}</strong></span>
                 <span>·</span>
-                <span>Bankroll: <strong className="text-emerald-300">{bankroll.toLocaleString()}</strong></span>
+                <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
               </div>
               <h2 className="text-xl font-black text-amber-300">
                 {showTableGamesMenu ? 'Table Games' : showOtherGamesMenu ? 'Other Games' : 'Select Casino Game'}
@@ -12826,15 +12830,15 @@ export default function CasinoGames() {
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Peak Bankroll</span>
-                <span className="font-bold text-emerald-400">{bustedSessionStats.peakBankroll.toLocaleString()}</span>
+                <span className="font-bold text-emerald-400">{money(bustedSessionStats.peakBankroll)}</span>
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Win</span>
-                <span className="font-bold text-emerald-400">+{bustedSessionStats.biggestWin.toLocaleString()}</span>
+                <span className="font-bold text-emerald-400">+{money(bustedSessionStats.biggestWin)}</span>
               </div>
               <div className="col-span-2">
                 <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Loss</span>
-                <span className="font-bold text-rose-400">-{bustedSessionStats.biggestLoss.toLocaleString()}</span>
+                <span className="font-bold text-rose-400">-{money(bustedSessionStats.biggestLoss)}</span>
               </div>
             </div>
 
@@ -12866,13 +12870,13 @@ export default function CasinoGames() {
                           <span className="text-slate-200 font-sans font-bold truncate">{GAME_DISPLAY_NAMES[gk]}</span>
                           <span className="text-center text-amber-300">{gs.rounds}</span>
                           <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                            {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                           </span>
                           <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                            {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                           </span>
                           <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                            {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                           </span>
                         </div>
                       );
@@ -12881,13 +12885,13 @@ export default function CasinoGames() {
                       <span className="text-amber-300 font-sans">TOTAL</span>
                       <span className="text-center text-amber-300">{summary.totalRounds}</span>
                       <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                       </span>
                       <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                       </span>
                       <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                       </span>
                     </div>
                   </div>
@@ -13030,7 +13034,7 @@ export default function CasinoGames() {
                             </div>
                           )}
                           <div className="text-[11px] text-emerald-400 font-mono mt-1">
-                            Bankroll: <span className="font-black text-amber-300 text-xs">{s.bankroll.toLocaleString()}</span> · Rounds: {s.roundsPlayed || 0}
+                            Bankroll: <span className="font-black text-amber-300 text-xs">{money(s.bankroll)}</span> · Rounds: {s.roundsPlayed || 0}
                           </div>
                         </div>
 
@@ -13105,13 +13109,13 @@ export default function CasinoGames() {
                                   <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                   <span className="text-center text-amber-300">{gs.rounds}</span>
                                   <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                    {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                   </span>
                                   <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                    {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                   </span>
                                   <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                    {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                   </span>
                                 </div>
                               );
@@ -13121,13 +13125,13 @@ export default function CasinoGames() {
                             <span className="text-amber-300 font-sans">TOTAL</span>
                             <span className="text-center text-amber-300">{sSummary.totalRounds}</span>
                             <span className={`text-right ${sSummary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalMainNet > 0 ? `+${sSummary.totalMainNet.toLocaleString()}` : sSummary.totalMainNet.toLocaleString()}
+                              {sSummary.totalMainNet > 0 ? `+${money(sSummary.totalMainNet)}` : money(sSummary.totalMainNet)}
                             </span>
                             <span className={`text-right ${sSummary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalSideNet > 0 ? `+${sSummary.totalSideNet.toLocaleString()}` : sSummary.totalSideNet.toLocaleString()}
+                              {sSummary.totalSideNet > 0 ? `+${money(sSummary.totalSideNet)}` : money(sSummary.totalSideNet)}
                             </span>
                             <span className={`text-right ${sSummary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {sSummary.totalNet > 0 ? `+${sSummary.totalNet.toLocaleString()}` : sSummary.totalNet.toLocaleString()}
+                              {sSummary.totalNet > 0 ? `+${money(sSummary.totalNet)}` : money(sSummary.totalNet)}
                             </span>
                           </div>
                         </div>
@@ -13331,7 +13335,7 @@ export default function CasinoGames() {
                   }}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-2"
                 >
-                  Continue to Select Game ({currentSession.name} · {bankroll.toLocaleString()}) →
+                  Continue to Select Game ({currentSession.name} · {money(bankroll)}) →
                 </button>
               </div>
             )}
@@ -13416,13 +13420,13 @@ export default function CasinoGames() {
                                     <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                     <span className="text-center text-amber-300">{gs.rounds}</span>
                                     <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                      {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                     </span>
                                     <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                      {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                     </span>
                                     <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                      {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                     </span>
                                   </div>
                                 );
@@ -13432,13 +13436,13 @@ export default function CasinoGames() {
                               <span className="text-amber-300 font-sans">TOTAL</span>
                               <span className="text-center text-amber-300">{sSummary.totalRounds}</span>
                               <span className={`text-right ${sSummary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalMainNet > 0 ? `+${sSummary.totalMainNet.toLocaleString()}` : sSummary.totalMainNet.toLocaleString()}
+                                {sSummary.totalMainNet > 0 ? `+${money(sSummary.totalMainNet)}` : money(sSummary.totalMainNet)}
                               </span>
                               <span className={`text-right ${sSummary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalSideNet > 0 ? `+${sSummary.totalSideNet.toLocaleString()}` : sSummary.totalSideNet.toLocaleString()}
+                                {sSummary.totalSideNet > 0 ? `+${money(sSummary.totalSideNet)}` : money(sSummary.totalSideNet)}
                               </span>
                               <span className={`text-right ${sSummary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {sSummary.totalNet > 0 ? `+${sSummary.totalNet.toLocaleString()}` : sSummary.totalNet.toLocaleString()}
+                                {sSummary.totalNet > 0 ? `+${money(sSummary.totalNet)}` : money(sSummary.totalNet)}
                               </span>
                             </div>
                           </div>
@@ -13505,9 +13509,9 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({currentBjTier.minBet.toLocaleString()}-{currentBjTier.maxBet.toLocaleString()})</div>
-                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{currentBjTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBjTier.maxBet.toLocaleString()}</span></div>
-                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
+                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
                   <div className="text-[10px] text-amber-200/80">Dealer: {isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
                 </div>
               </div>
@@ -13542,8 +13546,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#120824] p-3 rounded-xl border border-purple-700/60 font-mono space-y-1">
-                  <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentRouletteTier.minBet.toLocaleString()}</span> · Straight Max: <span className="text-amber-400 font-bold">{getRouletteMaxBet('straight').toLocaleString()}</span></div>
+                  <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({money(currentRouletteTier.minBet)}-{money(currentRouletteTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentRouletteTier.minBet)}</span> · Straight Max: <span className="text-amber-400 font-bold">{money(getRouletteMaxBet('straight'))}</span></div>
                   <div>Wheel: <span className="text-purple-300 font-bold">{isRigged ? 'Triple Zero (39 Pockets · Straight 32:1)' : isUnfair ? 'American Double Zero (38 Pockets)' : 'European Single Zero (37 Pockets)'}</span></div>
                 </div>
               </div>
@@ -13577,8 +13581,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 font-mono space-y-1">
-                  <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({currentCrapsTier.minBet.toLocaleString()}-{currentCrapsTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentCrapsTier.minBet.toLocaleString()}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{currentCrapsTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({money(currentCrapsTier.minBet)}-{money(currentCrapsTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentCrapsTier.minBet)}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{money(currentCrapsTier.maxBet)}</span></div>
                   <div>Mode: <span className="text-cyan-300 font-bold">{isRigged ? 'Rigged (2/3/7/12 lose on Come-out, Free Odds banned)' : isUnfair ? 'Crapless Craps (2-12 Points)' : 'Standard Fair Craps'}</span></div>
                 </div>
               </div>
@@ -13610,9 +13614,9 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#24080b] p-3 rounded-xl border border-red-700/60 font-mono space-y-1">
-                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({currentBaccaratTier.minBet.toLocaleString()}-{currentBaccaratTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentBaccaratTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBaccaratTier.maxBet.toLocaleString()}</span></div>
-                  <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({money(currentBaccaratTier.minBet)}-{money(currentBaccaratTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
+                  <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => money(c)).join(', ')}</div>
                 </div>
               </div>
             ) : activeGame === 'ultimateth' ? (
@@ -13642,8 +13646,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-xs">{currentUthTier.name} ({currentUthTier.minBet.toLocaleString()}-{currentUthTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentUthTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentUthTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-emerald-300 font-bold text-xs">{currentUthTier.name} ({money(currentUthTier.minBet)}-{money(currentUthTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentUthTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentUthTier.maxBet)}</span></div>
                   <div>Dealer Qualifies: <span className="text-emerald-300 font-bold">{isRigged ? 'Pair of 4s or better' : 'Pair or better'}</span></div>
                 </div>
               </div>
@@ -13673,8 +13677,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
-                  <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {currentVpTier.coinValue.toLocaleString()})</div>
-                  <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{currentVpTier.coinValue.toLocaleString()} – {(currentVpTier.coinValue * 5).toLocaleString()}</span></div>
+                  <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {money(currentVpTier.coinValue)})</div>
+                  <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{money(currentVpTier.coinValue)} – {money((currentVpTier.coinValue * 5))}</span></div>
                   <div>Game: <span className="text-indigo-300 font-bold">{isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
                 </div>
               </div>
@@ -13705,7 +13709,7 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-xs">{currentPgTier.name} ({currentPgTier.minBet.toLocaleString()}-{currentPgTier.maxBet.toLocaleString()})</div>
+                  <div className="text-emerald-300 font-bold text-xs">{currentPgTier.name} ({money(currentPgTier.minBet)}-{money(currentPgTier.maxBet)})</div>
                   <div>Deck: 53 Cards (52 Standard + 1 Semi-Wild Joker) · Joker completes Straight/Flush or acts as Ace.</div>
                   <div>Auto-Push: <span className="text-emerald-300 font-bold">{isRigged ? 'Ace-High, King-High, Queen-High' : isUnfair ? 'Ace-High, King-High' : 'Ace-High only'}</span></div>
                 </div>
@@ -13738,8 +13742,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({currentMsTier.minBet.toLocaleString()}-{currentMsTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentMsTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentMsTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({money(currentMsTier.minBet)}-{money(currentMsTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentMsTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentMsTier.maxBet)}</span></div>
                   <div>Push Range: <span className="text-amber-300 font-bold">{isRigged ? 'Pair of 9s–Js (Q+ wins, 8s & below lose)' : isUnfair ? 'Pair of 7s–10s (J+ wins, 6s & below lose)' : 'Pair of 6s–10s (J+ wins, 5s & below lose)'}</span></div>
                 </div>
               </div>
@@ -13771,8 +13775,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 font-mono space-y-1">
-                  <div className="text-rose-300 font-bold text-xs">{currentSicboTier.name} ({currentSicboTier.minBet.toLocaleString()}-{currentSicboTier.maxBet.toLocaleString()})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentSicboTier.minBet.toLocaleString()}</span> · Max Spot: <span className="text-amber-400 font-bold">{currentSicboTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-rose-300 font-bold text-xs">{currentSicboTier.name} ({money(currentSicboTier.minBet)}-{money(currentSicboTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentSicboTier.minBet)}</span> · Max Spot: <span className="text-amber-400 font-bold">{money(currentSicboTier.maxBet)}</span></div>
                   <div>Equipment: 3 Six-Sided Dice in Electronic Shaker · Mode: <span className="text-rose-300 font-bold">{isRigged ? 'Rigged (Combos 4:1, 3-match single 2:1, Small/Big/Odd/Even lose on any Double/Triple)' : isUnfair ? 'Unfair' : 'Fair'}</span></div>
                 </div>
               </div>
@@ -13802,8 +13806,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#1b0b2d] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
-                  <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({currentKenoTier.minBet.toLocaleString()}-{currentKenoTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.minBet.toLocaleString()}</span> · Max Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({money(currentKenoTier.minBet)}-{money(currentKenoTier.maxBet)})</div>
+                  <div>Min Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.minBet)}</span> · Max Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.maxBet)}</span></div>
                   <div>Draw: <span className="text-violet-300 font-bold">{isRigged ? '18 Balls Drawn (Rigged)' : '20 Balls Drawn'}</span> · Max Jackpot: <span className="text-amber-300 font-bold">10,000 for 1</span></div>
                 </div>
               </div>
@@ -13835,8 +13839,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({currentLirTier.minBet.toLocaleString()}-{currentLirTier.maxBet.toLocaleString()} per spot)</div>
-                  <div>Min Initial Risk: <span className="text-amber-400 font-bold">{(currentLirTier.minBet * 3).toLocaleString()}</span> (3 &times; {currentLirTier.minBet.toLocaleString()})</div>
+                  <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({money(currentLirTier.minBet)}-{money(currentLirTier.maxBet)} per spot)</div>
+                  <div>Min Initial Risk: <span className="text-amber-400 font-bold">{money((currentLirTier.minBet * 3))}</span> (3 &times; {money(currentLirTier.minBet)})</div>
                   <div>Minimum Hand to Win: <span className="text-teal-300 font-bold">{isRigged ? 'Pair of Jacks or Better (10s or less lose)' : 'Pair of 10s or Better (1:1)'}</span></div>
                   <div>Top Payout: <span className="text-amber-300 font-bold">Royal Flush {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span></div>
                 </div>
@@ -13867,8 +13871,8 @@ export default function CasinoGames() {
 
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-xs">{currentTcpTier.name} ({currentTcpTier.minBet.toLocaleString()}-{currentTcpTier.maxBet.toLocaleString()})</div>
-                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentTcpTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentTcpTier.maxBet.toLocaleString()}</span></div>
+                  <div className="text-teal-300 font-bold text-xs">{currentTcpTier.name} ({money(currentTcpTier.minBet)}-{money(currentTcpTier.maxBet)})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentTcpTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentTcpTier.maxBet)}</span></div>
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'King-High or better' : 'Queen-High or better'}</span></div>
                 </div>
               </div>
@@ -13932,7 +13936,7 @@ export default function CasinoGames() {
                               const val = t[sp]?.[hits];
                               return (
                                 <td key={`kpc-${hits}-${sp}`} className={`py-1 px-1 text-center ${val ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>
-                                  {hits > sp ? '' : val ? val.toLocaleString() : '—'}
+                                  {hits > sp ? '' : val ? money(val) : '—'}
                                 </td>
                               );
                             })}
@@ -14169,7 +14173,7 @@ export default function CasinoGames() {
                         <span>{row.perCoin * 2}</span>
                         <span>{row.perCoin * 3}</span>
                         <span>{row.perCoin * 4}</span>
-                        <span className="font-black text-amber-300">{row.fiveCoin.toLocaleString()}</span>
+                        <span className="font-black text-amber-300">{money(row.fiveCoin)}</span>
                       </div>
                     ))}
                   </div>
@@ -14438,19 +14442,19 @@ export default function CasinoGames() {
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
                       <span className={`font-black text-sm ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                       </span>
                     </div>
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Side Bets P/L</span>
                       <span className={`font-black text-sm ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                       </span>
                     </div>
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
                       <span className={`font-black text-sm ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                       </span>
                     </div>
                   </div>
@@ -14515,13 +14519,13 @@ export default function CasinoGames() {
                               <span className="text-white font-sans font-bold">{GAME_DISPLAY_NAMES[gk]}</span>
                               <span className="text-center text-amber-300 font-bold">{gs.rounds}</span>
                               <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                               </span>
                               <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                               </span>
                               <span className={`text-right font-black ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                               </span>
                             </div>
                           );
@@ -14531,13 +14535,13 @@ export default function CasinoGames() {
                         <span className="text-amber-300 font-sans">TOTAL</span>
                         <span className="text-center text-amber-300">{summary.totalRounds}</span>
                         <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalMainNet > 0 ? `+${summary.totalMainNet.toLocaleString()}` : summary.totalMainNet.toLocaleString()}
+                          {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
                         </span>
                         <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalSideNet > 0 ? `+${summary.totalSideNet.toLocaleString()}` : summary.totalSideNet.toLocaleString()}
+                          {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
                         </span>
                         <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalNet > 0 ? `+${summary.totalNet.toLocaleString()}` : summary.totalNet.toLocaleString()}
+                          {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
                         </span>
                       </div>
                     </div>
@@ -14570,13 +14574,13 @@ export default function CasinoGames() {
                                       <span className="text-slate-300 font-sans">{GAME_DISPLAY_NAMES[gk]}</span>
                                       <span className="text-center text-amber-300">{gs.rounds}</span>
                                       <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.mainNet > 0 ? `+${gs.mainNet.toLocaleString()}` : gs.mainNet.toLocaleString()}
+                                        {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
                                       </span>
                                       <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.sideNet > 0 ? `+${gs.sideNet.toLocaleString()}` : gs.sideNet.toLocaleString()}
+                                        {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
                                       </span>
                                       <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.totalNet > 0 ? `+${gs.totalNet.toLocaleString()}` : gs.totalNet.toLocaleString()}
+                                        {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
                                       </span>
                                     </div>
                                   );
@@ -14585,13 +14589,13 @@ export default function CasinoGames() {
                                   <span className="text-amber-300 font-sans">TOTAL</span>
                                   <span className="text-center text-amber-300">{pSum.totalRounds}</span>
                                   <span className={`text-right ${pSum.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalMainNet > 0 ? `+${pSum.totalMainNet.toLocaleString()}` : pSum.totalMainNet.toLocaleString()}
+                                    {pSum.totalMainNet > 0 ? `+${money(pSum.totalMainNet)}` : money(pSum.totalMainNet)}
                                   </span>
                                   <span className={`text-right ${pSum.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalSideNet > 0 ? `+${pSum.totalSideNet.toLocaleString()}` : pSum.totalSideNet.toLocaleString()}
+                                    {pSum.totalSideNet > 0 ? `+${money(pSum.totalSideNet)}` : money(pSum.totalSideNet)}
                                   </span>
                                   <span className={`text-right ${pSum.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalNet > 0 ? `+${pSum.totalNet.toLocaleString()}` : pSum.totalNet.toLocaleString()}
+                                    {pSum.totalNet > 0 ? `+${money(pSum.totalNet)}` : money(pSum.totalNet)}
                                   </span>
                                 </div>
                               </div>
@@ -14667,19 +14671,19 @@ export default function CasinoGames() {
                       </div>
 
                       <div className={`text-center font-mono ${mainNet > 0 ? 'text-emerald-400' : mainNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {mainNet > 0 ? `+${mainNet.toLocaleString()}` : mainNet < 0 ? `-${Math.abs(mainNet).toLocaleString()}` : '0'}
+                        {mainNet > 0 ? `+${money(mainNet)}` : mainNet < 0 ? `-${money(Math.abs(mainNet))}` : '0'}
                       </div>
 
                       <div className={`text-center font-mono ${sideNet > 0 ? 'text-emerald-400' : sideNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {sideNet > 0 ? `+${sideNet.toLocaleString()}` : sideNet < 0 ? `-${Math.abs(sideNet).toLocaleString()}` : '0'}
+                        {sideNet > 0 ? `+${money(sideNet)}` : sideNet < 0 ? `-${money(Math.abs(sideNet))}` : '0'}
                       </div>
 
                       <div className={`text-center font-mono font-black ${profit > 0 ? 'text-emerald-400' : profit < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {profit > 0 ? `+${profit.toLocaleString()}` : profit < 0 ? `-${Math.abs(profit).toLocaleString()}` : '0'}
+                        {profit > 0 ? `+${money(profit)}` : profit < 0 ? `-${money(Math.abs(profit))}` : '0'}
                       </div>
 
                       <div className="text-right font-mono text-amber-300 font-extrabold text-sm">
-                        {p.bankroll.toLocaleString()}
+                        {money(p.bankroll)}
                       </div>
                     </div>
                   );
@@ -15043,8 +15047,8 @@ export default function CasinoGames() {
                 return (
                   <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
                     {activeGame === 'videopoker'
-                      ? `${tier.name} (Coin: ${formatChipLabel(tier.coinValue)})`
-                      : `${tier.name} (${tier.minBet.toLocaleString()}-${tier.maxBet.toLocaleString()})`}
+                      ? `${tier.name} (Coin: ${formatBetAmount(tier.coinValue, tier.id)})`
+                      : `${tier.name} (${formatStakeRange(tier.minBet, tier.maxBet, tier.id)})`}
                     {!isUnlocked ? ' 🔒' : ''}
                   </option>
                 );
@@ -15087,7 +15091,7 @@ export default function CasinoGames() {
                 {isMultiplayer ? (currentMpBettor?.name || 'Bankroll') : 'Bankroll'}
               </div>
               <div className="text-base font-black font-mono text-amber-300 leading-none">
-                {bankroll.toLocaleString()}
+                {money(bankroll)}
               </div>
             </div>
           </div>
@@ -15146,7 +15150,7 @@ export default function CasinoGames() {
                     <span>Current Turn:</span>
                     <span className="text-amber-300 font-mono underline decoration-amber-400">{currentMpBettor.name}</span>
                     <span className="text-xs font-mono text-emerald-400 font-bold bg-black/40 px-2 py-0.5 rounded border border-emerald-500/40">
-                      Bankroll: {currentMpBettor.bankroll.toLocaleString()}
+                      Bankroll: {money(currentMpBettor.bankroll)}
                     </span>
                   </>
                 ) : (
@@ -15299,10 +15303,10 @@ export default function CasinoGames() {
                     {insSlot?.active && insSlot.originalBet > 0 && (
                       <div className="bg-[#1e170a] p-3 rounded-xl border border-amber-500/40 text-xs flex items-center justify-between gap-3">
                         <span className="font-bold text-white">
-                          {playerLabel} ({insSlot.originalBet.toLocaleString()})
+                          {playerLabel} ({money(insSlot.originalBet)})
                         </span>
                         <span className="text-amber-400 font-mono font-bold">
-                          Cost: {insCost.toLocaleString()}
+                          Cost: {money(insCost)}
                         </span>
                       </div>
                     )}
@@ -15313,7 +15317,7 @@ export default function CasinoGames() {
                         disabled={!insSlot?.active || insCost <= 0 || insCost > bankroll || insSlot.insuranceBet > 0}
                         className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black text-xs cursor-pointer shadow"
                       >
-                        {insCost > bankroll ? 'Insufficient Bankroll' : `Take Insurance (${insCost.toLocaleString()}) [I]`}
+                        {insCost > bankroll ? 'Insufficient Bankroll' : `Take Insurance (${money(insCost)}) [I]`}
                       </button>
                       <button
                         type="button"
@@ -15378,7 +15382,7 @@ export default function CasinoGames() {
                     </span>
                     {slot.active && (
                       <span className="font-mono text-emerald-300 shrink-0">
-                        Main Bet: {slot.originalBet.toLocaleString()}
+                        Main Bet: {money(slot.originalBet)}
                       </span>
                     )}
                   </div>
@@ -15400,7 +15404,7 @@ export default function CasinoGames() {
                                     ? 'border-amber-400 ring-2 ring-amber-400/30'
                                     : 'border-amber-400/60 hover:border-amber-300'
                                 }`}
-                                title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : formatChipLabel(bjSelectedChip)} to ${sideDef.name}`}
+                                title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : money(bjSelectedChip)} to ${sideDef.name}`}
                               >
                                 <span className="text-[8px] sm:text-[9px] font-black text-amber-300 uppercase leading-none">{sideDef.name}</span>
                                 <span className="text-[8px] text-emerald-400 font-bold">{sideDef.label}</span>
@@ -15427,7 +15431,7 @@ export default function CasinoGames() {
                               ? 'border-amber-400 ring-4 ring-amber-400/30'
                               : 'border-amber-400/70 hover:border-amber-300'
                           }`}
-                          title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : formatChipLabel(bjSelectedChip)} to Main Bet`}
+                          title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : money(bjSelectedChip)} to Main Bet`}
                         >
                           <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Main Bet</span>
                           <input
@@ -15440,7 +15444,7 @@ export default function CasinoGames() {
                             className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
                           />
                           <span className="text-[8px] text-emerald-300/80 font-bold">
-                            {bjSelectedChip === 'clear' ? 'Tap to Clear' : bjSelectedChip === 'max' ? 'Tap for MAX' : `+${formatChipLabel(bjSelectedChip)}`}
+                            {bjSelectedChip === 'clear' ? 'Tap to Clear' : bjSelectedChip === 'max' ? 'Tap for MAX' : `+${money(bjSelectedChip)}`}
                           </span>
                         </div>
                       </div>
@@ -15480,12 +15484,12 @@ export default function CasinoGames() {
                               </span>
                               {focalHand.isDoubled && <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">2x</span>}
 
-                              {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{handProfit.toLocaleString()})</span>}
-                              {focalHand.outcome === 'bj' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">Blackjack (+{handProfit.toLocaleString()})</span>}
+                              {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{money(handProfit)})</span>}
+                              {focalHand.outcome === 'bj' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">Blackjack (+{money(handProfit)})</span>}
                               {focalHand.outcome === 'push' && <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 font-bold">Push (0)</span>}
-                              {focalHand.outcome === 'surrender' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-bold">Surrender (-{Math.abs(handProfit).toLocaleString()})</span>}
-                              {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{focalHand.bet.toLocaleString()})</span>}
-                              {focalHand.outcome === 'loss' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Loss (-{focalHand.bet.toLocaleString()})</span>}
+                              {focalHand.outcome === 'surrender' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-bold">Surrender (-{money(Math.abs(handProfit))})</span>}
+                              {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{money(focalHand.bet)})</span>}
+                              {focalHand.outcome === 'loss' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Loss (-{money(focalHand.bet)})</span>}
                             </div>
                           </div>
                         </div>
@@ -15516,7 +15520,7 @@ export default function CasinoGames() {
                                           <span className={`font-mono font-bold ${
                                             sProfit > 0 ? 'text-emerald-400' : sProfit < 0 ? 'text-rose-400' : 'text-slate-300'
                                           }`}>
-                                            {sProfit > 0 ? `+${sProfit.toLocaleString()}` : sProfit < 0 ? `-${Math.abs(sProfit).toLocaleString()}` : '0'}
+                                            {sProfit > 0 ? `+${money(sProfit)}` : sProfit < 0 ? `-${money(Math.abs(sProfit))}` : '0'}
                                           </span>
                                         )}
                                       </div>
@@ -15556,7 +15560,7 @@ export default function CasinoGames() {
                                     <div key={sideId} className="flex justify-between items-center text-slate-300">
                                       <span>{sideDef?.name || sideId}:</span>
                                       <span className={res?.win ? 'text-amber-400 font-black' : 'text-rose-400 font-bold'}>
-                                        {res?.win ? `+${Math.round(wVal * res.multiplier).toLocaleString()}` : `-${wVal.toLocaleString()}`}
+                                        {res?.win ? `+${money(Math.round(wVal * res.multiplier))}` : `-${money(wVal)}`}
                                       </span>
                                     </div>
                                   );
@@ -15590,7 +15594,7 @@ export default function CasinoGames() {
                           : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
                       }`}
                     >
-                      {formatChipLabel(chip)}
+                      {money(chip)}
                     </button>
                   ))}
                   <button
@@ -15646,7 +15650,7 @@ export default function CasinoGames() {
                   <div className="text-left sm:text-right">
                     <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                     <div className="text-sm sm:text-base font-black font-mono text-amber-300">
-                      {totalBjWagerPlaced.toLocaleString()}
+                      {money(totalBjWagerPlaced)}
                     </div>
                   </div>
 
@@ -15701,7 +15705,7 @@ export default function CasinoGames() {
                     disabled={isActionPending || activeHand.isFinished || activeHand.cards.length !== 2 || activeHand.bet > bankroll || (isRigged && (activeHand.isSplit || (activeHandInfo?.total !== 10 && activeHandInfo?.total !== 11)))}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    Double ({activeHand.bet.toLocaleString()}) [D]
+                    Double ({money(activeHand.bet)}) [D]
                   </button>
 
                   {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (
@@ -15711,7 +15715,7 @@ export default function CasinoGames() {
                       disabled={isActionPending || activeHand.isFinished || activeHand.bet > bankroll || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
                       className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                     >
-                      Split ({activeHand.bet.toLocaleString()}) [P]
+                      Split ({money(activeHand.bet)}) [P]
                     </button>
                   )}
 
@@ -15821,49 +15825,49 @@ export default function CasinoGames() {
               <div className="bg-[#120824]/90 border border-purple-800/80 rounded-2xl p-3 space-y-2 text-xs">
                 <div className="text-amber-300 font-black uppercase tracking-wider text-[11px] pb-1 border-b border-purple-800 flex justify-between items-center">
                   <span>{isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (0 & 00)' : 'European Roulette (0)'} Payouts & Limits</span>
-                  <span className="text-emerald-400 font-mono text-[10px]">Tier: {currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</span>
+                  <span className="text-emerald-400 font-mono text-[10px]">Tier: {currentRouletteTier.name} ({money(currentRouletteTier.minBet)}-{money(currentRouletteTier.maxBet)})</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1 text-[11px] font-mono">
                   <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                     <span>Straight ({isRigged ? '32:1' : '35:1'})</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('straight').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('straight'))}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                     <span>Split (17:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('split').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('split'))}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                     <span>Street / Trio{isRigged ? ' / Green' : ''} (11:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('street').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('street'))}</span>
                   </div>
                   {isUnfair ? (
                     <>
                       <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                         <span>Corner (8:1)</span>
-                        <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('corner').toLocaleString()}</span>
+                        <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('corner'))}</span>
                       </div>
                       <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                         <span className="text-amber-300 font-bold">{isRigged ? 'Basket (0-00-000-1-2-3) (6:1)' : 'Basket (0-00-1-2-3) (6:1)'}</span>
-                        <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('basket').toLocaleString()}</span>
+                        <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('basket'))}</span>
                       </div>
                     </>
                   ) : (
                     <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                       <span>Corner / First 4 (8:1)</span>
-                      <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('corner').toLocaleString()}</span>
+                      <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('corner'))}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                     <span>Six Line (5:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('sixline').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('sixline'))}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
                     <span>Dozen / Column (2:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('dozen').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('dozen'))}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-300">
                     <span>Even Money (1:1)</span>
-                    <span className="text-amber-300 font-bold">Max: {getRouletteMaxBet('evenmoney').toLocaleString()}</span>
+                    <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('evenmoney'))}</span>
                   </div>
                 </div>
               </div>
@@ -15956,12 +15960,12 @@ export default function CasinoGames() {
                 {activeBettors.map((p) => {
                   const pBets = mpWagersPerPlayer[p.id] || [];
                   const playerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-                  const betItems = pBets.map((b) => `${b.label}: ${b.wager.toLocaleString()}`);
+                  const betItems = pBets.map((b) => `${b.label}: ${money(b.wager)}`);
                   return (
                     <div key={p.id} className="bg-[#1b0a33] p-2.5 rounded-xl border border-purple-800/60 flex flex-col gap-1">
                       <div className="flex justify-between font-bold text-white border-b border-purple-900/40 pb-0.5">
                         <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
+                        <span className="text-amber-300 font-extrabold">{money(playerTotal)}</span>
                       </div>
                       <div className="text-[11px] text-purple-200/90 leading-tight">
                         {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
@@ -16663,7 +16667,7 @@ export default function CasinoGames() {
                       : 'bg-purple-950 hover:bg-purple-900 text-purple-200 border-purple-700'
                   }`}
                 >
-                  {formatChipLabel(chip)}
+                  {money(chip)}
                 </button>
               ))}
 
@@ -16713,7 +16717,7 @@ export default function CasinoGames() {
               <div className="text-right">
                 <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                 <div className="text-base font-black font-mono text-amber-300">
-                  {rouletteBets.reduce((s, b) => s + b.wager, 0).toLocaleString()}
+                  {money(rouletteBets.reduce((s, b) => s + b.wager, 0))}
                 </div>
               </div>
 
@@ -16902,21 +16906,21 @@ export default function CasinoGames() {
                   const pWagers = mpWagersPerPlayer[p.id];
                   if (!pWagers) return null;
                   const betsList = [];
-                  if (pWagers.mainBets?.player > 0) betsList.push(`Player: ${pWagers.mainBets.player.toLocaleString()}`);
-                  if (pWagers.mainBets?.banker > 0) betsList.push(`Banker: ${pWagers.mainBets.banker.toLocaleString()}`);
-                  if (pWagers.mainBets?.tie > 0) betsList.push(`Tie: ${pWagers.mainBets.tie.toLocaleString()}`);
+                  if (pWagers.mainBets?.player > 0) betsList.push(`Player: ${money(pWagers.mainBets.player)}`);
+                  if (pWagers.mainBets?.banker > 0) betsList.push(`Banker: ${money(pWagers.mainBets.banker)}`);
+                  if (pWagers.mainBets?.tie > 0) betsList.push(`Tie: ${money(pWagers.mainBets.tie)}`);
 
                   if (pWagers.pairSide?.wager > 0) {
                     const pChoice = pWagers.pairSide.choice === 'playerPair' ? 'Player Pair' : pWagers.pairSide.choice === 'bankerPair' ? 'Banker Pair' : 'Either Pair';
-                    betsList.push(`${pChoice}: ${pWagers.pairSide.wager.toLocaleString()}`);
+                    betsList.push(`${pChoice}: ${money(pWagers.pairSide.wager)}`);
                   }
                   if (pWagers.dragonSide?.wager > 0) {
                     const dChoice = pWagers.dragonSide.choice === 'playerDragon' ? 'Player Dragon' : 'Banker Dragon';
-                    betsList.push(`${dChoice}: ${pWagers.dragonSide.wager.toLocaleString()}`);
+                    betsList.push(`${dChoice}: ${money(pWagers.dragonSide.wager)}`);
                   }
                   if (pWagers.bigSmallSide?.wager > 0) {
                     const bsChoice = pWagers.bigSmallSide.choice === 'big' ? 'Big' : 'Small';
-                    betsList.push(`${bsChoice}: ${pWagers.bigSmallSide.wager.toLocaleString()}`);
+                    betsList.push(`${bsChoice}: ${money(pWagers.bigSmallSide.wager)}`);
                   }
 
                   const playerTotal = (pWagers.mainBets?.player || 0) + (pWagers.mainBets?.banker || 0) + (pWagers.mainBets?.tie || 0) + (pWagers.pairSide?.wager || 0) + (pWagers.dragonSide?.wager || 0) + (pWagers.bigSmallSide?.wager || 0);
@@ -16925,7 +16929,7 @@ export default function CasinoGames() {
                     <div key={p.id} className="bg-[#1c080b] p-2.5 rounded-xl border border-red-900/60 flex flex-col gap-1">
                       <div className="flex justify-between font-bold text-white border-b border-red-900/40 pb-0.5">
                         <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
+                        <span className="text-amber-300 font-extrabold">{money(playerTotal)}</span>
                       </div>
                       <div className="text-[11px] text-rose-200/90 leading-tight">
                         {betsList.length > 0 ? betsList.join(' · ') : 'No bets'}
@@ -17004,7 +17008,7 @@ export default function CasinoGames() {
                     />
                   </div>
                   <div className="text-[10px] text-blue-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
+                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${money(baccaratSelectedChip)}`}
                   </div>
                 </div>
               </div>
@@ -17048,7 +17052,7 @@ export default function CasinoGames() {
                     />
                   </div>
                   <div className="text-[10px] text-emerald-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
+                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${money(baccaratSelectedChip)}`}
                   </div>
                 </div>
               </div>
@@ -17092,7 +17096,7 @@ export default function CasinoGames() {
                     />
                   </div>
                   <div className="text-[10px] text-red-300/70 font-semibold">
-                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${formatChipLabel(baccaratSelectedChip)}`}
+                    {baccaratSelectedChip === 'clear' ? 'Tap card to Clear' : baccaratSelectedChip === 'max' ? 'Tap card for MAX' : `Tap to add ${money(baccaratSelectedChip)}`}
                   </div>
                 </div>
               </div>
@@ -17110,7 +17114,7 @@ export default function CasinoGames() {
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
                           baccaratSideResults.pairs.profit > 0 ? 'bg-emerald-500 text-black' : 'bg-rose-950 text-rose-300 border border-rose-500/40'
                         }`}>
-                          {baccaratSideResults.pairs.profit > 0 ? `+${baccaratSideResults.pairs.profit.toLocaleString()}` : `-${Math.abs(baccaratSideResults.pairs.profit).toLocaleString()}`} {baccaratSideResults.pairs.desc}
+                          {baccaratSideResults.pairs.profit > 0 ? `+${money(baccaratSideResults.pairs.profit)}` : `-${money(Math.abs(baccaratSideResults.pairs.profit))}`} {baccaratSideResults.pairs.desc}
                         </span>
                       )}
                     </span>
@@ -17146,7 +17150,7 @@ export default function CasinoGames() {
                         <div className="text-[10px] leading-tight">{opt.name}</div>
                         <div className="text-[9px] font-mono font-bold mt-0.5">{opt.label}</div>
                         {baccaratPairSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratPairSide.wager.toLocaleString()}</div>
+                          <div className="text-[10px] font-mono font-black mt-1">{money(baccaratPairSide.wager)}</div>
                         )}
                       </button>
                     ))}
@@ -17184,10 +17188,10 @@ export default function CasinoGames() {
                             : 'bg-rose-950 text-rose-300 border border-rose-500/40'
                         }`}>
                           {baccaratSideResults.dragon.profit > 0
-                            ? `+${baccaratSideResults.dragon.profit.toLocaleString()}`
+                            ? `+${money(baccaratSideResults.dragon.profit)}`
                             : baccaratSideResults.dragon.profit === 0
                             ? '0'
-                            : `-${Math.abs(baccaratSideResults.dragon.profit).toLocaleString()}`} {baccaratSideResults.dragon.desc}
+                            : `-${money(Math.abs(baccaratSideResults.dragon.profit))}`} {baccaratSideResults.dragon.desc}
                         </span>
                       )}
                     </span>
@@ -17222,7 +17226,7 @@ export default function CasinoGames() {
                         <div className="text-[11px] leading-tight font-bold">{opt.name}</div>
                         <div className="text-[9px] text-slate-400 mt-0.5">{opt.desc}</div>
                         {baccaratDragonSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratDragonSide.wager.toLocaleString()}</div>
+                          <div className="text-[10px] font-mono font-black mt-1">{money(baccaratDragonSide.wager)}</div>
                         )}
                       </button>
                     ))}
@@ -17255,7 +17259,7 @@ export default function CasinoGames() {
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
                           baccaratSideResults.bigSmall.profit > 0 ? 'bg-emerald-500 text-black' : 'bg-rose-950 text-rose-300 border border-rose-500/40'
                         }`}>
-                          {baccaratSideResults.bigSmall.profit > 0 ? `+${baccaratSideResults.bigSmall.profit.toLocaleString()}` : `-${Math.abs(baccaratSideResults.bigSmall.profit).toLocaleString()}`} {baccaratSideResults.bigSmall.desc}
+                          {baccaratSideResults.bigSmall.profit > 0 ? `+${money(baccaratSideResults.bigSmall.profit)}` : `-${money(Math.abs(baccaratSideResults.bigSmall.profit))}`} {baccaratSideResults.bigSmall.desc}
                         </span>
                       )}
                     </span>
@@ -17290,7 +17294,7 @@ export default function CasinoGames() {
                         <div className="text-[11px] leading-tight font-bold">{opt.name}</div>
                         <div className="text-[9px] text-slate-400 mt-0.5">{opt.desc}</div>
                         {baccaratBigSmallSide.choice === opt.id && (
-                          <div className="text-[10px] font-mono font-black mt-1">{baccaratBigSmallSide.wager.toLocaleString()}</div>
+                          <div className="text-[10px] font-mono font-black mt-1">{money(baccaratBigSmallSide.wager)}</div>
                         )}
                       </button>
                     ))}
@@ -17331,7 +17335,7 @@ export default function CasinoGames() {
                       : 'bg-red-950 hover:bg-red-900 text-red-200 border-red-700'
                   }`}
                 >
-                  {formatChipLabel(chip)}
+                  {money(chip)}
                 </button>
               ))}
               <button
@@ -17381,7 +17385,7 @@ export default function CasinoGames() {
               <div className="text-right">
                 <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                 <div className="text-base font-black font-mono text-amber-300">
-                  {totalBaccaratWagers.toLocaleString()}
+                  {money(totalBaccaratWagers)}
                 </div>
               </div>
 
@@ -17550,12 +17554,12 @@ export default function CasinoGames() {
                   const pBetsObj = mpWagersPerPlayer[p.id] || {};
                   const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
                   const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${v.toLocaleString()}`);
+                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${money(v)}`);
                   return (
                     <div key={p.id} className="bg-[#092235] p-2.5 rounded-xl border border-cyan-800/60 flex flex-col gap-1">
                       <div className="flex justify-between font-bold text-white border-b border-cyan-900/40 pb-0.5">
                         <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{playerTotal.toLocaleString()}</span>
+                        <span className="text-amber-300 font-extrabold">{money(playerTotal)}</span>
                       </div>
                       <div className="text-[11px] text-cyan-200/90 leading-tight">
                         {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
@@ -17587,7 +17591,7 @@ export default function CasinoGames() {
                   <div className="font-black text-amber-300">
                     Last Roll: {crapsResultBanner.d1} + {crapsResultBanner.d2} = {crapsResultBanner.sum} ·{' '}
                     <span className={crapsResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      Table Net: {crapsResultBanner.netProfit >= 0 ? `+${crapsResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(crapsResultBanner.netProfit).toLocaleString()}`}
+                      Table Net: {crapsResultBanner.netProfit >= 0 ? `+${money(crapsResultBanner.netProfit)}` : `-${money(Math.abs(crapsResultBanner.netProfit))}`}
                     </span>
                   </div>
                   {crapsResultBanner.notes?.length > 0 && (
@@ -17601,7 +17605,7 @@ export default function CasinoGames() {
                   const pBetsObj = mpWagersPerPlayer[p.id] || {};
                   const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
                   const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${v.toLocaleString()}`);
+                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${money(v)}`);
 
                   return (
                     <div
@@ -17623,7 +17627,7 @@ export default function CasinoGames() {
                             {betItems.length > 0 ? betItems.join(' · ') : 'No bets placed yet'}
                           </div>
                           <div className="text-cyan-400 font-black text-xs pt-1 border-t border-cyan-950">
-                            Total Wager: {playerTotal.toLocaleString()}
+                            Total Wager: {money(playerTotal)}
                           </div>
                         </div>
                       </div>
@@ -17657,7 +17661,7 @@ export default function CasinoGames() {
                       0
                     );
                     if (totalAll < currentCrapsTier.minBet) {
-                      setCrapsError(`At least ${currentCrapsTier.minBet.toLocaleString()} in total bets must be placed before rolling.`);
+                      setCrapsError(`At least ${money(currentCrapsTier.minBet)} in total bets must be placed before rolling.`);
                       return;
                     }
                     setCrapsError('');
@@ -17788,7 +17792,7 @@ export default function CasinoGames() {
               <div className="text-base font-black flex items-center justify-center gap-2">
                 <span>Rolled {crapsResultBanner.d1} + {crapsResultBanner.d2} = <strong className="text-amber-300 font-mono text-lg">{crapsResultBanner.sum}</strong></span>
                 <span className="text-sm font-extrabold font-mono">
-                  ({crapsResultBanner.netProfit >= 0 ? `+${crapsResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(crapsResultBanner.netProfit).toLocaleString()}`})
+                  ({crapsResultBanner.netProfit >= 0 ? `+${money(crapsResultBanner.netProfit)}` : `-${money(Math.abs(crapsResultBanner.netProfit))}`})
                 </span>
               </div>
               {crapsResultBanner.notes?.length > 0 && (
@@ -17811,7 +17815,7 @@ export default function CasinoGames() {
               <div>
                 <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                   <span>{isUnfair ? 'Place Bets (Crapless Craps 2-12)' : 'Place Bets (Stays across rolls)'}</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {currentCrapsTier.maxBet.toLocaleString()}</span>
+                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {money(currentCrapsTier.maxBet)}</span>
                 </div>
                 <div className={`grid gap-2 ${isUnfair ? 'grid-cols-5 sm:grid-cols-10' : 'grid-cols-6'}`}>
                   {(isUnfair
@@ -18081,7 +18085,7 @@ export default function CasinoGames() {
               <div>
                 <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
                   <span>Hardways (Stays across rolls)</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {(currentCrapsTier.minBet * 10).toLocaleString()}</span>
+                  <span className="text-[10px] text-cyan-400/80 font-normal">Max {money((currentCrapsTier.minBet * 10))}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
@@ -18125,7 +18129,7 @@ export default function CasinoGames() {
               <div>
                 <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
                   <span>Single-Roll Props & Horn Bet</span>
-                  <span className="text-[10px] text-cyan-400/80 font-normal">Cleared after roll (Max {(currentCrapsTier.minBet * 10).toLocaleString()})</span>
+                  <span className="text-[10px] text-cyan-400/80 font-normal">Cleared after roll (Max {money((currentCrapsTier.minBet * 10))})</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
@@ -18200,7 +18204,7 @@ export default function CasinoGames() {
               {/* BONUS BETS (ALL SMALL / ALL TALL / MAKE 'EM ALL) */}
               <div>
                 <div className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5 flex justify-between">
-                  <span>Bonus Craps Bets (Max {(currentCrapsTier.minBet * 5).toLocaleString()})</span>
+                  <span>Bonus Craps Bets (Max {money((currentCrapsTier.minBet * 5))})</span>
                 </div>
                 <div className="space-y-2">
                   {[
@@ -18269,7 +18273,7 @@ export default function CasinoGames() {
                       : 'bg-cyan-950 hover:bg-cyan-900 text-cyan-200 border border-cyan-700/60'
                   }`}
                 >
-                  {formatChipLabel(chip)}
+                  {money(chip)}
                 </button>
               ))}
               <button
@@ -18443,7 +18447,7 @@ export default function CasinoGames() {
                 <span className="text-purple-200 font-mono text-[11px]">{uthResultBanner.qualifyNote}</span>
               </div>
               <div className={`text-sm font-mono font-black ${uthResultBanner.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {uthResultBanner.totalNet >= 0 ? `+${uthResultBanner.totalNet.toLocaleString()}` : `-${Math.abs(uthResultBanner.totalNet).toLocaleString()}`}
+                {uthResultBanner.totalNet >= 0 ? `+${money(uthResultBanner.totalNet)}` : `-${money(Math.abs(uthResultBanner.totalNet))}`}
               </div>
               {uthResultBanner.notes?.length > 0 && (
                 <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-purple-800/60 pt-1">
@@ -18537,7 +18541,7 @@ export default function CasinoGames() {
               >
                 <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PLAY</span>
                 <span className="text-base font-mono font-black text-amber-300">
-                  {(uthBets.play || 0).toLocaleString()}
+                  {money((uthBets.play || 0))}
                 </span>
               </div>
             </div>
@@ -18599,7 +18603,7 @@ export default function CasinoGames() {
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-cyan-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
                         <span>3x</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 3).toLocaleString()}</span>}
+                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 3))}</span>}
                       </button>
                       <button
                         type="button"
@@ -18608,7 +18612,7 @@ export default function CasinoGames() {
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
                         <span>4x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 4).toLocaleString()}</span>}
+                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 4))}</span>}
                       </button>
                     </>
                   )}
@@ -18629,7 +18633,7 @@ export default function CasinoGames() {
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
                         <span>2x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 2).toLocaleString()}</span>}
+                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 2))}</span>}
                       </button>
                     </>
                   )}
@@ -18650,7 +18654,7 @@ export default function CasinoGames() {
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
                         <span>1x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{(uthBets.ante * 1).toLocaleString()}</span>}
+                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 1))}</span>}
                       </button>
                     </>
                   )}
@@ -18696,7 +18700,7 @@ export default function CasinoGames() {
                             : 'bg-[#211042] text-purple-200 border border-purple-700 hover:bg-[#2e175b]'
                         }`}
                       >
-                        {formatChipLabel(chipVal)}
+                        {money(chipVal)}
                       </button>
                     ))}
                   </div>
@@ -18772,7 +18776,7 @@ export default function CasinoGames() {
                       : 'Choose Fold or 1x'}
                   </span>
                   <span className="font-black text-amber-300">
-                    Total In: {((uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0) + (uthBets.play || 0)).toLocaleString()}
+                    Total In: {money(((uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0) + (uthBets.play || 0)))}
                   </span>
                 </div>
               )}
@@ -18845,7 +18849,7 @@ export default function CasinoGames() {
                 <span className="text-teal-200 font-mono text-[11px]">{tcpResultBanner.qualifyNote}</span>
               </div>
               <div className={`text-sm font-mono font-black ${tcpResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {tcpResultBanner.netProfit >= 0 ? `+${tcpResultBanner.netProfit.toLocaleString()}` : `-${Math.abs(tcpResultBanner.netProfit).toLocaleString()}`}
+                {tcpResultBanner.netProfit >= 0 ? `+${money(tcpResultBanner.netProfit)}` : `-${money(Math.abs(tcpResultBanner.netProfit))}`}
               </div>
               {tcpResultBanner.notes?.length > 0 && (
                 <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
@@ -18978,7 +18982,7 @@ export default function CasinoGames() {
                 >
                   <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PLAY</span>
                   <span className="text-base font-mono font-black text-amber-300">
-                    {(tcpBets.play || 0).toLocaleString()}
+                    {money((tcpBets.play || 0))}
                   </span>
                 </div>
               </div>
@@ -19041,7 +19045,7 @@ export default function CasinoGames() {
                       className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                     >
                       <span>Play [P]</span>
-                      <span className="text-[10px] font-mono">{tcpBets.ante.toLocaleString()}</span>
+                      <span className="text-[10px] font-mono">{money(tcpBets.ante)}</span>
                     </button>
                   </div>
                 ) : isMultiplayer ? (
@@ -19096,7 +19100,7 @@ export default function CasinoGames() {
                             : 'bg-[#0d3335] text-teal-200 border border-teal-700 hover:bg-[#14474a]'
                         }`}
                       >
-                        {formatChipLabel(chipVal)}
+                        {money(chipVal)}
                       </button>
                     ))}
                   </div>
@@ -19173,7 +19177,7 @@ export default function CasinoGames() {
                       : 'Side bets active · Advance when ready'}
                   </span>
                   <span className="font-black text-amber-300">
-                    Total In: {((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + (tcpBets.play || 0)).toLocaleString()}
+                    Total In: {money(((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + (tcpBets.play || 0)))}
                   </span>
                 </div>
               )}
@@ -19217,8 +19221,8 @@ export default function CasinoGames() {
                     </span>
                   </div>
                   <div className="text-[10px] sm:text-[11px] font-mono text-indigo-200 flex items-center gap-2 sm:gap-3 tabular-nums">
-                    <span>Coin: <strong className="text-amber-300">{currentVpTier.coinValue.toLocaleString()}</strong></span>
-                    <span>Bet: <strong className="text-amber-300">{totalWager.toLocaleString()}</strong></span>
+                    <span>Coin: <strong className="text-amber-300">{money(currentVpTier.coinValue)}</strong></span>
+                    <span>Bet: <strong className="text-amber-300">{money(totalWager)}</strong></span>
                   </div>
                 </div>
 
@@ -19286,7 +19290,7 @@ export default function CasinoGames() {
                                     : ''
                                 }`}
                               >
-                                {coinsPayout.toLocaleString()}
+                                {money(coinsPayout)}
                               </span>
                             );
                           })}
@@ -19313,7 +19317,7 @@ export default function CasinoGames() {
                       </span>
                       {vpResultBanner.payoutCoins > 0 && (
                         <span className="text-[11px] font-mono text-indigo-200">
-                          Pays {vpResultBanner.payoutCoins.toLocaleString()} coin{vpResultBanner.payoutCoins > 1 ? 's' : ''} ({vpResultBanner.totalReturn.toLocaleString()} returned)
+                          Pays {money(vpResultBanner.payoutCoins)} coin{vpResultBanner.payoutCoins > 1 ? 's' : ''} ({money(vpResultBanner.totalReturn)} returned)
                         </span>
                       )}
                     </div>
@@ -19327,9 +19331,9 @@ export default function CasinoGames() {
                       }`}
                     >
                       {vpResultBanner.netProfit > 0
-                        ? `+${vpResultBanner.netProfit.toLocaleString()}`
+                        ? `+${money(vpResultBanner.netProfit)}`
                         : vpResultBanner.netProfit < 0
-                        ? `-${Math.abs(vpResultBanner.netProfit).toLocaleString()}`
+                        ? `-${money(Math.abs(vpResultBanner.netProfit))}`
                         : '0 (Push)'}
                     </span>
                   </div>
@@ -19425,7 +19429,7 @@ export default function CasinoGames() {
                     );
                   })}
                   <span className="ml-2 text-xs font-mono text-indigo-200">
-                    Total Wager: <strong className="text-amber-300">{totalWager.toLocaleString()}</strong>
+                    Total Wager: <strong className="text-amber-300">{money(totalWager)}</strong>
                   </span>
                 </div>
 
@@ -19596,8 +19600,8 @@ export default function CasinoGames() {
                   </div>
                   <div className={`text-sm font-mono font-black ${pgResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {pgResultBanner.netProfit >= 0
-                      ? `+${pgResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(pgResultBanner.netProfit).toLocaleString()}`}
+                      ? `+${money(pgResultBanner.netProfit)}`
+                      : `-${money(Math.abs(pgResultBanner.netProfit))}`}
                   </div>
                   {pgResultBanner.notes?.length > 0 && (
                     <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-emerald-800/60 pt-1">
@@ -19765,7 +19769,7 @@ export default function CasinoGames() {
                                 : 'bg-[#0c3525] text-emerald-200 border border-emerald-700 hover:bg-[#134a35]'
                             }`}
                           >
-                            {formatChipLabel(chipVal)}
+                            {money(chipVal)}
                           </button>
                         ))}
                       </div>
@@ -19816,7 +19820,7 @@ export default function CasinoGames() {
                   ) : pgStage === 'showdown' ? (
                     <div className="flex items-center justify-between gap-2 bg-[#04150e] p-2.5 rounded-xl border border-emerald-800/80">
                       <span className="text-xs font-mono font-black text-amber-300">
-                        Total Wagered: {totalPgBet.toLocaleString()}
+                        Total Wagered: {money(totalPgBet)}
                       </span>
                       {isMultiplayer ? (
                         <button
@@ -19848,7 +19852,7 @@ export default function CasinoGames() {
                           : 'Tap 2 cards (or 1–7) to move to Lo'}
                       </span>
                       <span className="font-black text-amber-300">
-                        In: {totalPgBet.toLocaleString()}
+                        In: {money(totalPgBet)}
                       </span>
                     </div>
                   )}
@@ -20109,8 +20113,8 @@ export default function CasinoGames() {
                   </div>
                   <div className={`text-sm font-mono font-black ${msResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {msResultBanner.netProfit >= 0
-                      ? `+${msResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(msResultBanner.netProfit).toLocaleString()}`}
+                      ? `+${money(msResultBanner.netProfit)}`
+                      : `-${money(Math.abs(msResultBanner.netProfit))}`}
                   </div>
                   {msResultBanner.notes?.length > 0 && (
                     <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-amber-800/60 pt-1">
@@ -20221,7 +20225,7 @@ export default function CasinoGames() {
                         >
                           <span className="text-[10px] font-black text-amber-200 uppercase tracking-wide">{spot.label}</span>
                           <span className="text-sm font-mono font-black text-amber-300">
-                            {amt.toLocaleString()}
+                            {money(amt)}
                           </span>
                         </div>
                       );
@@ -20307,7 +20311,7 @@ export default function CasinoGames() {
                             }`}
                           >
                             <span>Bet {mult}x [{mult}]</span>
-                            {msBets.ante > 0 && <span className="text-[10px] font-mono">{cost.toLocaleString()}</span>}
+                            {msBets.ante > 0 && <span className="text-[10px] font-mono">{money(cost)}</span>}
                           </button>
                         );
                       })}
@@ -20353,7 +20357,7 @@ export default function CasinoGames() {
                                 : 'bg-[#2a1d07] text-amber-200 border border-amber-700 hover:bg-[#3c2a0a]'
                             }`}
                           >
-                            {formatChipLabel(chipVal)}
+                            {money(chipVal)}
                           </button>
                         ))}
                       </div>
@@ -20398,7 +20402,7 @@ export default function CasinoGames() {
                   ) : msStage === 'showdown' ? (
                     <div className="flex items-center justify-between gap-2 bg-[#0c0802] p-2.5 rounded-xl border border-amber-800/80">
                       <span className="text-xs font-mono font-black text-amber-300">
-                        Total Wagered: {totalMsInvested.toLocaleString()}
+                        Total Wagered: {money(totalMsInvested)}
                       </span>
                       {isMultiplayer ? (
                         <button
@@ -20428,7 +20432,7 @@ export default function CasinoGames() {
                           : 'Choose Bet 1x, 2x, 3x or Fold'}
                       </span>
                       <span className="font-black text-amber-300">
-                        Total In: {totalMsInvested.toLocaleString()}
+                        Total In: {money(totalMsInvested)}
                       </span>
                     </div>
                   )}
@@ -20574,10 +20578,10 @@ export default function CasinoGames() {
                         <div key={p.id} className="bg-[#260912] p-2 rounded-xl border border-rose-800/60 flex flex-col gap-1">
                           <div className="flex justify-between font-bold text-white border-b border-rose-900/40 pb-0.5">
                             <span>{p.name}:</span>
-                            <span className="text-amber-300 font-black">{playerTotal.toLocaleString()}</span>
+                            <span className="text-amber-300 font-black">{money(playerTotal)}</span>
                           </div>
                           <div className="text-[11px] text-rose-200/90 leading-tight">
-                            {pBets.length > 0 ? pBets.map((b) => `${b.label}: ${b.wager.toLocaleString()}`).join(' · ') : 'No bets'}
+                            {pBets.length > 0 ? pBets.map((b) => `${b.label}: ${money(b.wager)}`).join(' · ') : 'No bets'}
                           </div>
                         </div>
                       );
@@ -20612,7 +20616,7 @@ export default function CasinoGames() {
                         <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
+                            {money(amt)}
                           </span>
                         )}
                       </button>
@@ -20641,7 +20645,7 @@ export default function CasinoGames() {
                         <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
+                            {money(amt)}
                           </span>
                         )}
                       </button>
@@ -20678,7 +20682,7 @@ export default function CasinoGames() {
                             </span>
                             {amt > 0 && (
                               <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
+                                {money(amt)}
                               </span>
                             )}
                           </button>
@@ -20715,7 +20719,7 @@ export default function CasinoGames() {
                             </span>
                             {amt > 0 && (
                               <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
+                                {money(amt)}
                               </span>
                             )}
                           </button>
@@ -20748,7 +20752,7 @@ export default function CasinoGames() {
                             </span>
                             {amt > 0 && (
                               <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
+                                {money(amt)}
                               </span>
                             )}
                           </button>
@@ -20783,7 +20787,7 @@ export default function CasinoGames() {
                             </span>
                             {amt > 0 && (
                               <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {formatChipLabel(amt)}
+                                {money(amt)}
                               </span>
                             )}
                           </button>
@@ -20814,7 +20818,7 @@ export default function CasinoGames() {
                         <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
+                            {money(amt)}
                           </span>
                         )}
                       </button>
@@ -20843,7 +20847,7 @@ export default function CasinoGames() {
                         <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {amt.toLocaleString()}
+                            {money(amt)}
                           </span>
                         )}
                       </button>
@@ -20880,7 +20884,7 @@ export default function CasinoGames() {
                           <span className="text-[9px] font-mono text-amber-300 font-bold mt-0.5">{oddsVal}:1</span>
                           {amt > 0 && (
                             <span className="mt-0.5 px-1 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                              {formatChipLabel(amt)}
+                              {money(amt)}
                             </span>
                           )}
                         </button>
@@ -20921,7 +20925,7 @@ export default function CasinoGames() {
                           </div>
                           {amt > 0 && (
                             <span className="mt-1 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                              {formatChipLabel(amt)}
+                              {money(amt)}
                             </span>
                           )}
                         </button>
@@ -20960,7 +20964,7 @@ export default function CasinoGames() {
                           <div className="text-left">
                             <div className="text-xs font-black text-white">No. {n}</div>
                             {amt > 0 ? (
-                              <div className="text-[10px] font-mono font-black text-amber-300">{amt.toLocaleString()}</div>
+                              <div className="text-[10px] font-mono font-black text-amber-300">{money(amt)}</div>
                             ) : (
                               <div className="text-[9px] font-mono text-rose-300/80">{isRigged ? '1x–2x' : '1x–3x'}</div>
                             )}
@@ -21022,7 +21026,7 @@ export default function CasinoGames() {
                           : 'bg-rose-950 hover:bg-rose-900 text-rose-200 border-rose-700'
                       }`}
                     >
-                      {formatChipLabel(chip)}
+                      {money(chip)}
                     </button>
                   ))}
 
@@ -21074,7 +21078,7 @@ export default function CasinoGames() {
                   <div className="text-right">
                     <div className="text-[10px] text-rose-300/80 font-bold">Total Wager</div>
                     <div className="text-base font-black font-mono text-amber-300">
-                      {totalSicboWager.toLocaleString()}
+                      {money(totalSicboWager)}
                     </div>
                   </div>
 
@@ -21145,14 +21149,14 @@ export default function CasinoGames() {
                           : `Autoplay ON (${kenoAutoplayStatsRef.current.rounds + (kenoDrawing ? 1 : 0)})`}
                       </span>
                       <span className="font-mono text-violet-200">
-                        N={kenoAutoplayNRef.current} · Wager: <strong className="text-amber-300">{kenoLockedWagerRef.current.toLocaleString()}</strong>
+                        N={kenoAutoplayNRef.current} · Wager: <strong className="text-amber-300">{money(kenoLockedWagerRef.current)}</strong>
                       </span>
                       <span className="font-mono text-xs">
                         Session Net:{' '}
                         <strong className={kenoAutoplayStatsRef.current.netProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
                           {kenoAutoplayStatsRef.current.netProfit >= 0
-                            ? `+${kenoAutoplayStatsRef.current.netProfit.toLocaleString()}`
-                            : `-${Math.abs(kenoAutoplayStatsRef.current.netProfit).toLocaleString()}`}
+                            ? `+${money(kenoAutoplayStatsRef.current.netProfit)}`
+                            : `-${money(Math.abs(kenoAutoplayStatsRef.current.netProfit))}`}
                         </strong>
                       </span>
                     </div>
@@ -21190,18 +21194,18 @@ export default function CasinoGames() {
                         </span>
                       </div>
                       <div className="font-mono text-[11px] text-slate-200 flex items-center gap-3 flex-wrap">
-                        <span>Wagered: <strong className="text-white">{kenoAutoplaySummary.wagered.toLocaleString()}</strong></span>
-                        <span>Returned: <strong className="text-amber-300">{kenoAutoplaySummary.returned.toLocaleString()}</strong></span>
+                        <span>Wagered: <strong className="text-white">{money(kenoAutoplaySummary.wagered)}</strong></span>
+                        <span>Returned: <strong className="text-amber-300">{money(kenoAutoplaySummary.returned)}</strong></span>
                         <span>
                           Net P/L:{' '}
                           <strong className={kenoAutoplaySummary.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                             {kenoAutoplaySummary.netProfit >= 0
-                              ? `+${kenoAutoplaySummary.netProfit.toLocaleString()}`
-                              : `-${Math.abs(kenoAutoplaySummary.netProfit).toLocaleString()}`}
+                              ? `+${money(kenoAutoplaySummary.netProfit)}`
+                              : `-${money(Math.abs(kenoAutoplaySummary.netProfit))}`}
                           </strong>
                         </span>
                         <span>Best Catch: <strong className="text-cyan-300">{kenoAutoplaySummary.bestCatch}</strong></span>
-                        <span>Best Payout: <strong className="text-emerald-300">{kenoAutoplaySummary.bestPayout.toLocaleString()}</strong></span>
+                        <span>Best Payout: <strong className="text-emerald-300">{money(kenoAutoplaySummary.bestPayout)}</strong></span>
                       </div>
                     </div>
                     <button
@@ -21499,9 +21503,9 @@ export default function CasinoGames() {
                               }`}
                             >
                               <span>{row.catches} {row.catches === 1 ? 'Hit' : 'Hits'}</span>
-                              <span>{row.mult.toLocaleString()} for 1</span>
+                              <span>{money(row.mult)} for 1</span>
                               <span className={isHitNow ? 'text-black font-black' : 'text-amber-300 font-bold'}>
-                                {estReturn.toLocaleString()}
+                                {money(estReturn)}
                               </span>
                             </div>
                           );
@@ -21523,7 +21527,7 @@ export default function CasinoGames() {
                               {h.catches}/{h.spots.length} hits {h.mult > 0 ? `(${h.mult}x)` : ''}
                             </span>
                             <span className={h.netProfit > 0 ? 'text-emerald-400 font-bold' : h.netProfit === 0 ? 'text-amber-300 font-bold' : 'text-rose-400'}>
-                              {h.netProfit > 0 ? `+${h.netProfit.toLocaleString()}` : h.netProfit === 0 ? '0' : `-${Math.abs(h.netProfit).toLocaleString()}`}
+                              {h.netProfit > 0 ? `+${money(h.netProfit)}` : h.netProfit === 0 ? '0' : `-${money(Math.abs(h.netProfit))}`}
                             </span>
                           </div>
                         ))}
@@ -21545,7 +21549,7 @@ export default function CasinoGames() {
                       onClick={() => handleAddKenoChip(chip)}
                       className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-violet-950 hover:bg-violet-900 text-violet-100 border-violet-700 disabled:opacity-40"
                     >
-                      +{formatChipLabel(chip)}
+                      +{money(chip)}
                     </button>
                   ))}
 
@@ -21592,7 +21596,7 @@ export default function CasinoGames() {
                   <div className="text-right">
                     <div className="text-[10px] text-violet-300/80 font-bold">Ticket Wager</div>
                     <div className="text-base font-black font-mono text-amber-300">
-                      {kenoWager.toLocaleString()}
+                      {money(kenoWager)}
                     </div>
                   </div>
 
@@ -21737,8 +21741,8 @@ export default function CasinoGames() {
                   </div>
                   <div className={`text-sm font-mono font-black ${lirResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {lirResultBanner.netProfit >= 0
-                      ? `+${lirResultBanner.netProfit.toLocaleString()}`
-                      : `-${Math.abs(lirResultBanner.netProfit).toLocaleString()}`}
+                      ? `+${money(lirResultBanner.netProfit)}`
+                      : `-${money(Math.abs(lirResultBanner.netProfit))}`}
                   </div>
                   {lirResultBanner.notes?.length > 0 && (
                     <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
@@ -21854,7 +21858,7 @@ export default function CasinoGames() {
                         >
                           <span className="text-[10px] font-black text-teal-200 uppercase tracking-wide">{spot.label}</span>
                           <span className="text-sm font-mono font-black text-amber-300">
-                            {spot.active ? spotAmt.toLocaleString() : 'PULLED'}
+                            {spot.active ? money(spotAmt) : 'PULLED'}
                           </span>
                         </div>
                       );
@@ -21862,7 +21866,7 @@ export default function CasinoGames() {
                   </div>
 
                   <div className="text-[11px] font-mono text-teal-200/80 text-center bg-[#041410] py-1.5 px-2 rounded-xl border border-teal-900/70">
-                    Initial Risk: <strong className="text-amber-300">{((lirBets.base || 0) * 3 + (lirBets.bonus3 || 0)).toLocaleString()}</strong> · Active Main: <strong className="text-emerald-300">{activeMainWager.toLocaleString()}</strong> ({activeMainSpots}/3 spots)
+                    Initial Risk: <strong className="text-amber-300">{money(((lirBets.base || 0) * 3 + (lirBets.bonus3 || 0)))}</strong> · Active Main: <strong className="text-emerald-300">{money(activeMainWager)}</strong> ({activeMainSpots}/3 spots)
                   </div>
                 </div>
 
@@ -21972,7 +21976,7 @@ export default function CasinoGames() {
                                 : 'bg-[#0b3429] text-teal-200 border border-teal-700 hover:bg-[#10493a]'
                             }`}
                           >
-                            {formatChipLabel(chipVal)}
+                            {money(chipVal)}
                           </button>
                         ))}
                       </div>
@@ -22012,7 +22016,7 @@ export default function CasinoGames() {
                   ) : lirStage === 'showdown' ? (
                     <div className="flex items-center justify-between gap-2 bg-[#041410] p-2.5 rounded-xl border border-teal-800/80">
                       <span className="text-xs font-mono font-black text-amber-300">
-                        Total In Action: {totalLirInAction.toLocaleString()}
+                        Total In Action: {money(totalLirInAction)}
                       </span>
                       {isMultiplayer ? (
                         <button
@@ -22042,7 +22046,7 @@ export default function CasinoGames() {
                           : 'Choose Pull Back [P] or Let It Ride [L]'}
                       </span>
                       <span className="font-black text-amber-300">
-                        In Action: {totalLirInAction.toLocaleString()}
+                        In Action: {money(totalLirInAction)}
                       </span>
                     </div>
                   )}
