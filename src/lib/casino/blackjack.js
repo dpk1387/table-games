@@ -150,12 +150,32 @@ function getBjSideBetMax(type, tier) {
   return Math.min(tier.maxBet, tableMin * 25);
 }
 
+const POT_OF_GOLD_PAYS = { 1: 3, 2: 10, 3: 30, 4: 60, 5: 100 };
+
+function evaluatePotOfGold(tokens = 0) {
+  const t = Math.max(0, Math.round(tokens));
+  if (t <= 0) return { win: false, multiplier: 0, label: null };
+  if (t >= 6) return { win: true, multiplier: 300, label: '6+ Free Bet tokens (300:1)' };
+  const mult = POT_OF_GOLD_PAYS[t];
+  return { win: true, multiplier: mult, label: `${t} Free Bet token${t > 1 ? 's' : ''} (${mult}:1)` };
+}
+
+// TriLux pays a flat 9:1 for any flush, straight, three of a kind or straight flush
+// made by the player's two cards plus the dealer's upcard.
+function evaluateTriLux(c1, c2, dCard) {
+  const base = evaluate21Plus3(c1, c2, dCard);
+  if (!base.win) return { win: false, multiplier: 0, label: null };
+  return { win: true, multiplier: 9, label: `TriLux ${base.label} (9:1)` };
+}
+
 const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'pairs', name: 'Pairs', label: '25:1' },
   { id: 'twentyOne', name: '21+3', label: '100:1' },
   { id: 'sevens', name: '777', label: '5k:1' },
   { id: 'buster', name: 'Buster', label: '2k:1' },
   { id: 'luckyLucky', name: 'Lucky', label: '200:1' },
+  { id: 'potOfGold', name: 'Pot of Gold', label: '300:1' },
+  { id: 'triLux', name: 'TriLux', label: '9:1' },
 ];
 
-export { evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS };
+export { evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };

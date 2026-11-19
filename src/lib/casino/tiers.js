@@ -38,6 +38,7 @@ const VP_TABLE_TIERS = [
 
 const GAME_DISPLAY_NAMES = {
   blackjack: 'Blackjack',
+  freebet: 'Free Bet Blackjack',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   craps: 'Craps',

@@ -211,6 +211,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               className="rounded-lg border border-[#2a2f37] bg-[#15181d] px-3 py-2 text-sm text-white cursor-pointer"
             >
               <option value="blackjack">Blackjack</option>
+              <option value="freebet">Free Bet Blackjack</option>
               <option value="roulette">Roulette</option>
               <option value="baccarat">Baccarat</option>
               <option value="craps">Craps</option>
