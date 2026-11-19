@@ -15,6 +15,7 @@ const GAME_LABELS = {
   threecard: '3 Card Poker',
   caribbeanstud: 'Caribbean Stud',
   crazy4poker: 'Crazy 4 Poker',
+  highcardflush: 'High Card Flush',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
   mississippistud: 'Mississippi Stud',

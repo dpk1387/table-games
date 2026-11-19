@@ -172,6 +172,32 @@
   animation: tag-slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Menu / panel entrance animations (the animate-* classes below rely on these) */
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.animate-shake {
+  animation: shake 0.4s ease-in-out both;
+}
+
 @keyframes slideInDown {
   0% {
     opacity: 0;
