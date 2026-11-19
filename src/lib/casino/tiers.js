@@ -45,6 +45,7 @@ const GAME_DISPLAY_NAMES = {
   craps: 'Craps',
   ultimateth: 'Ultimate TH',
   threecard: '3 Card Poker',
+  caribbeanstud: 'Caribbean Stud',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
   mississippistud: 'Mississippi Stud',
