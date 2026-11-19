@@ -3,7 +3,7 @@ import { CardView } from '@/lib/casino/cards';
 import { Play, Trash2 } from 'lucide-react';
 
 export default function BaccaratGame({ ctx }) {
-  const { activeBettors, baccaratBigSmallSide, baccaratDealing, baccaratDealingStageText, baccaratDragonSide, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratMainBets, baccaratOfferedSides, baccaratPairSide, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBigSmallSide, handleClearDragonSide, handleClearPairSide, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers } = ctx;
+  const { activeBettors, baccaratBigSmallSide, baccaratDealing, baccaratDealingStageText, baccaratDragonSide, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratMainBets, baccaratOfferedSides, baccaratPairSide, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBigSmallSide, handleClearDragonSide, handleClearPairSide, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers } = ctx;
 
   return (
         /* ============================================================== */
@@ -16,7 +16,7 @@ export default function BaccaratGame({ ctx }) {
               BACCARAT · PUNTO BANCO
             </div>
             <div className="text-red-300 font-mono font-bold text-xs tracking-widest uppercase drop-shadow">
-              {isRigged ? 'BANKER PAYS 0.95 TO 1 (6=1:2 · 7=PUSH) · PLAYER PAYS 1 TO 1 · TIE PAYS 7 TO 1' : isUnfair ? 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 8 TO 1' : 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 9 TO 1'}
+              {isAdvantage ? 'NO COMMISSION · PLAYER NATURAL 9 PAYS 3 TO 2 · BANKER PAYS 1 TO 1 · TIE PAYS 9 TO 1' : isRigged ? 'BANKER PAYS 0.95 TO 1 (6=1:2 · 7=PUSH) · PLAYER PAYS 1 TO 1 · TIE PAYS 7 TO 1' : isUnfair ? 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 8 TO 1' : 'BANKER PAYS 0.95 TO 1 · PLAYER PAYS 1 TO 1 · TIE PAYS 9 TO 1'}
             </div>
           </div>
 
@@ -341,7 +341,7 @@ export default function BaccaratGame({ ctx }) {
                 )}
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block">BANKER (0.95:1)</span>
+                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block">{isAdvantage ? 'BANKER (1:1)' : 'BANKER (0.95:1)'}</span>
 
                   <div className="flex items-center justify-center gap-0.5 my-1">
                     <input

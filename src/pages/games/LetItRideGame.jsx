@@ -4,7 +4,7 @@ import { evaluateLetItRideHand, evaluateLirThreeCardBonus } from '@/lib/casino/p
 import { Play, X } from 'lucide-react';
 
 export default function LetItRideGame({ ctx }) {
-  const { currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage } = ctx;
+  const { currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage } = ctx;
 
   return (
         /* ============================================================== */
@@ -18,7 +18,7 @@ export default function LetItRideGame({ ctx }) {
           const totalLirInAction = activeMainWager + (lirBets.bonus3 || 0);
           const liveEval =
             lirCardsRevealed && lirPlayerCards.length === 3 && allCommRevealed
-              ? evaluateLetItRideHand([...lirPlayerCards, ...lirCommunityCards], isUnfair, isRigged)
+              ? evaluateLetItRideHand([...lirPlayerCards, ...lirCommunityCards], isUnfair, isRigged, isAdvantage)
               : null;
           const bonusEval =
             lirCardsRevealed && lirPlayerCards.length === 3 && lirStage === 'showdown'
@@ -75,7 +75,7 @@ export default function LetItRideGame({ ctx }) {
 
                 <div className="flex flex-col items-center md:items-end gap-1 text-center md:text-right">
                   <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                    Each Active Bet Paid Equally · {isRigged ? 'Pair of J+ (1:1)' : 'Pair of 10+ (1:1)'}
+                    Each Active Bet Paid Equally · {isAdvantage ? 'Pair of 8+ (1:1)' : isRigged ? 'Pair of J+ (1:1)' : 'Pair of 10+ (1:1)'}
                   </div>
                   <div className="text-[10px] text-teal-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
                     <span>RF {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span>

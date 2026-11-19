@@ -4,7 +4,7 @@ import { evaluateMississippiStudHand, evaluateMsThreeCardBonus } from '@/lib/cas
 import { Play, X } from 'lucide-react';
 
 export default function MississippiStudGame({ ctx }) {
-  const { bankroll, currentMpBettor, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, handleShowMsCards, isMultiplayer, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msLastBetsByPlayer, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMpStage, setMsSelectedChip } = ctx;
+  const { bankroll, currentMpBettor, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, handleShowMsCards, isAdvantage, isMultiplayer, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msLastBetsByPlayer, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMpStage, setMsSelectedChip } = ctx;
 
   return (
         /* ============================================================== */
@@ -18,7 +18,7 @@ export default function MississippiStudGame({ ctx }) {
           const street2xCost = (msBets.ante || 0) * 2;
           const street3xCost = (msBets.ante || 0) * 3;
           const liveEval = msCardsRevealed && msPlayerCards.length === 2 && allCommRevealed
-            ? evaluateMississippiStudHand([...msPlayerCards, ...msCommunityCards], isUnfair, isRigged)
+            ? evaluateMississippiStudHand([...msPlayerCards, ...msCommunityCards], isUnfair, isRigged, isAdvantage)
             : null;
           const bonusEval = allCommRevealed ? evaluateMsThreeCardBonus(msCommunityCards, isUnfair, isRigged) : null;
 
@@ -68,7 +68,7 @@ export default function MississippiStudGame({ ctx }) {
 
                 <div className="flex flex-col items-center md:items-end gap-1 text-center md:text-right">
                   <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                    All Active Bets Pay Same Odds · {isRigged ? 'Q+ 1:1 · 9–J Push · 7s/8s Lose' : `J+ 1:1 · ${isUnfair ? '7–10 Push' : '6–10 Push'}`}
+                    All Active Bets Pay Same Odds · {isAdvantage ? 'Pair of 10s Wins · J+ 1:1' : isRigged ? 'Q+ 1:1 · 9–J Push · 7s/8s Lose' : `J+ 1:1 · ${isUnfair ? '7–10 Push' : '6–10 Push'}`}
                   </div>
                   <div className="text-[10px] text-amber-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
                     <span>RF {isRigged ? '200:1' : isUnfair ? '300:1' : '500:1'}</span>

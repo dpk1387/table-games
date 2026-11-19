@@ -3,7 +3,7 @@ import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
-  const { activeBettors, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets } = ctx;
+  const { activeBettors, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets } = ctx;
 
   return (
         /* ============================================================== */
@@ -488,7 +488,7 @@ export default function CrapsGame({ ctx }) {
                         ? 'Win 11 · Lose 2,3,7,12 · Points 4-6, 8-10'
                         : isUnfair
                         ? 'Win 7 · Points 2-6, 8-12'
-                        : 'Win 7/11 · Lose 2/3/12'
+                        : isAdvantage ? 'Win 7/11 · Push 2 · Lose 3/12' : 'Win 7/11 · Lose 2/3/12'
                       : `Win on ${crapsPoint} · Lose on 7`}
                   </p>
                   <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-emerald-800/40">
@@ -525,7 +525,7 @@ export default function CrapsGame({ ctx }) {
                         ? 'Win 2/3 · Push 12 · Lose 7/11 · Points 4-6, 8-10'
                         : isUnfair
                         ? 'Lose 7 · Points 2-6, 8-12'
-                        : 'Win 2/3 · Push 12 · Lose 7/11'
+                        : isAdvantage ? 'Win 2/3 · Push 11 · Lose 7/12' : 'Win 2/3 · Push 12 · Lose 7/11'
                       : `Win on 7 · Lose on ${crapsPoint}`}
                   </p>
                   <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-rose-800/40">

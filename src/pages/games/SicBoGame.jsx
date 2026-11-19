@@ -3,7 +3,7 @@ import { SICBO_TOTAL_ODDS, SICBO_TWO_DICE_COMBOS, SicBoDie, evaluateSicBoBetOutc
 import { Play } from 'lucide-react';
 
 export default function SicBoGame({ ctx }) {
-  const { activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement } = ctx;
+  const { activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement } = ctx;
 
   return (
         /* ============================================================== */
@@ -20,7 +20,7 @@ export default function SicBoGame({ ctx }) {
           };
           const isWinnerSpot = (type, nums) => {
             if (!sicboSettledDice || sicboRolling) return false;
-            return evaluateSicBoBetOutcome({ type, nums, wager: 1 }, sicboSettledDice, isUnfair, isRigged).win;
+            return evaluateSicBoBetOutcome({ type, nums, wager: 1 }, sicboSettledDice, isUnfair, isRigged, isAdvantage).win;
           };
 
           return (
@@ -177,7 +177,7 @@ export default function SicBoGame({ ctx }) {
                       >
                         <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">SMALL</span>
                         <span className="text-[10px] font-mono text-rose-200">Total 4–10 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
+                        <span className="text-[9px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {money(amt)}
@@ -206,7 +206,7 @@ export default function SicBoGame({ ctx }) {
                       >
                         <span className="text-sm sm:text-base font-black text-white">ODD</span>
                         <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
+                        <span className="text-[8px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {money(amt)}
@@ -379,7 +379,7 @@ export default function SicBoGame({ ctx }) {
                       >
                         <span className="text-sm sm:text-base font-black text-white">EVEN</span>
                         <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
+                        <span className="text-[8px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {money(amt)}
@@ -408,7 +408,7 @@ export default function SicBoGame({ ctx }) {
                       >
                         <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">BIG</span>
                         <span className="text-[10px] font-mono text-rose-200">Total 11–17 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
+                        <span className="text-[9px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {money(amt)}

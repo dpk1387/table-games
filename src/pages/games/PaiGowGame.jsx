@@ -4,7 +4,7 @@ import { evaluatePaiGow2CardHand, evaluatePaiGow5CardHand, evaluatePaiGow7CardBe
 import { Play, X } from 'lucide-react';
 
 export default function PaiGowGame({ ctx }) {
-  const { currentMpBettor, currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleShowPgCards, handleSubmitPgHand, handleTogglePgCard, isMultiplayer, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgLastBetsByPlayer, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setMpStage, setPgSelectedChip } = ctx;
+  const { currentMpBettor, currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleShowPgCards, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isMultiplayer, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgLastBetsByPlayer, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setMpStage, setPgSelectedChip } = ctx;
 
   return (
         /* ============================================================== */
@@ -62,7 +62,7 @@ export default function PaiGowGame({ ctx }) {
                     )}
                   </div>
                   <span className="text-[10px] font-mono text-emerald-300/80">
-                    53-Card Deck · Copy = Dealer · No 5% Commission
+                    53-Card Deck · {isAdvantage ? 'Copy = Player Wins' : 'Copy = Dealer'} · No 5% Commission
                   </span>
                 </div>
 

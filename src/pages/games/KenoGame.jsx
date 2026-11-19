@@ -381,7 +381,7 @@ export default function KenoGame({ ctx }) {
 
                     {activeSpotCount === 0 ? (
                       <div className="text-[11px] text-slate-400 py-2 text-center">
-                        Click numbers on the 1–80 board or use Quick Pick 5 / 10 to view live payouts.
+                        Click numbers on the 1–{kenoMaxNumber} board or use Quick Pick 5 / 10 to view live payouts.
                       </div>
                     ) : (
                       <div className="space-y-1 text-xs font-mono">

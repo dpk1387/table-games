@@ -4,7 +4,7 @@ import { evaluate3CardPokerHand, isDealerQualifies3CP } from '@/lib/casino/poker
 import { Play, X } from 'lucide-react';
 
 export default function ThreeCardPokerGame({ ctx }) {
-  const { activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage } = ctx;
+  const { activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage } = ctx;
 
   return (
         /* ============================================================== */
@@ -53,7 +53,7 @@ export default function ThreeCardPokerGame({ ctx }) {
 
             <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
               <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
-                {isRigged ? 'King-High Qualifies' : 'Queen-High Qualifies'} · Ante Bonus Always Live With Play
+                {isAdvantage ? 'Queen-High Qualifies · One Dealer Card Exposed' : isRigged ? 'King-High Qualifies' : 'Queen-High Qualifies'} · Ante Bonus Always Live With Play
               </div>
               <div className="text-[11px] text-teal-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
                 <span>Ante Bonus: SF 5:1 · Trips 4:1 · Str 1:1</span>

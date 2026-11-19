@@ -4,7 +4,7 @@ import { evaluateVideoPokerHand, getVpPaytableRows } from '@/lib/casino/poker';
 import { Play } from 'lucide-react';
 
 export default function VideoPokerGame({ ctx }) {
-  const { activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage } = ctx;
+  const { activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage } = ctx;
 
   return (
         /* ============================================================== */
@@ -35,7 +35,7 @@ export default function VideoPokerGame({ ctx }) {
                 <div className="flex items-center justify-between mb-2 gap-1.5 flex-wrap">
                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                     <span className="text-[11px] sm:text-sm font-black text-amber-300 uppercase tracking-wider">
-                      {isRigged ? 'Queens or Better (6/5)' : `Jacks or Better (${isUnfair ? '8/5' : '9/6'})`}
+                      {isAdvantage ? 'Jacks or Better + Joker' : isRigged ? 'Queens or Better (6/5)' : `Jacks or Better (${isUnfair ? '8/5' : '9/6'})`}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 sm:px-2 py-0.5 rounded border border-indigo-700/60">
                       FOR 1 (Coins)

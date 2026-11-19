@@ -108,7 +108,7 @@ export default function RouletteGame({ ctx }) {
                     </>
                   ) : (
                     <div className="flex justify-between items-center text-slate-300 border-b border-purple-900/40 pb-0.5">
-                      <span>Corner / First 4 (8:1)</span>
+                      <span>{isAdvantage ? 'Corner (8:1)' : 'Corner / First 4 (8:1)'}</span>
                       <span className="text-amber-300 font-bold">Max: {money(getRouletteMaxBet('corner'))}</span>
                     </div>
                   )}
@@ -592,7 +592,7 @@ export default function RouletteGame({ ctx }) {
                           return b ? `Basket ${b.wager}` : 'Basket (6:1)';
                         })()}
                       </button>
-                    ) : isUnfair ? (
+                    ) : isAdvantage ? null : isUnfair ? (
                       <button
                         type="button"
                         onClick={() => handlePlaceRouletteBet('basket', [0, '00', 1, 2, 3], 'Basket (0-00-1-2-3)')}
