@@ -100,6 +100,14 @@ function isRedNumber(n) {
   return RED_NUMBERS.has(n);
 }
 
+// Advantage roulette pays a 2% bonus on every win, rounded to the smallest chip.
+function rouletteWinAmount(wager, multiplier, advantage, chip) {
+  const win = Math.round(wager * (multiplier + 1));
+  if (!advantage || win <= 0) return win;
+  const denom = Math.max(1, Math.round(chip || 1));
+  return win + Math.round((win * 0.02) / denom) * denom;
+}
+
 function parseBetInput(str) {
   if (typeof str === 'number') return Math.round(str);
   if (!str) return 0;
@@ -2705,6 +2713,8 @@ export default function CasinoGames() {
     : activeGame === 'letitride' ? currentLirTier
     : currentBjTier;
   const money = (v) => formatBetAmount(v, activeTier.id);
+  // Advantage keno runs on 74 numbers; the 75-80 column is unavailable.
+  const kenoMaxNumber = isAdvantage ? 74 : 80;
   const [lirSelectedChip, setLirSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentLirTier.chips[0]));
 
   useEffect(() => {
@@ -5844,9 +5854,9 @@ export default function CasinoGames() {
         const dHiEval = evaluatePaiGow5CardHand(dHighCards);
         const dLoEval = evaluatePaiGow2CardHand(dLowCards);
 
-        // Exact ties ("Copy") go to the dealer
-        const pHiWin = pHiEval.score > dHiEval.score;
-        const pLoWin = pLoEval.score > dLoEval.score;
+        // Exact ties ("Copy") go to the dealer, unless advantage mode gives them to the player
+        const pHiWin = pHiEval.score > dHiEval.score || (isAdvantage && pHiEval.score === dHiEval.score);
+        const pLoWin = pLoEval.score > dLoEval.score || (isAdvantage && pLoEval.score === dLoEval.score);
 
         if (pHiWin && pLoWin) {
           mainReturns = mainWager * 2;
@@ -8310,7 +8320,7 @@ export default function CasinoGames() {
     if (kenoDrawing || kenoAutoplayMode !== 'none') return;
     setKenoError('');
     setKenoAutoplaySummary(null);
-    setKenoSelectedSpots(pickRandomKenoNumbers(count));
+    setKenoSelectedSpots(pickRandomKenoNumbers(count, kenoMaxNumber));
   };
 
   const handleClearKenoSpots = () => {
@@ -8408,7 +8418,7 @@ export default function CasinoGames() {
     clearKenoTimers();
     const sortedSpots = [...spots].sort((a, b) => a - b);
     const targetDrawCount = kenoRiggedRef.current ? 18 : 20;
-    const drawn20 = draw20KenoNumbers(targetDrawCount);
+    const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
 
     setKenoSelectedSpots(sortedSpots);
     setKenoLastTicket({ spots: sortedSpots, wager });
@@ -8511,7 +8521,7 @@ export default function CasinoGames() {
           const nextDelayId = window.setTimeout(() => {
             if (kenoAutoplayModeRef.current === 'none' || !kenoIsActiveGameRef.current) return;
             const nextSpots = kenoAutoplayUseRandomRef.current
-              ? pickRandomKenoNumbers(kenoAutoplayNRef.current)
+              ? pickRandomKenoNumbers(kenoAutoplayNRef.current, kenoMaxNumber)
               : [...kenoLockedSpotsRef.current];
             runAnimatedKenoRound(nextSpots, kenoLockedWagerRef.current, true);
           }, 260);
@@ -8583,7 +8593,7 @@ export default function CasinoGames() {
         setMpPendingKenoResults(null);
 
         const targetDrawCount = isRigged ? 18 : 20;
-        const drawn20 = draw20KenoNumbers(targetDrawCount);
+        const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
         setKenoDrawnNumbers(drawn20);
         let revealed = 0;
         kenoIntervalRef.current = window.setInterval(() => {
@@ -8679,7 +8689,7 @@ export default function CasinoGames() {
     setKenoAutoplayRemaining(roundCount);
     setKenoAutoplayTotal(roundCount);
 
-    const firstSpots = pickRandomKenoNumbers(nSpots);
+    const firstSpots = pickRandomKenoNumbers(nSpots, kenoMaxNumber);
     runAnimatedKenoRound(firstSpots, wager, true);
   };
 
@@ -8715,7 +8725,7 @@ export default function CasinoGames() {
     const nSpots = getValidatedKenoN(kenoRandomCountInput);
     setKenoRandomCountInput(String(nSpots));
     const useRandomEachRound = kenoContinuousRandomize || kenoSelectedSpots.length === 0;
-    const baseSpots = useRandomEachRound ? pickRandomKenoNumbers(nSpots) : [...kenoSelectedSpots].sort((a, b) => a - b);
+    const baseSpots = useRandomEachRound ? pickRandomKenoNumbers(nSpots, kenoMaxNumber) : [...kenoSelectedSpots].sort((a, b) => a - b);
     setKenoAutoplaySummary(null);
 
     kenoAutoplayModeRef.current = 'endless';
@@ -8759,8 +8769,8 @@ export default function CasinoGames() {
         stoppedReason = 'Stopped early (Insufficient bankroll)';
         break;
       }
-      const spots = pickRandomKenoNumbers(nSpots);
-      const drawn20 = draw20KenoNumbers(targetDrawCount);
+      const spots = pickRandomKenoNumbers(nSpots, kenoMaxNumber);
+      const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
       const spotSet = new Set(spots);
       const catches = drawn20.filter((n) => spotSet.has(n)).length;
       const outcome = evaluateKenoOutcome(spots.length, catches, wager, kenoUnfairRef.current);
@@ -10937,7 +10947,7 @@ export default function CasinoGames() {
         setWinningNumber(null);
         setRouletteResultBanner(null);
 
-        const activeNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
+        const activeNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
         const totalPockets = activeNumbers.length;
         const randomIndex = Math.floor(Math.random() * totalPockets);
         const winningNum = activeNumbers[randomIndex];
@@ -10973,7 +10983,7 @@ export default function CasinoGames() {
                 else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
                 else if (b.type === 'evenmoney') multiplier = 1;
 
-                totalPayout += Math.round(b.wager * (multiplier + 1));
+                totalPayout += rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
               }
             });
 
@@ -11016,7 +11026,7 @@ export default function CasinoGames() {
     setRouletteResultBanner(null);
     setLastRouletteBets(JSON.parse(JSON.stringify(normalizedBets)));
 
-    const activeNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
+    const activeNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
     const totalPockets = activeNumbers.length;
     const randomIndex = Math.floor(Math.random() * totalPockets);
     const winningNum = activeNumbers[randomIndex];
@@ -11048,7 +11058,7 @@ export default function CasinoGames() {
           else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
           else if (b.type === 'evenmoney') multiplier = 1;
 
-          const winAmount = Math.round(b.wager * (multiplier + 1));
+          const winAmount = rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
           totalPayout += winAmount;
         }
       });
@@ -11587,12 +11597,15 @@ export default function CasinoGames() {
       // 1. Main Bet resolution
       const tieMult = isRigged ? 7 : isUnfair ? 8 : 9;
       if (winner === 'player') {
-        if (normMain.player > 0) mainReturns += normMain.player * 2;
+        if (normMain.player > 0) {
+          const playerNaturalNine = isAdvantage && pFinal === 9 && finalPCards.length === 2;
+          mainReturns += Math.round(normMain.player * (playerNaturalNine ? 2.5 : 2));
+        }
       } else if (winner === 'banker') {
         if (normMain.banker > 0) {
           if (isRigged && bFinal === 7) mainReturns += normMain.banker;
           else if (isRigged && bFinal === 6) mainReturns += Math.round(normMain.banker * 1.5);
-          else mainReturns += Math.round(normMain.banker * 1.95);
+          else mainReturns += isAdvantage ? normMain.banker * 2 : Math.round(normMain.banker * 1.95);
         }
       } else if (winner === 'tie') {
         if (normMain.tie > 0) mainReturns += normMain.tie * (tieMult + 1);
@@ -12183,7 +12196,7 @@ export default function CasinoGames() {
           handleUthPreflopPlay(4);
         } else if (uthStage === 'flop') {
           e.preventDefault();
-          handleUthFlopPlay();
+          handleUthFlopPlay(isAdvantage ? 3 : 2);
         } else if (uthStage === 'river') {
           e.preventDefault();
           handleUthRiverPlay();
@@ -13816,7 +13829,7 @@ export default function CasinoGames() {
                 <div className="bg-[#1b0b2d] p-3.5 rounded-xl border border-violet-700/60 space-y-1.5">
                   <div className="text-violet-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-violet-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-violet-300">Number Grid (1–80):</strong> Click to toggle up to 10 spots.</li>
+                    <li><strong className="text-violet-300">Number Grid (1–{kenoMaxNumber}):</strong> Click to toggle up to 10 spots.</li>
                     <li><strong className="text-violet-300">Quick Pick 5 / 10:</strong> Randomly selects 5 or 10 numbers.</li>
                     <li><strong className="text-violet-300">Clear Spots:</strong> Clears all selected grid numbers.</li>
                     <li><strong className="text-violet-300">Autoplay (10 / 25 / &infin;):</strong> Runs consecutive draws with optional instant Skip.</li>
@@ -15788,7 +15801,7 @@ export default function CasinoGames() {
                   style={{ transform: `rotate(${wheelAngle}deg)` }}
                 >
                   {(() => {
-                    const activeWheelNumbers = isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
+                    const activeWheelNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : isRigged ? TRIPLE_ZERO_ROULETTE_NUMBERS : isUnfair ? AMERICAN_ROULETTE_NUMBERS : ROULETTE_NUMBERS;
                     const pocketCount = activeWheelNumbers.length;
                     return (
                       <svg viewBox="0 0 100 100" className="w-full h-full rounded-full">
@@ -16002,7 +16015,7 @@ export default function CasinoGames() {
             <div className="min-w-[760px] bg-[#0d0718] p-4 rounded-3xl border-2 border-purple-500/50 shadow-2xl space-y-3">
               <div className="flex border-2 border-purple-400/80 rounded-2xl overflow-hidden font-mono text-sm font-bold relative bg-purple-950/40">
                 {/* 0 / 00 / 000 COLUMN */}
-                <div className={`bg-emerald-900 border-r-2 border-purple-400/80 flex flex-col justify-between relative p-1 ${isRigged ? 'w-36' : isUnfair ? 'w-24' : 'w-20'}`}>
+                <div className={`bg-emerald-900 border-r-2 border-purple-400/80 flex-col justify-between relative p-1 ${isAdvantage ? 'hidden' : 'flex'} ${isRigged ? 'w-36' : isUnfair ? 'w-24' : 'w-20'}`}>
                   <div className="relative h-[208px] flex flex-col">
                     {isRigged ? (
                       <div className="flex-1 flex flex-row gap-1 h-full">
@@ -18646,15 +18659,38 @@ export default function CasinoGames() {
                       >
                         Check [C]
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleUthFlopPlay}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>2x [B]</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 2))}</span>}
-                      </button>
+                      {isAdvantage ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleUthFlopPlay(2)}
+                            disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
+                            className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
+                          >
+                            <span>2x</span>
+                            {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 2))}</span>}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUthFlopPlay(3)}
+                            disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 3 > bankroll}
+                            className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
+                          >
+                            <span>3x [B]</span>
+                            {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 3))}</span>}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleUthFlopPlay(2)}
+                          disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
+                          className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
+                        >
+                          <span>2x [B]</span>
+                          {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 2))}</span>}
+                        </button>
+                      )}
                     </>
                   )}
 
@@ -21353,14 +21389,14 @@ export default function CasinoGames() {
                   </div>
 
                   <div className="border-t border-violet-700/60 pt-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-violet-300 px-0.5">
-                    <span>Bottom (41–80)</span>
+                    <span>Bottom (41–{kenoMaxNumber})</span>
                     <span className="font-mono text-amber-300">
                       Selected: {activeSpotCount}/10 Spots
                     </span>
                   </div>
 
                   <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
-                    {Array.from({ length: 40 }, (_, i) => i + 41).map((num) => {
+                    {Array.from({ length: kenoMaxNumber - 40 }, (_, i) => i + 41).map((num) => {
                       const isSelected = selectedSet.has(num);
                       const isDrawn = revealedSet.has(num);
                       const isCatch = isSelected && isDrawn;
