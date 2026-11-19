@@ -8823,7 +8823,7 @@ export default function CasinoGames() {
   // ==========================================
   // BLACKJACK STATE & SHOE WITH CUT CARD
   // ==========================================
-  const bjCutCardRef = useRef(isAdvantage ? 10 : getBjCutCard(isUnfair));
+  const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair));
   const bjShoeRef = useRef(isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
   const [bjRunningCount, setBjRunningCount] = useState(0);
@@ -8833,14 +8833,11 @@ export default function CasinoGames() {
   const drawBjCard = (hidden = false) => {
     if (bjShoeRef.current.length <= bjCutCardRef.current) {
       bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjRunningCount(0);
     }
     const c = bjShoeRef.current.pop();
     setBjShoeCount(bjShoeRef.current.length);
-    if (!hidden) {
-      setBjRunningCount((prev) => prev + getHiLoCardValue(c));
-    }
     return { ...c, hidden };
   };
 
@@ -8868,7 +8865,7 @@ export default function CasinoGames() {
   useEffect(() => {
     if (gamePhase === 'betting') {
       bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjShoeCount(bjShoeRef.current.length);
       setBjRunningCount(0);
     }
@@ -8878,6 +8875,23 @@ export default function CasinoGames() {
     { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
     { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
   ]));
+
+  // Live Hi-Lo running count: every card counts once, when it becomes visible.
+  const bjCountedIdsRef = useRef(new Set());
+  useEffect(() => {
+    if (!isAdvantage) return;
+    const visible = [
+      ...dealerCards,
+      ...slots.flatMap((slot) => (slot.hands || []).flatMap((h) => h.cards || [])),
+    ];
+    let delta = 0;
+    visible.forEach((c) => {
+      if (!c || c.hidden || bjCountedIdsRef.current.has(c.id)) return;
+      bjCountedIdsRef.current.add(c.id);
+      delta += getHiLoCardValue(c);
+    });
+    if (delta !== 0) setBjRunningCount((prev) => prev + delta);
+  }, [dealerCards, slots, isAdvantage]);
 
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [activeHandIdx, setActiveHandIdx] = useState(0);
@@ -10502,6 +10516,8 @@ export default function CasinoGames() {
             if (hInfo.isBlackjack) {
               if (dealerBJ) mainReturns += h.bet;
               else mainReturns += Math.round(h.bet * bjMultiplier);
+            } else if (isAdvantage && h.cards.length >= 5 && !hInfo.isBust) {
+              mainReturns += h.bet * 2;
             } else if (!dealerBJ) {
               if (isRigged && dealerInfo.total === 22) mainReturns += h.bet;
               else if (dealerInfo.isBust || hInfo.total > dealerInfo.total) mainReturns += h.bet * 2;
@@ -10596,6 +10612,9 @@ export default function CasinoGames() {
             outcome = 'bj';
             payout = Math.round(h.bet * bjMultiplier);
           }
+        } else if (isAdvantage && h.cards.length >= 5) {
+          outcome = 'charlie';
+          payout = h.bet * 2;
         } else if (dealerBJ) {
           outcome = 'loss';
           payout = 0;
@@ -14891,7 +14910,7 @@ export default function CasinoGames() {
                 <>
                   <span>{isUnfair ? 'Casino Blackjack 6:5' : 'Casino Blackjack 3:2'}</span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-lg border border-emerald-700/60">
-                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current})
+                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current || 'None'}){isAdvantage ? ` · Hi-Lo: ${bjRunningCount > 0 ? '+' : ''}${bjRunningCount}` : ''}
                   </span>
                 </>
               ) : activeGame === 'roulette' ? (
@@ -15486,6 +15505,7 @@ export default function CasinoGames() {
 
                               {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{money(handProfit)})</span>}
                               {focalHand.outcome === 'bj' && <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">Blackjack (+{money(handProfit)})</span>}
+                              {focalHand.outcome === 'charlie' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-400/60 text-emerald-300 font-black">5-Card Charlie (+{money(handProfit)})</span>}
                               {focalHand.outcome === 'push' && <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 font-bold">Push (0)</span>}
                               {focalHand.outcome === 'surrender' && <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-bold">Surrender (-{money(Math.abs(handProfit))})</span>}
                               {focalHand.outcome === 'bust' && <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-300 font-bold">Bust (-{money(focalHand.bet)})</span>}
