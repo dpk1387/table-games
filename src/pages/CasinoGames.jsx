@@ -5,6 +5,7 @@ import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBE
 import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
+import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
 import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
@@ -29,6 +30,7 @@ import CrapsGame from './games/CrapsGame';
 import UltimateTexasHoldemGame from './games/UltimateTexasHoldemGame';
 import ThreeCardPokerGame from './games/ThreeCardPokerGame';
 import CaribbeanStudGame from './games/CaribbeanStudGame';
+import Crazy4PokerGame from './games/Crazy4PokerGame';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
 import MississippiStudGame from './games/MississippiStudGame';
@@ -1002,6 +1004,7 @@ export default function CasinoGames() {
     : activeGame === 'keno' ? currentKenoTier
     : activeGame === 'letitride' ? currentLirTier
     : activeGame === 'caribbeanstud' ? currentTcpTier
+    : activeGame === 'crazy4poker' ? currentTcpTier
     : currentBjTier;
   const money = (v) => formatBetAmount(v, activeTier.id);
   // Advantage keno runs on 74 numbers; the 75-80 column is unavailable.
@@ -4040,6 +4043,285 @@ export default function CasinoGames() {
     } else {
       setCspBets({ ante: 0, bonus: 0, raise: 0 });
       setCspInputTexts({ ante: '0', bonus: '0' });
+    }
+  };
+
+  // ==========================================
+  // CRAZY 4 POKER HANDLERS
+  // ==========================================
+  const currentC4Tier = currentTcpTier;
+  const [c4SelectedChip, setC4SelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentC4Tier.chips[0]));
+  const [c4Bets, setC4Bets] = useState({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
+  const [c4LastBets, setC4LastBets] = useState({ ante: 0, queensUp: 0 });
+  const [c4InputTexts, setC4InputTexts] = useState({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
+  const [c4Stage, setC4Stage] = useState(/** @type {'betting' | 'decision' | 'showdown'} */ ('betting'));
+  const [c4PlayerCards, setC4PlayerCards] = useState(/** @type {any[]} */ ([]));
+  const [c4DealerCards, setC4DealerCards] = useState(/** @type {any[]} */ ([]));
+  const [c4Dealing, setC4Dealing] = useState(false);
+  const [c4ResultBanner, setC4ResultBanner] = useState(/** @type {any} */ (null));
+  const [c4Error, setC4Error] = useState('');
+  const c4QueensUpMax = Math.min(currentC4Tier.maxBet, currentC4Tier.minBet * 25);
+
+  // Super Bonus is mandatory and always matches the Ante, so both move together.
+  const applyC4Ante = React.useCallback((nextAnte) => {
+    const ante = Math.max(0, Math.round(nextAnte || 0));
+    setC4Bets((prev) => ({ ...prev, ante, superBonus: ante }));
+    setC4InputTexts((prev) => ({ ...prev, ante: ante > 0 ? money(ante) : '0', superBonus: ante > 0 ? money(ante) : '0' }));
+  }, [money]);
+
+  const c4MaxAnte = () => {
+    const half = Math.floor((bankroll - (c4Bets.queensUp || 0)) / 2);
+    return Math.max(0, Math.min(currentC4Tier.maxBet, half));
+  };
+
+  const handleAddC4Chip = (betType, chipVal) => {
+    if (c4Dealing || c4Stage !== 'betting') return;
+    setC4Error('');
+    if (betType === 'ante' || betType === 'superBonus') {
+      if (chipVal === 'clear') return applyC4Ante(0);
+      if (chipVal === 'max') return applyC4Ante(c4MaxAnte());
+      return applyC4Ante(Math.min((c4Bets.ante || 0) + chipVal, c4MaxAnte()));
+    }
+    if (betType === 'queensUp') {
+      if (chipVal === 'clear') {
+        setC4Bets((prev) => ({ ...prev, queensUp: 0 }));
+        setC4InputTexts((prev) => ({ ...prev, queensUp: '0' }));
+        return;
+      }
+      const cap = Math.max(0, Math.min(c4QueensUpMax, bankroll - (c4Bets.ante || 0) * 2));
+      if (chipVal === 'max') {
+        setC4Bets((prev) => ({ ...prev, queensUp: cap }));
+        setC4InputTexts((prev) => ({ ...prev, queensUp: cap > 0 ? money(cap) : '0' }));
+        return;
+      }
+      const next = Math.min((c4Bets.queensUp || 0) + chipVal, cap);
+      setC4Bets((prev) => ({ ...prev, queensUp: next }));
+      setC4InputTexts((prev) => ({ ...prev, queensUp: next > 0 ? money(next) : '0' }));
+    }
+  };
+
+  const handleC4InputChange = (betType, text) => {
+    if (betType === 'ante' || betType === 'superBonus') {
+      setC4InputTexts((prev) => ({ ...prev, ante: text, superBonus: text }));
+      return;
+    }
+    setC4InputTexts((prev) => ({ ...prev, [betType]: text }));
+  };
+
+  const handleC4InputBlur = (betType) => {
+    const lowChip = currentC4Tier.chips[0];
+    const raw = parseBetInput(c4InputTexts[betType]) || 0;
+    if (betType === 'ante' || betType === 'superBonus') {
+      const next = raw > 0
+        ? adjustBetToConstraints(raw, {
+            minBet: currentC4Tier.minBet,
+            maxBet: currentC4Tier.maxBet,
+            step: lowChip,
+            maxBankroll: Math.max(0, Math.floor((bankroll - (c4Bets.queensUp || 0)) / 2)),
+          })
+        : 0;
+      applyC4Ante(next);
+      return;
+    }
+    if (betType === 'queensUp') {
+      const cap = Math.max(0, Math.min(c4QueensUpMax, bankroll - (c4Bets.ante || 0) * 2));
+      const next = raw > 0
+        ? adjustBetToConstraints(raw, { minBet: lowChip, maxBet: cap, step: lowChip, maxBankroll: cap })
+        : 0;
+      setC4Bets((prev) => ({ ...prev, queensUp: next }));
+      setC4InputTexts((prev) => ({ ...prev, queensUp: next > 0 ? money(next) : '0' }));
+    }
+  };
+
+  const handleClearC4Bet = (betType) => {
+    if (c4Dealing || c4Stage !== 'betting') return;
+    if (betType === 'ante' || betType === 'superBonus') {
+      applyC4Ante(0);
+      return;
+    }
+    setC4Bets((prev) => ({ ...prev, [betType]: 0 }));
+    setC4InputTexts((prev) => ({ ...prev, [betType]: '0' }));
+  };
+
+  const handleClearAllC4Bets = () => {
+    if (c4Dealing || c4Stage !== 'betting') return;
+    setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
+    setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
+    setC4Error('');
+  };
+
+  const handleRebetC4 = () => {
+    if (c4Dealing || c4Stage !== 'betting') return;
+    const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
+    const queensUp = Math.max(0, Math.min(Math.round(c4LastBets.queensUp || 0), Math.max(0, bankroll - ante * 2)));
+    if (ante <= 0 || ante * 2 + queensUp > bankroll) {
+      applyC4Ante(0);
+      return;
+    }
+    setC4Bets({ ante, superBonus: ante, queensUp, play: 0 });
+    setC4InputTexts({ ante: money(ante), superBonus: money(ante), queensUp: queensUp > 0 ? money(queensUp) : '0', play: '0' });
+    setC4Error('');
+  };
+
+  const resolveC4SoloShowdown = (pCards, dCards, bets, isFold) => {
+    const revealed = dCards.map((c) => ({ ...c, hidden: false }));
+    const res = evaluateCrazy4({
+      playerCards: pCards,
+      dealerCards: revealed,
+      ante: bets.ante,
+      superBonus: bets.superBonus,
+      queensUp: bets.queensUp,
+      play: bets.play,
+      isFold,
+      isUnfairMode: isUnfair,
+      isRiggedMode: isRigged,
+    });
+    setC4DealerCards(revealed);
+    const newBal = Math.max(0, bankroll + res.netProfit);
+    updateSessionStats(res.netProfit, newBal, {
+      checkBust: true,
+      incrementRound: true,
+      mainNetDelta: res.mainNet,
+      sideNetDelta: res.sideNet,
+      gameKey: 'crazy4poker',
+    });
+    setC4ResultBanner({
+      text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
+      netProfit: res.netProfit,
+      qualifyNote: res.qualifyNote,
+      notes: res.notes,
+    });
+    setC4Stage('showdown');
+    setC4Dealing(false);
+  };
+
+  const handleDealC4 = () => {
+    if (c4Dealing || c4Stage !== 'betting') return;
+    const lowChip = currentC4Tier.chips[0];
+    const rawAnte = parseBetInput(c4InputTexts.ante) || c4Bets.ante || 0;
+    const rawQueensUp = parseBetInput(c4InputTexts.queensUp) || c4Bets.queensUp || 0;
+    const normAnte = rawAnte > 0
+      ? adjustBetToConstraints(rawAnte, {
+          minBet: currentC4Tier.minBet,
+          maxBet: currentC4Tier.maxBet,
+          step: lowChip,
+          maxBankroll: Math.min(currentC4Tier.maxBet, Math.floor(bankroll / 4)),
+        })
+      : 0;
+    const normQueensUp = rawQueensUp > 0
+      ? adjustBetToConstraints(rawQueensUp, {
+          minBet: lowChip,
+          maxBet: c4QueensUpMax,
+          step: lowChip,
+          maxBankroll: Math.max(0, bankroll - normAnte * 2),
+        })
+      : 0;
+
+    if (normAnte <= 0) {
+      setC4Error(`Place an Ante of at least ${money(currentC4Tier.minBet)} to deal.`);
+      return;
+    }
+    if (normAnte * 2 + normQueensUp > bankroll) {
+      setC4Error('Bankroll must cover the Ante and the matching Super Bonus.');
+      return;
+    }
+
+    setC4Bets({ ante: normAnte, superBonus: normAnte, queensUp: normQueensUp, play: 0 });
+    setC4InputTexts({
+      ante: money(normAnte),
+      superBonus: money(normAnte),
+      queensUp: normQueensUp > 0 ? money(normQueensUp) : '0',
+      play: money(normAnte),
+    });
+    setC4LastBets({ ante: normAnte, queensUp: normQueensUp });
+    setC4Error('');
+    setC4ResultBanner(null);
+    setC4Dealing(true);
+
+    const deck = create1DeckShoe();
+    const pCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+    const dCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()].map((c) => ({ ...c, hidden: true }));
+
+    setC4PlayerCards([]);
+    setC4DealerCards([]);
+    setTimeout(() => {
+      setC4PlayerCards(pCards);
+      setC4DealerCards(dCards);
+      setC4Dealing(false);
+      setC4Stage('decision');
+    }, 420);
+  };
+
+  const handleC4PlayInputChange = (text) => {
+    setC4InputTexts((prev) => ({ ...prev, play: text }));
+  };
+
+  const handleC4PlayInputBlur = () => {
+    const ante = c4Bets.ante || 0;
+    const best = c4PlayerCards.length === 5 ? best4CardHand(c4PlayerCards) : null;
+    const maxMult = getCrazy4MaxPlayMultiplier(best, { isUnfair, isRigged });
+    const raw = parseBetInput(c4InputTexts.play) || ante;
+    const next = adjustBetToConstraints(raw, {
+      minBet: ante,
+      maxBet: ante * maxMult,
+      step: currentC4Tier.chips[0],
+      maxBankroll: ante * maxMult,
+    });
+    setC4InputTexts((prev) => ({ ...prev, play: next > 0 ? money(next) : '0' }));
+  };
+
+  const handleC4Play = (mult) => {
+    if (c4Dealing || c4Stage !== 'decision') return;
+    const ante = c4Bets.ante || 0;
+    const best = c4PlayerCards.length === 5 ? best4CardHand(c4PlayerCards) : null;
+    const maxMult = getCrazy4MaxPlayMultiplier(best, { isUnfair, isRigged });
+    let play = mult == null
+      ? (parseBetInput(c4InputTexts.play) || ante)
+      : ante * mult;
+    play = Math.round(play);
+    if (play < ante) {
+      setC4Error(`Minimum Play wager is ${money(ante)} (1x).`);
+      return;
+    }
+    if (play > ante * maxMult) {
+      setC4Error(`Play is capped at ${maxMult}x (${money(ante * maxMult)}) for this hand.`);
+      return;
+    }
+    if (ante + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + play > bankroll) {
+      setC4Error(`Insufficient bankroll for a Play wager of ${money(play)}`);
+      return;
+    }
+    const updated = { ...c4Bets, play };
+    setC4Bets(updated);
+    setC4Error('');
+    setC4Dealing(true);
+    setTimeout(() => resolveC4SoloShowdown(c4PlayerCards, c4DealerCards, updated, false), 420);
+  };
+
+  const handleC4Fold = () => {
+    if (c4Dealing || c4Stage !== 'decision') return;
+    const updated = { ...c4Bets, play: 0 };
+    setC4Bets(updated);
+    setC4Error('');
+    setC4Dealing(true);
+    setTimeout(() => resolveC4SoloShowdown(c4PlayerCards, c4DealerCards, updated, true), 420);
+  };
+
+  const handleNextC4Hand = () => {
+    if (c4Dealing) return;
+    setC4Stage('betting');
+    setC4ResultBanner(null);
+    setC4PlayerCards([]);
+    setC4DealerCards([]);
+    setC4Error('');
+    const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
+    const queensUp = Math.max(0, Math.round(c4LastBets.queensUp || 0));
+    if (ante > 0 && ante * 2 + queensUp <= bankroll) {
+      setC4Bets({ ante, superBonus: ante, queensUp, play: 0 });
+      setC4InputTexts({ ante: money(ante), superBonus: money(ante), queensUp: queensUp > 0 ? money(queensUp) : '0', play: '0' });
+    } else {
+      setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
+      setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
     }
   };
 
@@ -11278,6 +11560,33 @@ export default function CasinoGames() {
         e.preventDefault();
         handleCspFold();
       }
+    } else if (activeGame === 'crazy4poker') {
+      if (key === 'enter') {
+        if (c4Stage === 'betting' && !c4Dealing) {
+          e.preventDefault();
+          handleDealC4();
+        } else if (c4Stage === 'showdown' && !c4Dealing) {
+          e.preventDefault();
+          handleNextC4Hand();
+        }
+        return;
+      }
+      if (key === 's' && c4Stage === 'betting' && !c4Dealing) {
+        e.preventDefault();
+        handleRebetC4();
+      } else if (key === '1' && c4Stage === 'decision' && !c4Dealing) {
+        e.preventDefault();
+        handleC4Play(1);
+      } else if (key === '2' && c4Stage === 'decision' && !c4Dealing) {
+        e.preventDefault();
+        handleC4Play(2);
+      } else if (key === '3' && c4Stage === 'decision' && !c4Dealing) {
+        e.preventDefault();
+        handleC4Play(3);
+      } else if (key === 'f' && c4Stage === 'decision' && !c4Dealing) {
+        e.preventDefault();
+        handleC4Fold();
+      }
     } else if (activeGame === 'threecard') {
       if (key === 'enter') {
         if (tcpStage === 'betting' && !tcpDealing) {
@@ -11568,6 +11877,19 @@ export default function CasinoGames() {
                       : isUnfair
                       ? 'A-K Qualifies · Reduced Raise Paytable · Royal 50:1 · Bonus.'
                       : 'A-K Qualifies · Raise 2x · Royal 100:1 · Bonus Bet.',
+                  },
+                  {
+                    key: 'crazy4poker',
+                    name: 'Crazy 4 Poker',
+                    accent: 'teal',
+                    badge: '52-Cards',
+                    blurb: isRigged
+                      ? 'Ace-High Qualifies · 2x Max · Super Bonus Loses on No Qualify.'
+                      : isUnfair
+                      ? 'K-High Qualifies · 3x with Two Pair+ · Short Bonus Pays.'
+                      : isAdvantage
+                      ? 'K-High Qualifies · Play 1x–3x · Aces Unlock 3x · Queens Up.'
+                      : 'K-High Qualifies · Play 1x–3x (AA+) · Super Bonus + Queens Up.',
                   },
                   {
                     key: 'paigow',
@@ -13015,6 +13337,45 @@ export default function CasinoGames() {
                   </p>
                 </div>
               </div>
+            ) : activeGame === 'crazy4poker' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Ante, Super Bonus &amp; Play</div>
+                  <ul className="text-teal-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Bets:</strong> Equal Ante and Super Bonus; the Queens Up side bet is optional.</li>
+                    <li><strong className="text-amber-300">Hands:</strong> Five cards each; the best four-card hand counts.</li>
+                    <li><strong className="text-amber-300">Play:</strong> 1x the Ante on any hand, up to 3x with {isUnfair ? 'two pair or better' : 'a pair of Aces or better'}{isRigged ? ' (2x maximum, two pair or better)' : ''}.</li>
+                    <li><strong className="text-amber-300">Fold:</strong> Forfeits the Ante and Super Bonus; the Play wager is not made.</li>
+                    <li><strong className="text-amber-300">Dealer Qualifies:</strong> {isRigged ? 'Ace-high' : 'King-high'} or better.</li>
+                    <li><strong className="text-amber-300">No Qualify:</strong> Play pays 1:1 and the Ante pushes{isRigged ? ' (the Super Bonus is still lost without a straight)' : ''}.</li>
+                    <li><strong className="text-amber-300">Showdown:</strong> Higher four-card hand wins 1:1 on the Ante and Play; ties push.</li>
+                  </ul>
+                </div>
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Super Bonus (paid even when the dealer wins)</div>
+                  <ul className="text-teal-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {CRAZY4_HAND_ROWS.filter((row) => getCrazy4SuperBonusPaytable(isUnfair)[row.category]).map((row) => (
+                      <li key={`c4sb-${row.category}`}>
+                        <strong className="text-amber-300">{row.name}:</strong> {getCrazy4SuperBonusPaytable(isUnfair)[row.category]}:1
+                      </li>
+                    ))}
+                    <li><strong className="text-amber-300">Four Aces:</strong> {getCrazy4SuperBonusPaytable(isUnfair).aces}:1</li>
+                  </ul>
+                  <p className="text-[10px] text-teal-300/70 font-mono">
+                    Under a straight it pushes when you beat or tie the dealer or the dealer does not qualify{isRigged ? '; rigged rules lose it on a no-qualify' : ''}.
+                  </p>
+                </div>
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Queens Up Side Bet</div>
+                  <ul className="text-teal-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {CRAZY4_HAND_ROWS.filter((row) => row.category >= 1).map((row) => (
+                      <li key={`c4qu-${row.category}`}>
+                        <strong className="text-amber-300">{row.category === 1 ? 'Pair of Queens+' : row.name}:</strong> {getCrazy4QueensUpPaytable(isUnfair)[row.category]}:1
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             ) : activeGame === 'threecard' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
@@ -13822,6 +14183,8 @@ export default function CasinoGames() {
                 <span>Ultimate Texas Hold 'Em</span>
               ) : activeGame === 'caribbeanstud' ? (
                 <span>Caribbean Stud Poker</span>
+              ) : activeGame === 'crazy4poker' ? (
+                <span>Crazy 4 Poker</span>
               ) : activeGame === 'videopoker' ? (
                 <span>{isRigged ? 'Video Poker (Queens or Better)' : 'Video Poker (Jacks or Better)'}</span>
               ) : activeGame === 'paigow' ? (
@@ -13891,6 +14254,12 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 50:1) · Bonus Bet'
                     : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1 · Bonus Bet')
+                : activeGame === 'crazy4poker'
+                ? (isRigged
+                    ? 'Ante + Super Bonus + Queens Up · Ace-High Qualifies · Play 2x Max (Two Pair+) · Bonus Loses on No Qualify'
+                    : isUnfair
+                    ? 'Ante + Super Bonus + Queens Up · K-High Qualifies · 3x Only with Two Pair+ · Reduced Bonus Pays'
+                    : 'Ante + Super Bonus + Queens Up · K-High Qualifies · Play 1x–3x (Aces or Better to Raise)')
                 : activeGame === 'videopoker'
                 ? (isAdvantage ? '9/6 Jacks or Better · 53-Card Deck with Joker · Payouts For 1 · 5-Coin Royal 4,000' : isRigged
                     ? '6/5 Queens or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 2,000'
@@ -14169,6 +14538,8 @@ export default function CasinoGames() {
         <ThreeCardPokerGame ctx={{ activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setCspSelectedChip }} />
+      ) : activeGame === 'crazy4poker' ? (
+        <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
       ) : activeGame === 'videopoker' ? (
         <VideoPokerGame ctx={{ activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
       ) : activeGame === 'paigow' ? (

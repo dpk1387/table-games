@@ -219,6 +219,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               <option value="ultimateth">Ultimate Texas Hold 'Em</option>
               <option value="threecard">3 Card Poker</option>
               <option value="caribbeanstud">Caribbean Stud</option>
+              <option value="crazy4poker">Crazy 4 Poker</option>
               <option value="paigow">Face Up Pai Gow</option>
               <option value="mississippistud">Mississippi Stud</option>
               <option value="letitride">Let It Ride</option>
