@@ -4,10 +4,11 @@ import { Play } from 'lucide-react';
 
 export default function KenoGame({ ctx }) {
   const [showKenoResultsTable, setShowKenoResultsTable] = useState(false);
-  const { activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoContinuousRandomize, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setKenoContinuousRandomize, setMpPendingKenoResults, updateMpRoundSettlement } = ctx;
+  const { activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setMpPendingKenoResults, updateMpRoundSettlement } = ctx;
 
   // Recent draws list only shows rounds that actually returned something.
   const kenoWinningDraws = (kenoDrawHistory || []).filter((h) => (h.mult || 0) > 0);
+  const resultsPaytable = isUnfair ? KENO_PAYOUTS_UNFAIR : KENO_PAYOUTS_FAIR;
 
   return (
         /* ============================================================== */
@@ -358,16 +359,9 @@ export default function KenoGame({ ctx }) {
                           </button>
                         </div>
 
-                        <label className="flex items-center gap-2 text-[10px] text-violet-300/90 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            disabled={isControlsLocked}
-                            checked={kenoContinuousRandomize}
-                            onChange={(e) => setKenoContinuousRandomize(e.target.checked)}
-                            className="rounded text-amber-400 bg-black/50 border-violet-600 focus:ring-0 cursor-pointer"
-                          />
-                          <span>Auto ON picks {getValidatedKenoN(kenoRandomCountInput)} random spots each round</span>
-                        </label>
+                        <p className="text-[10px] text-violet-300/90">
+                          Autoplay draws {getValidatedKenoN(kenoRandomCountInput)} random spots every round.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -464,6 +458,10 @@ export default function KenoGame({ ctx }) {
                     </div>
                     <div className="text-[11px] text-violet-300">
                       How many times this session landed on each number of hits for each number of spots.
+                      <span className="ml-2 inline-flex items-center gap-1">
+                        <span className="inline-block w-3 h-3 rounded bg-emerald-600/70 border border-emerald-400/70" />
+                        <span className="text-emerald-300">pays out</span>
+                      </span>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-[11px] font-mono border-collapse">
@@ -481,10 +479,13 @@ export default function KenoGame({ ctx }) {
                               <td className="py-1 pr-2 text-left font-bold text-slate-300">{catches}</td>
                               {Array.from({ length: 10 }, (_, i) => i + 1).map((sp) => {
                                 const count = kenoOutcomeTally[`${sp}-${catches}`] || 0;
+                                const mult = resultsPaytable[sp]?.[catches];
+                                const pays = (mult || 0) > 0;
                                 return (
                                   <td
                                     key={`krt-c-${sp}-${catches}`}
-                                    className={`py-1 px-1 text-center ${count > 0 ? 'text-amber-300 font-bold' : 'text-violet-900'}`}
+                                    title={pays ? `${sp} spots, ${catches} catches pays ${mult}:1` : undefined}
+                                    className={`py-1 px-1 text-center ${pays ? 'bg-emerald-900/50 border border-emerald-600/50' : ''} ${count > 0 ? 'text-amber-300 font-bold' : pays ? 'text-emerald-500/60' : 'text-violet-900'}`}
                                   >
                                     {count > 0 ? count : ''}
                                   </td>

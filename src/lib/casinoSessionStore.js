@@ -31,11 +31,12 @@ export function parseBankrollInput(str) {
   return isNaN(num) ? 0 : Math.round(num);
 }
 
-export const GAME_KEYS = ['blackjack', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
+export const GAME_KEYS = ['blackjack', 'freebet', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
 
 export function createEmptyGameStats() {
   return {
     blackjack: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
+    freebet: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     roulette: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     baccarat: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     craps: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
