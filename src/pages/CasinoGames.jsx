@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
@@ -18,8 +18,9 @@ import { Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus,
 // SESSION MANAGEMENT HELPERS
 // ==========================================
 import { formatBetAmount, formatStakeRange } from '@/lib/money';
-import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
+import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
+import BustedSessionModal from '@/components/casino/BustedSessionModal';
 import BlackjackGame from './games/BlackjackGame';
 import RouletteGame from './games/RouletteGame';
 import BaccaratGame from './games/BaccaratGame';
@@ -38,6 +39,7 @@ import LetItRideGame from './games/LetItRideGame';
 // ==========================================
 // ULTIMATE TEXAS HOLD 'EM 7-CARD HAND EVALUATION
 export default function CasinoGames() {
+  const navigate = useNavigate();
   const [showGameSelector, setShowGameSelector] = useState(false);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
   const [showOtherGamesMenu, setShowOtherGamesMenu] = useState(false);
@@ -310,6 +312,7 @@ export default function CasinoGames() {
                 biggestLoss: Math.max(p.biggestLoss || 0, roundedProfit < 0 ? Math.abs(roundedProfit) : 0),
                 peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
                 gameStats: addGameStatDelta(p.gameStats, activeGame, res.mainNet || 0, res.sideNet || 0, 1),
+                gameHistory: appendGameHistory(p.gameHistory, activeGame, [roundedProfit]),
                 chipHistory: [...pHist, newBal].slice(-200),
                 status: isBust ? 'completed' : p.status || 'active',
               };
@@ -331,6 +334,7 @@ export default function CasinoGames() {
                   biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.round(Math.abs(dealerNetHouseChange)) : 0),
                   peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
                   gameStats: addGameStatDelta(p.gameStats, activeGame, -sessionMainDelta, -sessionSideDelta, 1),
+                  gameHistory: appendGameHistory(p.gameHistory, activeGame, [Math.round(dealerNetHouseChange)]),
                   chipHistory: [...dHist, newBal].slice(-200),
                 };
               }
@@ -346,6 +350,7 @@ export default function CasinoGames() {
             players: finalPlayers,
             roundsPlayed: (s.roundsPlayed || 0) + 1,
             gameStats: addGameStatDelta(s.gameStats, activeGame, sessionMainDelta, sessionSideDelta, 1),
+            gameHistory: appendGameHistory(s.gameHistory, activeGame, [Math.round(sessionMainDelta + sessionSideDelta)]),
             chipHistory: [...sessHist, totalGroupChips].slice(-400),
             lastPlayed: Date.now(),
           };
@@ -390,6 +395,9 @@ export default function CasinoGames() {
             : normalizeGameStats(s.gameStats);
           const prevHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, s.bankroll ?? DEFAULT_STARTING_BANKROLL, 400);
           const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-400) : prevHist;
+          const nextGameHistory = incrementRound
+            ? appendGameHistory(s.gameHistory, gameKey, [roundedNet])
+            : s.gameHistory;
 
           const willBust = checkBust && roundedBankroll <= 0;
           if (willBust) {
@@ -402,6 +410,7 @@ export default function CasinoGames() {
               biggestWin: bigWin,
               biggestLoss: bigLoss,
               gameStats: nextGameStats,
+              gameHistory: nextGameHistory,
               chipHistory: nextChipHistory,
             };
           }
@@ -414,6 +423,7 @@ export default function CasinoGames() {
             biggestLoss: bigLoss,
             peakBankroll: peak,
             gameStats: nextGameStats,
+            gameHistory: nextGameHistory,
             chipHistory: nextChipHistory,
             status: willBust ? 'completed' : s.status || 'active',
             completedAt: willBust ? Date.now() : s.completedAt,
@@ -450,6 +460,7 @@ export default function CasinoGames() {
           let totalNet = 0;
           let finalBal = s.bankroll ?? DEFAULT_STARTING_BANKROLL;
           let hist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, finalBal, 400);
+          let gameHist = s.gameHistory;
 
           roundSummaries.forEach((r) => {
             const net = Math.round(r.netProfit || 0);
@@ -461,6 +472,7 @@ export default function CasinoGames() {
             totalNet += net;
             finalBal = bal;
             hist = [...hist, bal].slice(-400);
+            gameHist = appendGameHistory(gameHist, 'keno', [net]);
           });
 
           const nextGameStats = addGameStatDelta(s.gameStats, 'keno', totalNet, 0, roundSummaries.length);
@@ -475,6 +487,7 @@ export default function CasinoGames() {
               biggestWin: bigWin,
               biggestLoss: bigLoss,
               gameStats: nextGameStats,
+              gameHistory: gameHist,
               chipHistory: hist,
             };
           }
@@ -487,6 +500,7 @@ export default function CasinoGames() {
             biggestLoss: bigLoss,
             peakBankroll: peak,
             gameStats: nextGameStats,
+            gameHistory: gameHist,
             chipHistory: hist,
             status: willBust ? 'completed' : s.status || 'active',
             completedAt: willBust ? Date.now() : s.completedAt,
@@ -7103,6 +7117,10 @@ export default function CasinoGames() {
     if (delta !== 0) setBjRunningCount((prev) => prev + delta);
   }, [dealerCards, slots, isAdvantage]);
 
+  // True count = running count divided by the decks still in the shoe.
+  const bjDecksRemaining = Math.max(0.5, Math.round((bjShoeCount / 52) * 4) / 4);
+  const bjTrueCount = bjRunningCount / bjDecksRemaining;
+
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [activeHandIdx, setActiveHandIdx] = useState(0);
   const [resultBanner, setResultBanner] = useState(/** @type {any} */ (null));
@@ -8041,6 +8059,9 @@ export default function CasinoGames() {
     let totalBJReturns = 0;
     const processedSlots = currentSlots.map((slot) => {
       if (!slot.active) return slot;
+      // A buster side bet only pays if the dealer busts, so a player blackjack must not
+      // be paid out before the dealer has played the hand out.
+      const defersBlackjack = (slot.sideWagers?.buster || 0) > 0;
       const updatedHands = slot.hands.map((h) => {
         if (h.evenMoneyAccepted) {
           return {
@@ -8053,6 +8074,7 @@ export default function CasinoGames() {
         }
         const info = calculateHandTotal(h.cards, h.isSplit);
         if (info.isBlackjack && !h.paidOut) {
+          if (defersBlackjack) return { ...h, isFinished: true };
           const payoutAmount = Math.round(h.bet * (isUnfair ? 2.2 : 2.5));
           totalBJReturns += payoutAmount;
           return {
@@ -8147,6 +8169,17 @@ export default function CasinoGames() {
           return;
         }
       }
+      const busterBlackjackPending = processedSlots.some(
+        (slot) =>
+          slot.active &&
+          (slot.sideWagers?.buster || 0) > 0 &&
+          slot.hands.some((h) => !h.paidOut && calculateHandTotal(h.cards, h.isSplit).isBlackjack)
+      );
+      if (busterBlackjackPending) {
+        runDealerTurn(processedSlots);
+        return;
+      }
+
       const revealedDealer = currentDealerCards.map((c) => ({ ...c, hidden: false }));
       setDealerCards(revealedDealer);
       settleGame(processedSlots, revealedDealer, liveBal);
@@ -10163,6 +10196,7 @@ export default function CasinoGames() {
         biggestWin: 0,
         biggestLoss: 0,
         gameStats: createEmptyGameStats(),
+        gameHistory: {},
         chipHistory: [startBal],
         status: 'active',
       }));
@@ -10192,6 +10226,7 @@ export default function CasinoGames() {
         players,
         roundsPlayed: 0,
         gameStats: createEmptyGameStats(),
+        gameHistory: {},
         chipHistory: [startBal * players.length],
         houseRulesMode: 'fair',
         lastGame: activeGame,
@@ -10212,6 +10247,7 @@ export default function CasinoGames() {
         biggestLoss: 0,
         roundsPlayed: 0,
         gameStats: createEmptyGameStats(),
+        gameHistory: {},
         chipHistory: [DEFAULT_STARTING_BANKROLL],
         houseRulesMode: 'fair',
         lastGame: activeGame,
@@ -11035,122 +11071,17 @@ export default function CasinoGames() {
 
       {/* BUSTED / SESSION COMPLETED MODAL */}
       {showBustedModal && bustedSessionStats && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
-          <div className="bg-[#1a0808] border-2 border-rose-500/90 rounded-3xl w-full max-w-md p-6 shadow-2xl text-center space-y-5 relative">
-            <div className="w-16 h-16 rounded-full bg-rose-500/20 border-2 border-rose-500 flex items-center justify-center text-rose-400 mx-auto shadow-lg">
-              <AlertTriangle size={36} />
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-black text-rose-300">Session Ended: Bankroll Busted</h2>
-              <p className="text-xs text-slate-400 mt-1">Your balance reached 0. This session has been moved to Completed Sessions.</p>
-            </div>
-
-            {/* Session Stats Grid */}
-            <div className="bg-[#0e0404] p-4 rounded-2xl border border-rose-900/60 grid grid-cols-2 gap-3 text-left font-mono text-xs">
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase block font-sans">Session Name</span>
-                <span className="font-bold text-white">{bustedSessionStats.name}</span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase block font-sans">Rounds Played</span>
-                <span className="font-bold text-amber-300">{bustedSessionStats.roundsPlayed}</span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase block font-sans">Peak Bankroll</span>
-                <span className="font-bold text-emerald-400">{money(bustedSessionStats.peakBankroll)}</span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Win</span>
-                <span className="font-bold text-emerald-400">+{money(bustedSessionStats.biggestWin)}</span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-[10px] text-slate-400 uppercase block font-sans">Biggest Loss</span>
-                <span className="font-bold text-rose-400">-{money(bustedSessionStats.biggestLoss)}</span>
-              </div>
-            </div>
-
-            <ChipsHistoryChart
-              history={bustedSessionStats.chipHistory}
-              initialBankroll={bustedSessionStats.initialBankroll || DEFAULT_STARTING_BANKROLL}
-              currentBankroll={0}
-              roundsPlayed={bustedSessionStats.roundsPlayed || 0}
-              compact
-            />
-
-            {(() => {
-              const summary = summarizeGameStats(bustedSessionStats.gameStats);
-              return (
-                <div className="bg-[#0e0404] p-3 rounded-2xl border border-rose-900/60 text-left space-y-1.5">
-                  <div className="text-[10px] font-black text-rose-300 uppercase tracking-wider">Per-Game Breakdown</div>
-                  <div className="grid grid-cols-5 text-[10px] font-bold text-slate-400 border-b border-rose-900/40 pb-1">
-                    <span>Game</span>
-                    <span className="text-center">Rnds</span>
-                    <span className="text-right">Main</span>
-                    <span className="text-right">Side</span>
-                    <span className="text-right">Total</span>
-                  </div>
-                  <div className="space-y-1 text-[10px] font-mono">
-                    {GAME_KEYS.filter((gk) => summary.byGame[gk].rounds > 0).map((gk) => {
-                      const gs = summary.byGame[gk];
-                      return (
-                        <div key={gk} className="grid grid-cols-5 items-center">
-                          <span className="text-slate-200 font-sans font-bold truncate">{GAME_DISPLAY_NAMES[gk]}</span>
-                          <span className="text-center text-amber-300">{gs.rounds}</span>
-                          <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
-                          </span>
-                          <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
-                          </span>
-                          <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                    <div className="grid grid-cols-5 items-center border-t border-rose-900/50 pt-1 font-black">
-                      <span className="text-amber-300 font-sans">TOTAL</span>
-                      <span className="text-center text-amber-300">{summary.totalRounds}</span>
-                      <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
-                      </span>
-                      <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
-                      </span>
-                      <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBustedModal(false);
-                  handleCreateSessionAndProceed();
-                }}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 text-black font-black text-sm shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <Plus size={16} /> Start New Session (1,000)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBustedModal(false);
-                  setShowSessionModal(true);
-                }}
-                className="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer shadow"
-              >
-                Select Another Session / View Logs
-              </button>
-            </div>
-          </div>
-        </div>
+        <BustedSessionModal
+          stats={bustedSessionStats}
+          onNewSession={() => {
+            setShowBustedModal(false);
+            handleCreateSessionAndProceed();
+          }}
+          onGoHome={() => {
+            setShowBustedModal(false);
+            navigate('/');
+          }}
+        />
       )}
 
       {/* SESSION SELECTOR / MANAGER MODAL */}
@@ -13119,7 +13050,7 @@ export default function CasinoGames() {
                 <>
                   <span>{isUnfair ? 'Casino Blackjack 6:5' : 'Casino Blackjack 3:2'}</span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-lg border border-emerald-700/60">
-                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current || 'None'}){isAdvantage ? ` · Hi-Lo: ${bjRunningCount > 0 ? '+' : ''}${bjRunningCount}` : ''}
+                    Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current || 'None'})
                   </span>
                 </>
               ) : activeGame === 'roulette' ? (
@@ -13432,7 +13363,7 @@ export default function CasinoGames() {
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
       {activeGame === 'blackjack' ? (
-        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers }} />
+        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       ) : activeGame === 'roulette' ? (
         <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (

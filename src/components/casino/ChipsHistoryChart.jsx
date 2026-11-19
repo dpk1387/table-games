@@ -80,6 +80,28 @@ export default function ChipsHistoryChart({
   const baseLineY = getY(initialBankroll);
   const activeCoord =
     hoveredIdx !== null && coords[hoveredIdx] ? coords[hoveredIdx] : coords[coords.length - 1];
+  const activePrevVal = activeCoord && activeCoord.idx > 0 ? coords[activeCoord.idx - 1].val : initialBankroll;
+  const activeDelta = activeCoord ? activeCoord.val - activePrevVal : 0;
+
+  // Snap to the nearest x-axis point, whether or not the cursor is on the line itself.
+  const handlePlotMove = (event) => {
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const xView = ((event.clientX - rect.left) / rect.width) * width;
+    const t = (xView - padLeft) / plotW;
+    if (t < -0.04 || t > 1.04) {
+      setHoveredIdx(null);
+      return;
+    }
+    if (points.length <= 1) {
+      setHoveredIdx(0);
+      return;
+    }
+    const idx = Math.round(t * (points.length - 1));
+    setHoveredIdx(Math.min(points.length - 1, Math.max(0, idx)));
+  };
 
   const isSlate = theme === 'slate';
   const containerCls = isSlate
@@ -99,15 +121,21 @@ export default function ChipsHistoryChart({
           <div className="flex items-center gap-2 text-[11px] tabular-nums">
             <span className="text-slate-400">Game #{activeCoord.round}</span>
             <span className="font-black text-white">{formatBankroll(activeCoord.val)}</span>
-            {activeCoord.val !== initialBankroll && (
-              <span className={activeCoord.val >= initialBankroll ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-                (
-                {activeCoord.val >= initialBankroll
-                  ? `+${formatBankroll(activeCoord.val - initialBankroll)}`
-                  : `-${formatBankroll(Math.abs(activeCoord.val - initialBankroll))}`}
-                )
-              </span>
-            )}
+            <span
+              className={
+                activeDelta > 0
+                  ? 'text-emerald-400 font-semibold'
+                  : activeDelta < 0
+                    ? 'text-rose-400 font-semibold'
+                    : 'text-slate-400 font-semibold'
+              }
+            >
+              {activeDelta === 0
+                ? formatBankroll(0)
+                : activeDelta > 0
+                  ? `+${formatBankroll(activeDelta)}`
+                  : `-${formatBankroll(Math.abs(activeDelta))}`}
+            </span>
           </div>
         )}
       </div>
@@ -201,6 +229,20 @@ export default function ChipsHistoryChart({
             );
           })}
 
+          {activeCoord && (
+            <line
+              x1={activeCoord.x}
+              y1={padTop}
+              x2={activeCoord.x}
+              y2={padTop + plotH}
+              stroke={dotStroke === '#181d27' ? '#64748b' : '#86efac'}
+              strokeOpacity="0.35"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              pointerEvents="none"
+            />
+          )}
+
           {xTickIndices.map((idx) => {
             const c = coords[idx];
             if (!c) return null;
@@ -219,6 +261,15 @@ export default function ChipsHistoryChart({
               </text>
             );
           })}
+          <rect
+            x={padLeft}
+            y={padTop}
+            width={plotW}
+            height={plotH}
+            fill="transparent"
+            onMouseMove={handlePlotMove}
+            onMouseLeave={() => setHoveredIdx(null)}
+          />
         </svg>
       </div>
 

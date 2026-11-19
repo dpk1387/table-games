@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Trash2, Calendar, Sparkles, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
 import { GAME_KEYS, normalizeGameStats, formatBankroll, formatCurrency } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
+import GameProfitChart from '@/components/casino/GameProfitChart';
 
 const GAME_LABELS = {
   blackjack: 'Blackjack',
@@ -237,6 +238,21 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
                   theme="slate"
                 />
               </div>
+            );
+          })()}
+
+          {/* Per-game profit graph: one game at a time, chosen from games actually played */}
+          {(() => {
+            const isFriends = session.mode === 'friends' && Array.isArray(session.players) && session.players.length > 0;
+            const selectedPlayer = isFriends && chartPlayerId !== 'group'
+              ? session.players.find((p) => p.id === chartPlayerId) || null
+              : null;
+            return (
+              <GameProfitChart
+                gameHistory={selectedPlayer ? selectedPlayer.gameHistory : session.gameHistory}
+                gameStats={selectedPlayer ? selectedPlayer.gameStats : session.gameStats}
+                theme="slate"
+              />
             );
           })()}
 
