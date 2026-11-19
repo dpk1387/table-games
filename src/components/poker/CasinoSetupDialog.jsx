@@ -210,18 +210,18 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               onChange={(e) => setInitialGame(e.target.value)}
               className="rounded-lg border border-[#2a2f37] bg-[#15181d] px-3 py-2 text-sm text-white cursor-pointer"
             >
-              <option value="blackjack">Blackjack (21)</option>
+              <option value="blackjack">Blackjack</option>
               <option value="roulette">Roulette</option>
               <option value="baccarat">Baccarat</option>
-              <option value="craps">Craps (Dice)</option>
+              <option value="craps">Craps</option>
               <option value="ultimateth">Ultimate Texas Hold 'Em</option>
               <option value="threecard">3 Card Poker</option>
-              <option value="videopoker">Video Poker (Jacks or Better)</option>
-              <option value="paigow">Face Up Pai Gow Poker</option>
+              <option value="paigow">Face Up Pai Gow</option>
               <option value="mississippistud">Mississippi Stud</option>
               <option value="letitride">Let It Ride</option>
-              <option value="sicbo">Sic Bo (3-Dice)</option>
-              <option value="keno">Keno (1–80)</option>
+              <option value="videopoker">Video Poker</option>
+              <option value="sicbo">Sic Bo</option>
+              <option value="keno">Keno</option>
             </select>
           </div>
 

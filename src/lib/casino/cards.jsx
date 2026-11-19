@@ -135,12 +135,17 @@ function canSplitCards(c1, c2) {
 
 // BACCARAT CARD VALUE & TOTALS
 
-function CardView({ card, size = 'normal', highlight = false }) {
+function CardView({ card, size = 'normal', highlight = false, sideways = false }) {
+  // Baccarat turns drawn third cards sideways: rank on the left, suit on the right.
+  const dims = sideways
+    ? (size === 'small' ? 'w-14 sm:w-16 h-10 sm:h-11' : 'w-[62px] sm:w-[82px] h-12 sm:h-16')
+    : (size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22');
+  const layout = sideways ? 'flex-row gap-1' : 'flex-col';
   if (!card) return null;
   if (card.hidden) {
     return (
-      <div className={`rounded-xl border-2 border-amber-400/60 bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 shadow-md flex items-center justify-center text-amber-300 font-extrabold select-none ${
-        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16 text-sm' : 'w-12 sm:w-16 h-[70px] sm:h-22 text-base'
+      <div className={`rounded-xl border-2 border-amber-400/60 bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 shadow-md flex items-center justify-center text-amber-300 font-extrabold select-none ${dims} ${
+        size === 'small' ? 'text-sm' : 'text-base'
       }`}>
         <div className="w-full h-full m-1 border border-amber-400/30 rounded-lg flex items-center justify-center bg-blue-950/40 text-lg">
           ♠
@@ -150,13 +155,11 @@ function CardView({ card, size = 'normal', highlight = false }) {
   }
   if (card.isJoker || card.rank === 'JOKER') {
     return (
-      <div className={`rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-purple-100 shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
+      <div className={`rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-purple-100 shadow-md flex ${layout} items-center justify-center p-1 font-black select-none ${
         highlight
           ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
           : 'border-2 border-purple-500'
-      } ${
-        size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
-      } text-purple-800`}>
+      } ${dims} text-purple-800`}>
         <span className={size === 'small' ? 'text-[8px] sm:text-[9px] font-black tracking-tighter leading-none' : 'text-[10px] sm:text-xs font-black tracking-tight leading-none'}>
           JOKER
         </span>
@@ -170,13 +173,11 @@ function CardView({ card, size = 'normal', highlight = false }) {
   const textColor = isRed ? 'text-red-600' : 'text-slate-950';
 
   return (
-    <div className={`rounded-xl bg-white shadow-md flex flex-col items-center justify-center p-1 font-black select-none ${
+    <div className={`rounded-xl bg-white shadow-md flex ${layout} items-center justify-center p-1 font-black select-none ${
       highlight
         ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
         : 'border border-slate-300'
-    } ${
-      size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22'
-    } ${textColor}`}>
+    } ${dims} ${textColor}`}>
       <span className={size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-tight' : 'text-sm sm:text-lg font-black leading-tight'}>
         {card.rank}
       </span>

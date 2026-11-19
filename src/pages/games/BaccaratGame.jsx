@@ -112,7 +112,7 @@ export default function BaccaratGame({ ctx }) {
               </div>
               <div className="flex items-center justify-center gap-2 min-h-[88px]">
                 {baccaratHandState?.playerCards?.map((c, i) => (
-                  <CardView key={i} card={c} />
+                  <CardView key={i} card={c} sideways={i >= 2} />
                 )) || (
                   <div className="flex gap-2 opacity-40">
                     <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">1</div>
@@ -141,7 +141,7 @@ export default function BaccaratGame({ ctx }) {
               </div>
               <div className="flex items-center justify-center gap-2 min-h-[88px]">
                 {baccaratHandState?.bankerCards?.map((c, i) => (
-                  <CardView key={i} card={c} />
+                  <CardView key={i} card={c} sideways={i >= 2} />
                 )) || (
                   <div className="flex gap-2 opacity-40">
                     <div className="w-14 h-20 rounded-xl border border-dashed border-red-900 flex items-center justify-center text-xs text-red-900 font-bold">1</div>

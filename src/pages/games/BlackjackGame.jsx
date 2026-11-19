@@ -4,7 +4,7 @@ import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/
 import { Trash2 } from 'lucide-react';
 
 export default function BlackjackGame({ ctx }) {
-  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
 
   return (
         <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
@@ -30,6 +30,9 @@ export default function BlackjackGame({ ctx }) {
                 {bjTrueCount > 0 ? '+' : ''}{bjTrueCount.toFixed(1)}
               </div>
               <div className="text-[9px] font-mono text-slate-400">
+                Running {bjRunningCount > 0 ? '+' : ''}{bjRunningCount}
+              </div>
+              <div className="text-[9px] font-mono text-slate-500">
                 {bjDecksRemaining.toFixed(2)} decks left
               </div>
             </div>

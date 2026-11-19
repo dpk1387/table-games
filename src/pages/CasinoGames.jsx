@@ -34,6 +34,54 @@ import SicBoGame from './games/SicBoGame';
 import KenoGame from './games/KenoGame';
 import LetItRideGame from './games/LetItRideGame';
 
+// Advantage mode changes the table rules, so the Rules & Limits modal lists them
+// ahead of the standard descriptions.
+const ADVANTAGE_RULES_BY_GAME = {
+  blackjack: [
+    '4-deck shoe with no cut card: every card is dealt before the shoe is reshuffled.',
+    'Live Hi-Lo count in the felt — true count, with the running count beneath it.',
+    '5-card Charlie: any player hand of five cards that has not busted wins automatically.',
+    'A player natural is paid after the dealer finishes drawing when a Buster bet is live; the Buster bet pays only on a dealer bust.',
+  ],
+  roulette: [
+    'The zero pocket is gone: 36 numbers, and no green betting spots.',
+    'Winning bets pay a 2% bonus, rounded down to the lowest chip in the stake tier.',
+  ],
+  baccarat: [
+    'No 5% banker commission — Banker pays 1:1.',
+    'A Player natural 9 pays 3:2.',
+  ],
+  craps: [
+    'Pass Line: a come-out 2 pushes instead of losing.',
+    "Don't Pass: a come-out 11 pushes instead of losing.",
+  ],
+  ultimateth: [
+    'On the flop you may Check, bet 2x or bet 3x (the B shortcut is on 3x).',
+  ],
+  threecard: [
+    'One dealer card is exposed before you act.',
+  ],
+  paigow: [
+    'Copies (exact ties) go to the player instead of the dealer.',
+    'When no way of setting your seven cards can win a hand, the round settles straight away as a loss.',
+  ],
+  mississippistud: [
+    'A pair of 10s wins: 10s and above win, 9s and below lose.',
+  ],
+  letitride: [
+    'A pair of 8s or better wins; 7s and below lose.',
+  ],
+  videopoker: [
+    'A joker is added to the deck and stands for any card that makes the best possible hand.',
+  ],
+  sicbo: [
+    'Small, Big, Odd and Even win on any triple.',
+  ],
+  keno: [
+    'Numbers run 1-74 only: 75-80 cannot be picked or drawn.',
+  ],
+};
+
 // ==========================================
 // UNIFIED TABLE TIERS (ALL GAMES)
 // ==========================================
@@ -1770,7 +1818,7 @@ export default function CasinoGames() {
       }
 
       const nextHitsTracker = new Set(crapsHitsTracker);
-      if (sum !== 7 && sum >= 2 && sum <= 12) {
+      if (crapsBonusBetLive && sum !== 7 && sum >= 2 && sum <= 12) {
         nextHitsTracker.add(sum);
         setCrapsHitsTracker(nextHitsTracker);
       }
@@ -4129,6 +4177,22 @@ export default function CasinoGames() {
     };
   };
 
+  // Face-up Pai Gow: if no legal setting of the player's seven cards can win
+  // either hand, the round is a guaranteed loss, so it settles without asking.
+  const pgNoWinningSetting = (pCards, dHighCards, dLowCards) => {
+    if (!pCards || pCards.length !== 7) return false;
+    const dHiScore = evaluatePaiGow5CardHand(dHighCards).score;
+    const dLoScore = evaluatePaiGow2CardHand(dLowCards).score;
+    return getAllPaiGowSplits(pCards).every(({ highCards, lowCards }) => {
+      if (!isValidPaiGowSplit(highCards, lowCards)) return true; // Foul counts as a loss.
+      const hi = evaluatePaiGow5CardHand(highCards).score;
+      const lo = evaluatePaiGow2CardHand(lowCards).score;
+      const hiWin = isAdvantage ? hi >= dHiScore : hi > dHiScore;
+      const loWin = isAdvantage ? lo >= dLoScore : lo > dLoScore;
+      return !hiWin && !loWin;
+    });
+  };
+
   const finishPgMpRound = (finalPlayersMap) => {
     const dCards = pgDealerCardsRef.current;
     const dHouseWay = computePaiGowHouseWay(dCards, isUnfair, isRigged);
@@ -4437,6 +4501,46 @@ export default function CasinoGames() {
         setPgDealing(false);
         setPgStage('showdown');
       }, 750);
+      return;
+    }
+
+    // Guaranteed loss: no setting wins a hand, so settle at once and take the chips.
+    if (pgNoWinningSetting(pCards, dHouseWay.highCards, dHouseWay.lowCards)) {
+      const hw = computePaiGowHouseWay(pCards, isUnfair, isRigged);
+      const lowIds = new Set(hw.lowCards.map((c) => c.id));
+      schedulePg(() => {
+        setPgDealerHigh(dHouseWay.highCards);
+        setPgDealerLow(dHouseWay.lowCards);
+        setPgDealerSplitShown(true);
+        setPgCardLocations(pCards.map((c) => (lowIds.has(c.id) ? 'lo' : 'hi')));
+        const ev = evaluatePgHandOutcome({
+          pCards,
+          pHighCards: hw.highCards,
+          pLowCards: hw.lowCards,
+          dCards,
+          dHighCards: dHouseWay.highCards,
+          dLowCards: dHouseWay.lowCards,
+          bets: effectiveBets,
+          isAutoPush: false,
+        });
+        const startBal = pgStartBankrollRef.current ?? bankroll;
+        const newBal = Math.max(0, Math.round(startBal + ev.netProfit));
+        updateSessionStats(ev.netProfit, newBal, {
+          checkBust: true,
+          incrementRound: true,
+          mainNetDelta: ev.mainNet,
+          sideNetDelta: ev.sideNet,
+          gameKey: 'paigow',
+        });
+        setPgResultBanner({
+          type: ev.netProfit > 0 ? 'win' : ev.netProfit < 0 ? 'loss' : 'push',
+          netProfit: ev.netProfit,
+          text: ev.summaryText,
+          notes: ev.notes,
+        });
+        setPgDealing(false);
+        setPgStage('showdown');
+      }, 650);
       return;
     }
 
@@ -6431,6 +6535,8 @@ export default function CasinoGames() {
   const [kenoDrawing, setKenoDrawing] = useState(false);
   const [kenoResultBanner, setKenoResultBanner] = useState(/** @type {any} */ (null));
   const [kenoDrawHistory, setKenoDrawHistory] = useState(/** @type {any[]} */ ([]));
+  // Session tally of keno outcomes, keyed "<spots>-<catches>", for the results table.
+  const [kenoOutcomeTally, setKenoOutcomeTally] = useState(/** @type {Record<string, number>} */ ({}));
   const [kenoError, setKenoError] = useState('');
   const [mpPendingKenoResults, setMpPendingKenoResults] = useState(/** @type {any} */ (null));
 
@@ -6682,6 +6788,10 @@ export default function CasinoGames() {
           },
           ...prev,
         ].slice(0, 15));
+        setKenoOutcomeTally((prev) => {
+          const key = `${sortedSpots.length}-${catches}`;
+          return { ...prev, [key]: (prev[key] || 0) + 1 };
+        });
 
         const bannerType = outcome.netProfit > 0 ? 'win' : outcome.payoutReturn > 0 ? 'push' : 'loss';
         const bannerText = outcome.isWin
@@ -7021,6 +7131,14 @@ export default function CasinoGames() {
       kenoBankrollRef.current = runningBal;
       recordBatchKenoRounds(batchRounds);
       setKenoDrawHistory((prev) => [...newHistEntries.slice().reverse(), ...prev].slice(0, 15));
+      setKenoOutcomeTally((prev) => {
+        const next = { ...prev };
+        newHistEntries.forEach((h) => {
+          const key = `${h.spots.length}-${h.catches}`;
+          next[key] = (next[key] || 0) + 1;
+        });
+        return next;
+      });
       setKenoSelectedSpots(lastVisual.spots);
       setKenoDrawnNumbers(lastVisual.drawn20);
       setKenoRevealedCount(targetDrawCount);
@@ -8445,7 +8563,8 @@ export default function CasinoGames() {
       if (sIdx !== curSlotIdx) return s;
       const newHands = s.hands.map((h, hIdx) => {
         if (hIdx !== curHandIdx) return h;
-        const finished = totalInfo.isBust || totalInfo.total === 21;
+        // Advantage mode: a fifth card without busting is an automatic Charlie win.
+        const finished = totalInfo.isBust || totalInfo.total === 21 || (isAdvantage && newCards.length >= 5);
         return {
           ...h,
           cards: newCards,
@@ -8461,7 +8580,7 @@ export default function CasinoGames() {
 
     setSlots(updatedSlots);
 
-    if (totalInfo.isBust || totalInfo.total === 21) {
+    if (totalInfo.isBust || totalInfo.total === 21 || (isAdvantage && newCards.length >= 5)) {
       setIsActionPending(true);
       setTimeout(() => {
         setIsActionPending(false);
@@ -10144,14 +10263,14 @@ export default function CasinoGames() {
                   bankerCards: bCards,
                   bFinal: updatedBTotal,
                 }));
-                setTimeout(() => finalizeBaccarat(pCards, bCards), 800);
-              }, 800);
+                setTimeout(() => finalizeBaccarat(pCards, bCards), 300);
+              }, 320);
             } else {
               setBaccaratDealingStageText(`Banker stands on ${bInit}.`);
-              setTimeout(() => finalizeBaccarat(pCards, bCards), 800);
+              setTimeout(() => finalizeBaccarat(pCards, bCards), 300);
             }
-          }, 800);
-        }, 800);
+          }, 320);
+        }, 320);
       } else {
         // Player stands on 6 or 7
         setBaccaratDealingStageText(`Player stands on ${pInit}.`);
@@ -10167,15 +10286,15 @@ export default function CasinoGames() {
                 bankerCards: bCards,
                 bFinal: updatedBTotal,
               }));
-              setTimeout(() => finalizeBaccarat(pCards, bCards), 800);
-            }, 800);
+              setTimeout(() => finalizeBaccarat(pCards, bCards), 300);
+            }, 320);
           } else {
             setBaccaratDealingStageText(`Banker stands on ${bInit}.`);
-            setTimeout(() => finalizeBaccarat(pCards, bCards), 800);
+            setTimeout(() => finalizeBaccarat(pCards, bCards), 300);
           }
-        }, 800);
+        }, 320);
       }
-    }, 1000);
+    }, 400);
   };
 
   // ==========================================
@@ -10589,6 +10708,15 @@ export default function CasinoGames() {
       }
     }
   };
+
+  // All Small / All Tall / Make 'Em All progress is only tracked while a stake is live on one of them.
+  const crapsBonusBetLive = (() => {
+    const keys = ['allSmall', 'allTall', 'makeEmAll'];
+    const hasBonus = (wagers) => keys.some((k) => (Number(wagers?.[k]) || 0) > 0);
+    if (hasBonus(crapsBets)) return true;
+    if (!isMultiplayer) return false;
+    return activeBettors.some((p) => hasBonus(mpWagersPerPlayer[p.id]));
+  })();
 
   useEffect(() => {
     const onKeyDown = (e) => shortcutDispatchRef.current?.(e);
@@ -11633,6 +11761,20 @@ export default function CasinoGames() {
               <span>Rules &amp; Limits: {GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}</span>
             </div>
 
+            {isAdvantage && ADVANTAGE_RULES_BY_GAME[activeGame] && (
+              <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
+                <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">Advantage Mode Rules</div>
+                <ul className="list-disc pl-4 text-[11px] text-amber-100/90 space-y-1">
+                  {ADVANTAGE_RULES_BY_GAME[activeGame].map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </ul>
+                <div className="text-[10px] text-amber-200/70">
+                  Where these differ from the standard rules below, these apply.
+                </div>
+              </div>
+            )}
+
             {activeGame === 'blackjack' ? (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
@@ -11670,8 +11812,8 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
                   <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
                   <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
-                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
-                  <div className="text-[10px] text-amber-200/80">Dealer: {isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isAdvantage ? '4 Decks · No Cut Card' : isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
+                  <div className="text-[10px] text-amber-200/80">Dealer: {isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isAdvantage ? 'S17 · 3:2 Blackjack · Live Hi-Lo Count · 5-Card Charlie' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
                 </div>
               </div>
             ) : activeGame === 'roulette' ? (
@@ -11690,7 +11832,7 @@ export default function CasinoGames() {
                 <div className="bg-[#120824] p-3.5 rounded-xl border border-purple-700/60 space-y-1.5">
                   <div className="text-purple-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-purple-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Straight Up (0–36, 00, 000):</strong> Exact single number ({isRigged ? '32:1' : '35:1'}).</li>
+                    <li><strong className="text-amber-300">Straight Up ({isAdvantage ? '1–36' : '0–36, 00, 000'}):</strong> Exact single number ({isRigged ? '32:1' : '35:1'}{isAdvantage ? ' + 2% bonus' : ''}).</li>
                     <li><strong className="text-amber-300">Split (2 Numbers):</strong> Placed on the line between adjacent numbers (17:1).</li>
                     <li><strong className="text-amber-300">Street / Trio:</strong> Covers 3 numbers across a row or green zero combinations (11:1).</li>
                     <li><strong className="text-amber-300">Corner / First 4:</strong> Covers 4 intersecting numbers (8:1).</li>
@@ -11707,7 +11849,7 @@ export default function CasinoGames() {
                 <div className="bg-[#120824] p-3 rounded-xl border border-purple-700/60 font-mono space-y-1">
                   <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({money(currentRouletteTier.minBet)}-{money(currentRouletteTier.maxBet)})</div>
                   <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentRouletteTier.minBet)}</span> · Straight Max: <span className="text-amber-400 font-bold">{money(getRouletteMaxBet('straight'))}</span></div>
-                  <div>Wheel: <span className="text-purple-300 font-bold">{isRigged ? 'Triple Zero (39 Pockets · Straight 32:1)' : isUnfair ? 'American Double Zero (38 Pockets)' : 'European Single Zero (37 Pockets)'}</span></div>
+                  <div>Wheel: <span className="text-purple-300 font-bold">{isAdvantage ? 'Zero Removed (36 Pockets · 2% Win Bonus)' : isRigged ? 'Triple Zero (39 Pockets · Straight 32:1)' : isUnfair ? 'American Double Zero (38 Pockets)' : 'European Single Zero (37 Pockets)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'craps' ? (
@@ -11727,8 +11869,8 @@ export default function CasinoGames() {
                 <div className="bg-[#081a28] p-3.5 rounded-xl border border-cyan-700/60 space-y-1.5">
                   <div className="text-cyan-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-cyan-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-cyan-300">Pass Line:</strong> Wins on Come-Out 7/11; wins if Point hits before 7 (1:1).</li>
-                    <li><strong className="text-cyan-300">Don't Pass:</strong> Wins on Come-Out 2/3 (12 push); wins if 7 rolls before Point (1:1).</li>
+                    <li><strong className="text-cyan-300">Pass Line:</strong> Wins on Come-Out 7/11{isAdvantage ? ' (2 pushes)' : ''}; wins if Point hits before 7 (1:1).</li>
+                    <li><strong className="text-cyan-300">Don't Pass:</strong> Wins on Come-Out 2/3 ({isAdvantage ? '11 push' : '12 push'}); wins if 7 rolls before Point (1:1).</li>
                     <li><strong className="text-cyan-300">Free Odds:</strong> 0% house edge true odds behind Pass {isRigged ? '(Disabled in Rigged)' : ''}.</li>
                     <li><strong className="text-cyan-300">Place Bets:</strong> Wagers on 4, 5, 6, 8, 9, 10 to roll before 7. Stays active across rolls.</li>
                     <li><strong className="text-cyan-300">Field:</strong> Single-roll bet winning on 2 (2:1), 12 ({isUnfair ? '2:1' : '3:1'}), 3, 4, 9, 10, 11 (1:1).</li>
@@ -11763,7 +11905,7 @@ export default function CasinoGames() {
                   <div className="text-red-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-red-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-red-300">Player:</strong> Pays 1:1 on Player victory. Pushes on Tie.</li>
-                    <li><strong className="text-red-300">Banker:</strong> Pays 0.95:1 {isRigged ? '(win on 6 pays 1:2, win on 7 is a push)' : '(5% commission)'}. Pushes on Tie.</li>
+                    <li><strong className="text-red-300">Banker:</strong> Pays {isAdvantage ? '1:1 (no commission)' : `0.95:1 ${isRigged ? '(win on 6 pays 1:2, win on 7 is a push)' : '(5% commission)'}`}. Pushes on Tie.</li>
                     <li><strong className="text-red-300">Tie:</strong> Pays {isRigged ? '7:1' : isUnfair ? '8:1' : '9:1'}.</li>
                     <li><strong className="text-red-300">Player / Banker Pair:</strong> Pays {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'} on first 2 matching cards.</li>
                     <li><strong className="text-red-300">Dragon Bonus:</strong> Pays up to 30:1 based on margin of victory or natural win.</li>
@@ -11787,7 +11929,7 @@ export default function CasinoGames() {
                     <li><strong>Place Ante &amp; Blind:</strong> Place mandatory equal bets on Ante and Blind (plus optional Trips).</li>
                     <li><strong>Deal:</strong> You receive 2 hole cards face up; 5 community cards and 2 dealer cards are face down.</li>
                     <li><strong>Pre-Flop:</strong> Check or bet 3x/4x Ante on Play.</li>
-                    <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, Check or bet 2x Ante.</li>
+                    <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, {isAdvantage ? 'Check, bet 2x or bet 3x Ante' : 'Check or bet 2x Ante'}.</li>
                     <li><strong>River:</strong> Final 2 community cards revealed. Bet 1x Ante or Fold.</li>
                     <li><strong>Showdown:</strong> Dealer qualifies with {isRigged ? 'Pair of 4s or better' : 'Pair or better'}. Beat dealer to win Play 1:1; Ante pays 1:1 if dealer qualifies (pushes otherwise); Blind pays on qualifying hands ({isRigged ? 'Flush+' : 'Straight+'}).</li>
                   </ol>
@@ -11838,7 +11980,7 @@ export default function CasinoGames() {
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
                   <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {money(currentVpTier.coinValue)})</div>
                   <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{money(currentVpTier.coinValue)} – {money((currentVpTier.coinValue * 5))}</span></div>
-                  <div>Game: <span className="text-indigo-300 font-bold">{isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
+                  <div>Game: <span className="text-indigo-300 font-bold">{isAdvantage ? '9/6 Jacks or Better + Joker' : isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'paigow' ? (
@@ -11851,7 +11993,7 @@ export default function CasinoGames() {
                     <li><strong>Deal:</strong> Dealer receives 7 cards face up and splits per House Way into 5-card High and 2-card Low.</li>
                     <li><strong>Dealer Auto-Push:</strong> If dealer's hand is {isRigged ? 'Ace-High, King-High, or Queen-High' : isUnfair ? 'Ace-High or King-High' : 'strictly Ace-High'}, Main bets push automatically!</li>
                     <li><strong>Set Player Cards:</strong> Split your 7 cards into a 5-card High and 2-card Low hand (High must beat Low; otherwise Foul).</li>
-                    <li><strong>Showdown:</strong> Beat both dealer hands to win 1:1 with 0% commission. Win one and lose one pushes. Exact rank ties ("Copies") go to Dealer.</li>
+                    <li><strong>Showdown:</strong> Beat both dealer hands to win 1:1 with 0% commission. Win one and lose one pushes. Exact rank ties ("Copies") go to {isAdvantage ? 'the player' : 'the dealer'}.</li>
                   </ol>
                 </div>
 
@@ -11903,7 +12045,7 @@ export default function CasinoGames() {
                 <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
                   <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({money(currentMsTier.minBet)}-{money(currentMsTier.maxBet)})</div>
                   <div>Min Ante: <span className="text-amber-400 font-bold">{money(currentMsTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentMsTier.maxBet)}</span></div>
-                  <div>Push Range: <span className="text-amber-300 font-bold">{isRigged ? 'Pair of 9s–Js (Q+ wins, 8s & below lose)' : isUnfair ? 'Pair of 7s–10s (J+ wins, 6s & below lose)' : 'Pair of 6s–10s (J+ wins, 5s & below lose)'}</span></div>
+                  <div>Push Range: <span className="text-amber-300 font-bold">{isAdvantage ? 'Pair of 10s wins (9s & below lose)' : isRigged ? 'Pair of 9s–Js (Q+ wins, 8s & below lose)' : isUnfair ? 'Pair of 7s–10s (J+ wins, 6s & below lose)' : 'Pair of 6s–10s (J+ wins, 5s & below lose)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'sicbo' ? (
@@ -11915,7 +12057,7 @@ export default function CasinoGames() {
                     <li><strong>Place Chips:</strong> Click spots to bet on Small (4–10), Big (11–17), Odd, Even, Doubles, Triples, Two-Dice Combos, Total Sums, or Single Numbers (1–6).</li>
                     <li><strong>Shake Dice:</strong> Tap <em>Shake Dice [Enter / Space]</em>. The dome vibrates and shakes the 3 six-sided dice.</li>
                     <li><strong>Settlement:</strong> Dice settle. Winning outcomes illuminate and pay out per paytable. Losing bets are cleared.</li>
-                    <li><strong>Important Rule:</strong> Small, Big, Odd, and Even lose on any Triple {isRigged ? '(and on any Double as well in rigged mode)' : ''}.</li>
+                    <li><strong>Important Rule:</strong> Small, Big, Odd, and Even {isAdvantage ? 'WIN on any Triple' : 'lose on any Triple'} {isRigged ? '(and on any Double as well in rigged mode)' : ''}.</li>
                   </ol>
                 </div>
 
@@ -11923,7 +12065,7 @@ export default function CasinoGames() {
                 <div className="bg-[#23090f] p-3.5 rounded-xl border border-rose-700/60 space-y-1.5">
                   <div className="text-rose-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-rose-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Small (4–10) / Big (11–17):</strong> 1:1 payout. Loses on {isRigged ? 'Double or Triple' : 'Triple'}.</li>
+                    <li><strong className="text-amber-300">Small (4–10) / Big (11–17):</strong> 1:1 payout. {isAdvantage ? 'Wins on any Triple.' : `Loses on ${isRigged ? 'Double or Triple' : 'Triple'}.`}</li>
                     <li><strong className="text-amber-300">Odd / Even:</strong> 1:1 payout. Loses on {isRigged ? 'Double or Triple' : 'Triple'}.</li>
                     <li><strong className="text-amber-300">Single Numbers (1–6):</strong> 1:1 (1 die), 2:1 (2 dice), {isRigged ? '2:1 (3 dice)' : '3:1 (3 dice)'}.</li>
                     <li><strong className="text-amber-300">Two-Dice Combos:</strong> Pays {isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'} if both numbers appear.</li>
@@ -11980,7 +12122,7 @@ export default function CasinoGames() {
                     <li><strong>Deal:</strong> Tap <em>Deal</em>. You receive 3 hole cards face up, and 2 community cards face down in the center.</li>
                     <li><strong>Decision #1 (After 3 Cards):</strong> Look at your 3 cards. Choose to either <strong>Pull Back #1</strong> (retrieve Bet #1) or <strong>Let It Ride</strong> (leave all 3 bets on table).</li>
                     <li><strong>Decision #2 (After 4 Cards):</strong> Community Card #1 flips up. Choose to either <strong>Pull Back #2</strong> (retrieve Bet #2) or <strong>Let It Ride</strong>. (Note: Spot $ is locked and cannot be pulled back).</li>
-                    <li><strong>Showdown:</strong> Community Card #2 flips up. Your final 5-card hand is evaluated. Every remaining active bet on the table (1, 2, or 3 bets) is paid at identical odds! Pair of {isRigged ? 'Jacks or Better' : '10s or Better'} pays 1:1, up to Royal Flush. 3 Card Bonus resolves on your 3 hole cards.</li>
+                    <li><strong>Showdown:</strong> Community Card #2 flips up. Your final 5-card hand is evaluated. Every remaining active bet on the table (1, 2, or 3 bets) is paid at identical odds! Pair of {isAdvantage ? '8s or Better' : isRigged ? 'Jacks or Better' : '10s or Better'} pays 1:1, up to Royal Flush. 3 Card Bonus resolves on your 3 hole cards.</li>
                   </ol>
                 </div>
 
@@ -12000,7 +12142,7 @@ export default function CasinoGames() {
                 <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
                   <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({money(currentLirTier.minBet)}-{money(currentLirTier.maxBet)} per spot)</div>
                   <div>Min Initial Risk: <span className="text-amber-400 font-bold">{money((currentLirTier.minBet * 3))}</span> (3 &times; {money(currentLirTier.minBet)})</div>
-                  <div>Minimum Hand to Win: <span className="text-teal-300 font-bold">{isRigged ? 'Pair of Jacks or Better (10s or less lose)' : 'Pair of 10s or Better (1:1)'}</span></div>
+                  <div>Minimum Hand to Win: <span className="text-teal-300 font-bold">{isAdvantage ? 'Pair of 8s or Better (1:1)' : isRigged ? 'Pair of Jacks or Better (10s or less lose)' : 'Pair of 10s or Better (1:1)'}</span></div>
                   <div>Top Payout: <span className="text-amber-300 font-bold">Royal Flush {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span></div>
                 </div>
               </div>
@@ -13250,7 +13392,7 @@ export default function CasinoGames() {
                 {isMultiplayer ? (currentMpBettor?.name || 'Bankroll') : 'Bankroll'}
               </div>
               <div className="text-base font-black font-mono text-amber-300 leading-none">
-                {money(bankroll)}
+                {formatBankroll(bankroll)}
               </div>
             </div>
           </div>
@@ -13369,7 +13511,7 @@ export default function CasinoGames() {
       ) : activeGame === 'baccarat' ? (
         <BaccaratGame ctx={{ activeBettors, baccaratBigSmallSide, baccaratDealing, baccaratDealingStageText, baccaratDragonSide, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratMainBets, baccaratOfferedSides, baccaratPairSide, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBigSmallSide, handleClearDragonSide, handleClearPairSide, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
-        <CrapsGame ctx={{ activeBettors, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
+        <CrapsGame ctx={{ activeBettors, crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (
         <UltimateTexasHoldemGame ctx={{ bankroll, currentMpBettor, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleShowUthCards, handleUthFlopCheck, handleUthFlopPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isMultiplayer, money, setMpStage, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthLastBetsByPlayer, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
       ) : activeGame === 'threecard' ? (
@@ -13383,7 +13525,7 @@ export default function CasinoGames() {
       ) : activeGame === 'sicbo' ? (
         <SicBoGame ctx={{ activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement }} />
       ) : activeGame === 'keno' ? (
-        <KenoGame ctx={{ activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoContinuousRandomize, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setKenoContinuousRandomize, setMpPendingKenoResults, updateMpRoundSettlement }} />
+        <KenoGame ctx={{ activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoContinuousRandomize, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setKenoContinuousRandomize, setMpPendingKenoResults, updateMpRoundSettlement }} />
       ) : activeGame === 'letitride' ? (
         <LetItRideGame ctx={{ currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage }} />
       ) : null}

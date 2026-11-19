@@ -3,7 +3,7 @@ import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
-  const { activeBettors, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets } = ctx;
+  const { activeBettors, crapsBonusBetLive = false, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets } = ctx;
 
   return (
         /* ============================================================== */
@@ -314,6 +314,7 @@ export default function CrapsGame({ ctx }) {
             </div>
 
             {/* GLOWING ALL SMALL / ALL TALL / MAKE 'EM ALL TRACKER GRID */}
+            {crapsBonusBetLive && (
             <div className="space-y-1 pt-1 border-t border-cyan-900/60">
               <div className="flex justify-between items-center text-[10px] font-black text-cyan-300 uppercase tracking-wider">
                 <span>All Small (2-6) & All Tall (8-12) Live Sequence Tracker</span>
@@ -367,6 +368,7 @@ export default function CrapsGame({ ctx }) {
                 </div>
               </div>
             </div>
+            )}
 
           </div>
 

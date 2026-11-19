@@ -222,7 +222,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
 
               {/* STREET-SPECIFIC AVAILABLE ACTIONS ONLY */}
               {!uthDealing && (!isMultiplayer || uthCardsRevealed) && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'river') && (
-                <div className={`grid gap-2 ${uthStage === 'preflop' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2 ${uthStage === 'preflop' || (isAdvantage && uthStage === 'flop') ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {uthStage === 'preflop' && (
                     <>
                       <button
@@ -431,7 +431,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                       : uthStage === 'preflop'
                       ? 'Choose Check, 3x, or 4x'
                       : uthStage === 'flop'
-                      ? 'Choose Check or 2x'
+                      ? (isAdvantage ? 'Choose Check, 2x, or 3x' : 'Choose Check or 2x')
                       : 'Choose Fold or 1x'}
                   </span>
                   <span className="font-black text-amber-300">
