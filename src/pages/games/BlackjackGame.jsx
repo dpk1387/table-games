@@ -134,7 +134,7 @@ export default function BlackjackGame({ ctx }) {
                         onClick={() => handleEvenMoneyDecision(false)}
                         className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
                       >
-                        Decline
+                        Decline [N]
                       </button>
                     </div>
                   </>
@@ -167,7 +167,7 @@ export default function BlackjackGame({ ctx }) {
                         onClick={() => handleInsuranceDecision(false, 0)}
                         className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
                       >
-                        No Insurance
+                        No Insurance [N]
                       </button>
                     </div>
                   </>

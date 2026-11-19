@@ -22,7 +22,6 @@ function ToggleRow({ label, checked, onChange, disabled = false }) {
 export default function CasinoSetupDialog({ initialMode = 'single', onSave, onClose }) {
   const [mode, setMode] = useState(initialMode || 'single'); // 'single' | 'friends'
   const [sessionName, setSessionName] = useState('');
-  const [initialGame, setInitialGame] = useState('blackjack'); // 'blackjack' | 'roulette' | 'baccarat'
 
   const [houseRulesMode, setHouseRulesMode] = useState('fair'); // 'fair' | 'unfair'
 
@@ -93,7 +92,6 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
         mode: 'single',
         name: sessionName.trim() || undefined,
         startingBankroll: bankrollNum,
-        initialGame,
         houseRulesMode,
       });
     } else {
@@ -122,7 +120,6 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
         mode: 'friends',
         name: sessionName.trim() || 'Casino Night',
         startingBankroll: validPlayers[0]?.bankroll || DEFAULT_STARTING_BANKROLL,
-        initialGame,
         houseRulesMode,
         players: validPlayers,
         dealerChoice,
@@ -201,32 +198,6 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
             >
               Play with Friends
             </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">First Table</span>
-            <select
-              value={initialGame}
-              onChange={(e) => setInitialGame(e.target.value)}
-              className="rounded-lg border border-[#2a2f37] bg-[#15181d] px-3 py-2 text-sm text-white cursor-pointer"
-            >
-              <option value="blackjack">Blackjack</option>
-              <option value="freebet">Free Bet Blackjack</option>
-              <option value="spanish21">Spanish 21</option>
-              <option value="roulette">Roulette</option>
-              <option value="baccarat">Baccarat</option>
-              <option value="craps">Craps</option>
-              <option value="ultimateth">Ultimate Texas Hold 'Em</option>
-              <option value="threecard">3 Card Poker</option>
-              <option value="caribbeanstud">Caribbean Stud</option>
-              <option value="crazy4poker">Crazy 4 Poker</option>
-              <option value="paigow">Face Up Pai Gow</option>
-              <option value="mississippistud">Mississippi Stud</option>
-              <option value="letitride">Let It Ride</option>
-              <option value="videopoker">Video Poker</option>
-              <option value="sicbo">Sic Bo</option>
-              <option value="keno">Keno</option>
-            </select>
           </div>
 
             <div className="flex items-center gap-2">

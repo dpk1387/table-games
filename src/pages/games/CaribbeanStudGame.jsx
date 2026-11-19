@@ -1,7 +1,7 @@
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
-import { getCaribbeanPaytable, CARIBBEAN_RAISE_ROWS } from '@/lib/casino/caribbeanstud';
+import { getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS } from '@/lib/casino/caribbeanstud';
 import { Play, X } from 'lucide-react';
 
 export default function CaribbeanStudGame({ ctx }) {
@@ -36,7 +36,8 @@ export default function CaribbeanStudGame({ ctx }) {
     setCspSelectedChip,
   } = ctx;
 
-  const paytable = getCaribbeanPaytable(isUnfair);
+  const paytable = getCaribbeanPaytable(isUnfair, isRigged);
+  const bonusMinLabel = isRigged ? 'pair of 10s or better' : isUnfair ? 'pair of 9s or better' : 'pair of 8s or better';
   const dealerEval = cspStage === 'showdown' && cspDealerCards.length === 5 ? evaluate7CardPokerHand(cspDealerCards) : null;
   const playerEval = cspStage !== 'betting' && cspPlayerCards.length === 5 ? evaluate7CardPokerHand(cspPlayerCards) : null;
   const raiseAmount = (cspBets.ante || 0) * 2;
@@ -133,7 +134,7 @@ export default function CaribbeanStudGame({ ctx }) {
           <div className="text-[11px] text-teal-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
             <span>Raise: 2x Ante</span>
             <span>Ante Pays 1:1</span>
-            <span>Bonus Bet: pair or better</span>
+            <span>Bonus Bet: {bonusMinLabel}</span>
           </div>
         </div>
       </div>
@@ -163,7 +164,7 @@ export default function CaribbeanStudGame({ ctx }) {
         <div className="lg:col-span-5 bg-[#082425] p-3 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-center gap-2.5">
           <div className="grid grid-cols-2 gap-2.5">
             {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentCspTier.minBet))}
-            {betBox('bonus', 'Bonus', 'text-amber-300', 'pair or better')}
+            {betBox('bonus', 'Bonus', 'text-amber-300', bonusMinLabel)}
           </div>
           <div className={`py-2.5 px-2.5 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
             cspBets.raise > 0 ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]' : 'bg-[#031314] border-teal-900/80'
@@ -173,12 +174,12 @@ export default function CaribbeanStudGame({ ctx }) {
           </div>
 
           <div className="bg-[#041415] border border-teal-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-teal-300 font-black mb-1">Raise Paytable</div>
+            <div className="text-[10px] uppercase tracking-widest text-teal-300 font-black mb-1">Raise &amp; Bonus Paytable</div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-teal-200">
               {CARIBBEAN_RAISE_ROWS.map((row) => (
                 <div key={row.category} className="flex items-center justify-between gap-2">
                   <span className="truncate">{row.name}</span>
-                  <span className="text-amber-300 font-bold">{paytable[row.category]}:1</span>
+                  <span className="text-amber-300 font-bold">{formatCaribbeanPay(paytable[row.category] || 0, isUnfair, isRigged, row.category)}</span>
                 </div>
               ))}
             </div>
