@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
-import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
+import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
 import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
-import { evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
+import { evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
@@ -114,6 +114,8 @@ export default function CasinoGames() {
   const [activeGame, setActiveGame] = useState(() => currentSession?.lastGame || 'blackjack');
   // Free Bet Blackjack reuses the blackjack table but adds house-funded doubles/splits.
   const isFreeBet = activeGame === 'freebet';
+  // Spanish 21 reuses the blackjack table with 48-card decks and 21 bonuses.
+  const isSpanish21 = activeGame === 'spanish21';
 
   useEffect(() => {
     if (currentSession?.lastGame) {
@@ -7187,7 +7189,11 @@ export default function CasinoGames() {
   // BLACKJACK STATE & SHOE WITH CUT CARD
   // ==========================================
   const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair));
-  const bjShoeRef = useRef(isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe());
+  const makeBjShoe = () =>
+    isSpanish21
+      ? createSpanish21Shoe(houseRulesMode === 'unfair' ? 8 : 6, isAdvantage)
+      : isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+  const bjShoeRef = useRef(makeBjShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
   const [bjRunningCount, setBjRunningCount] = useState(0);
   const [activeSideBetTypes, setActiveSideBetTypes] = useState(() => ['pairs', 'twentyOne', 'buster']);
@@ -7195,7 +7201,7 @@ export default function CasinoGames() {
 
   const drawBjCard = (hidden = false) => {
     if (bjShoeRef.current.length <= bjCutCardRef.current) {
-      bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+      bjShoeRef.current = makeBjShoe();
       bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjRunningCount(0);
     }
@@ -7227,12 +7233,12 @@ export default function CasinoGames() {
 
   useEffect(() => {
     if (gamePhase === 'betting') {
-      bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+      bjShoeRef.current = makeBjShoe();
       bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
       setBjShoeCount(bjShoeRef.current.length);
       setBjRunningCount(0);
     }
-  }, [isUnfair, isAdvantage]);
+  }, [isUnfair, isAdvantage, activeGame]);
 
   const [slots, setSlots] = useState(/** @type {any[]} */ ([
     { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
@@ -7257,17 +7263,21 @@ export default function CasinoGames() {
   }, [dealerCards, slots, isAdvantage]);
 
   // True count = running count divided by the decks still in the shoe.
-  const bjDecksRemaining = Math.max(0.5, Math.round((bjShoeCount / 52) * 4) / 4);
+  // Spanish 21 shoe decks hold 48 cards, so the true count must divide by 48.
+  const bjDecksRemaining = Math.max(0.5, Math.round((bjShoeCount / (isSpanish21 ? 48 : 52)) * 4) / 4);
   const bjTrueCount = bjRunningCount / bjDecksRemaining;
 
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [activeHandIdx, setActiveHandIdx] = useState(0);
   const [resultBanner, setResultBanner] = useState(/** @type {any} */ (null));
   const [isActionPending, setIsActionPending] = useState(false);
+  const [rescuePrompt, setRescuePrompt] = useState(/** @type {any} */ (null));
   const roundStartBankrollRef = useRef(0);
 
   useEffect(() => {
-    if (isFreeBet) {
+    if (isSpanish21) {
+      setActiveSideBetTypes([]);
+    } else if (isFreeBet) {
       setActiveSideBetTypes(['potOfGold', 'triLux']);
     } else {
       const shuffle = [...BJ_SIDE_BET_DEFINITIONS].sort(() => 0.5 - Math.random());
@@ -8654,13 +8664,21 @@ export default function CasinoGames() {
 
   const handleDouble = () => {
     if (gamePhase !== 'player_turn' || !activeHand || activeHand.isFinished || isActionPending) return;
-    if (activeHand.cards.length !== 2) return;
-    if (isRigged && activeHand.isSplit) {
+    if (isSpanish21 && isRigged && activeHand.cards.length !== 2) {
+      setDealError('Double Down is only allowed on the first two cards in Rigged mode.');
+      return;
+    }
+    if (activeHand.cards.length !== 2 && !isSpanish21) return;
+    if (isRigged && activeHand.isSplit && !isSpanish21) {
       setDealError('Doubling After Split (DAS) is banned in Rigged mode.');
       return;
     }
+    if (isSpanish21 && isUnfair && activeHand.isSplit) {
+      setDealError('Re-doubling after a split is not allowed under Unfair House Rules.');
+      return;
+    }
     const doubleInfo = calculateHandTotal(activeHand.cards, activeHand.isSplit);
-    if (isRigged && doubleInfo.total !== 10 && doubleInfo.total !== 11) {
+    if (isRigged && !isSpanish21 && doubleInfo.total !== 10 && doubleInfo.total !== 11) {
       setDealError('Double Down is only allowed on totals of 10 or 11 in Rigged mode.');
       return;
     }
@@ -8724,6 +8742,10 @@ export default function CasinoGames() {
 
     setSlots(updatedSlots);
 
+    if (isSpanish21 && !isRigged) {
+      setRescuePrompt({ slotIdx: curSlotIdx, handIdx: curHandIdx });
+      return;
+    }
     if (isMultiplayer) {
       setIsActionPending(true);
       setTimeout(() => {
@@ -8735,8 +8757,34 @@ export default function CasinoGames() {
     }
   };
 
+  const handleDoubleRescue = () => {
+    if (!rescuePrompt) return;
+    const { slotIdx, handIdx } = rescuePrompt;
+    const updatedSlots = slots.map((s, sIdx) => {
+      if (sIdx !== slotIdx) return s;
+      return {
+        ...s,
+        hands: s.hands.map((h, hIdx) => (hIdx === handIdx ? { ...h, isRescued: true, isFinished: true } : h)),
+      };
+    });
+    setSlots(updatedSlots);
+    setRescuePrompt(null);
+    advanceHand(updatedSlots, slotIdx, handIdx);
+  };
+
+  const handleRescueContinue = () => {
+    if (!rescuePrompt) return;
+    const { slotIdx, handIdx } = rescuePrompt;
+    setRescuePrompt(null);
+    advanceHand(slots, slotIdx, handIdx);
+  };
+
   const handleSurrender = () => {
     if (gamePhase !== 'player_turn' || !activeHand || activeHand.isFinished || isActionPending) return;
+    if (isFreeBet) {
+      setDealError('Surrender is not available in Free Bet Blackjack.');
+      return;
+    }
     if (activeHand.cards.length !== 2 || activeHand.isSplit) return;
     const curSlotIdx = activeSlotIdx;
     const curHandIdx = activeHandIdx;
@@ -8834,7 +8882,7 @@ export default function CasinoGames() {
       cards: [cardB, newCardB],
       bet: activeHand.bet,
       freeStake: isFreeSplit ? activeHand.bet : 0,
-      freeTokens: isFreeSplit ? 1 : 0,
+      freeTokens: (activeHand.freeTokens || 0) + (isFreeSplit ? 1 : 0),
       isSplit: true,
       isDoubled: false,
       isSurrendered: false,
@@ -8892,7 +8940,8 @@ export default function CasinoGames() {
 
     const drawDealerLoop = () => {
       let info = calculateHandTotal(dCards);
-      const shouldDealerHit = isUnfair || isFreeBet
+      const hitsSoft17 = isUnfair || isFreeBet || (isSpanish21 && !isAdvantage);
+      const shouldDealerHit = hitsSoft17
         ? (info.total < 17 || (info.total === 17 && info.isSoft))
         : (info.total < 17);
       if (shouldDealerHit) {
@@ -9048,7 +9097,19 @@ export default function CasinoGames() {
         let outcome = 'loss';
         let payout = 0;
 
-        if (h.evenMoneyAccepted) {
+        const s21BonusRaw = isSpanish21 && !h.isDoubled && !hInfo.isBust && hInfo.total === 21
+          ? evaluateSpanish21Bonus(h.cards, finalDealerCards[0])
+          : { win: false };
+        const s21Bonus = s21BonusRaw.win && (!isRigged || s21BonusRaw.type === 'super') ? s21BonusRaw : { win: false };
+        const s21SuperMultiplier = s21Bonus.type === 'super'
+          ? (h.bet >= 25 * (currentBjTier.minBet || 0) ? 50 : 10)
+          : 0;
+        const s21SuperPayout = Math.round(s21SuperMultiplier * (currentBjTier.maxBet || 0));
+
+        if (h.isRescued) {
+          outcome = 'rescue';
+          payout = Math.round(h.bet / 2);
+        } else if (h.evenMoneyAccepted) {
           outcome = 'win';
           payout = h.bet * 2;
         } else if (h.isSurrendered) {
@@ -9057,6 +9118,44 @@ export default function CasinoGames() {
         } else if (hInfo.isBust) {
           outcome = 'bust';
           payout = 0;
+        } else if (isSpanish21) {
+          if (hInfo.isBlackjack && !h.isSplit) {
+            // A natural always beats a dealer natural; rigged flips that.
+            if (dealerBJ && isRigged) {
+              outcome = 'loss';
+              payout = 0;
+            } else {
+              outcome = 'bj';
+              payout = Math.round(h.bet * 2.5);
+            }
+          } else if (dealerBJ) {
+            // Dealer blackjack still beats a non-natural 21, bonuses included.
+            outcome = 'loss';
+            payout = 0;
+          } else if (s21Bonus.win) {
+            outcome = s21Bonus.type === 'super' ? 'superbonus' : 'bonus';
+            payout = s21Bonus.type === 'super' ? s21SuperPayout : Math.round(h.bet * (1 + s21Bonus.multiplier));
+          } else if (hInfo.total === 21) {
+            if (isRigged) {
+              outcome = 'push';
+              payout = h.bet;
+            } else {
+              outcome = 'win';
+              payout = h.bet * 2;
+            }
+          } else if (isAdvantage && h.cards.length >= 5) {
+            outcome = 'charlie';
+            payout = h.bet * 2;
+          } else if (dealerInfo.isBust || hInfo.total > dealerInfo.total) {
+            outcome = 'win';
+            payout = h.bet * 2;
+          } else if (hInfo.total === dealerInfo.total) {
+            outcome = 'push';
+            payout = h.bet;
+          } else {
+            outcome = 'loss';
+            payout = 0;
+          }
         } else if (hInfo.isBlackjack) {
           if (dealerBJ) {
             outcome = 'push';
@@ -9092,6 +9191,7 @@ export default function CasinoGames() {
           isFinished: true,
           paidOut: true,
           outcome,
+          bonusLabel: s21Bonus.win ? s21Bonus.label : undefined,
           payout,
         };
       });
@@ -9123,7 +9223,7 @@ export default function CasinoGames() {
       incrementRound: true,
       mainNetDelta,
       sideNetDelta,
-      gameKey: 'blackjack',
+      gameKey: isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : 'blackjack',
     });
 
     const outcomeLabel = netProfit > 0
@@ -10553,7 +10653,7 @@ export default function CasinoGames() {
 
     const key = e.key === 'Enter' ? 'enter' : e.key.toLowerCase();
 
-    if (activeGame === 'blackjack') {
+    if (activeGame === 'blackjack' || activeGame === 'spanish21') {
       if (key === 'enter') {
         if (gamePhase === 'betting') {
           e.preventDefault();
@@ -10871,6 +10971,37 @@ export default function CasinoGames() {
                   ← Back to All Games
                 </button>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                {/* Free Bet Blackjack */}
+                <div
+                  onClick={() => handleSelectGame('freebet')}
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
+                    activeGame === 'freebet'
+                      ? 'border-amber-400 bg-gradient-to-br from-[#143a21] to-[#0c2514]'
+                      : 'border-emerald-800 bg-[#092213] hover:border-amber-400'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-black text-white group-hover:text-amber-300">
+                        Free Bet Blackjack
+                      </span>
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 uppercase">
+                        {isAdvantage ? '4-Deck' : isUnfair ? '8-Deck' : '6-Deck'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-300 leading-snug">
+                      {isRigged
+                        ? '6:5 BJ · H17 · No Free Split Aces/9s · Push on 22 & 23 · 5 Side Bets.'
+                        : isUnfair
+                        ? '6:5 BJ · 8 Decks · No Free Double on 9 · No Resplit Aces · Push on 22.'
+                        : isAdvantage
+                        ? '4-Deck · Dealer 22 Busts · Free Doubles 9/10/11 · Free Splits · 3:2 BJ.'
+                        : 'Free doubles on 9/10/11 · Free splits 2s–9s & Aces · Dealer 22 pushes · 3:2 BJ.'}
+                    </p>
+                  </div>
+                  <div className="mt-2 text-[10px] text-amber-400 font-bold">Play Free Bet Blackjack →</div>
+                </div>
+
                   {/* Ultimate Texas Hold 'Em */}
                   <div
                     onClick={() => handleSelectGame('ultimateth')}
@@ -11132,35 +11263,35 @@ export default function CasinoGames() {
                   <div className="mt-2 text-[10px] text-amber-400 font-bold">Play Blackjack →</div>
                 </div>
 
-                {/* Free Bet Blackjack */}
+                {/* Spanish 21 */}
                 <div
-                  onClick={() => handleSelectGame('freebet')}
+                  onClick={() => handleSelectGame('spanish21')}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
-                    activeGame === 'freebet'
-                      ? 'border-amber-400 bg-gradient-to-br from-[#143a21] to-[#0c2514]'
-                      : 'border-emerald-800 bg-[#092213] hover:border-amber-400'
+                    activeGame === 'spanish21'
+                      ? 'border-amber-400 bg-gradient-to-br from-[#3a1f14] to-[#24110c]'
+                      : 'border-orange-900 bg-[#23120a] hover:border-amber-400'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-sm font-black text-white group-hover:text-amber-300">
-                        Free Bet Blackjack
+                        Spanish 21
                       </span>
-                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 uppercase">
-                        {isAdvantage ? '4-Deck' : isUnfair ? '8-Deck' : '6-Deck'}
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 uppercase">
+                        {isAdvantage ? '6-Deck + 10♠' : houseRulesMode === 'unfair' ? '8-Deck' : '6-Deck'}
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-300 leading-snug">
                       {isRigged
-                        ? '6:5 BJ · H17 · No Free Split Aces/9s · Push on 22 & 23 · 5 Side Bets.'
+                        ? '48-Card Decks · H17 · 21s Push · Dealer BJ Beats BJ · Double First 2 Only · Super Bonus Only.'
                         : isUnfair
-                        ? '6:5 BJ · 8 Decks · No Free Double on 9 · No Resplit Aces · Push on 22.'
+                        ? '48-Card Decks · H17 · 3:2 BJ · Double Any Cards · Rescue · 21 Bonuses.'
                         : isAdvantage
-                        ? '4-Deck · Dealer 22 Busts · Free Doubles 9/10/11 · Free Splits · 3:2 BJ.'
-                        : 'Free doubles on 9/10/11 · Free splits 2s–9s & Aces · Dealer 22 pushes · 3:2 BJ.'}
+                        ? '48-Card Decks + 10♠ · S17 · Live Count · 5-Card Charlie · Player 21 Always Wins.'
+                        : '48-Card Decks (No 10s) · Player 21 Always Wins · Double Any Cards · Rescue · 21 Bonuses.'}
                     </p>
                   </div>
-                  <div className="mt-2 text-[10px] text-amber-400 font-bold">Play Free Bet Blackjack →</div>
+                  <div className="mt-2 text-[10px] text-amber-400 font-bold">Play Spanish 21 →</div>
                 </div>
 
                 {/* Roulette */}
@@ -11257,7 +11388,7 @@ export default function CasinoGames() {
                     setShowTableGamesMenu(true);
                   }}
                   className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
-                    ['ultimateth', 'threecard', 'paigow', 'mississippistud', 'letitride'].includes(activeGame)
+                    ['freebet', 'ultimateth', 'threecard', 'paigow', 'mississippistud', 'letitride'].includes(activeGame)
                       ? 'border-teal-400 bg-gradient-to-br from-[#0e3830] to-[#061e1a]'
                       : 'border-teal-900 bg-[#071e19] hover:border-teal-400'
                   }`}
@@ -11268,11 +11399,11 @@ export default function CasinoGames() {
                         Table Games
                       </span>
                       <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-400/30 uppercase">
-                        5 Games
+                        6 Games
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-300 leading-snug">
-                      Ultimate Texas Hold 'Em · 3 Card Poker · Face Up Pai Gow · Mississippi Stud · Let It Ride.
+                      Free Bet Blackjack · Ultimate Texas Hold 'Em · 3 Card Poker · Face Up Pai Gow · Mississippi Stud · Let It Ride.
                     </p>
                   </div>
                   <div className="mt-2 text-[10px] text-teal-300 font-bold">Browse Table Games →</div>
@@ -11898,8 +12029,22 @@ export default function CasinoGames() {
               </div>
             )}
 
-            {activeGame === 'blackjack' || isFreeBet ? (
+            {activeGame === 'blackjack' || isFreeBet || isSpanish21 ? (
               <div className="space-y-3.5 text-xs">
+                {isSpanish21 && (
+                  <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
+                    <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">Spanish 21 Rules</div>
+                    <ul className="list-disc pl-4 text-[11px] text-amber-100/90 space-y-1">
+                      <li><strong>Decks:</strong> {houseRulesMode === 'unfair' ? '8' : '6'} Spanish decks — every 10 removed (J, Q, K stay){isAdvantage ? ', with all four 10♠ added back' : ''}. Dealer {isAdvantage ? 'stands on all 17s' : 'hits soft 17'}.</li>
+                      <li><strong>Player 21 always wins:</strong> a player 21 beats a dealer 21{isRigged ? ' (Rigged: 21s push)' : ''}, and a natural beats a dealer natural{isRigged ? ' (Rigged: dealer natural beats yours)' : ''}.</li>
+                      <li><strong>Doubling:</strong> double on any number of cards{isRigged ? ' (Rigged: first two cards only)' : ''}, including after a split{houseRulesMode === 'unfair' ? ' (Unfair: no re-doubling)' : ''}.</li>
+                      {!isRigged && <li><strong>Double Down Rescue:</strong> after doubling, rescue and forfeit only your original bet.</li>}
+                      <li><strong>Late surrender</strong> on any initial two cards.</li>
+                      <li><strong>21 bonuses (void if doubled{isRigged ? ', Super Bonus only in Rigged' : ''}):</strong> 5-card 3:2 · 6-card 2:1 · 7+ card 3:1 · 6-7-8 / 7-7-7 mixed 3:2, suited 2:1, spades 3:1.</li>
+                      <li><strong>Super Bonus:</strong> suited 7-7-7 against a dealer 7 pays 10× table max (50× when your bet is at least 25× the table minimum).</li>
+                    </ul>
+                  </div>
+                )}
                 {isFreeBet && (
                   <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
                     <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">Free Bet Blackjack Rules</div>
@@ -13346,10 +13491,12 @@ export default function CasinoGames() {
           <div>
             <h1 className="text-base sm:text-xl font-black text-amber-300 flex items-center gap-2 flex-wrap">
               <Coins size={20} className="text-amber-400 shrink-0" />
-              {activeGame === 'blackjack' || isFreeBet ? (
+              {activeGame === 'blackjack' || isFreeBet || isSpanish21 ? (
                 <>
                   <span>
-                    {isFreeBet
+                    {isSpanish21
+                      ? 'Spanish 21 (48-Card Decks)'
+                      : isFreeBet
                       ? `Free Bet Blackjack ${isUnfair ? '6:5' : '3:2'}`
                       : isUnfair
                       ? 'Casino Blackjack 6:5'
@@ -13389,7 +13536,15 @@ export default function CasinoGames() {
               )}
             </h1>
             <p className="text-[11px] text-emerald-400/80 font-semibold">
-              {isFreeBet
+              {isSpanish21
+                ? (isAdvantage
+                    ? '6-Deck + 10♠ · S17 · 3:2 BJ · Player 21 Always Wins · Double Any Cards · Rescue · Count · Charlie'
+                    : isRigged
+                    ? '6-Deck · H17 · 21s Push · Dealer BJ Beats BJ · Double First 2 Only · No Rescue · Super Bonus Only'
+                    : isUnfair
+                    ? '8-Deck · H17 · 3:2 BJ · Double Any Cards · Rescue · No Re-Doubling · 21 Bonuses'
+                    : '6-Deck · H17 · 3:2 BJ · Player 21 Always Wins · Double Any Cards · Double Down Rescue · Late Surrender · 21 Bonuses')
+                : isFreeBet
                 ? (isAdvantage
                     ? '4-Deck · Dealer 22 Busts · Free Doubles 9/10/11 · Free Splits · H17 · 3:2 BJ · Pot of Gold · TriLux'
                     : isRigged
@@ -13484,9 +13639,9 @@ export default function CasinoGames() {
           <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
             <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
             <select
-              value={activeGame === 'blackjack' || activeGame === 'freebet' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : tcpTierId}
+              value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : tcpTierId}
               onChange={(e) => {
-                if (activeGame === 'blackjack' || activeGame === 'freebet') setBjTierId(e.target.value);
+                if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') setBjTierId(e.target.value);
                 else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
                 else if (activeGame === 'craps') setCrapsTierId(e.target.value);
                 else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
@@ -13500,7 +13655,7 @@ export default function CasinoGames() {
                 else setTcpTierId(e.target.value);
               }}
               disabled={
-                ((activeGame === 'blackjack' || activeGame === 'freebet') && gamePhase !== 'betting') ||
+                ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
                 (activeGame === 'roulette' && rouletteSpinning) ||
                 (activeGame === 'baccarat' && baccaratDealing) ||
                 (activeGame === 'craps' && crapsRolling) ||
@@ -13515,7 +13670,7 @@ export default function CasinoGames() {
               }
               className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
             >
-              {(activeGame === 'blackjack' || activeGame === 'freebet' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
+              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
                 const isUnlocked = bankroll >= tier.unlock;
                 return (
                   <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
@@ -13676,8 +13831,8 @@ export default function CasinoGames() {
       {/* ============================================================== */}
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
-      {activeGame === 'blackjack' || activeGame === 'freebet' ? (
-        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
+      {activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21 ? (
+        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       ) : activeGame === 'roulette' ? (
         <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (

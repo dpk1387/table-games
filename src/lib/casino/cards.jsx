@@ -62,6 +62,27 @@ function create6DeckShoe() {
   return deck;
 }
 
+// Spanish 21: 48-card decks (all four 10s removed). Advantage mode adds the
+// 10 of spades back to every deck.
+function createSpanish21Shoe(decks = 6, addTenSpades = false) {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (let d = 0; d < decks; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `sj-${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+    if (addTenSpades) deck.push({ rank: '10', suit: 's', id: `sj-${d}-s-10-${Math.random()}` });
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 function create8DeckShoe() {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
@@ -188,4 +209,4 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
   );
 }
 
-export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView };
+export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView };

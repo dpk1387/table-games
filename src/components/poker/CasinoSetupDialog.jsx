@@ -212,6 +212,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
             >
               <option value="blackjack">Blackjack</option>
               <option value="freebet">Free Bet Blackjack</option>
+              <option value="spanish21">Spanish 21</option>
               <option value="roulette">Roulette</option>
               <option value="baccarat">Baccarat</option>
               <option value="craps">Craps</option>
