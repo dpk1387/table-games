@@ -8,7 +8,7 @@ import {
   isNaturalBlackjack,
   settleSwitchHand,
 } from '@/lib/casino/blackjackswitch';
-import { Play, RotateCcw, X } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 
 const EMPTY_HAND = () => ({ cards: [], bet: 0, isDoubled: false, isSplit: false, isNatural: false, fromSplitAces: false });
 
@@ -182,11 +182,18 @@ export default function BlackjackSwitchGame({ ctx }) {
   };
 
   const advance = (nextHands) => {
-    const next = nextHands.findIndex((h, i) => i > activeHand && !h.isNatural && !h.stood && !h.isBust && !h.isSurrendered);
+    // A hand that already sits on 21 or a natural has nothing left to decide; mark
+    // it stood so the turn never parks on a hand with no legal action.
+    const closed = nextHands.map((h) =>
+      h.stood || h.isNatural || h.isBust || h.isSurrendered || calculateHandTotal(h.cards).total >= 21
+        ? { ...h, stood: true }
+        : h
+    );
+    const next = closed.findIndex((h, i) => i > activeHand && !h.stood);
     if (next === -1) {
-      playDealer(nextHands);
+      playDealer(closed);
     } else {
-      setHands(nextHands);
+      setHands(closed);
       setActiveHand(next);
     }
   };
@@ -284,6 +291,19 @@ export default function BlackjackSwitchGame({ ctx }) {
     setPush22Text(lastBets.push22Bet > 0 ? money(lastBets.push22Bet) : '0');
   };
 
+  // Safety net: a swapped hand can land on 21 without being a natural. Auto-stand it
+  // instead of leaving the table on a hand that has no legal action.
+  useEffect(() => {
+    if (phase !== 'action') return;
+    const current = hands[activeHand];
+    if (!current || !current.cards.length) return;
+    const info = calculateHandTotal(current.cards);
+    if (!(current.isNatural || current.stood || current.isBust || info.total >= 21)) return;
+    const copy = hands.map((h) => ({ ...h, cards: [...h.cards] }));
+    copy[activeHand] = { ...copy[activeHand], stood: true };
+    advance(copy);
+  }, [phase, hands, activeHand]);
+
   useEffect(() => {
     const onKey = (e) => {
       const el = e.target;
@@ -329,7 +349,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const canSurrender = () => canAct && isAdvantage && hands[activeHand]?.cards.length === 2;
 
   const chipRow = (setText, current) => (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1">
       {currentBjTier.chips.map((chip) => (
         <button
           key={chip}
@@ -338,10 +358,10 @@ export default function BlackjackSwitchGame({ ctx }) {
             const next = clampBet(current + chip, currentBjTier.maxBet);
             setText(next > 0 ? money(next) : '0');
           }}
-          className={`w-11 h-11 rounded-full text-[10px] font-black border-2 transition-all ${
+          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs border transition-transform cursor-pointer ${
             selectedChip === chip
-              ? 'bg-amber-400 text-black border-amber-200'
-              : 'bg-[#0b2a20] text-amber-200 border-amber-600/60 hover:border-amber-300'
+              ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
+              : 'bg-teal-950 hover:bg-teal-900 text-teal-200 border-teal-700'
           }`}
         >
           {money(chip)}
@@ -350,51 +370,109 @@ export default function BlackjackSwitchGame({ ctx }) {
       <button
         type="button"
         onClick={() => setText('0')}
-        className="w-11 h-11 rounded-full text-[10px] font-black border-2 bg-rose-900/50 text-rose-200 border-rose-500/60"
+        className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs border bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700 cursor-pointer"
       >
-        Clear
+        CLEAR
       </button>
     </div>
   );
 
   const betBox = (label, text, setText, accent) => (
-    <div className={`rounded-xl border-2 px-3 py-2 ${accent}`}>
-      <div className="text-[10px] uppercase tracking-wide font-black text-teal-200/80">{label}</div>
+    <div className={`rounded-xl border-2 px-2.5 py-1.5 ${accent}`}>
+      <div className="text-[9px] sm:text-[10px] uppercase tracking-wide font-black text-teal-200/80 truncate">{label}</div>
       <input
+        type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onFocus={() => { if (text === '0') setText(''); }}
         onBlur={() => { if (!String(text).trim()) setText('0'); }}
-        className="w-full bg-transparent text-amber-200 font-black text-lg outline-none"
+        className="w-full bg-black/40 border border-amber-400/30 rounded-lg px-1 py-0.5 mt-0.5 text-amber-300 font-mono font-black text-sm focus:outline-none focus:border-amber-300"
       />
     </div>
   );
 
   const num = (txt) => parseInt(String(txt).replace(/[^0-9]/g, ''), 10) || 0;
   const showDealer = phase !== 'betting';
+  const totalWager = num(wagerText) * 2 + num(superText) + num(push22Text);
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-3 pb-6">
-      <div className="flex items-center justify-between mb-3 text-xs font-bold text-teal-200/80">
-        <span className="uppercase tracking-wide">Blackjack Switch · {mode}</span>
-        <span>Bankroll {money(bankroll)}</span>
+    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0b3b34] via-[#08302a] to-[#04201c] border-4 sm:border-8 border-[#15544a] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
+      {/* FELT HEADER */}
+      <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
+        <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.25em] text-xs sm:text-base uppercase drop-shadow-md">
+          BLACKJACK SWITCH PAYS 1 TO 1 · PUSH ON {isRigged ? '22 & 23' : '22'}
+        </div>
+        <div className="text-teal-200 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
+          {isAdvantage
+            ? 'DEALER STANDS ON 17 · SWITCHED 21 IS A BLACKJACK · EARLY SURRENDER · HIT & RESPLIT ACES'
+            : isUnfair
+            ? '8 DECKS · DOUBLE HARD 9/10/11 · NATURAL PUSHES DEALER BLACKJACK'
+            : isRigged
+            ? '6 DECKS · H17 · NO DAS · PLAYER BLACKJACK PUSHES ON DEALER 22'
+            : '6 DECKS · H17 · DOUBLE ANY 2 CARDS · DAS · SPLIT UP TO 4 HANDS'}
+        </div>
+        <div className="text-[9px] sm:text-[10px] font-mono text-teal-300/70">
+          Switch each hand&apos;s second card once · Super Match + Push 22 side bets
+        </div>
       </div>
 
-      {showDealer && (
-        <div className="rounded-2xl border border-teal-700/60 bg-[#062018] p-3 mb-3">
-          <div className="text-[10px] uppercase font-black text-teal-300 mb-2">Dealer</div>
-          <div className="flex gap-1.5 min-h-[70px] items-center">
-            {dealerCards.map((c, i) => (
-              <CardView key={`d-${i}`} card={c} hidden={c.hidden && phase !== 'dealer' && phase !== 'settled'} />
-            ))}
-            {summary && (
-              <span className="ml-2 text-amber-300 font-black text-sm">{summary.dealerTotal}</span>
-            )}
+      {/* DEALER AREA */}
+      <div className="text-center space-y-2 z-10 pt-2 sm:pt-4">
+        {showDealer ? (
+          <div className="space-y-1.5 animate-fade-in">
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+              {dealerCards.map((c, i) => (
+                <CardView
+                  key={`d-${i}`}
+                  card={c}
+                  hidden={c.hidden && phase !== 'dealer' && phase !== 'settled'}
+                />
+              ))}
+            </div>
+            <div className="text-xs font-mono font-black text-amber-300">
+              {summary ? `Total: ${summary.dealerTotal}` : phase === 'dealer' ? 'Dealer plays…' : 'Dealer'}
+            </div>
+          </div>
+        ) : (
+          <div className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-teal-300/60">
+            Two equal main wagers · {mode} rules
+          </div>
+        )}
+      </div>
+
+      {/* ERROR ALERT */}
+      {error && (
+        <div className="my-2 z-20 text-center animate-shake">
+          <span className="inline-block px-5 py-2 rounded-xl bg-rose-900 border-2 border-rose-500 text-rose-100 font-bold text-xs shadow-2xl">
+            ⚠️ {error}
+          </span>
+        </div>
+      )}
+
+      {/* RESULT BANNER */}
+      {summary && (
+        <div className="my-2 z-20 text-center">
+          <span
+            className={`inline-block px-5 sm:px-6 py-2 rounded-2xl font-black text-sm sm:text-base shadow-2xl border ${
+              summary.net > 0
+                ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.6)]'
+                : summary.net < 0
+                ? 'bg-rose-950 text-rose-200 border-rose-500'
+                : 'bg-slate-800 text-slate-200 border-slate-600'
+            }`}
+          >
+            Round net {summary.net > 0 ? `+${money(summary.net)}` : summary.net < 0 ? `-${money(-summary.net)}` : money(0)}
+          </span>
+          <div className="text-[11px] font-mono font-bold text-teal-200 mt-1">
+            Main {summary.mainNet >= 0 ? `+${money(summary.mainNet)}` : `-${money(-summary.mainNet)}`} · Super Match{' '}
+            {summary.superNet >= 0 ? `+${money(summary.superNet)}` : `-${money(-summary.superNet)}`} · Push 22{' '}
+            {summary.pushWon ? `WIN +${money(summary.pushNet)}` : summary.pushNet < 0 ? `-${money(-summary.pushNet)}` : money(0)}
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* PLAYING AREA — TWO HANDS */}
+      <div className="w-full max-w-2xl mx-auto my-2 sm:my-3 z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
         {hands.map((hand, i) => {
           const info = calculateHandTotal(hand.cards);
           const isActive = phase === 'action' && i === activeHand;
@@ -402,27 +480,58 @@ export default function BlackjackSwitchGame({ ctx }) {
           return (
             <div
               key={`h-${i}`}
-              className={`rounded-2xl border-2 p-3 transition-all ${
-                isActive ? 'border-amber-400 bg-amber-500/10 shadow-[0_0_18px_rgba(245,158,11,0.35)]' : 'border-teal-700/60 bg-[#041819]'
+              className={`rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 border-2 transition-all flex flex-col gap-2 relative ${
+                phase === 'betting' ? 'min-h-[150px] sm:min-h-[170px]' : ''
+              } ${
+                isActive
+                  ? 'border-amber-400 bg-[#0c3d33] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+                  : hand.cards.length
+                  ? 'border-teal-600/80 bg-[#082e28]'
+                  : 'border-teal-700/50 bg-[#06201c]/80'
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-black uppercase text-teal-300 mb-2">
-                <span>Hand {i + 1}{hand.isSplit ? ' (split)' : ''}</span>
-                <span className="text-amber-200">
-                  {hand.cards.length ? info.total : '—'}
-                  {hand.isDoubled ? ' · Doubled' : ''}
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-teal-800/60">
+                <span className="truncate">
+                  Hand {i + 1}
+                  {hand.isSplit ? ' (split)' : ''}
+                </span>
+                <span className="font-mono text-teal-300 shrink-0">
+                  {hand.cards.length ? `Main Bet: ${money(hand.bet)}` : 'Main Bet: —'}
                 </span>
               </div>
-              <div className="flex gap-1.5 min-h-[70px] items-center flex-wrap">
-                {hand.cards.map((c, ci) => (
-                  <CardView key={`h${i}-${ci}`} card={c} />
-                ))}
+
+              <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[74px] my-auto">
+                {hand.cards.length > 0 ? (
+                  hand.cards.map((c, ci) => <CardView key={`h${i}-${ci}`} card={c} size="small" />)
+                ) : (
+                  <span className="text-[11px] font-bold text-teal-300/40 uppercase tracking-wider">
+                    {phase === 'betting' ? 'Awaiting wager' : 'No cards'}
+                  </span>
+                )}
               </div>
-              <div className="mt-2 flex items-center justify-between text-xs font-bold">
-                <span className="text-teal-200">Bet {money(hand.bet)}</span>
-                {hand.isNatural && <span className="text-amber-300">Blackjack</span>}
+
+              <div className="text-center flex items-center justify-center gap-1.5 flex-wrap text-xs font-mono font-bold min-h-[22px]">
+                <span className={info.isBust ? 'text-rose-400' : 'text-emerald-300'}>
+                  {hand.cards.length ? (info.isBust ? `Bust (${info.total})` : `Total: ${info.total}`) : 'Total: —'}
+                </span>
+                {hand.isDoubled && (
+                  <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">2x</span>
+                )}
+                {hand.isNatural && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-400/60 text-amber-300 font-black">
+                    Blackjack
+                  </span>
+                )}
                 {res && (
-                  <span className={res.net > 0 ? 'text-emerald-400' : res.net < 0 ? 'text-rose-400' : 'text-teal-200'}>
+                  <span
+                    className={`px-1.5 py-0.5 rounded font-extrabold ${
+                      res.net > 0
+                        ? 'bg-emerald-950 border border-emerald-500/40 text-emerald-300'
+                        : res.net < 0
+                        ? 'bg-rose-950 border border-rose-500/40 text-rose-300'
+                        : 'bg-slate-800 border border-slate-600 text-slate-200'
+                    }`}
+                  >
                     {res.outcome} {res.net > 0 ? `+${money(res.net)}` : res.net < 0 ? `-${money(-res.net)}` : ''}
                   </span>
                 )}
@@ -432,109 +541,147 @@ export default function BlackjackSwitchGame({ ctx }) {
         })}
       </div>
 
-      {phase === 'betting' && (
-        <div className="mt-3 rounded-2xl border border-teal-700/60 bg-[#041819] p-3 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {betBox('Main (each hand)', wagerText, setWagerText, 'border-cyan-500/60 bg-cyan-500/10')}
-            {betBox('Super Match', superText, setSuperText, 'border-fuchsia-500/50 bg-fuchsia-500/10')}
-            {betBox('Push 22', push22Text, setPush22Text, 'border-indigo-500/50 bg-indigo-500/10')}
+      {/* BOTTOM ACTION BAR */}
+      <div className="z-20 bg-[#06201c] p-2.5 sm:p-4 rounded-2xl border border-teal-700/80 shadow-2xl">
+        {phase === 'betting' && (
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-col gap-2 w-full sm:max-w-lg">
+              <div className="grid grid-cols-3 gap-2">
+                {betBox('Main (each hand)', wagerText, setWagerText, 'border-cyan-500/60 bg-cyan-500/10')}
+                {betBox('Super Match', superText, setSuperText, 'border-fuchsia-500/50 bg-fuchsia-500/10')}
+                {betBox('Push 22', push22Text, setPush22Text, 'border-indigo-500/50 bg-indigo-500/10')}
+              </div>
+              {chipRow(setWagerText, num(wagerText))}
+              <div className="text-[10px] text-teal-300/70 font-bold">
+                Super Match settles on all four dealt cards · Push 22 pays 11:1 if the dealer finishes on 22
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
+              <div className="text-left sm:text-right">
+                <div className="text-[10px] text-teal-300/70 font-bold">Total Wager</div>
+                <div className="text-sm sm:text-base font-black font-mono text-amber-300">{money(totalWager)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRebet}
+                className="px-3 py-2 sm:py-2.5 rounded-xl bg-teal-900 hover:bg-teal-800 text-teal-100 font-bold text-xs shadow cursor-pointer"
+              >
+                <RotateCcw size={13} className="inline mr-1" /> Same Bet
+              </button>
+              <button
+                type="button"
+                onClick={handleDeal}
+                disabled={totalWager <= 0 || totalWager > bankroll}
+                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs sm:text-sm shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-1.5"
+              >
+                <Play size={14} /> Deal Cards
+              </button>
+            </div>
           </div>
-          <div className="text-[11px] text-teal-300/80 font-bold">
-            Super Match pays on all four dealt cards · Push 22 pays 11:1 if the dealer finishes on 22
+        )}
+
+        {phase === 'switch' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="text-xs font-bold text-amber-300">
+              {hasSwitched ? 'Cards switched — play the hands.' : "You may swap each hand's second card once."}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleSwitch}
+                disabled={hasSwitched}
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm shadow disabled:opacity-40 cursor-pointer transition-transform active:scale-95"
+              >
+                Switch [W]
+              </button>
+              <button
+                type="button"
+                onClick={startAction}
+                className="px-5 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95"
+              >
+                Play Hands [Enter]
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {chipRow(setWagerText, num(wagerText))}
+        )}
+
+        {phase === 'action' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="text-xs font-bold text-amber-300">
+              Hand {activeHand + 1} of {hands.length} · Playing (Total: {handInfo.total})
+            </div>
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => act('hit')}
+                disabled={!canAct}
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+              >
+                Hit [H]
+              </button>
+              <button
+                type="button"
+                onClick={() => act('stand')}
+                disabled={!canAct}
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+              >
+                Stand [S]
+              </button>
+              <button
+                type="button"
+                onClick={() => act('double')}
+                disabled={!canDouble()}
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+              >
+                Double [{money((hands[activeHand]?.bet || 0))}] [D]
+              </button>
+              <button
+                type="button"
+                onClick={() => act('split')}
+                disabled={!canSplit()}
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+              >
+                Split [{money((hands[activeHand]?.bet || 0))}] [P]
+              </button>
+              {isAdvantage && (
+                <button
+                  type="button"
+                  onClick={() => act('surrender')}
+                  disabled={!canSurrender()}
+                  className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950 disabled:opacity-40 text-rose-300 border border-rose-500/40 font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Surrender [R]
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {phase === 'dealer' && (
+          <div className="text-center text-amber-300 font-black text-sm py-1">Dealer plays…</div>
+        )}
+
+        {phase === 'settled' && (
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="text-xs text-teal-200 font-bold">
+              Round Complete
+              {superResult && (
+                <span className="block text-[10px] font-mono text-fuchsia-300 mt-0.5">
+                  Super Match: {superResult.win ? superResult.label : `${superResult.label} — no pay`}
+                </span>
+              )}
+            </div>
             <button
               type="button"
-              onClick={handleRebet}
-              className="ml-auto px-3 py-2 rounded-xl text-xs font-black bg-teal-800/70 text-teal-100 border border-teal-500/60"
+              onClick={handleNext}
+              className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm sm:text-base shadow-xl cursor-pointer transition-transform active:scale-95"
             >
-              <RotateCcw size={13} className="inline mr-1" /> Rebet
-            </button>
-            <button
-              type="button"
-              onClick={handleDeal}
-              className="px-4 py-2 rounded-xl text-sm font-black bg-amber-400 text-black"
-            >
-              <Play size={14} className="inline mr-1" /> Deal [Enter]
+              Deal Next Hand [Enter]
             </button>
           </div>
-          {error && <div className="text-rose-300 text-xs font-bold">{error}</div>}
-        </div>
-      )}
-
-      {phase === 'switch' && (
-        <div className="mt-3 rounded-2xl border border-teal-700/60 bg-[#041819] p-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-teal-200">
-            {hasSwitched ? 'Cards switched.' : 'You may switch the top cards once.'}
-          </span>
-          <button
-            type="button"
-            onClick={handleSwitch}
-            disabled={hasSwitched}
-            className="px-3 py-2 rounded-xl text-xs font-black bg-teal-600 text-white disabled:opacity-40"
-          >
-            Switch [W]
-          </button>
-          <button
-            type="button"
-            onClick={startAction}
-            className="ml-auto px-4 py-2 rounded-xl text-sm font-black bg-amber-400 text-black"
-          >
-            Play [Enter]
-          </button>
-        </div>
-      )}
-
-      {phase === 'action' && (
-        <div className="mt-3 rounded-2xl border border-teal-700/60 bg-[#041819] p-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => act('hit')} disabled={!canAct} className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-600 text-white disabled:opacity-40">
-            Hit [H]
-          </button>
-          <button type="button" onClick={() => act('stand')} disabled={!canAct} className="px-4 py-2 rounded-xl text-sm font-black bg-teal-600 text-white disabled:opacity-40">
-            Stand [S]
-          </button>
-          <button type="button" onClick={() => act('double')} disabled={!canDouble()} className="px-4 py-2 rounded-xl text-sm font-black bg-amber-500 text-black disabled:opacity-40">
-            Double [D]
-          </button>
-          <button type="button" onClick={() => act('split')} disabled={!canSplit()} className="px-4 py-2 rounded-xl text-sm font-black bg-sky-600 text-white disabled:opacity-40">
-            Split [P]
-          </button>
-          {isAdvantage && (
-            <button type="button" onClick={() => act('surrender')} disabled={!canSurrender()} className="px-4 py-2 rounded-xl text-sm font-black bg-rose-700 text-white disabled:opacity-40">
-              Surrender [R]
-            </button>
-          )}
-        </div>
-      )}
-
-      {phase === 'dealer' && (
-        <div className="mt-3 text-center text-amber-300 font-black text-sm py-2">Dealer plays…</div>
-      )}
-
-      {summary && (
-        <div className="mt-3 rounded-2xl border border-teal-700/60 bg-[#041819] p-3 space-y-1">
-          <div className="text-sm font-black text-amber-200">
-            Round net {summary.net > 0 ? `+${money(summary.net)}` : summary.net < 0 ? `-${money(-summary.net)}` : money(0)}
-          </div>
-          <div className="text-xs font-bold text-teal-200">
-            Main {summary.mainNet >= 0 ? `+${money(summary.mainNet)}` : `-${money(-summary.mainNet)}`} · Super Match {summary.superNet >= 0 ? `+${money(summary.superNet)}` : `-${money(-summary.superNet)}`} · Push 22 {summary.pushWon ? `WIN +${money(summary.pushNet)}` : summary.pushNet < 0 ? `-${money(-summary.pushNet)}` : money(0)}
-          </div>
-          <button
-            type="button"
-            onClick={handleNext}
-            className="mt-2 px-4 py-2 rounded-xl text-sm font-black bg-amber-400 text-black"
-          >
-            Next Hand [Enter]
-          </button>
-        </div>
-      )}
-
-      {superResult && (
-        <div className="mt-2 text-[11px] font-bold text-fuchsia-300">
-          Super Match: {superResult.win ? superResult.label : `${superResult.label} — no pay`}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

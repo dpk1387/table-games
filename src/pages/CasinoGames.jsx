@@ -6,6 +6,7 @@ import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/be
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
+import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise } from '@/lib/casino/highcardflush';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
 import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
@@ -31,6 +32,7 @@ import UltimateTexasHoldemGame from './games/UltimateTexasHoldemGame';
 import ThreeCardPokerGame from './games/ThreeCardPokerGame';
 import CaribbeanStudGame from './games/CaribbeanStudGame';
 import Crazy4PokerGame from './games/Crazy4PokerGame';
+import HighCardFlushGame from './games/HighCardFlushGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
@@ -1014,6 +1016,7 @@ export default function CasinoGames() {
     : activeGame === 'letitride' ? currentLirTier
     : activeGame === 'caribbeanstud' ? currentTcpTier
     : activeGame === 'crazy4poker' ? currentTcpTier
+    : activeGame === 'highcardflush' ? currentTcpTier
     : activeGame === 'blackjackswitch' ? currentBjTier
     : currentBjTier;
   const money = (v) => formatBetAmount(v, activeTier.id);
@@ -4345,6 +4348,263 @@ export default function CasinoGames() {
       setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
     }
   };
+
+  // ==========================================
+  // HIGH CARD FLUSH HANDLERS
+  // ==========================================
+  const currentHcfTier = currentTcpTier;
+  const [hcfSelectedChip, setHcfSelectedChip] = useState(/** @type {number | 'clear'} */ (currentHcfTier.chips[0]));
+  const [hcfBets, setHcfBets] = useState({ ante: 0, flushBonus: 0, straightFlushBonus: 0, raise: 0 });
+  const [hcfLastBets, setHcfLastBets] = useState({ ante: 0, flushBonus: 0, straightFlushBonus: 0 });
+  const [hcfInputTexts, setHcfInputTexts] = useState({ ante: '0', flushBonus: '0', straightFlushBonus: '0', raise: '0' });
+  const [hcfStage, setHcfStage] = useState(/** @type {'betting' | 'decision' | 'showdown'} */ ('betting'));
+  const [hcfPlayerCards, setHcfPlayerCards] = useState(/** @type {any[]} */ ([]));
+  const [hcfDealerCards, setHcfDealerCards] = useState(/** @type {any[]} */ ([]));
+  const [hcfDealing, setHcfDealing] = useState(false);
+  const [hcfResultBanner, setHcfResultBanner] = useState(/** @type {any} */ (null));
+  const [hcfError, setHcfError] = useState('');
+
+  const hcfMaxFor = (betType) => {
+    const ante = hcfBets.ante || 0;
+    if (betType === 'ante') return Math.max(0, Math.min(currentHcfTier.maxBet, bankroll));
+    return Math.max(0, Math.min(currentHcfTier.maxBet, bankroll - ante));
+  };
+
+  const setHcfBet = (betType, value) => {
+    const next = Math.max(0, Math.round(value || 0));
+    setHcfBets((prev) => ({ ...prev, [betType]: next }));
+    setHcfInputTexts((prev) => ({ ...prev, [betType]: next > 0 ? money(next) : '0' }));
+  };
+
+  const handleHcfInputChange = (betType, text) => {
+    if (hcfStage !== 'betting' || hcfDealing) return;
+    setHcfInputTexts((prev) => ({ ...prev, [betType]: text }));
+    const raw = parseBetInput(text) || 0;
+    setHcfBets((prev) => ({ ...prev, [betType]: raw }));
+  };
+
+  const handleHcfInputBlur = (betType) => {
+    const lowChip = currentHcfTier.chips[0];
+    const raw = parseBetInput(hcfInputTexts[betType]) || 0;
+    const cap = hcfMaxFor(betType);
+    const next = raw > 0
+      ? adjustBetToConstraints(raw, {
+          minBet: betType === 'ante' ? currentHcfTier.minBet : lowChip,
+          maxBet: cap,
+          step: lowChip,
+          maxBankroll: cap,
+        })
+      : 0;
+    setHcfBet(betType, next);
+  };
+
+  const handleClearHcfBet = (betType) => {
+    if (hcfDealing) return;
+    setHcfBet(betType, 0);
+    setHcfError('');
+  };
+
+  const handleClearAllHcfBets = () => {
+    if (hcfDealing || hcfStage !== 'betting') return;
+    setHcfBets({ ante: 0, flushBonus: 0, straightFlushBonus: 0, raise: 0 });
+    setHcfInputTexts({ ante: '0', flushBonus: '0', straightFlushBonus: '0', raise: '0' });
+    setHcfError('');
+  };
+
+  const handleRebetHcf = () => {
+    if (hcfDealing || hcfStage !== 'betting') return;
+    const ante = Math.max(0, Math.round(hcfLastBets.ante || 0));
+    const flushBonus = Math.max(0, Math.round(hcfLastBets.flushBonus || 0));
+    const straightFlushBonus = Math.max(0, Math.round(hcfLastBets.straightFlushBonus || 0));
+    if (ante <= 0 || ante + flushBonus + straightFlushBonus > bankroll) {
+      setHcfError('Not enough bankroll to repeat the last bet.');
+      return;
+    }
+    setHcfBets({ ante, flushBonus, straightFlushBonus, raise: 0 });
+    setHcfInputTexts({
+      ante: money(ante),
+      flushBonus: flushBonus > 0 ? money(flushBonus) : '0',
+      straightFlushBonus: straightFlushBonus > 0 ? money(straightFlushBonus) : '0',
+      raise: '0',
+    });
+    setHcfError('');
+  };
+
+  const resolveHcfShowdown = (pCards, dCards, bets, isFold) => {
+    const res = evaluateHighCardFlush({
+      playerCards: pCards,
+      dealerCards: dCards,
+      ante: bets.ante,
+      flushBonus: bets.flushBonus,
+      straightFlushBonus: bets.straightFlushBonus,
+      raise: bets.raise,
+      isFold,
+      isAdvantage,
+      isUnfair,
+      isRigged,
+    });
+    setHcfDealerCards(dCards.map((c) => ({ ...c, hidden: false })));
+    const newBal = Math.max(0, bankroll + res.netProfit);
+    updateSessionStats(res.netProfit, newBal, {
+      checkBust: true,
+      incrementRound: true,
+      mainNetDelta: res.mainNet,
+      sideNetDelta: res.sideNet,
+      gameKey: 'highcardflush',
+    });
+    setHcfResultBanner({
+      text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
+      netProfit: res.netProfit,
+      qualifyNote: res.qualifyNote,
+      notes: res.notes,
+    });
+    setHcfStage('showdown');
+    setHcfDealing(false);
+  };
+
+  const handleDealHcf = () => {
+    if (hcfDealing || hcfStage !== 'betting') return;
+    const lowChip = currentHcfTier.chips[0];
+    const rawAnte = parseBetInput(hcfInputTexts.ante) || hcfBets.ante || 0;
+    const ante = rawAnte > 0
+      ? adjustBetToConstraints(rawAnte, {
+          minBet: currentHcfTier.minBet,
+          maxBet: currentHcfTier.maxBet,
+          step: lowChip,
+          maxBankroll: bankroll,
+        })
+      : 0;
+    if (ante <= 0) {
+      setHcfError(`Place an Ante of at least ${money(currentHcfTier.minBet)} to deal.`);
+      return;
+    }
+    const flushRaw = parseBetInput(hcfInputTexts.flushBonus) || hcfBets.flushBonus || 0;
+    const sfRaw = parseBetInput(hcfInputTexts.straightFlushBonus) || hcfBets.straightFlushBonus || 0;
+    const flushBonus = flushRaw > 0
+      ? adjustBetToConstraints(flushRaw, {
+          minBet: lowChip,
+          maxBet: Math.min(currentHcfTier.maxBet, bankroll - ante),
+          step: lowChip,
+          maxBankroll: Math.max(0, bankroll - ante),
+        })
+      : 0;
+    const straightFlushBonus = sfRaw > 0
+      ? adjustBetToConstraints(sfRaw, {
+          minBet: lowChip,
+          maxBet: Math.min(currentHcfTier.maxBet, bankroll - ante - flushBonus),
+          step: lowChip,
+          maxBankroll: Math.max(0, bankroll - ante - flushBonus),
+        })
+      : 0;
+    if (ante + flushBonus + straightFlushBonus > bankroll) {
+      setHcfError('Bankroll must cover the Ante and both side bets.');
+      return;
+    }
+
+    setHcfBets({ ante, flushBonus, straightFlushBonus, raise: 0 });
+    setHcfInputTexts({
+      ante: money(ante),
+      flushBonus: flushBonus > 0 ? money(flushBonus) : '0',
+      straightFlushBonus: straightFlushBonus > 0 ? money(straightFlushBonus) : '0',
+      raise: money(ante),
+    });
+    setHcfLastBets({ ante, flushBonus, straightFlushBonus });
+    setHcfError('');
+    setHcfResultBanner(null);
+    setHcfDealing(true);
+    setHcfStage('decision');
+    setHcfPlayerCards([]);
+    setHcfDealerCards([]);
+
+    const deck = create1DeckShoe();
+    const pCards = Array.from({ length: 7 }, () => deck.pop());
+    const dCards = Array.from({ length: 7 }, () => ({ ...deck.pop(), hidden: true }));
+
+    setTimeout(() => {
+      setHcfPlayerCards(pCards);
+      setHcfDealerCards(dCards);
+      setHcfDealing(false);
+    }, 420);
+  };
+
+  const handleHcfRaiseInputChange = (text) => {
+    setHcfInputTexts((prev) => ({ ...prev, raise: text }));
+  };
+
+  const handleHcfRaiseInputBlur = () => {
+    const ante = hcfBets.ante || 0;
+    const hand = hcfPlayerCards.length === 7 ? evaluateFlushHand(hcfPlayerCards) : null;
+    const maxMult = getHcfMaxRaise(hand, { isAdvantage, isUnfair, isRigged });
+    const raw = parseBetInput(hcfInputTexts.raise) || ante;
+    const next = adjustBetToConstraints(raw, {
+      minBet: ante,
+      maxBet: ante * maxMult,
+      step: currentHcfTier.chips[0],
+      maxBankroll: ante * maxMult,
+    });
+    setHcfBets((prev) => ({ ...prev, raise: next }));
+    setHcfInputTexts((prev) => ({ ...prev, raise: money(next) }));
+  };
+
+  const handleHcfRaise = (mult) => {
+    if (hcfDealing || hcfStage !== 'decision') return;
+    const ante = hcfBets.ante || 0;
+    const hand = hcfPlayerCards.length === 7 ? evaluateFlushHand(hcfPlayerCards) : null;
+    const maxMult = getHcfMaxRaise(hand, { isAdvantage, isUnfair, isRigged });
+    let raise = mult == null ? (parseBetInput(hcfInputTexts.raise) || ante) : ante * mult;
+    raise = Math.round(raise);
+    if (raise < ante) {
+      setHcfError(`Minimum raise is ${money(ante)} (1x).`);
+      return;
+    }
+    if (raise > ante * maxMult) {
+      setHcfError(`Raise is capped at ${maxMult}x (${money(ante * maxMult)}) for this hand.`);
+      return;
+    }
+    if (ante + (hcfBets.flushBonus || 0) + (hcfBets.straightFlushBonus || 0) + raise > bankroll) {
+      setHcfError(`Insufficient bankroll for a raise of ${money(raise)}`);
+      return;
+    }
+    const updated = { ...hcfBets, raise };
+    setHcfBets(updated);
+    setHcfError('');
+    setHcfDealing(true);
+    setTimeout(() => resolveHcfShowdown(hcfPlayerCards, hcfDealerCards, updated, false), 420);
+  };
+
+  const handleHcfFold = () => {
+    if (hcfDealing || hcfStage !== 'decision') return;
+    const updated = { ...hcfBets, raise: 0 };
+    setHcfBets(updated);
+    setHcfError('');
+    setHcfDealing(true);
+    setTimeout(() => resolveHcfShowdown(hcfPlayerCards, hcfDealerCards, updated, true), 420);
+  };
+
+  const handleNextHcfHand = () => {
+    if (hcfDealing) return;
+    setHcfStage('betting');
+    setHcfResultBanner(null);
+    setHcfPlayerCards([]);
+    setHcfDealerCards([]);
+    setHcfError('');
+    const ante = Math.max(0, Math.round(hcfLastBets.ante || 0));
+    const flushBonus = Math.max(0, Math.round(hcfLastBets.flushBonus || 0));
+    const straightFlushBonus = Math.max(0, Math.round(hcfLastBets.straightFlushBonus || 0));
+    if (ante > 0 && ante + flushBonus + straightFlushBonus <= bankroll) {
+      setHcfBets({ ante, flushBonus, straightFlushBonus, raise: 0 });
+      setHcfInputTexts({
+        ante: money(ante),
+        flushBonus: flushBonus > 0 ? money(flushBonus) : '0',
+        straightFlushBonus: straightFlushBonus > 0 ? money(straightFlushBonus) : '0',
+        raise: '0',
+      });
+    } else {
+      setHcfBets({ ante: 0, flushBonus: 0, straightFlushBonus: 0, raise: 0 });
+      setHcfInputTexts({ ante: '0', flushBonus: '0', straightFlushBonus: '0', raise: '0' });
+    }
+  };
+
 
   // ==========================================
   // VIDEO POKER (JACKS OR BETTER) HANDLERS
@@ -11448,7 +11708,8 @@ export default function CasinoGames() {
       // Crazy 4's play shortcuts read the amount typed in the play box, so they
       // must fire while that box still has focus.
       const c4PlayKey = activeGame === 'crazy4poker' && c4Stage === 'decision' && ['1', '2', '3', 'p'].includes(e.key.toLowerCase());
-      if ((e.key !== 'Enter' || tag !== 'INPUT') && !c4PlayKey) return;
+      const hcfKey = activeGame === 'highcardflush' && hcfStage === 'decision' && ['r', 'f'].includes(e.key.toLowerCase());
+      if ((e.key !== 'Enter' || tag !== 'INPUT') && !c4PlayKey && !hcfKey) return;
       target.blur?.();
     }
     if (
@@ -11635,6 +11896,39 @@ export default function CasinoGames() {
       } else if (key === 'f' && c4Stage === 'decision' && !c4Dealing) {
         e.preventDefault();
         handleC4Fold();
+      }
+    } else if (activeGame === 'highcardflush') {
+      if (key === 'enter') {
+        if (hcfStage === 'betting' && !hcfDealing) {
+          e.preventDefault();
+          handleDealHcf();
+        } else if (hcfStage === 'showdown' && !hcfDealing) {
+          e.preventDefault();
+          handleNextHcfHand();
+        }
+        return;
+      }
+      if (key === 's' && hcfStage === 'betting' && !hcfDealing) {
+        e.preventDefault();
+        handleRebetHcf();
+      } else if (key === '1' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfRaise(1);
+      } else if (key === '2' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfRaise(2);
+      } else if (key === '3' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfRaise(3);
+      } else if (key === '4' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfRaise(4);
+      } else if (key === 'r' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfRaise(null);
+      } else if (key === 'f' && hcfStage === 'decision' && !hcfDealing) {
+        e.preventDefault();
+        handleHcfFold();
       }
     } else if (activeGame === 'threecard') {
       if (key === 'enter') {
@@ -11942,6 +12236,19 @@ export default function CasinoGames() {
                       : 'K-High Qualifies · Play 1x–3x (AA+) · Super Bonus + Queens Up.',
                   },
                   {
+                    key: 'highcardflush',
+                    name: 'High Card Flush',
+                    accent: 'teal',
+                    badge: '52-Cards',
+                    blurb: isRigged
+                      ? 'K-High Flush Qualifies · All Raises 1x · Ties Go to Dealer.'
+                      : isUnfair
+                      ? 'J-High Flush Qualifies · 6/7-Card Flush Max 2x · Ties Push.'
+                      : isAdvantage
+                      ? '7-High Flush Qualifies · Raise 2x/3x/4x · Flush + SF Bonuses.'
+                      : 'Longest Flush Wins · Dealer 9-High · 5-Card 2x · 6/7-Card 3x.',
+                  },
+                  {
                     key: 'paigow',
                     name: 'Face Up Pai Gow',
                     accent: 'green',
@@ -12068,7 +12375,7 @@ export default function CasinoGames() {
                   <div
                     key={g.key}
                     onClick={() => handleSelectGame(g.key)}
-                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
                       isCurrent ? accent.active : accent.idle
                     }`}
                   >
@@ -12106,19 +12413,21 @@ export default function CasinoGames() {
                       <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400/90">{openGroup.title}</span>
                       <span className="flex-1 h-px bg-emerald-800/70" />
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">{openGroup.games.map(renderGameCard)}</div>
+                    <div key={`grp-${openGroup.title}`} className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fade-in">
+                      {openGroup.games.map(renderGameCard)}
+                    </div>
                   </div>
                 );
               }
 
               return (
-                <div className="grid grid-cols-2 gap-2.5">
+                <div key="all-games" className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fade-in">
                   {topLevel.games.map(renderGameCard)}
                   {groups.map((grp) => (
                     <div
                       key={grp.title}
                       onClick={() => setMenuGroup(grp.title)}
-                      className="p-3 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between bg-[#0b2416] border-emerald-600/70 hover:border-amber-400/80"
+                      className="p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between bg-[#0b2416] border-emerald-600/70 hover:border-amber-400/80"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-1.5 mb-1">
@@ -14407,6 +14716,13 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
                     : 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 10,000')
+                : activeGame === 'highcardflush'
+                ? (isAdvantage ? 'Longest Flush Wins · 7-High Qualifies · Raise 2x/3x/4x · Flush & Straight Flush Bonuses'
+                    : isRigged
+                    ? 'Longest Flush Wins · King-High Qualifies · All Raises 1x · Flush & Straight Flush Bonuses'
+                    : isUnfair
+                    ? 'Longest Flush Wins · Jack-High Qualifies · 5-Card 2x · 6/7-Card 2x · Bonuses'
+                    : 'Longest Flush Wins · Dealer Qualifies on 3-Card 9-High · 5-Card 2x · 6/7-Card 3x · Bonuses')
                 : (isAdvantage ? 'Ante & Play 1:1 (Q-High Qualifies) · One Dealer Card Exposed · Pair Plus · 6-Card Bonus' : isRigged
                     ? 'Ante & Play 1:1 (K-High Qualifies) · Ante Bonus · Pair Plus (30:1) · 6-Card Bonus (500:1)'
                     : 'Ante & Play 1:1 (Q-High Qualifies) · Ante Bonus · Pair Plus · 6-Card Bonus')}
@@ -14655,6 +14971,8 @@ export default function CasinoGames() {
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'crazy4poker' ? (
         <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
+      ) : activeGame === 'highcardflush' ? (
+        <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setHcfSelectedChip }} />
       ) : activeGame === 'videopoker' ? (
         <VideoPokerGame ctx={{ activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
       ) : activeGame === 'paigow' ? (
