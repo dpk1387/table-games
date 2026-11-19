@@ -9,17 +9,73 @@ function toSafeInt(val, fallback, min = 0) {
   return Number.isFinite(num) ? Math.max(min, Math.round(num)) : fallback;
 }
 
+const originalToLocaleString = Number.prototype.toLocaleString;
+
+function trimDecimals(str) {
+  return str.includes('.') ? str.replace(/\.?0+$/, '') : str;
+}
+
+export function formatCurrency(val) {
+  const num = Number(val) || 0;
+  if (num === 0) return '0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+
+  if (abs % 100 !== 0) {
+    return originalToLocaleString.call(num);
+  }
+
+  if (abs >= 999999500) {
+    const b = abs / 1000000000;
+    return `${sign}${trimDecimals(b.toFixed(7))}B`;
+  }
+  if (abs >= 999950) {
+    const m = abs / 1000000;
+    return `${sign}${trimDecimals(m.toFixed(4))}M`;
+  }
+  if (abs >= 950) {
+    const k = abs / 1000;
+    return `${sign}${trimDecimals(k.toFixed(1))}K`;
+  }
+  return originalToLocaleString.call(num);
+}
+
+export function formatBankroll(val) {
+  const num = Math.round(Number(val) || 0);
+  if (num === 0) return '0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+
+  if (abs >= 999950000) {
+    const b = abs / 1000000000;
+    return `${sign}${trimDecimals(b.toFixed(3))}B`;
+  }
+  if (abs >= 999950) {
+    const m = abs / 1000000;
+    return `${sign}${trimDecimals(m.toFixed(3))}M`;
+  }
+  if (abs >= 950) {
+    const k = abs / 1000;
+    return `${sign}${trimDecimals(k.toFixed(1))}K`;
+  }
+  return originalToLocaleString.call(num);
+}
+
 export function parseBankrollInput(str) {
-  if (typeof str === 'number') return Math.max(0, str);
+  if (typeof str === 'number') return Math.max(0, Math.round(str));
   if (!str) return 0;
-  const s = String(str).trim().toLowerCase();
-  if (s.endsWith('k')) {
+  const s = String(str).replace(/,/g, '').trim().toLowerCase();
+  if (s.endsWith('b')) {
     const num = parseFloat(s.slice(0, -1));
-    return isNaN(num) ? 0 : Math.round(num * 1000);
+    return isNaN(num) ? 0 : Math.round(num * 1000000000);
   }
   if (s.endsWith('m')) {
     const num = parseFloat(s.slice(0, -1));
     return isNaN(num) ? 0 : Math.round(num * 1000000);
+  }
+  if (s.endsWith('k')) {
+    const num = parseFloat(s.slice(0, -1));
+    return isNaN(num) ? 0 : Math.round(num * 1000);
   }
   const num = parseFloat(s.replace(/[^0-9.]/g, ''));
   return isNaN(num) ? 0 : Math.round(num);

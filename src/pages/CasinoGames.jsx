@@ -7,7 +7,7 @@ const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 // ==========================================
 // SESSION MANAGEMENT HELPERS
 // ==========================================
-import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory } from '@/lib/casinoSessionStore';
+import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatCurrency, formatBankroll, parseBankrollInput } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 
 // ==========================================
@@ -22,6 +22,7 @@ const UNIFIED_TABLE_TIERS = [
   { id: 'ultra', name: 'Ultra High Stakes', minBet: 30000, maxBet: 3000000, unlock: 30000, chips: [5000, 25000, 100000, 500000, 1000000] },
   { id: 'whale', name: 'Whale Stakes', minBet: 200000, maxBet: 20000000, unlock: 200000, chips: [25000, 100000, 500000, 2000000, 10000000] },
   { id: 'titan', name: 'Titan Stakes', minBet: 1500000, maxBet: 150000000, unlock: 1500000, chips: [250000, 1000000, 5000000, 25000000, 100000000] },
+  { id: 'god', name: 'God Stakes', minBet: 10000000, maxBet: 1000000000, unlock: 10000000, chips: [1000000, 5000000, 25000000, 100000000, 500000000] },
 ];
 
 const BJ_TABLE_TIERS = UNIFIED_TABLE_TIERS;
@@ -45,6 +46,7 @@ const VP_TABLE_TIERS = [
   { id: 'ultra', name: 'Ultra High Stakes', coinValue: 300000, unlock: 300000 },
   { id: 'whale', name: 'Whale Stakes', coinValue: 2000000, unlock: 2000000 },
   { id: 'titan', name: 'Titan Stakes', coinValue: 15000000, unlock: 15000000 },
+  { id: 'god', name: 'God Stakes', coinValue: 100000000, unlock: 10000000 },
 ];
 
 const GAME_DISPLAY_NAMES = {
@@ -87,35 +89,44 @@ const AMERICAN_ROULETTE_NUMBERS = [
 ];
 // ROULETTE WHEEL NUMBERS (Triple Zero Wheel for Rigged Mode)
 const TRIPLE_ZERO_ROULETTE_NUMBERS = ['000', ...AMERICAN_ROULETTE_NUMBERS];
+// ROULETTE WHEEL NUMBERS (No Zero Wheel for Advantage Mode)
+const NO_ZERO_ROULETTE_NUMBERS = [
+  32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+];
 const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
 function isRedNumber(n) {
   return RED_NUMBERS.has(n);
 }
 
+const originalToLocaleString = Number.prototype.toLocaleString;
+
+Number.prototype.toLocaleString = function(locales, options) {
+  if (options || locales) {
+    return originalToLocaleString.call(this, locales, options);
+  }
+  return formatCurrency(Number(this));
+};
+
 function formatChipLabel(val) {
-  if (val >= 1000000) {
-    const mVal = val / 1000000;
-    return `${mVal % 1 === 0 ? mVal : mVal.toFixed(1)}M`;
-  }
-  if (val >= 1000) {
-    const kVal = val / 1000;
-    return `${kVal % 1 === 0 ? kVal : kVal.toFixed(1)}K`;
-  }
-  return `${val}`;
+  return formatCurrency(val);
 }
 
 function parseBetInput(str) {
   if (typeof str === 'number') return Math.round(str);
   if (!str) return 0;
   const s = String(str).replace(/,/g, '').trim().toLowerCase();
-  if (s.endsWith('k')) {
+  if (s.endsWith('b')) {
     const num = parseFloat(s.slice(0, -1));
-    return isNaN(num) ? 0 : Math.round(num * 1000);
+    return isNaN(num) ? 0 : Math.round(num * 1000000000);
   }
   if (s.endsWith('m')) {
     const num = parseFloat(s.slice(0, -1));
     return isNaN(num) ? 0 : Math.round(num * 1000000);
+  }
+  if (s.endsWith('k')) {
+    const num = parseFloat(s.slice(0, -1));
+    return isNaN(num) ? 0 : Math.round(num * 1000);
   }
   const num = parseFloat(s);
   return isNaN(num) ? 0 : Math.round(num);
@@ -153,10 +164,47 @@ function adjustBetToConstraints(rawAmount, { minBet = 1, maxBet = Infinity, step
   return Math.max(0, rounded);
 }
 
-function getBjCutCard(unfair) {
+function getBjCutCard(unfair, advantage = false) {
+  if (advantage) return 0;
   return unfair
     ? Math.floor(Math.random() * (104 - 78 + 1)) + 78
     : Math.floor(Math.random() * (78 - 52 + 1)) + 52;
+}
+
+function getHiLoCountValue(card) {
+  if (!card || card.hidden) return 0;
+  if (['A', '10', 'J', 'Q', 'K'].includes(card.rank)) return -1;
+  if (['2', '3', '4', '5', '6'].includes(card.rank)) return 1;
+  return 0;
+}
+
+function create4DeckShoe() {
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const deck = [];
+  for (let d = 0; d < 4; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `4d-${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+
+
+function getHiLoCardValue(card) {
+  if (!card || !card.rank) return 0;
+  const r = String(card.rank);
+  if (['2', '3', '4', '5', '6'].includes(r)) return 1;
+  if (['7', '8', '9'].includes(r)) return 0;
+  if (['10', 'J', 'Q', 'K', 'A'].includes(r)) return -1;
+  return 0;
 }
 
 function create6DeckShoe() {
@@ -195,7 +243,7 @@ function create8DeckShoe() {
   return deck;
 }
 
-function create1DeckShoe() {
+function create1DeckShoe(includeJoker = false) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -203,6 +251,9 @@ function create1DeckShoe() {
     for (const r of ranks) {
       deck.push({ rank: r, suit: s, id: `1d-${s}-${r}-${Math.random()}` });
     }
+  }
+  if (includeJoker) {
+    deck.push({ rank: 'JOKER', suit: 'j', isJoker: true, id: `1d-joker-${Math.random()}` });
   }
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -418,7 +469,7 @@ function evaluate3CardSixCardBonus(sixCards, isUnfairMode = false, isRiggedMode 
 }
 
 // MISSISSIPPI STUD, LET IT RIDE & 3 CARD BONUS EVALUATORS
-function evaluateMississippiStudHand(fiveCards, isUnfairMode = false, isRiggedMode = false) {
+function evaluateMississippiStudHand(fiveCards, isUnfairMode = false, isRiggedMode = false, isAdvantageMode = false) {
   if (!fiveCards || fiveCards.length < 5) {
     return { win: false, push: false, mult: 0, handName: 'Incomplete', outcomeLabel: 'LOSS' };
   }
@@ -452,7 +503,7 @@ function evaluateMississippiStudHand(fiveCards, isUnfairMode = false, isRiggedMo
   if (hand.category === 1) {
     const pairVal = hand.tie[0] || 0;
     const rankText = pairVal === 14 ? 'Aces' : pairVal === 13 ? 'Kings' : pairVal === 12 ? 'Queens' : pairVal === 11 ? 'Jacks' : `${pairVal}s`;
-    if (pairVal >= (isRiggedMode ? 12 : 11)) {
+    if (pairVal >= (isRiggedMode ? 12 : isAdvantageMode ? 10 : 11)) {
       return { win: true, push: false, mult: 1, handName: `Pair of ${rankText}`, outcomeLabel: 'WIN (1:1)' };
     }
     const isPushPair = isRiggedMode ? pairVal >= 9 : isUnfairMode ? pairVal >= 7 : pairVal >= 6;
@@ -478,29 +529,52 @@ function evaluateMsThreeCardBonus(comm3Cards, isUnfairMode = false, isRiggedMode
   return evaluate3CardPairPlus(comm3Cards, isUnfairMode && false, false);
 }
 
-function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = false) {
+function evaluateLirThreeCardBonus(cards, isUnfairMode = false, isRiggedMode = false) {
+  const hand = evaluate3CardPokerHand(cards);
+  if (hand.isMiniRoyal) return { win: true, mult: isRiggedMode ? 30 : isUnfairMode ? 40 : 50, name: 'Mini Royal' };
+  if (hand.category === 5) return { win: true, mult: isRiggedMode ? 25 : isUnfairMode ? 30 : 40, name: 'Straight Flush' };
+  if (hand.category === 4) return { win: true, mult: isRiggedMode ? 20 : isUnfairMode ? 25 : 30, name: 'Three of a Kind' };
+  if (hand.category === 3) return { win: true, mult: isRiggedMode ? 5 : isUnfairMode ? 5 : 6, name: 'Straight' };
+  if (hand.category === 2) return { win: true, mult: isRiggedMode ? 2 : isUnfairMode ? 3 : 3, name: 'Flush' };
+  if (hand.category === 1) return { win: true, mult: 1, name: 'Pair' };
+  return { win: false, mult: 0, name: hand.name };
+}
+
+function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = false, isAdvantageMode = false) {
   if (!fiveCards || fiveCards.length < 5) {
     return { win: false, mult: 0, handName: 'Incomplete', outcomeLabel: 'LOSS' };
   }
   const hand = evaluate7CardPokerHand(fiveCards);
   if (hand.category === 9) {
-    const mult = isRiggedMode ? 250 : isUnfairMode ? 500 : 1000;
+    const mult = isRiggedMode ? 300 : isUnfairMode ? 500 : 1000;
     return { win: true, mult, handName: 'Royal Flush', outcomeLabel: `WIN (${mult.toLocaleString()}:1)` };
   }
   if (hand.category === 8) {
-    const mult = isRiggedMode ? 150 : 200;
+    const mult = isRiggedMode ? 100 : 200;
     return { win: true, mult, handName: 'Straight Flush', outcomeLabel: `WIN (${mult}:1)` };
   }
-  if (hand.category === 7) return { win: true, mult: 50, handName: 'Four of a Kind', outcomeLabel: 'WIN (50:1)' };
-  if (hand.category === 6) return { win: true, mult: 11, handName: 'Full House', outcomeLabel: 'WIN (11:1)' };
-  if (hand.category === 5) return { win: true, mult: 8, handName: 'Flush', outcomeLabel: 'WIN (8:1)' };
-  if (hand.category === 4) return { win: true, mult: 5, handName: 'Straight', outcomeLabel: 'WIN (5:1)' };
+  if (hand.category === 7) {
+    const mult = isRiggedMode ? 40 : 50;
+    return { win: true, mult, handName: 'Four of a Kind', outcomeLabel: `WIN (${mult}:1)` };
+  }
+  if (hand.category === 6) {
+    const mult = isRiggedMode ? 8 : isUnfairMode ? 10 : 11;
+    return { win: true, mult, handName: 'Full House', outcomeLabel: `WIN (${mult}:1)` };
+  }
+  if (hand.category === 5) {
+    const mult = isRiggedMode ? 6 : isUnfairMode ? 7 : 8;
+    return { win: true, mult, handName: 'Flush', outcomeLabel: `WIN (${mult}:1)` };
+  }
+  if (hand.category === 4) {
+    const mult = isRiggedMode ? 4 : 5;
+    return { win: true, mult, handName: 'Straight', outcomeLabel: `WIN (${mult}:1)` };
+  }
   if (hand.category === 3) return { win: true, mult: 3, handName: 'Three of a Kind', outcomeLabel: 'WIN (3:1)' };
   if (hand.category === 2) return { win: true, mult: 2, handName: 'Two Pair', outcomeLabel: 'WIN (2:1)' };
   if (hand.category === 1) {
     const pairVal = hand.tie[0] || 0;
     const rankText = pairVal === 14 ? 'Aces' : pairVal === 13 ? 'Kings' : pairVal === 12 ? 'Queens' : pairVal === 11 ? 'Jacks' : `${pairVal}s`;
-    const minVal = isRiggedMode ? 11 : 10;
+    const minVal = isRiggedMode ? 11 : isAdvantageMode ? 8 : 10;
     if (pairVal >= minVal) {
       return { win: true, mult: 1, handName: `Pair of ${rankText}`, outcomeLabel: 'WIN (1:1)' };
     }
@@ -509,7 +583,7 @@ function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = f
   return { win: false, mult: 0, handName: 'High Card', outcomeLabel: 'LOSS' };
 }
 
-// VIDEO POKER (JACKS OR BETTER / RIGGED QUEENS OR BETTER) PAYTABLE & EVALUATOR
+// VIDEO POKER (JACKS OR BETTER / RIGGED QUEENS OR BETTER / ADVANTAGE JOKER WILD) PAYTABLE & EVALUATOR
 function getVpPaytableRows(isUnfairMode = false, isRiggedMode = false) {
   const fhPerCoin = isRiggedMode ? 6 : isUnfairMode ? 8 : 9;
   const flPerCoin = isRiggedMode ? 5 : isUnfairMode ? 5 : 6;
@@ -536,7 +610,7 @@ function getVpPayoutCoins(handKey, coins, isUnfairMode = false, isRiggedMode = f
   return row.perCoin * c;
 }
 
-function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
+function evaluateStandardVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
   if (!cards || cards.length < 5) {
     return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
   }
@@ -634,6 +708,38 @@ function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = fals
     return { key: 'lowPair', name: isRiggedMode ? 'Low Pair (2-J)' : 'Low Pair (2-10)', perCoin: 0, winningCardIds: [] };
   }
   return { key: 'highCard', name: 'High Card', perCoin: 0, winningCardIds: [] };
+}
+
+function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
+  if (!cards || cards.length < 5) {
+    return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
+  }
+  const jIdx = cards.slice(0, 5).findIndex((c) => c && (c.isJoker || c.rank === 'JOKER'));
+  if (jIdx === -1) {
+    return evaluateStandardVideoPokerHand(cards, isUnfairMode, isRiggedMode);
+  }
+  const jokerCard = cards[jIdx];
+  const others = cards.slice(0, 5).filter((_, idx) => idx !== jIdx);
+  const existingKeys = new Set(others.map((c) => `${c.rank}-${c.suit}`));
+  const suits = ['s', 'h', 'd', 'c'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  let best = /** @type {any} */ (null);
+  let bestScore = -1;
+  for (const s of suits) {
+    for (const r of ranks) {
+      if (existingKeys.has(`${r}-${s}`)) continue;
+      const subCards = cards.slice(0, 5).map((c, idx) =>
+        idx === jIdx ? { rank: r, suit: s, id: jokerCard.id } : c
+      );
+      const ev = evaluateStandardVideoPokerHand(subCards, isUnfairMode, isRiggedMode);
+      const payScore = ev.perCoin * 100 + (ev.key === 'royalFlush' ? 50 : 0);
+      if (!best || payScore > bestScore) {
+        best = ev;
+        bestScore = payScore;
+      }
+    }
+  }
+  return best || { key: 'highCard', name: 'High Card', perCoin: 0, winningCardIds: [] };
 }
 
 // FACE UP PAI GOW POKER (53-CARD DECK WITH SEMI-WILD JOKER & HOUSE WAY)
@@ -1567,36 +1673,38 @@ const SICBO_TOTAL_ODDS = {
   17: { fair: 60, unfair: 50 },
 };
 
-function evaluateSicBoBetOutcome(bet, dice, isUnfairMode) {
+function evaluateSicBoBetOutcome(bet, dice, isUnfairMode, isRiggedMode = false, isAdvantageMode = false) {
   const [d1, d2, d3] = dice;
   const sum = d1 + d2 + d3;
   const isTriple = d1 === d2 && d2 === d3;
+  const isDouble = d1 === d2 || d2 === d3 || d1 === d3;
+  const losesMain = isRiggedMode ? isDouble : isAdvantageMode ? false : isTriple;
   let win = false;
   let mult = 0;
 
   if (bet.type === 'small') {
-    win = !isTriple && sum >= 4 && sum <= 10;
+    win = (isAdvantageMode && isTriple) || (!losesMain && sum >= 4 && sum <= 10);
     mult = 1;
   } else if (bet.type === 'big') {
-    win = !isTriple && sum >= 11 && sum <= 17;
+    win = (isAdvantageMode && isTriple) || (!losesMain && sum >= 11 && sum <= 17);
     mult = 1;
   } else if (bet.type === 'odd') {
-    win = !isTriple && sum % 2 === 1;
+    win = (isAdvantageMode && isTriple) || (!losesMain && sum % 2 === 1);
     mult = 1;
   } else if (bet.type === 'even') {
-    win = !isTriple && sum % 2 === 0;
+    win = (isAdvantageMode && isTriple) || (!losesMain && sum % 2 === 0);
     mult = 1;
   } else if (bet.type === 'single') {
     const n = bet.nums[0];
     const count = dice.filter((d) => d === n).length;
     if (count > 0) {
       win = true;
-      mult = count; // 1:1 (1 die), 2:1 (2 dice), 3:1 (3 dice)
+      mult = count === 3 ? (isRiggedMode ? 2 : 3) : count; // 1:1 (1 die), 2:1 (2 dice), 3:1 (3 dice) [2:1 in rigged]
     }
   } else if (bet.type === 'combo') {
     const [a, b] = bet.nums;
     win = dice.includes(a) && dice.includes(b);
-    mult = isUnfairMode ? 5 : 6;
+    mult = isRiggedMode ? 4 : isUnfairMode ? 5 : 6;
   } else if (bet.type === 'double') {
     const n = bet.nums[0];
     win = dice.filter((d) => d === n).length >= 2;
@@ -1649,9 +1757,10 @@ const KENO_PAYOUTS_UNFAIR = {
   10: { 5: 1, 6: 10, 7: 60, 8: 400, 9: 2000, 10: 5000 },
 };
 
-function pickRandomKenoNumbers(count) {
-  const safeCount = Math.min(80, Math.max(1, Math.round(count || 1)));
-  const pool = Array.from({ length: 80 }, (_, idx) => idx + 1);
+function pickRandomKenoNumbers(count, maxNum = 80) {
+  const cap = Math.min(80, Math.max(10, Math.round(maxNum || 80)));
+  const safeCount = Math.min(cap, Math.max(1, Math.round(count || 1)));
+  const pool = Array.from({ length: cap }, (_, idx) => idx + 1);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -1659,13 +1768,14 @@ function pickRandomKenoNumbers(count) {
   return pool.slice(0, safeCount).sort((a, b) => a - b);
 }
 
-function draw20KenoNumbers(drawCount = 20) {
-  const pool = Array.from({ length: 80 }, (_, idx) => idx + 1);
+function draw20KenoNumbers(drawCount = 20, maxNum = 80) {
+  const cap = Math.min(80, Math.max(10, Math.round(maxNum || 80)));
+  const pool = Array.from({ length: cap }, (_, idx) => idx + 1);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, Math.min(80, Math.max(1, drawCount)));
+  return pool.slice(0, Math.min(cap, Math.max(1, drawCount)));
 }
 
 function evaluateKenoOutcome(spotsCount, catchesCount, wager, isUnfairMode) {
@@ -1682,6 +1792,14 @@ function evaluateKenoOutcome(spotsCount, catchesCount, wager, isUnfairMode) {
   };
 }
 
+
+function getBjSideBetMax(type, tier) {
+  const tableMin = tier.minBet || 1;
+  if (type === 'pairs' || type === 'twentyOne') {
+    return Math.min(tier.maxBet, tableMin * 50);
+  }
+  return Math.min(tier.maxBet, tableMin * 25);
+}
 
 const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'pairs', name: 'Pairs', label: '25:1' },
@@ -1739,6 +1857,7 @@ export default function CasinoGames() {
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const isMultiplayer = currentSession?.mode === 'friends';
   const houseRulesMode = currentSession?.houseRulesMode || 'fair';
+  const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
   const isUnfair = houseRulesMode === 'unfair' || isRigged;
   const [activeGame, setActiveGame] = useState(() => currentSession?.lastGame || 'blackjack');
@@ -2478,7 +2597,11 @@ export default function CasinoGames() {
     if (needed > 0 && needed <= availBankroll) {
       return {
         bets: { main, aceHigh, fortune },
-        texts: { main: String(main), aceHigh: String(aceHigh), fortune: String(fortune) },
+        texts: {
+          main: main > 0 ? formatCurrency(main) : '0',
+          aceHigh: aceHigh > 0 ? formatCurrency(aceHigh) : '0',
+          fortune: fortune > 0 ? formatCurrency(fortune) : '0',
+        },
       };
     }
     return {
@@ -2558,7 +2681,10 @@ export default function CasinoGames() {
     if (ante > 0 && ante + bonus3 <= availBankroll) {
       return {
         bets: { ante, bonus3, street3: 0, street4: 0, street5: 0 },
-        texts: { ante: String(ante), bonus3: String(bonus3) },
+        texts: {
+          ante: ante > 0 ? formatCurrency(ante) : '0',
+          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+        },
       };
     }
     return {
@@ -2640,7 +2766,10 @@ export default function CasinoGames() {
     if (base > 0 && base * 3 + bonus3 <= availBankroll) {
       return {
         bets: { base, bonus3 },
-        texts: { base: String(base), bonus3: String(bonus3) },
+        texts: {
+          base: base > 0 ? formatCurrency(base) : '0',
+          bonus3: bonus3 > 0 ? formatCurrency(bonus3) : '0',
+        },
       };
     }
     return {
@@ -2680,7 +2809,11 @@ export default function CasinoGames() {
     if ((ante > 0 || pairPlus > 0 || sixCard > 0) && needed <= availBankroll) {
       return {
         bets: { ante, pairPlus, sixCard, play: 0 },
-        texts: { ante: String(ante), pairPlus: String(pairPlus), sixCard: String(sixCard) },
+        texts: {
+          ante: ante > 0 ? formatCurrency(ante) : '0',
+          pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
+          sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+        },
       };
     }
     return {
@@ -2697,7 +2830,11 @@ export default function CasinoGames() {
     if (ante > 0 && totalReq <= availBankroll) {
       return {
         bets: { ante, blind, trips, play: 0 },
-        texts: { ante: String(ante), blind: String(blind), trips: String(trips) },
+        texts: {
+          ante: ante > 0 ? formatCurrency(ante) : '0',
+          blind: blind > 0 ? formatCurrency(blind) : '0',
+          trips: trips > 0 ? formatCurrency(trips) : '0',
+        },
       };
     }
     return {
@@ -2714,7 +2851,7 @@ export default function CasinoGames() {
   const syncCrapsInputTextsFromBets = (betsObj) => {
     const texts = {};
     Object.entries(betsObj || {}).forEach(([k, v]) => {
-      if (v > 0) texts[k] = String(v);
+      if (v > 0) texts[k] = formatCurrency(v);
     });
     setCrapsInputTexts(texts);
   };
@@ -2819,7 +2956,7 @@ export default function CasinoGames() {
       ...prev,
       [betKey]: newBet,
     }));
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: String(newBet) }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: formatCurrency(newBet) }));
     setCrapsError('');
   };
 
@@ -2854,7 +2991,7 @@ export default function CasinoGames() {
       else delete copy[betKey];
       return copy;
     });
-    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? String(adjusted) : '' }));
+    setCrapsInputTexts((prev) => ({ ...prev, [betKey]: adjusted > 0 ? formatCurrency(adjusted) : '' }));
   };
 
   const handleClearCrapsBet = (betKey) => {
@@ -2909,7 +3046,7 @@ export default function CasinoGames() {
     setCrapsError('');
   };
 
-  const evaluateCrapsPlayerBets = (pBets, { sum, isHard, pointBeforeRoll, isUnfairMode, isRiggedMode = false, nextHitsTracker }) => {
+  const evaluateCrapsPlayerBets = (pBets, { sum, isHard, pointBeforeRoll, isUnfairMode, isRiggedMode = false, isAdvantageMode = false, nextHitsTracker }) => {
     let mainNet = 0;
     let sideNet = 0;
     const nextBets = { ...pBets };
@@ -2971,25 +3108,53 @@ export default function CasinoGames() {
           }
         }
       } else {
-        if (sum === 7 || sum === 11) {
+        if (sum === 7) {
           if (pBets.passLine > 0) {
             mainNet += pBets.passLine;
-            outcomeNotes.push(`Pass Line Win (7/11) +${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Win (7) +${pBets.passLine.toLocaleString()}`);
           }
           if (pBets.dontPass > 0) {
             mainNet -= pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Loss (7/11) -${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Loss (7) -${pBets.dontPass.toLocaleString()}`);
             delete nextBets.dontPass;
           }
-        } else if (sum === 2 || sum === 3) {
+        } else if (sum === 11) {
+          if (pBets.passLine > 0) {
+            mainNet += pBets.passLine;
+            outcomeNotes.push(`Pass Line Win (11) +${pBets.passLine.toLocaleString()}`);
+          }
+          if (pBets.dontPass > 0) {
+            if (isAdvantageMode) {
+              outcomeNotes.push(`Don't Pass Push (11)`);
+            } else {
+              mainNet -= pBets.dontPass;
+              outcomeNotes.push(`Don't Pass Loss (11) -${pBets.dontPass.toLocaleString()}`);
+              delete nextBets.dontPass;
+            }
+          }
+        } else if (sum === 2) {
+          if (pBets.passLine > 0) {
+            if (isAdvantageMode) {
+              outcomeNotes.push(`Pass Line Push (2)`);
+            } else {
+              mainNet -= pBets.passLine;
+              outcomeNotes.push(`Pass Line Loss (Craps 2) -${pBets.passLine.toLocaleString()}`);
+              delete nextBets.passLine;
+            }
+          }
+          if (pBets.dontPass > 0) {
+            mainNet += pBets.dontPass;
+            outcomeNotes.push(`Don't Pass Win (2) +${pBets.dontPass.toLocaleString()}`);
+          }
+        } else if (sum === 3) {
           if (pBets.passLine > 0) {
             mainNet -= pBets.passLine;
-            outcomeNotes.push(`Pass Line Loss (Craps ${sum}) -${pBets.passLine.toLocaleString()}`);
+            outcomeNotes.push(`Pass Line Loss (Craps 3) -${pBets.passLine.toLocaleString()}`);
             delete nextBets.passLine;
           }
           if (pBets.dontPass > 0) {
             mainNet += pBets.dontPass;
-            outcomeNotes.push(`Don't Pass Win (2/3) +${pBets.dontPass.toLocaleString()}`);
+            outcomeNotes.push(`Don't Pass Win (3) +${pBets.dontPass.toLocaleString()}`);
           }
         } else if (sum === 12) {
           if (pBets.passLine > 0) {
@@ -3440,6 +3605,7 @@ export default function CasinoGames() {
             pointBeforeRoll: crapsPoint,
             isUnfairMode: isUnfair,
             isRiggedMode: isRigged,
+            isAdvantageMode: isAdvantage,
             nextHitsTracker,
           });
           totalPlayersNet += res.netProfit;
@@ -3541,6 +3707,7 @@ export default function CasinoGames() {
           pointBeforeRoll: crapsPoint,
           isUnfairMode: isUnfair,
           isRiggedMode: isRigged,
+          isAdvantageMode: isAdvantage,
           nextHitsTracker,
         });
         const netProfit = res.netProfit;
@@ -3745,7 +3912,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, ante: next, blind: next }));
-      setUthInputTexts((prev) => ({ ...prev, ante: String(next), blind: String(next) }));
+      setUthInputTexts((prev) => ({ ...prev, ante: formatCurrency(next), blind: formatCurrency(next) }));
     } else if (betType === 'trips') {
       const current = uthBets.trips || 0;
       const totalOthers = (uthBets.ante || 0) + (uthBets.blind || 0);
@@ -3761,7 +3928,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setUthBets((prev) => ({ ...prev, trips: next }));
-      setUthInputTexts((prev) => ({ ...prev, trips: String(next) }));
+      setUthInputTexts((prev) => ({ ...prev, trips: formatCurrency(next) }));
     }
     setUthError('');
   };
@@ -3804,7 +3971,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setUthBets((prev) => ({ ...prev, ante: adj, blind: adj }));
-      setUthInputTexts((prev) => ({ ...prev, ante: String(adj), blind: String(adj) }));
+      setUthInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0', blind: adj > 0 ? formatCurrency(adj) : '0' }));
     } else if (betType === 'trips') {
       const rawVal = parseBetInput(uthInputTexts.trips);
       if (rawVal <= 0) {
@@ -3820,7 +3987,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollTrips,
       });
       setUthBets((prev) => ({ ...prev, trips: adj }));
-      setUthInputTexts((prev) => ({ ...prev, trips: String(adj) }));
+      setUthInputTexts((prev) => ({ ...prev, trips: adj > 0 ? formatCurrency(adj) : '0' }));
     }
   };
 
@@ -3856,9 +4023,9 @@ export default function CasinoGames() {
     }
     setUthBets({ ...prevPlayerBets, play: 0 });
     setUthInputTexts({
-      ante: String(prevPlayerBets.ante || 0),
-      blind: String(prevPlayerBets.blind || 0),
-      trips: String(prevPlayerBets.trips || 0),
+      ante: (prevPlayerBets.ante || 0) > 0 ? formatCurrency(prevPlayerBets.ante) : '0',
+      blind: (prevPlayerBets.blind || 0) > 0 ? formatCurrency(prevPlayerBets.blind) : '0',
+      trips: (prevPlayerBets.trips || 0) > 0 ? formatCurrency(prevPlayerBets.trips) : '0',
     });
     setUthError('');
   };
@@ -4027,7 +4194,11 @@ export default function CasinoGames() {
     const effectiveBets = { ante: normAnte, blind: normAnte, trips: normTrips, play: 0 };
     if (normAnte !== uthBets.ante || normTrips !== uthBets.trips) {
       setUthBets(effectiveBets);
-      setUthInputTexts({ ante: String(normAnte), blind: String(normAnte), trips: String(normTrips) });
+      setUthInputTexts({
+        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
+        blind: normAnte > 0 ? formatCurrency(normAnte) : '0',
+        trips: normTrips > 0 ? formatCurrency(normTrips) : '0',
+      });
     }
     if (effectiveBets.ante <= 0) {
       setUthError(`Ante bet is required (Minimum ${currentUthTier.minBet.toLocaleString()})`);
@@ -4190,9 +4361,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: String(firstData.bets.ante || 0),
-          blind: String(firstData.bets.blind || 0),
-          trips: String(firstData.bets.trips || 0),
+          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4301,9 +4472,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: String(nextData.bets.ante || 0),
-        blind: String(nextData.bets.blind || 0),
-        trips: String(nextData.bets.trips || 0),
+        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4332,9 +4503,9 @@ export default function CasinoGames() {
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
-          ante: String(firstData.bets.ante || 0),
-          blind: String(firstData.bets.blind || 0),
-          trips: String(firstData.bets.trips || 0),
+          ante: (firstData.bets.ante || 0) > 0 ? formatCurrency(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? formatCurrency(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? formatCurrency(firstData.bets.trips) : '0',
         });
         setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
         setUthCardsRevealed(false);
@@ -4346,14 +4517,15 @@ export default function CasinoGames() {
     });
   };
 
-  // Flop Actions (Check or Play 2x)
-  const handleUthFlopPlay = () => {
+  // Flop Actions (Check or Play 2x; plus 3x in Advantage Mode)
+  const handleUthFlopPlay = (multiplier = 2) => {
     if (uthDealing || uthStage !== 'flop') return;
     if (isMultiplayer && !uthCardsRevealed) return;
-    const playWager = uthBets.ante * 2;
+    const safeMult = multiplier === 3 && isAdvantage ? 3 : 2;
+    const playWager = uthBets.ante * safeMult;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
-      setUthError(`Insufficient bankroll for Play 2x (${playWager.toLocaleString()})`);
+      setUthError(`Insufficient bankroll for Play ${safeMult}x (${playWager.toLocaleString()})`);
       return;
     }
     setUthError('');
@@ -4365,7 +4537,7 @@ export default function CasinoGames() {
         [pid]: {
           ...uthMpPlayersRef.current[pid],
           bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
-          flopAction: 'play2',
+          flopAction: `play${safeMult}`,
         },
       };
       uthMpPlayersRef.current = updatedMap;
@@ -4435,9 +4607,9 @@ export default function CasinoGames() {
       setUthMpQueueIdx(nextIdx);
       setUthBets({ ...nextData.bets });
       setUthInputTexts({
-        ante: String(nextData.bets.ante || 0),
-        blind: String(nextData.bets.blind || 0),
-        trips: String(nextData.bets.trips || 0),
+        ante: (nextData.bets.ante || 0) > 0 ? formatCurrency(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? formatCurrency(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? formatCurrency(nextData.bets.trips) : '0',
       });
       setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
       setUthCardsRevealed(false);
@@ -4614,7 +4786,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, ante: next }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: String(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: formatCurrency(next) }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const current = tcpBets[betType] || 0;
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
@@ -4631,7 +4803,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setTcpBets((prev) => ({ ...prev, [betType]: next }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: String(next) }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: formatCurrency(next) }));
     }
     setTcpError('');
   };
@@ -4675,7 +4847,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollAnte,
       });
       setTcpBets((prev) => ({ ...prev, ante: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, ante: String(adj) }));
+      setTcpInputTexts((prev) => ({ ...prev, ante: adj > 0 ? formatCurrency(adj) : '0' }));
     } else if (betType === 'pairPlus' || betType === 'sixCard') {
       const otherSide = betType === 'pairPlus' ? (tcpBets.sixCard || 0) : (tcpBets.pairPlus || 0);
       const maxBankrollSide = Math.max(0, bankroll - (tcpBets.ante || 0) * 2 - otherSide);
@@ -4686,7 +4858,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollSide,
       });
       setTcpBets((prev) => ({ ...prev, [betType]: adj }));
-      setTcpInputTexts((prev) => ({ ...prev, [betType]: String(adj) }));
+      setTcpInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? formatCurrency(adj) : '0' }));
     }
   };
 
@@ -4718,7 +4890,11 @@ export default function CasinoGames() {
       return;
     }
     setTcpBets({ ante, pairPlus, sixCard, play: 0 });
-    setTcpInputTexts({ ante: String(ante), pairPlus: String(pairPlus), sixCard: String(sixCard) });
+    setTcpInputTexts({
+      ante: ante > 0 ? formatCurrency(ante) : '0',
+      pairPlus: pairPlus > 0 ? formatCurrency(pairPlus) : '0',
+      sixCard: sixCard > 0 ? formatCurrency(sixCard) : '0',
+    });
     setTcpError('');
   };
 
@@ -4831,6 +5007,18 @@ export default function CasinoGames() {
 
   const revealTcpDealerCardsSequentially = (dCardsRaw, onComplete) => {
     const clean = dCardsRaw.map((c) => ({ ...c, hidden: false }));
+    const firstAlreadyVisible = dCardsRaw[0] && !dCardsRaw[0].hidden;
+    if (firstAlreadyVisible) {
+      setTcpDealerCards([clean[0], { ...clean[1], hidden: true }, { ...clean[2], hidden: true }]);
+      scheduleTcp(() => {
+        setTcpDealerCards([clean[0], clean[1], { ...clean[2], hidden: true }]);
+        scheduleTcp(() => {
+          setTcpDealerCards([clean[0], clean[1], clean[2]]);
+          scheduleTcp(() => onComplete(clean), 280);
+        }, 320);
+      }, 280);
+      return;
+    }
     setTcpDealerCards([{ ...clean[0], hidden: true }, { ...clean[1], hidden: true }, { ...clean[2], hidden: true }]);
     scheduleTcp(() => {
       setTcpDealerCards([clean[0], { ...clean[1], hidden: true }, { ...clean[2], hidden: true }]);
@@ -5069,7 +5257,11 @@ export default function CasinoGames() {
     const effectiveBets = { ante: normAnte, pairPlus: normPairPlus, sixCard: normSixCard, play: 0 };
     if (normAnte !== tcpBets.ante || normPairPlus !== tcpBets.pairPlus || normSixCard !== tcpBets.sixCard) {
       setTcpBets(effectiveBets);
-      setTcpInputTexts({ ante: String(normAnte), pairPlus: String(normPairPlus), sixCard: String(normSixCard) });
+      setTcpInputTexts({
+        ante: normAnte > 0 ? formatCurrency(normAnte) : '0',
+        pairPlus: normPairPlus > 0 ? formatCurrency(normPairPlus) : '0',
+        sixCard: normSixCard > 0 ? formatCurrency(normSixCard) : '0',
+      });
     }
 
     const totalInitial = normAnte + normPairPlus + normSixCard;
@@ -5101,12 +5293,12 @@ export default function CasinoGames() {
       const dCards = (!isFirst && tcpDealerCardsRef.current.length === 3)
         ? tcpDealerCardsRef.current
         : [
-            { ...drawUniqueTcpCard(roundDeck), hidden: true },
+            { ...drawUniqueTcpCard(roundDeck), hidden: !isAdvantage },
             { ...drawUniqueTcpCard(roundDeck), hidden: true },
             { ...drawUniqueTcpCard(roundDeck), hidden: true },
           ];
       if (isFirst || tcpDealerCardsRef.current.length !== 3) {
-        dCards.forEach((c) => { c.hidden = true; });
+        dCards.forEach((c, idx) => { c.hidden = idx === 0 ? !isAdvantage : true; });
         tcpDealerCardsRef.current = dCards;
       }
 
@@ -5145,7 +5337,7 @@ export default function CasinoGames() {
     const p1 = drawUniqueTcpCard(deck);
     const p2 = drawUniqueTcpCard(deck, [p1]);
     const p3 = drawUniqueTcpCard(deck, [p1, p2]);
-    const d1 = { ...drawUniqueTcpCard(deck, [p1, p2, p3]), hidden: true };
+    const d1 = { ...drawUniqueTcpCard(deck, [p1, p2, p3]), hidden: !isAdvantage };
     const d2 = { ...drawUniqueTcpCard(deck, [p1, p2, p3, d1]), hidden: true };
     const d3 = { ...drawUniqueTcpCard(deck, [p1, p2, p3, d1, d2]), hidden: true };
     tcpDealerCardsRef.current = [d1, d2, d3];
@@ -5311,8 +5503,8 @@ export default function CasinoGames() {
       vpMpResultsRef.current = [];
     }
 
-    // Standard 52-card deck: deal 5 cards, remove them permanently from deck state so discards cannot reappear
-    const fullDeck = create1DeckShoe();
+    // Standard 52-card deck (53 cards w/ Joker in Advantage Mode): remove dealt cards so discards cannot reappear
+    const fullDeck = create1DeckShoe(isAdvantage);
     const dealt = fullDeck.slice(0, 5);
     const dealtKeys = new Set(dealt.map((c) => `${c.rank}-${c.suit}`));
     const remaining = fullDeck.slice(5).filter((c) => !dealtKeys.has(`${c.rank}-${c.suit}`));
@@ -7054,7 +7246,7 @@ export default function CasinoGames() {
     let sideReturns = 0;
     let bonusEval = /** @type {any} */ (null);
     if (sideInvested > 0) {
-      bonusEval = evaluateMsThreeCardBonus(pCards, isUnfairMode, isRiggedMode);
+      bonusEval = evaluateLirThreeCardBonus(pCards, isUnfairMode, isRiggedMode);
       if (bonusEval.win) {
         const winAmt = Math.round(sideInvested * bonusEval.mult);
         sideReturns = sideInvested + winAmt;
@@ -7865,7 +8057,7 @@ export default function CasinoGames() {
             const playerWagerTotal = pBets.reduce((s, b) => s + b.wager, 0);
             let totalPayout = 0;
             pBets.forEach((b) => {
-              totalPayout += evaluateSicBoBetOutcome(b, finalDice, isUnfair).payoutReturn;
+              totalPayout += evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged).payoutReturn;
             });
             const netWin = Math.round(totalPayout - playerWagerTotal);
             return {
@@ -7885,7 +8077,14 @@ export default function CasinoGames() {
           });
 
           const totalTableNet = roundResultsList.reduce((s, r) => s + r.netProfit, 0);
-          const outcomeTag = isTriple ? `TRIPLE ${finalDice[0]}s!` : sum <= 10 ? 'SMALL' : 'BIG';
+          const isDbl = finalDice[0] === finalDice[1] || finalDice[1] === finalDice[2] || finalDice[0] === finalDice[2];
+          const outcomeTag = isTriple
+            ? `TRIPLE ${finalDice[0]}s!`
+            : isRigged && isDbl
+            ? `DOUBLE (Big/Small/Odd/Even Lose)`
+            : sum <= 10
+            ? 'SMALL'
+            : 'BIG';
           setSicboResultBanner({
             type: totalTableNet > 0 ? 'win' : totalTableNet < 0 ? 'loss' : 'push',
             text: `Roll: ${finalDice.join('-')} (Total ${sum} · ${outcomeTag})`,
@@ -7945,7 +8144,7 @@ export default function CasinoGames() {
       let totalPayout = 0;
       const winNotes = [];
       normalizedBets.forEach((b) => {
-        const res = evaluateSicBoBetOutcome(b, finalDice, isUnfair);
+        const res = evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged);
         if (res.win) {
           totalPayout += res.payoutReturn;
           const profitAmt = Math.round(b.wager * res.mult);
@@ -7963,7 +8162,12 @@ export default function CasinoGames() {
         gameKey: 'sicbo',
       });
 
-      const outcomeTag = isTriple ? `TRIPLE ${finalDice[0]}s (Big/Small/Odd/Even Lose)` : `${sum <= 10 ? 'Small' : 'Big'} · ${sum % 2 === 0 ? 'Even' : 'Odd'}`;
+      const isDbl = finalDice[0] === finalDice[1] || finalDice[1] === finalDice[2] || finalDice[0] === finalDice[2];
+      const outcomeTag = isTriple
+        ? `TRIPLE ${finalDice[0]}s (Big/Small/Odd/Even Lose)`
+        : isRigged && isDbl
+        ? `DOUBLE (Big/Small/Odd/Even Lose)`
+        : `${sum <= 10 ? 'Small' : 'Big'} · ${sum % 2 === 0 ? 'Even' : 'Odd'}`;
       if (netWin > 0) {
         setSicboResultBanner({
           type: 'win',
@@ -8615,19 +8819,24 @@ export default function CasinoGames() {
   // ==========================================
   // BLACKJACK STATE & SHOE WITH CUT CARD
   // ==========================================
-  const bjCutCardRef = useRef(getBjCutCard(isUnfair));
-  const bjShoeRef = useRef(isUnfair ? create8DeckShoe() : create6DeckShoe());
+  const bjCutCardRef = useRef(isAdvantage ? 10 : getBjCutCard(isUnfair));
+  const bjShoeRef = useRef(isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
+  const [bjRunningCount, setBjRunningCount] = useState(0);
   const [activeSideBetTypes, setActiveSideBetTypes] = useState(() => ['pairs', 'twentyOne', 'buster']);
   const [bjSelectedChip, setBjSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentBjTier.chips[0]));
 
   const drawBjCard = (hidden = false) => {
     if (bjShoeRef.current.length <= bjCutCardRef.current) {
-      bjShoeRef.current = isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = getBjCutCard(isUnfair);
+      bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
+      setBjRunningCount(0);
     }
     const c = bjShoeRef.current.pop();
     setBjShoeCount(bjShoeRef.current.length);
+    if (!hidden) {
+      setBjRunningCount((prev) => prev + getHiLoCardValue(c));
+    }
     return { ...c, hidden };
   };
 
@@ -8654,11 +8863,12 @@ export default function CasinoGames() {
 
   useEffect(() => {
     if (gamePhase === 'betting') {
-      bjShoeRef.current = isUnfair ? create8DeckShoe() : create6DeckShoe();
-      bjCutCardRef.current = getBjCutCard(isUnfair);
+      bjShoeRef.current = isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+      bjCutCardRef.current = isAdvantage ? 10 : getBjCutCard(isUnfair);
       setBjShoeCount(bjShoeRef.current.length);
+      setBjRunningCount(0);
     }
-  }, [isUnfair]);
+  }, [isUnfair, isAdvantage]);
 
   const [slots, setSlots] = useState(/** @type {any[]} */ ([
     { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
@@ -8813,15 +9023,16 @@ export default function CasinoGames() {
       maxBankroll: Math.max(0, bankroll - sideSum),
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? adjusted : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? String(adjusted) : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (adjusted > 0 ? formatCurrency(adjusted) : '0') : txt)));
     setDealError('');
   };
 
   const handleSideWagerChange = (slotIdx, type, val) => {
     if (gamePhase !== 'betting') return;
     const num = Math.max(0, parseBetInput(val));
+    const sideMax = getBjSideBetMax(type, currentBjTier);
     const otherSideSum = getBjSideSum(sideWagers[slotIdx]) - (sideWagers[slotIdx]?.[type] || 0);
-    const maxAllowed = Math.min(currentBjTier.maxBet, Math.max(0, bankroll - (wagers[slotIdx] || 0) - otherSideSum));
+    const maxAllowed = Math.min(sideMax, Math.max(0, bankroll - (wagers[slotIdx] || 0) - otherSideSum));
     const clamped = Math.min(maxAllowed, num);
     setSideWagers((prev) =>
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: clamped } : sw))
@@ -8835,10 +9046,11 @@ export default function CasinoGames() {
   const handleBjSideBlur = (slotIdx, type) => {
     if (gamePhase !== 'betting') return;
     const parsed = parseBetInput(bjSideInputTexts[slotIdx]?.[type]);
+    const sideMax = getBjSideBetMax(type, currentBjTier);
     const otherSideSum = getBjSideSum(sideWagers[slotIdx]) - (sideWagers[slotIdx]?.[type] || 0);
     const adjusted = adjustBetToConstraints(parsed, {
       minBet: currentBjTier.chips[0],
-      maxBet: currentBjTier.maxBet,
+      maxBet: sideMax,
       step: currentBjTier.chips[0],
       maxBankroll: Math.max(0, bankroll - (wagers[slotIdx] || 0) - otherSideSum),
     });
@@ -8846,7 +9058,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: adjusted } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: String(adjusted) } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: adjusted > 0 ? formatCurrency(adjusted) : '0' } : st))
     );
     setDealError('');
   };
@@ -8869,6 +9081,7 @@ export default function CasinoGames() {
   const handleClickBjSideSpot = (slotIdx, type) => {
     if (gamePhase !== 'betting') return;
     const sw0 = sideWagers[slotIdx] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const sideMax = getBjSideBetMax(type, currentBjTier);
     const otherSideSum = getBjSideSum(sw0) - (sw0[type] || 0);
     const maxAvail = Math.max(0, bankroll - (wagers[slotIdx] || 0) - otherSideSum);
 
@@ -8876,16 +9089,16 @@ export default function CasinoGames() {
     if (bjSelectedChip === 'clear') {
       nextVal = 0;
     } else if (bjSelectedChip === 'max') {
-      nextVal = adjustBetToConstraints(Math.min(currentBjTier.maxBet, maxAvail), {
+      nextVal = adjustBetToConstraints(Math.min(sideMax, maxAvail), {
         minBet: currentBjTier.chips[0],
-        maxBet: currentBjTier.maxBet,
+        maxBet: sideMax,
         step: currentBjTier.chips[0],
         maxBankroll: maxAvail,
       });
     } else {
       nextVal = adjustBetToConstraints((sw0[type] || 0) + bjSelectedChip, {
         minBet: currentBjTier.chips[0],
-        maxBet: currentBjTier.maxBet,
+        maxBet: sideMax,
         step: currentBjTier.chips[0],
         maxBankroll: maxAvail,
       });
@@ -8895,7 +9108,7 @@ export default function CasinoGames() {
       prev.map((sw, i) => (i === slotIdx ? { ...sw, [type]: nextVal } : sw))
     );
     setBjSideInputTexts((prev) =>
-      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: String(nextVal) } : st))
+      prev.map((st, i) => (i === slotIdx ? { ...st, [type]: nextVal > 0 ? formatCurrency(nextVal) : '0' } : st))
     );
     setDealError('');
   };
@@ -9134,7 +9347,7 @@ export default function CasinoGames() {
       sideWagers.reduce((s, sw) => s + sw.pairs + sw.twentyOne + sw.sevens + sw.buster + sw.luckyLucky, 0);
     if (totalCurrentBet + val > bankroll) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? String(next) : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? formatCurrency(next) : '0') : txt)));
     setDealError('');
   };
 
@@ -9150,7 +9363,7 @@ export default function CasinoGames() {
       maxBankroll: availableForSlot,
     });
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? maxAllowed : w)));
-    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? String(maxAllowed) : txt)));
+    setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (maxAllowed > 0 ? formatCurrency(maxAllowed) : '0') : txt)));
     setDealError('');
   };
 
@@ -9186,18 +9399,18 @@ export default function CasinoGames() {
     const totalLast = totalLastMain + totalLastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
     setWagers([totalLastMain, 0]);
-    setWagerInputTexts([String(totalLastMain), '0']);
+    setWagerInputTexts([totalLastMain > 0 ? formatCurrency(totalLastMain) : '0', '0']);
     setSideWagers([
       { ...sw0 },
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: String(sw0.pairs || 0),
-        twentyOne: String(sw0.twentyOne || 0),
-        sevens: String(sw0.sevens || 0),
-        buster: String(sw0.buster || 0),
-        luckyLucky: String(sw0.luckyLucky || 0),
+        pairs: sw0.pairs > 0 ? formatCurrency(sw0.pairs) : '0',
+        twentyOne: sw0.twentyOne > 0 ? formatCurrency(sw0.twentyOne) : '0',
+        sevens: sw0.sevens > 0 ? formatCurrency(sw0.sevens) : '0',
+        buster: sw0.buster > 0 ? formatCurrency(sw0.buster) : '0',
+        luckyLucky: sw0.luckyLucky > 0 ? formatCurrency(sw0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9218,18 +9431,18 @@ export default function CasinoGames() {
     const total = doubled0 + doubledSide0.pairs + doubledSide0.twentyOne + doubledSide0.sevens + doubledSide0.buster + doubledSide0.luckyLucky;
     if (total > bankroll) return;
     setWagers([doubled0, 0]);
-    setWagerInputTexts([String(doubled0), '0']);
+    setWagerInputTexts([doubled0 > 0 ? formatCurrency(doubled0) : '0', '0']);
     setSideWagers([
       doubledSide0,
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
       {
-        pairs: String(doubledSide0.pairs || 0),
-        twentyOne: String(doubledSide0.twentyOne || 0),
-        sevens: String(doubledSide0.sevens || 0),
-        buster: String(doubledSide0.buster || 0),
-        luckyLucky: String(doubledSide0.luckyLucky || 0),
+        pairs: doubledSide0.pairs > 0 ? formatCurrency(doubledSide0.pairs) : '0',
+        twentyOne: doubledSide0.twentyOne > 0 ? formatCurrency(doubledSide0.twentyOne) : '0',
+        sevens: doubledSide0.sevens > 0 ? formatCurrency(doubledSide0.sevens) : '0',
+        buster: doubledSide0.buster > 0 ? formatCurrency(doubledSide0.buster) : '0',
+        luckyLucky: doubledSide0.luckyLucky > 0 ? formatCurrency(doubledSide0.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9351,15 +9564,15 @@ export default function CasinoGames() {
       remBankroll = Math.max(0, remBankroll - val);
     });
     setWagers([normMain, 0]);
-    setWagerInputTexts([String(normMain), '0']);
+    setWagerInputTexts([normMain > 0 ? formatCurrency(normMain) : '0', '0']);
     setSideWagers([normSide, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }]);
     setBjSideInputTexts([
       {
-        pairs: String(normSide.pairs),
-        twentyOne: String(normSide.twentyOne),
-        sevens: String(normSide.sevens),
-        buster: String(normSide.buster),
-        luckyLucky: String(normSide.luckyLucky),
+        pairs: normSide.pairs > 0 ? formatCurrency(normSide.pairs) : '0',
+        twentyOne: normSide.twentyOne > 0 ? formatCurrency(normSide.twentyOne) : '0',
+        sevens: normSide.sevens > 0 ? formatCurrency(normSide.sevens) : '0',
+        buster: normSide.buster > 0 ? formatCurrency(normSide.buster) : '0',
+        luckyLucky: normSide.luckyLucky > 0 ? formatCurrency(normSide.luckyLucky) : '0',
       },
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
@@ -9577,15 +9790,13 @@ export default function CasinoGames() {
     setDealerCards(initialDealerCards);
     setResultBanner(null);
 
-    // Initial deduction of total bet, plus instant return of any hit side bets (bets still active — never bust mid-hand)
-    const netImmediate = sideWinsReturn - totalBet;
-    const newBal = bankroll + netImmediate;
-    updateSessionStats(netImmediate, newBal, { checkBust: false, incrementRound: false });
+    // Record round start bankroll; do not subtract bets upfront
+    roundStartBankrollRef.current = bankroll;
 
     if (dCard1.rank === 'A') {
       setGamePhase('insurance');
     } else {
-      startPlayerTurn(newSlots, initialDealerCards, newBal);
+      startPlayerTurn(newSlots, initialDealerCards, bankroll);
     }
   };
 
@@ -13242,10 +13453,10 @@ export default function CasinoGames() {
         </div>
       )}
 
-      {/* BETTING LIMITS MODAL POPUP */}
+      {/* RULES & LIMITS MODAL POPUP */}
       {showBettingLimitsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#0c2214] border-2 border-amber-500/80 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 relative">
+          <div className="bg-[#0c2214] border-2 border-amber-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto text-slate-200">
             <button
               type="button"
               onClick={() => setShowBettingLimitsModal(false)}
@@ -13256,223 +13467,409 @@ export default function CasinoGames() {
 
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <Info size={20} />
-              <span>Table Betting Limits & Rules</span>
+              <span>Rules &amp; Limits: {GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}</span>
             </div>
 
             {activeGame === 'blackjack' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-sm">{currentBjTier.name} ({currentBjTier.minBet.toLocaleString()}-{currentBjTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Main Bet: <span className="text-amber-400 font-bold">{currentBjTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Main Bet: <span className="text-amber-400 font-bold">{currentBjTier.maxBet.toLocaleString()}</span></div>
-                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks (Cut 78-104)' : '6 Decks (Cut 52-78)'}</span></div>
-                  <div>Chip Denominations: {currentBjTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Your Wager:</strong> Select chip denominations and click the Main betting spot. Optionally add chips to any side bets (Perfect Pairs, 21+3, 777, Buster, Lucky Lucky).</li>
+                    <li><strong>Deal:</strong> Tap <em>Deal [Enter / Space]</em>. You receive 2 cards face up; the dealer receives 1 upcard and 1 face-down hole card.</li>
+                    <li><strong>Insurance Offer:</strong> If dealer's upcard is an Ace, you may buy Insurance (costs 1/2 of main bet; pays 2:1 if dealer has blackjack).</li>
+                    <li><strong>Player Actions:</strong> Take your turn on each hand:
+                      <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-emerald-200">
+                        <li><strong>Hit [H]:</strong> Draw another card. Bust if total exceeds 21.</li>
+                        <li><strong>Stand [S]:</strong> Keep current hand and end your turn.</li>
+                        <li><strong>Double Down [D]:</strong> Double your main bet and receive exactly 1 final card {isRigged ? '(totals of 10 or 11 only)' : ''}.</li>
+                        <li><strong>Split [P]:</strong> Split matching rank cards into two separate hands (up to 4 hands per seat).</li>
+                        <li><strong>Surrender [R]:</strong> Forfeit initial 2 cards to recover half your main bet.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Dealer Turn:</strong> Dealer reveals hole card and draws to at least 17 {isRigged ? '(hits soft 17; dealer 22 pushes all non-busted player hands)' : isUnfair ? '(hits soft 17)' : '(stands on all 17s)'}.</li>
+                    <li><strong>Resolution:</strong> Highest hand &le; 21 wins! Natural Blackjack pays {isUnfair ? '6:5' : '3:2'}.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-emerald-300/90 leading-relaxed">
-                  <p>• <strong>Blackjack Payout:</strong> {isUnfair ? '6:5' : '3:2'} on initial natural 21.</p>
-                  <p>• <strong>Dealer Rule:</strong> {isRigged ? 'Dealer hits soft 17 (H17). Dealer 22 pushes all non-busted hands. No resplitting Aces.' : isUnfair ? 'Dealer hits soft 17 (H17). No resplitting Aces.' : 'Dealer stands on all 17s (S17).'}</p>
-                  <p>• <strong>Insurance:</strong> Pays 2:1 (strictly 1/2 of main bet when dealer upcard is Ace).</p>
-                  <p>• <strong>Double Down &amp; DAS:</strong> {isRigged ? 'Double Down allowed on totals of 10 or 11 only. DAS banned.' : 'Allowed on any initial 2 cards (including after split).'}</p>
-                  <p>• <strong>Split Limit:</strong> Up to 4 split hands per hand slot.</p>
-                  <p>• <strong>Late Surrender:</strong> Forfeit half of main bet against dealer non-BJ (initial hand only).</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-emerald-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Main Bet Spot:</strong> Primary 1:1 wager against the dealer. Natural 21 pays {isUnfair ? '6:5' : '3:2'}.</li>
+                    <li><strong className="text-amber-300">Side Bet Circles:</strong> Perfect Pairs, 21+3, 777, Buster, Lucky Lucky resolve on initial cards.</li>
+                    <li><strong className="text-amber-300">Double / Rebet / Clear:</strong> Doubles bets, restores previous round wagers, or clears felt.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({currentBjTier.minBet.toLocaleString()}-{currentBjTier.maxBet.toLocaleString()})</div>
+                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{currentBjTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBjTier.maxBet.toLocaleString()}</span></div>
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+                  <div className="text-[10px] text-amber-200/80">Dealer: {isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
                 </div>
               </div>
             ) : activeGame === 'roulette' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#120824] p-3 rounded-xl border border-purple-700/60 font-mono space-y-1">
-                  <div className="text-purple-300 font-bold text-sm">{currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</div>
-                  <div>Table Minimum Wager: <span className="text-amber-400 font-bold">{currentRouletteTier.minBet.toLocaleString()}</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#120824] p-3.5 rounded-xl border border-purple-700/60 space-y-2">
+                  <div className="text-purple-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-purple-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Your Chips:</strong> Select a chip value and click on individual numbers, border splits, streets, corners, dozens, columns, or even-money spots (or enter amounts in input boxes).</li>
+                    <li><strong>Spin:</strong> Tap <em>Spin Wheel [Enter / Space]</em>. The roulette wheel spins with real physics and the ball bounces until settling.</li>
+                    <li><strong>Settlement:</strong> The winning pocket illuminates on both wheel and felt. All winning wagers are paid instantly based on true odds.</li>
+                  </ol>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">Straight Up ({isRigged ? '32:1' : '35:1'}):</span> Max {getRouletteMaxBet('straight').toLocaleString()} (5x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">Split (17:1):</span> Max {getRouletteMaxBet('split').toLocaleString()} (10x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">Street / Trio (11:1):</span> Max {getRouletteMaxBet('street').toLocaleString()} (15x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">{isUnfair ? 'Corner (8:1) / Basket (6:1):' : 'Corner / First 4 (8:1):'}</span> Max {getRouletteMaxBet('corner').toLocaleString()} (20x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">Six Line (5:1):</span> Max {getRouletteMaxBet('sixline').toLocaleString()} (30x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60">
-                    <span className="text-amber-300 font-bold">Dozen / Column (2:1):</span> Max {getRouletteMaxBet('dozen').toLocaleString()} (50x)
-                  </div>
-                  <div className="bg-[#190c33] p-2 rounded-lg border border-purple-900/60 col-span-2">
-                    <span className="text-amber-300 font-bold">Even Money (1:1):</span> Max {getRouletteMaxBet('evenmoney').toLocaleString()} (100x)
-                  </div>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#120824] p-3.5 rounded-xl border border-purple-700/60 space-y-1.5">
+                  <div className="text-purple-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-purple-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Straight Up (0–36, 00, 000):</strong> Exact single number ({isRigged ? '32:1' : '35:1'}).</li>
+                    <li><strong className="text-amber-300">Split (2 Numbers):</strong> Placed on the line between adjacent numbers (17:1).</li>
+                    <li><strong className="text-amber-300">Street / Trio:</strong> Covers 3 numbers across a row or green zero combinations (11:1).</li>
+                    <li><strong className="text-amber-300">Corner / First 4:</strong> Covers 4 intersecting numbers (8:1).</li>
+                    <li><strong className="text-amber-300">Basket:</strong> Covers 0, 00, {isRigged ? '000, ' : ''}1, 2, 3 (6:1).</li>
+                    <li><strong className="text-amber-300">Six Line:</strong> Covers 2 adjacent rows of 3 numbers (5:1).</li>
+                    <li><strong className="text-amber-300">1st 12 / 2nd 12 / 3rd 12:</strong> Dozens covering 12 numbers (2:1).</li>
+                    <li><strong className="text-amber-300">Column (2:1):</strong> Covers 12 numbers in a horizontal column (2:1).</li>
+                    <li><strong className="text-amber-300">Red / Black / Odd / Even / 1-18 / 19-36:</strong> Even-money wagers (1:1).</li>
+                    {isRigged && <li><strong className="text-amber-300">Green:</strong> Trio bet covering 0, 00, and 000 (11:1).</li>}
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#120824] p-3 rounded-xl border border-purple-700/60 font-mono space-y-1">
+                  <div className="text-purple-300 font-bold text-xs">{currentRouletteTier.name} ({currentRouletteTier.minBet.toLocaleString()}-{currentRouletteTier.maxBet.toLocaleString()})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentRouletteTier.minBet.toLocaleString()}</span> · Straight Max: <span className="text-amber-400 font-bold">{getRouletteMaxBet('straight').toLocaleString()}</span></div>
+                  <div>Wheel: <span className="text-purple-300 font-bold">{isRigged ? 'Triple Zero (39 Pockets · Straight 32:1)' : isUnfair ? 'American Double Zero (38 Pockets)' : 'European Single Zero (37 Pockets)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'craps' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 font-mono space-y-1">
-                  <div className="text-cyan-300 font-bold text-sm">{currentCrapsTier.name} ({currentCrapsTier.minBet.toLocaleString()}-{currentCrapsTier.maxBet.toLocaleString()})</div>
-                  <div>Table Minimum Wager: <span className="text-amber-400 font-bold">{currentCrapsTier.minBet.toLocaleString()}</span></div>
-                  <div>Line, Place, Odds & Field Max: <span className="text-amber-400 font-bold">{currentCrapsTier.maxBet.toLocaleString()}</span></div>
-                  <div>Hardways & Props Max: <span className="text-amber-400 font-bold">{Math.min(currentCrapsTier.maxBet, currentCrapsTier.minBet * 10).toLocaleString()}</span></div>
-                  <div>Bonus Bets Max: <span className="text-amber-400 font-bold">{Math.min(currentCrapsTier.maxBet, currentCrapsTier.minBet * 5).toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentCrapsTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#081a28] p-3.5 rounded-xl border border-cyan-700/60 space-y-2">
+                  <div className="text-cyan-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-cyan-100/90 leading-relaxed font-sans">
+                    <li><strong>Come-Out Roll:</strong> Place bet on Pass Line or Don't Pass. Roll dice. Pass wins on 7/11, loses on 2/3/12 {isRigged ? '(in rigged: 2, 3, 7, 12 lose)' : isUnfair ? '(crapless: 7 wins, all other rolls establish Point)' : ''}.</li>
+                    <li><strong>Establish Point:</strong> A roll of 4, 5, 6, 8, 9, 10 establishes the Point. Puck flips to ON.</li>
+                    <li><strong>Point Phase:</strong> Take Free Odds behind Pass Line, Place bets on individual numbers, or play Field / Props / Hardways.</li>
+                    <li><strong>Shooting:</strong> Roll until the Point is hit (Pass Line wins!) or a 7-out occurs (Pass Line loses, Don't Pass wins, all place bets cleared).</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-cyan-200/90 leading-relaxed">
-                  <p>• <strong>Pass Line:</strong> {isRigged ? 'Come-out: 11 wins, 2/3/7/12 lose; 4-6 & 8-10 establish Point. Point before 7 wins 1:1.' : isUnfair ? 'Crapless Craps: 7 wins on Come-Out; 2-6 & 8-12 establish Point. Point before 7 wins 1:1.' : 'Wins on Come-Out 7/11, loses on 2/3/12. Come-out establishes Point. Hits Point before 7 wins 1:1.'}</p>
-                  <p>• <strong>Don't Pass:</strong> Wins on Come-Out 2/3, pushes on 12 (Bar 12), loses on 7/11. 7 before Point wins 1:1.</p>
-                  <p>• <strong>Free Odds:</strong> {isRigged ? 'Disabled in Rigged Mode.' : 'True odds added behind Pass Line when Point is set (4/10 = 2:1, 5/9 = 3:2, 6/8 = 6:5).'}</p>
-                  <p>• <strong>Place Bets:</strong> Bet on {isUnfair ? '2–12 (excl. 7)' : '4, 5, 6, 8, 9, 10'} to hit before 7. Stays on felt across rolls.</p>
-                  <p>• <strong>Single-Roll Bets:</strong> Field, Props & Horn bet clear after every single roll.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#081a28] p-3.5 rounded-xl border border-cyan-700/60 space-y-1.5">
+                  <div className="text-cyan-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-cyan-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-cyan-300">Pass Line:</strong> Wins on Come-Out 7/11; wins if Point hits before 7 (1:1).</li>
+                    <li><strong className="text-cyan-300">Don't Pass:</strong> Wins on Come-Out 2/3 (12 push); wins if 7 rolls before Point (1:1).</li>
+                    <li><strong className="text-cyan-300">Free Odds:</strong> 0% house edge true odds behind Pass {isRigged ? '(Disabled in Rigged)' : ''}.</li>
+                    <li><strong className="text-cyan-300">Place Bets:</strong> Wagers on 4, 5, 6, 8, 9, 10 to roll before 7. Stays active across rolls.</li>
+                    <li><strong className="text-cyan-300">Field:</strong> Single-roll bet winning on 2 (2:1), 12 ({isUnfair ? '2:1' : '3:1'}), 3, 4, 9, 10, 11 (1:1).</li>
+                    <li><strong className="text-cyan-300">Props &amp; Horn:</strong> Single-roll bets on Any 7 (4:1), Any Craps (7:1), 11/3 (15:1), 2/12 (30:1).</li>
+                    <li><strong className="text-cyan-300">Hardways:</strong> Wins on exact pairs (2-2, 3-3, 4-4, 5-5) before 7 or easy total.</li>
+                    <li><strong className="text-cyan-300">All Small / Tall / Make 'Em All:</strong> Multi-roll bonus tracking 2-6 and 8-12 before 7.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 font-mono space-y-1">
+                  <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({currentCrapsTier.minBet.toLocaleString()}-{currentCrapsTier.maxBet.toLocaleString()})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentCrapsTier.minBet.toLocaleString()}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{currentCrapsTier.maxBet.toLocaleString()}</span></div>
+                  <div>Mode: <span className="text-cyan-300 font-bold">{isRigged ? 'Rigged (2/3/7/12 lose on Come-out, Free Odds banned)' : isUnfair ? 'Crapless Craps (2-12 Points)' : 'Standard Fair Craps'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'baccarat' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#24080b] p-3 rounded-xl border border-red-700/60 font-mono space-y-1">
-                  <div className="text-red-300 font-bold text-sm">{currentBaccaratTier.name} ({currentBaccaratTier.minBet.toLocaleString()}-{currentBaccaratTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Main Bet: <span className="text-amber-400 font-bold">{currentBaccaratTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Main Bet: <span className="text-amber-400 font-bold">{currentBaccaratTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentBaccaratTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#24080b] p-3.5 rounded-xl border border-red-700/60 space-y-2">
+                  <div className="text-red-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-red-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Wager on Player, Banker, or Tie (and optional Pairs, Dragon Bonus, Big/Small).</li>
+                    <li><strong>Deal:</strong> Tap <em>Deal</em>. 2 cards dealt to Player and 2 to Banker.</li>
+                    <li><strong>Third-Card Rules:</strong> Automated tableau draws a 3rd card for Player if total is 0–5; Banker draws per standard casino chart.</li>
+                    <li><strong>Win:</strong> Closest total modulo 10 to 9 wins (10s and face cards count 0; Ace=1).</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-red-200/90 leading-relaxed">
-                  <p>• <strong>Player Bet:</strong> Pays 1:1. Pushes on Tie.</p>
-                  <p>• <strong>Banker Bet:</strong> {isRigged ? 'Pays 0.95:1 (Win on 6 pays 1:2; Win on 7 pushes Banker bets). Pushes on Tie.' : 'Pays 0.95:1 (5% house commission). Pushes on Tie.'}</p>
-                  <p>• <strong>Tie Bet:</strong> {isRigged ? 'Pays 7:1.' : isUnfair ? 'Pays 8:1.' : 'Pays 9:1.'}</p>
-                  <p>• <strong>Card Values:</strong> 10, J, Q, K = 0; Ace = 1; 2-9 = face value. Total = sum % 10.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#24080b] p-3.5 rounded-xl border border-red-700/60 space-y-1.5">
+                  <div className="text-red-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-red-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-red-300">Player:</strong> Pays 1:1 on Player victory. Pushes on Tie.</li>
+                    <li><strong className="text-red-300">Banker:</strong> Pays 0.95:1 {isRigged ? '(win on 6 pays 1:2, win on 7 is a push)' : '(5% commission)'}. Pushes on Tie.</li>
+                    <li><strong className="text-red-300">Tie:</strong> Pays {isRigged ? '7:1' : isUnfair ? '8:1' : '9:1'}.</li>
+                    <li><strong className="text-red-300">Player / Banker Pair:</strong> Pays {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'} on first 2 matching cards.</li>
+                    <li><strong className="text-red-300">Dragon Bonus:</strong> Pays up to 30:1 based on margin of victory or natural win.</li>
+                    <li><strong className="text-red-300">Big / Small:</strong> Bets on total cards dealt (Small=4 cards 1.5:1, Big=5/6 cards 0.54:1).</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#24080b] p-3 rounded-xl border border-red-700/60 font-mono space-y-1">
+                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({currentBaccaratTier.minBet.toLocaleString()}-{currentBaccaratTier.maxBet.toLocaleString()})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentBaccaratTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentBaccaratTier.maxBet.toLocaleString()}</span></div>
+                  <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
                 </div>
               </div>
             ) : activeGame === 'ultimateth' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-sm">{currentUthTier.name} ({currentUthTier.minBet.toLocaleString()}-{currentUthTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Ante Wager: <span className="text-amber-400 font-bold">{currentUthTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Ante Wager: <span className="text-amber-400 font-bold">{currentUthTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentUthTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#0b2416] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
+                  <div className="text-emerald-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Ante &amp; Blind:</strong> Place mandatory equal bets on Ante and Blind (plus optional Trips).</li>
+                    <li><strong>Deal:</strong> You receive 2 hole cards face up; 5 community cards and 2 dealer cards are face down.</li>
+                    <li><strong>Pre-Flop:</strong> Check or bet 3x/4x Ante on Play.</li>
+                    <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, Check or bet 2x Ante.</li>
+                    <li><strong>River:</strong> Final 2 community cards revealed. Bet 1x Ante or Fold.</li>
+                    <li><strong>Showdown:</strong> Dealer qualifies with {isRigged ? 'Pair of 4s or better' : 'Pair or better'}. Beat dealer to win Play 1:1; Ante pays 1:1 if dealer qualifies (pushes otherwise); Blind pays on qualifying hands ({isRigged ? 'Flush+' : 'Straight+'}).</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-emerald-200/90 leading-relaxed">
-                  <p>• <strong>Ante & Blind Bets:</strong> Must be equal. Dealer qualifies with {isRigged ? 'Pair of 4s or better' : 'Pair or better'} (otherwise Ante pushes).</p>
-                  <p>• <strong>Play Bet Options:</strong> Pre-flop (3x or 4x Ante), Flop (2x Ante), River (1x Ante or Fold).</p>
-                  <p>• <strong>Blind Bet Payouts:</strong> Paid when player wins with {isRigged ? 'Flush or better' : 'Straight or better'} (Royal {isRigged ? '100:1' : '500:1'}, Straight Flush {isRigged ? '25:1' : '50:1'}, Quads 10:1, Full House {isRigged ? '2:1' : '3:1'}, Flush {isRigged ? '1:1' : '3:2'}, Straight {isRigged ? 'Push' : '1:1'}). Pushes on non-qualifying hands or Tie.</p>
-                  <p>• <strong>Trips Bet:</strong> Evaluated on player's best 5-card hand (Royal 50:1, Straight Flush 40:1, Quads 30:1, Full House 8:1, Flush {isRigged ? '5:1' : isUnfair ? '6:1' : '7:1'}, Straight {isRigged ? '4:1' : isUnfair ? '5:1' : '4:1'}, Trips {isRigged ? '2:1' : '3:1'}).</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#0b2416] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-emerald-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-emerald-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante &amp; Blind:</strong> Equal starting wagers.</li>
+                    <li><strong className="text-amber-300">Play (4x/3x/2x/1x):</strong> Action bet to challenge dealer. Earlier bets offer higher multipliers!</li>
+                    <li><strong className="text-amber-300">Trips:</strong> Side bet paying up to 50:1 on your best 5 cards regardless of dealer hand.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-emerald-300 font-bold text-xs">{currentUthTier.name} ({currentUthTier.minBet.toLocaleString()}-{currentUthTier.maxBet.toLocaleString()})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentUthTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentUthTier.maxBet.toLocaleString()}</span></div>
+                  <div>Dealer Qualifies: <span className="text-emerald-300 font-bold">{isRigged ? 'Pair of 4s or better' : 'Pair or better'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'videopoker' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
-                  <div className="text-indigo-300 font-bold text-sm">{currentVpTier.name} (Coin: {currentVpTier.coinValue.toLocaleString()})</div>
-                  <div>Coin Value: <span className="text-amber-400 font-bold">{currentVpTier.coinValue.toLocaleString()}</span></div>
-                  <div>Wager Range (1–5 Coins): <span className="text-amber-400 font-bold">{currentVpTier.coinValue.toLocaleString()} – {(currentVpTier.coinValue * 5).toLocaleString()}</span></div>
-                  <div>Max-Coin Royal Flush ({isRigged ? '2,000' : '4,000'} for 1): <span className="text-amber-400 font-bold">{(currentVpTier.coinValue * (isRigged ? 2000 : 4000)).toLocaleString()}</span></div>
-                  <div>Deck: <span className="text-indigo-300 font-bold">Standard 52-Card Deck (Fresh Shuffle Each Hand)</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#0b0e26] p-3.5 rounded-xl border border-indigo-700/60 space-y-2">
+                  <div className="text-indigo-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-indigo-100/90 leading-relaxed font-sans">
+                    <li><strong>Choose Coins:</strong> Select coin tier and choose 1 to 5 Coins (Bet 5 Max Coins to unlock the {isRigged ? '2,000' : '4,000'}-coin Royal Flush jackpot).</li>
+                    <li><strong>Deal:</strong> Tap <em>Deal [Enter / Space]</em> to receive 5 cards from a fresh 52-card deck.</li>
+                    <li><strong>Hold:</strong> Tap cards to HOLD [keys 1–5]. Discarded cards are permanently removed.</li>
+                    <li><strong>Draw:</strong> Tap <em>Draw [Enter / Space]</em>. Replacements are dealt from the remaining deck.</li>
+                    <li><strong>Payout:</strong> Final 5-card hand pays FOR 1 based on the active coin paytable.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-indigo-200/90 leading-relaxed">
-                  <p>• <strong>Coins (1 to 5):</strong> Choose 1 to 5 coins. Betting 5 coins (MAX) unlocks the {isRigged ? '2,000-coin' : '4,000-coin'} Royal Flush jackpot.</p>
-                  <p>• <strong>Hold & Draw:</strong> Tap cards to HOLD, then hit Draw. Discarded cards are permanently removed from the 52-card deck so they cannot reappear on the draw.</p>
-                  <p>• <strong>For-1 Payouts:</strong> All payouts are FOR 1 (total return includes your wager). A Pair of {isRigged ? 'Queens or Better' : 'Jacks or Better'} returns 1x your bet.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#0b0e26] p-3.5 rounded-xl border border-indigo-700/60 space-y-1.5">
+                  <div className="text-indigo-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-indigo-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Bet 1 / Bet Max (5):</strong> Sets coin wager level.</li>
+                    <li><strong className="text-amber-300">Hold Buttons:</strong> Toggles hold lock on individual cards.</li>
+                    <li><strong className="text-amber-300">Deal / Draw:</strong> Begins hand or draws replacements.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
+                  <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {currentVpTier.coinValue.toLocaleString()})</div>
+                  <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{currentVpTier.coinValue.toLocaleString()} – {(currentVpTier.coinValue * 5).toLocaleString()}</span></div>
+                  <div>Game: <span className="text-indigo-300 font-bold">{isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'paigow' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
-                  <div className="text-emerald-300 font-bold text-sm">{currentPgTier.name} ({currentPgTier.minBet.toLocaleString()}-{currentPgTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Main Wager: <span className="text-amber-400 font-bold">{currentPgTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Wager: <span className="text-amber-400 font-bold">{currentPgTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentPgTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
-                  <div>Deck: <span className="text-emerald-300 font-bold">53 Cards (52 Standard + 1 Semi-Wild Joker)</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#061f16] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
+                  <div className="text-emerald-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Wagers:</strong> Bet on Main (plus optional Ace-High and Fortune Bonus).</li>
+                    <li><strong>Deal:</strong> Dealer receives 7 cards face up and splits per House Way into 5-card High and 2-card Low.</li>
+                    <li><strong>Dealer Auto-Push:</strong> If dealer's hand is {isRigged ? 'Ace-High, King-High, or Queen-High' : isUnfair ? 'Ace-High or King-High' : 'strictly Ace-High'}, Main bets push automatically!</li>
+                    <li><strong>Set Player Cards:</strong> Split your 7 cards into a 5-card High and 2-card Low hand (High must beat Low; otherwise Foul).</li>
+                    <li><strong>Showdown:</strong> Beat both dealer hands to win 1:1 with 0% commission. Win one and lose one pushes. Exact rank ties ("Copies") go to Dealer.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-emerald-200/90 leading-relaxed">
-                  <p>• <strong>Face Up & Auto-Push:</strong> Dealer's 7 cards are dealt face up and split per House Way. If Dealer's best 5-card hand is {isRigged ? 'Ace-High, King-High, or Queen-High' : isUnfair ? 'Ace-High or King-High' : 'strictly Ace-High'} (no pair, straight, or flush), all Main bets automatically push (side bets still resolve).</p>
-                  <p>• <strong>Set 5 Hi & 2 Lo:</strong> Your 5-card Hi hand must beat or tie your 2-card Lo hand (no 2-card flushes/straights in Lo). Submitting Lo &gt; Hi is a Foul (Main bet loses).</p>
-                  <p>• <strong>No Commission & Copies:</strong> Winning both Hi and Lo pays 1:1 (no 5% commission). Winning one &amp; losing one pushes. Exact ties ("Copies") go to the Dealer.</p>
-                  <p>• <strong>Semi-Wild Joker &amp; Wheel:</strong> Joker completes a Straight, Flush, Straight Flush, or Royal Flush; otherwise it acts strictly as an Ace (4 Aces + Joker = Five Aces). A-2-3-4-5 is the 2nd-highest straight.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#061f16] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-emerald-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-emerald-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Main Bet:</strong> 1:1 payout with no 5% commission.</li>
+                    <li><strong className="text-amber-300">House Way:</strong> Automatically splits your cards per casino dealer rules.</li>
+                    <li><strong className="text-amber-300">Ace-High Side Bet:</strong> Pays up to {isUnfair ? '30:1' : '40:1'} when dealer pushes with Ace-High.</li>
+                    <li><strong className="text-amber-300">Fortune Bonus:</strong> Pays up to {isRigged ? '2,500:1' : isUnfair ? '4,000:1' : '5,000:1'} on your 7 cards.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-emerald-300 font-bold text-xs">{currentPgTier.name} ({currentPgTier.minBet.toLocaleString()}-{currentPgTier.maxBet.toLocaleString()})</div>
+                  <div>Deck: 53 Cards (52 Standard + 1 Semi-Wild Joker) · Joker completes Straight/Flush or acts as Ace.</div>
+                  <div>Auto-Push: <span className="text-emerald-300 font-bold">{isRigged ? 'Ace-High, King-High, Queen-High' : isUnfair ? 'Ace-High, King-High' : 'Ace-High only'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'mississippistud' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
-                  <div className="text-amber-300 font-bold text-sm">{currentMsTier.name} ({currentMsTier.minBet.toLocaleString()}-{currentMsTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Ante Wager: <span className="text-amber-400 font-bold">{currentMsTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Ante / 3 Card Bonus: <span className="text-amber-400 font-bold">{currentMsTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentMsTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
-                  <div>Deck: <span className="text-amber-300 font-bold">Standard 52-Card Deck</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#181105] p-3.5 rounded-xl border border-amber-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Ante:</strong> Place your initial Ante wager (plus optional 3 Card Bonus).</li>
+                    <li><strong>Deal:</strong> You receive 2 hole cards face up, and 3 community cards face down: 3rd Street, 4th Street, 5th Street.</li>
+                    <li><strong>3rd Street:</strong> Bet 1x, 2x, 3x Ante, or Fold.</li>
+                    <li><strong>4th Street:</strong> 3rd Street community card flips up. Bet 1x, 2x, 3x Ante, or Fold.</li>
+                    <li><strong>5th Street:</strong> 4th Street community card flips up. Bet 1x, 2x, 3x Ante, or Fold.</li>
+                    <li><strong>Showdown:</strong> 5th Street community card flips up. All active bets on the table (Ante + 3rd + 4th + 5th) pay at identical odds! Pair of {isRigged ? '9s–Js' : isUnfair ? '7s–10s' : '6s–10s'} push; Pair of {isRigged ? 'Queens+' : 'Jacks+'} wins. 3 Card Bonus resolves on community cards.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-amber-100/90 leading-relaxed">
-                  <p>• <strong>3 Betting Streets:</strong> Receive 2 hole cards face up and 3 face-down community cards. On 3rd, 4th, and 5th Streets, bet 1x, 2x, or 3x your Ante (or Fold).</p>
-                  <p>• <strong>Unified Paytable:</strong> Every active wager (Ante + 3rd + 4th + 5th Street) pays the same odds at showdown — Royal Flush {isRigged ? '200:1' : isUnfair ? '300:1' : '500:1'}, Straight Flush {isRigged ? '80:1' : '100:1'}, Quads {isRigged ? '35:1' : '40:1'}, down to Pair of {isRigged ? 'Queens or Better' : 'Jacks or Better'} 1:1.</p>
-                  <p>• <strong>Push Range:</strong> Pair of {isRigged ? '9s–Js' : isUnfair ? '7s–10s' : '6s–10s'} pushes ({isRigged ? '2s–8s lose' : isUnfair ? '6s and 2s–5s lose' : '2s–5s lose'}).</p>
-                  <p>• <strong>3 Card Bonus:</strong> Evaluated strictly on the 3 community cards (even if you fold your main hand).</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#181105] p-3.5 rounded-xl border border-amber-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-amber-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante:</strong> Mandatory initial wager.</li>
+                    <li><strong className="text-amber-300">Bet 1x / 2x / 3x:</strong> Multiplies your Ante bet on each street.</li>
+                    <li><strong className="text-amber-300">Fold:</strong> Forfeits all main wagers placed so far.</li>
+                    <li><strong className="text-amber-300">3 Card Bonus:</strong> Evaluated on the 3 community cards (pays up to {isRigged ? '35:1' : '50:1'}).</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentMsTier.name} ({currentMsTier.minBet.toLocaleString()}-{currentMsTier.maxBet.toLocaleString()})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentMsTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentMsTier.maxBet.toLocaleString()}</span></div>
+                  <div>Push Range: <span className="text-amber-300 font-bold">{isRigged ? 'Pair of 9s–Js (Q+ wins, 8s & below lose)' : isUnfair ? 'Pair of 7s–10s (J+ wins, 6s & below lose)' : 'Pair of 6s–10s (J+ wins, 5s & below lose)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'sicbo' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 font-mono space-y-1">
-                  <div className="text-rose-300 font-bold text-sm">{currentSicboTier.name} ({currentSicboTier.minBet.toLocaleString()}-{currentSicboTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Total Roll Wager: <span className="text-amber-400 font-bold">{currentSicboTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Per Spot: <span className="text-amber-400 font-bold">{currentSicboTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentSicboTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
-                  <div>Equipment: <span className="text-rose-300 font-bold">3 Six-Sided Dice (Electronic Shaker)</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#23090f] p-3.5 rounded-xl border border-rose-700/60 space-y-2">
+                  <div className="text-rose-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-rose-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Chips:</strong> Click spots to bet on Small (4–10), Big (11–17), Odd, Even, Doubles, Triples, Two-Dice Combos, Total Sums, or Single Numbers (1–6).</li>
+                    <li><strong>Shake Dice:</strong> Tap <em>Shake Dice [Enter / Space]</em>. The dome vibrates and shakes the 3 six-sided dice.</li>
+                    <li><strong>Settlement:</strong> Dice settle. Winning outcomes illuminate and pay out per paytable. Losing bets are cleared.</li>
+                    <li><strong>Important Rule:</strong> Small, Big, Odd, and Even lose on any Triple {isRigged ? '(and on any Double as well in rigged mode)' : ''}.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-rose-100/90 leading-relaxed">
-                  <p>• <strong>Triple Rule:</strong> If any Triple (e.g., 2-2-2) is rolled, Big, Small, Odd, and Even bets automatically lose.</p>
-                  <p>• <strong>Single Number (1–6):</strong> Pays 1:1 if 1 die matches, 2:1 if 2 dice match, or 3:1 if all 3 dice match.</p>
-                  <p>• <strong>Multiple Bets:</strong> Place chips across any combination of outcomes on a single shake.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#23090f] p-3.5 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-rose-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Small (4–10) / Big (11–17):</strong> 1:1 payout. Loses on {isRigged ? 'Double or Triple' : 'Triple'}.</li>
+                    <li><strong className="text-amber-300">Odd / Even:</strong> 1:1 payout. Loses on {isRigged ? 'Double or Triple' : 'Triple'}.</li>
+                    <li><strong className="text-amber-300">Single Numbers (1–6):</strong> 1:1 (1 die), 2:1 (2 dice), {isRigged ? '2:1 (3 dice)' : '3:1 (3 dice)'}.</li>
+                    <li><strong className="text-amber-300">Two-Dice Combos:</strong> Pays {isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'} if both numbers appear.</li>
+                    <li><strong className="text-amber-300">Doubles &amp; Triples:</strong> Specific Double ({isUnfair ? '8:1' : '11:1'}), Any Triple ({isUnfair ? '24:1' : '30:1'}), Specific Triple ({isUnfair ? '150:1' : '180:1'}).</li>
+                    <li><strong className="text-amber-300">Total Sums:</strong> Wager on exact total from 4 to 17 (pays up to {isUnfair ? '50:1' : '60:1'}).</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 font-mono space-y-1">
+                  <div className="text-rose-300 font-bold text-xs">{currentSicboTier.name} ({currentSicboTier.minBet.toLocaleString()}-{currentSicboTier.maxBet.toLocaleString()})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{currentSicboTier.minBet.toLocaleString()}</span> · Max Spot: <span className="text-amber-400 font-bold">{currentSicboTier.maxBet.toLocaleString()}</span></div>
+                  <div>Equipment: 3 Six-Sided Dice in Electronic Shaker · Mode: <span className="text-rose-300 font-bold">{isRigged ? 'Rigged (Combos 4:1, 3-match single 2:1, Small/Big/Odd/Even lose on any Double/Triple)' : isUnfair ? 'Unfair' : 'Fair'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'keno' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#1b0b2d] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
-                  <div className="text-violet-300 font-bold text-sm">{currentKenoTier.name} ({currentKenoTier.minBet.toLocaleString()}-{currentKenoTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Ticket Wager: <span className="text-amber-400 font-bold">{currentKenoTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Ticket Wager: <span className="text-amber-400 font-bold">{currentKenoTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentKenoTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
-                  <div>Board &amp; Draw: <span className="text-violet-300 font-bold">80 Numbers · Pick 1–10 Spots · {isRigged ? '18' : '20'} Drawn</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#1b0b2d] p-3.5 rounded-xl border border-violet-700/60 space-y-2">
+                  <div className="text-violet-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-violet-100/90 leading-relaxed font-sans">
+                    <li><strong>Pick Spots (1 to 10 Numbers):</strong> Click numbers on the 1–80 grid to select spots (or use Quick Pick 5 / 10).</li>
+                    <li><strong>Choose Ticket Wager:</strong> Set your bet per round from the stakes bar.</li>
+                    <li><strong>Draw:</strong> Tap <em>Draw Balls [Enter / Space]</em> (or run Autoplay). The machine draws {isRigged ? '18' : '20'} unique balls without replacement.</li>
+                    <li><strong>Catches &amp; Payout:</strong> Each matching spot is a "Catch". You are paid based on your catches in the column matching your total picked spots (all payouts are <em>FOR 1</em>).</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-violet-100/90 leading-relaxed">
-                  <p>• <strong>For 1 Payouts:</strong> All Keno payouts are quoted <em>for 1</em> (returned amount includes your stake; e.g. 1 for 1 returns your wager).</p>
-                  <p>• <strong>{isRigged ? '18 Drawn Without Replacement' : '20 Drawn Without Replacement'}:</strong> Each draw picks {isRigged ? '18' : '20'} unique numbers out of 80.</p>
-                  <p>• <strong>Quick Pick &amp; Autoplay:</strong> Pick 5 or 10 instantly, or run 10/25/continuous automated rounds with optional Skip.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#1b0b2d] p-3.5 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-violet-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-violet-300">Number Grid (1–80):</strong> Click to toggle up to 10 spots.</li>
+                    <li><strong className="text-violet-300">Quick Pick 5 / 10:</strong> Randomly selects 5 or 10 numbers.</li>
+                    <li><strong className="text-violet-300">Clear Spots:</strong> Clears all selected grid numbers.</li>
+                    <li><strong className="text-violet-300">Autoplay (10 / 25 / &infin;):</strong> Runs consecutive draws with optional instant Skip.</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#1b0b2d] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
+                  <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({currentKenoTier.minBet.toLocaleString()}-{currentKenoTier.maxBet.toLocaleString()})</div>
+                  <div>Min Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.minBet.toLocaleString()}</span> · Max Ticket: <span className="text-amber-400 font-bold">{currentKenoTier.maxBet.toLocaleString()}</span></div>
+                  <div>Draw: <span className="text-violet-300 font-bold">{isRigged ? '18 Balls Drawn (Rigged)' : '20 Balls Drawn'}</span> · Max Jackpot: <span className="text-amber-300 font-bold">10,000 for 1</span></div>
                 </div>
               </div>
             ) : activeGame === 'letitride' ? (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-sm">{currentLirTier.name} ({currentLirTier.minBet.toLocaleString()}-{currentLirTier.maxBet.toLocaleString()} per spot)</div>
-                  <div>Minimum Per Spot: <span className="text-amber-400 font-bold">{currentLirTier.minBet.toLocaleString()}</span> (×3 = {(currentLirTier.minBet * 3).toLocaleString()})</div>
-                  <div>Maximum Per Spot / 3 Card Bonus: <span className="text-amber-400 font-bold">{currentLirTier.maxBet.toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentLirTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
-                  <div>Deck: <span className="text-teal-300 font-bold">Standard 52-Card Deck</span></div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#061f18] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
+                  <div className="text-teal-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Three Equal Bets:</strong> Set your Bet Per Spot. It places 3 equal wagers on Spot 1, Spot 2, and Spot $ (plus optional 3 Card Bonus). Total initial risk is 3x base wager.</li>
+                    <li><strong>Deal:</strong> Tap <em>Deal</em>. You receive 3 hole cards face up, and 2 community cards face down in the center.</li>
+                    <li><strong>Decision #1 (After 3 Cards):</strong> Look at your 3 cards. Choose to either <strong>Pull Back #1</strong> (retrieve Bet #1) or <strong>Let It Ride</strong> (leave all 3 bets on table).</li>
+                    <li><strong>Decision #2 (After 4 Cards):</strong> Community Card #1 flips up. Choose to either <strong>Pull Back #2</strong> (retrieve Bet #2) or <strong>Let It Ride</strong>. (Note: Spot $ is locked and cannot be pulled back).</li>
+                    <li><strong>Showdown:</strong> Community Card #2 flips up. Your final 5-card hand is evaluated. Every remaining active bet on the table (1, 2, or 3 bets) is paid at identical odds! Pair of {isRigged ? 'Jacks or Better' : '10s or Better'} pays 1:1, up to Royal Flush. 3 Card Bonus resolves on your 3 hole cards.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-teal-100/90 leading-relaxed">
-                  <p>• <strong>Three Equal Bets:</strong> Place a per-spot wager across Bet #1, Bet #2, and the locked $ Spot (plus optional 3 Card Bonus).</p>
-                  <p>• <strong>Pull Back or Let It Ride:</strong> After seeing 3 hole cards, pull back Bet #1 or Let It Ride. After Community Card #1, pull back Bet #2 or Let It Ride ($ Spot always stays in action).</p>
-                  <p>• <strong>Showdown Payouts:</strong> Every remaining active bet pays the same paytable odds — Royal Flush {isRigged ? '250:1' : isUnfair ? '500:1' : '1,000:1'}, down to {isRigged ? 'Pair of Jacks or Better 1:1' : 'Pair of 10s or Better 1:1'}.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#061f18] p-3.5 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-teal-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Bet Per Spot (&times;3):</strong> Equal wager on Bet #1, Bet #2, and $ Spot.</li>
+                    <li><strong className="text-amber-300">Pull Back Bet #1 / #2:</strong> Takes back your wager, reducing risk when holding a weak hand.</li>
+                    <li><strong className="text-amber-300">Let It Ride:</strong> Keeps wager on table to maximize return on strong draws and hands.</li>
+                    <li><strong className="text-amber-300">Spot $ (Locked):</strong> Always stays in action to the showdown.</li>
+                    <li><strong className="text-amber-300">3 Card Bonus:</strong> Evaluated on your 3 hole cards (pays up to {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}).</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
+                  <div className="text-teal-300 font-bold text-xs">{currentLirTier.name} ({currentLirTier.minBet.toLocaleString()}-{currentLirTier.maxBet.toLocaleString()} per spot)</div>
+                  <div>Min Initial Risk: <span className="text-amber-400 font-bold">{(currentLirTier.minBet * 3).toLocaleString()}</span> (3 &times; {currentLirTier.minBet.toLocaleString()})</div>
+                  <div>Minimum Hand to Win: <span className="text-teal-300 font-bold">{isRigged ? 'Pair of Jacks or Better (10s or less lose)' : 'Pair of 10s or Better (1:1)'}</span></div>
+                  <div>Top Payout: <span className="text-amber-300 font-bold">Royal Flush {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span></div>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 text-xs text-slate-200">
-                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
-                  <div className="text-teal-300 font-bold text-sm">{currentTcpTier.name} ({currentTcpTier.minBet.toLocaleString()}-{currentTcpTier.maxBet.toLocaleString()})</div>
-                  <div>Minimum Ante Wager: <span className="text-amber-400 font-bold">{currentTcpTier.minBet.toLocaleString()}</span></div>
-                  <div>Maximum Ante Wager: <span className="text-amber-400 font-bold">{currentTcpTier.maxBet.toLocaleString()}</span></div>
-                  <div>Pair Plus Max: <span className="text-amber-400 font-bold">{getTcpBetMax('pairPlus').toLocaleString()}</span> · 6-Card Bonus Max: <span className="text-amber-400 font-bold">{getTcpBetMax('sixCard').toLocaleString()}</span></div>
-                  <div>Chip Denominations: {currentTcpTier.chips.map((c) => formatChipLabel(c)).join(', ')}</div>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
+                  <div className="text-teal-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Wager on Ante (and optional Pair Plus and 6-Card Bonus side bets).</li>
+                    <li><strong>Deal:</strong> You receive 3 cards face up; dealer receives 3 cards face down.</li>
+                    <li><strong>Play or Fold:</strong> Place Play (equal to Ante) to challenge dealer, or Fold to forfeit Ante (side bets still resolve!).</li>
+                    <li><strong>Dealer Qualification:</strong> Dealer qualifies with {isRigged ? 'King-high or better' : 'Queen-high or better'}. If dealer doesn't qualify, Ante pays 1:1 and Play pushes. If dealer qualifies and you win, both Ante and Play pay 1:1.</li>
+                    <li><strong>Ante Bonus:</strong> Automatically pays on Straight (1:1), Trips (4:1), or Straight Flush (5:1) whenever you place the Play bet.</li>
+                  </ol>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-teal-200/90 leading-relaxed">
-                  <p>• <strong>Initial Bets:</strong> Place Ante, Pair Plus, 6-Card Bonus, or any combination (side bets can be played without an Ante).</p>
-                  <p>• <strong>Play or Fold:</strong> Place Play equal to Ante to challenge the dealer, or Fold to forfeit Ante (side bets still stay live).</p>
-                  <p>• <strong>Dealer Qualification:</strong> Dealer qualifies with {isRigged ? 'King-high' : 'Queen-high'} or better. If dealer doesn't qualify, Ante pays 1:1 and Play pushes.</p>
-                  <p>• <strong>Ante Bonus:</strong> Paid when Play bet is placed (even on loss or non-qualifying dealer): Straight Flush 5:1, Three of a Kind 4:1, Straight 1:1.</p>
+                {/* 2. WHAT EACH THING DOES */}
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-teal-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
+                  <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-teal-300">Ante &amp; Play:</strong> Base game bets against the dealer.</li>
+                    <li><strong className="text-teal-300">Pair Plus:</strong> Side bet on your 3 cards (pays on Pair or better up to {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}).</li>
+                    <li><strong className="text-teal-300">6-Card Bonus:</strong> Combines your 3 cards and dealer's 3 cards (pays up to {isRigged ? '500:1' : '1,000:1'}).</li>
+                  </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
+                  <div className="text-teal-300 font-bold text-xs">{currentTcpTier.name} ({currentTcpTier.minBet.toLocaleString()}-{currentTcpTier.maxBet.toLocaleString()})</div>
+                  <div>Min Ante: <span className="text-amber-400 font-bold">{currentTcpTier.minBet.toLocaleString()}</span> · Max: <span className="text-amber-400 font-bold">{currentTcpTier.maxBet.toLocaleString()}</span></div>
+                  <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'King-High or better' : 'Queen-High or better'}</span></div>
                 </div>
               </div>
             )}
@@ -13503,27 +13900,7 @@ export default function CasinoGames() {
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <HelpCircle size={20} />
               <span>
-                {activeGame === 'baccarat'
-                  ? 'Baccarat Side Bets & Payouts'
-                  : activeGame === 'craps'
-                  ? 'Craps Bets & Payouts Guide'
-                  : activeGame === 'ultimateth'
-                  ? 'Ultimate Texas Hold \'Em Bets & Payouts'
-                  : activeGame === 'threecard'
-                  ? '3 Card Poker Side Bets & Payouts'
-                  : activeGame === 'videopoker'
-                  ? 'Video Poker Paytable (For 1)'
-                  : activeGame === 'paigow'
-                  ? 'Face Up Pai Gow Side Bets & Payouts'
-                  : activeGame === 'mississippistud'
-                  ? 'Mississippi Stud Paytable & 3 Card Bonus'
-                  : activeGame === 'letitride'
-                  ? 'Let It Ride Paytable & 3 Card Bonus'
-                  : activeGame === 'sicbo'
-                  ? 'Sic Bo Bets & Payouts'
-                  : activeGame === 'keno'
-                  ? `Keno Paytable (${isRigged ? 'Rigged · 18 Balls' : isUnfair ? 'Unfair' : 'Fair'} · All Payouts FOR 1)`
-                  : 'Blackjack Side Bets & Payouts'}
+                {GAME_DISPLAY_NAMES[activeGame] || 'Game'} Paytables &amp; Payouts
               </span>
             </div>
 
@@ -13566,10 +13943,45 @@ export default function CasinoGames() {
                   </table>
                 </div>
               </div>
+            ) : activeGame === 'roulette' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#1b0808] p-3 rounded-xl border border-red-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Inside Bets</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Straight Up (Single Number):</strong> {isRigged ? '32:1 (Rigged)' : '35:1'}</li>
+                    <li><strong className="text-amber-300">Split (2 Adjacent Numbers):</strong> 17:1</li>
+                    <li><strong className="text-amber-300">Street / Trio (3 Numbers, incl. 0/00/000 combos):</strong> 11:1</li>
+                    <li><strong className="text-amber-300">Corner (4 Numbers at intersection):</strong> 8:1</li>
+                    <li><strong className="text-amber-300">Basket / Top Line (0-00-1-2-3 or 000-00-0-1-2):</strong> 6:1</li>
+                    <li><strong className="text-amber-300">Six Line / Double Street (6 Numbers):</strong> 5:1</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#1b0808] p-3 rounded-xl border border-red-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Outside Bets</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Columns (1st, 2nd, 3rd Col):</strong> 2:1</li>
+                    <li><strong className="text-amber-300">Dozens (1st 12 [1–12], 2nd 12 [13–24], 3rd 12 [25–36]):</strong> 2:1</li>
+                    <li><strong className="text-amber-300">Red / Black:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Even / Odd:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Low (1–18) / High (19–36):</strong> 1:1</li>
+                    <li><strong className="text-emerald-400">Green Spot:</strong> {isRigged ? 'Triple Zero Trio 11:1' : isUnfair ? 'Double Zero Split 17:1' : 'Single Zero 35:1'}</li>
+                  </ul>
+                </div>
+              </div>
             ) : activeGame === 'baccarat' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Player Pair & Banker Pair (First 2 Cards)</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game Bets</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-blue-300">Player:</strong> 1:1</li>
+                    <li><strong className="text-red-300">Banker:</strong> {isRigged ? '0.95:1 (Win with 6 pays 1:2; win with 7 pushes)' : '0.95:1 (5% standard commission)'}</li>
+                    <li><strong className="text-emerald-300">Tie:</strong> {isRigged ? '7:1 (Rigged)' : '8:1 (Standard)'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Pairs Side Bets</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Player Pair:</strong> {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'}</li>
                     <li><strong className="text-amber-300">Banker Pair:</strong> {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'}</li>
@@ -13578,7 +13990,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. Dragon Bonus</div>
+                  <div className="text-amber-300 font-bold text-sm">3. Dragon Bonus</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Win by 9 Points:</strong> 30:1</li>
                     <li><strong className="text-amber-300">Win by 8 Points:</strong> 10:1</li>
@@ -13592,7 +14004,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">3. Big & Small</div>
+                  <div className="text-amber-300 font-bold text-sm">4. Big &amp; Small</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Small (4 cards total dealt):</strong> 1.5:1</li>
                     <li><strong className="text-amber-300">Big (5 or 6 cards total dealt):</strong> 0.54:1</li>
@@ -13602,12 +14014,12 @@ export default function CasinoGames() {
             ) : activeGame === 'craps' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Line Bets & Free/Lay Odds</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Line Bets &amp; Free/Lay Odds</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-cyan-300">Pass Line / Come:</strong> 1:1{isRigged ? ' (Come-out 2, 3, 7, 12 lose)' : ''}</li>
-                    <li><strong className="text-cyan-300">Don't Pass / Don't Come:</strong> 1:1 (Push on 12)</li>
+                    <li><strong className="text-cyan-300">Don\'t Pass / Don\'t Come:</strong> 1:1 (Push on 12)</li>
                     {isRigged ? (
-                      <li><strong className="text-rose-300">Free & Laying Odds:</strong> Disabled in Rigged Mode</li>
+                      <li><strong className="text-rose-300">Free &amp; Laying Odds:</strong> Disabled in Rigged Mode</li>
                     ) : (
                       <>
                         <li><strong className="text-cyan-300">Taking Odds (4/10):</strong> 2:1 (Max 3x line bet)</li>
@@ -13648,28 +14060,23 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">4. Hardways & Bonus Bets</div>
+                  <div className="text-amber-300 font-bold text-sm">4. Hardways &amp; Bonus Bets</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-cyan-300">Hard 4 / Hard 10:</strong> 7:1</li>
                     <li><strong className="text-cyan-300">Hard 6 / Hard 8:</strong> 9:1</li>
                     <li><strong className="text-cyan-300">All Small (2-6 before 7):</strong> 30:1</li>
                     <li><strong className="text-cyan-300">All Tall (8-12 before 7):</strong> 30:1</li>
-                    <li><strong className="text-cyan-300">Make 'Em All (2-6 & 8-12 before 7):</strong> 150:1</li>
+                    <li><strong className="text-cyan-300">Make \'Em All (2-6 &amp; 8-12 before 7):</strong> 150:1</li>
                   </ul>
                 </div>
               </div>
             ) : activeGame === 'ultimateth' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Trips Side Bet Payouts</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game (Ante &amp; Play Bets)</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Royal Flush:</strong> 50:1</li>
-                    <li><strong className="text-amber-300">Straight Flush:</strong> 40:1</li>
-                    <li><strong className="text-amber-300">Four of a Kind (Quads):</strong> 30:1</li>
-                    <li><strong className="text-amber-300">Full House:</strong> 8:1</li>
-                    <li><strong className="text-amber-300">Flush:</strong> {isRigged ? '5:1' : isUnfair ? '6:1' : '7:1'}</li>
-                    <li><strong className="text-amber-300">Straight:</strong> {isRigged ? '4:1' : isUnfair ? '5:1' : '4:1'}</li>
-                    <li><strong className="text-amber-300">Three of a Kind (Trips):</strong> {isRigged ? '2:1' : '3:1'}</li>
+                    <li><strong className="text-amber-300">Ante:</strong> 1:1 when dealer qualifies ({isRigged ? 'Pair of 4s or better' : 'Pair or better'}); pushes if dealer doesn\'t qualify</li>
+                    <li><strong className="text-amber-300">Play (1x, 2x, 3x, or 4x Ante):</strong> 1:1 when player hand beats dealer</li>
                   </ul>
                 </div>
 
@@ -13685,20 +14092,35 @@ export default function CasinoGames() {
                     <li><strong className="text-amber-300">Less than Straight:</strong> Push (0)</li>
                   </ul>
                 </div>
+
+                <div className="bg-[#0b2416] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Trips Side Bet Payouts</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Royal Flush:</strong> 50:1</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> 40:1</li>
+                    <li><strong className="text-amber-300">Four of a Kind (Quads):</strong> 30:1</li>
+                    <li><strong className="text-amber-300">Full House:</strong> 8:1</li>
+                    <li><strong className="text-amber-300">Flush:</strong> {isRigged ? '5:1' : isUnfair ? '6:1' : '7:1'}</li>
+                    <li><strong className="text-amber-300">Straight:</strong> {isRigged ? '4:1' : isUnfair ? '5:1' : '4:1'}</li>
+                    <li><strong className="text-amber-300">Three of a Kind (Trips):</strong> {isRigged ? '2:1' : '3:1'}</li>
+                  </ul>
+                </div>
               </div>
             ) : activeGame === 'threecard' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Ante Bonus (Paid When Playing)</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game &amp; Ante Bonus</div>
                   <ul className="text-teal-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Straight Flush:</strong> 5:1</li>
-                    <li><strong className="text-amber-300">Three of a Kind:</strong> 4:1</li>
-                    <li><strong className="text-amber-300">Straight:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Ante:</strong> 1:1 when player beats dealer (pushes if dealer doesn\'t qualify with {isRigged ? 'King-high or better' : 'Queen-high or better'})</li>
+                    <li><strong className="text-amber-300">Play:</strong> 1:1 when player beats dealer</li>
+                    <li><strong className="text-amber-300">Ante Bonus (Straight Flush):</strong> 5:1</li>
+                    <li><strong className="text-amber-300">Ante Bonus (Three of a Kind):</strong> 4:1</li>
+                    <li><strong className="text-amber-300">Ante Bonus (Straight):</strong> 1:1</li>
                   </ul>
                 </div>
 
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. Pair Plus (Player's 3 Cards)</div>
+                  <div className="text-amber-300 font-bold text-sm">2. Pair Plus (Player\'s 3 Cards)</div>
                   <ul className="text-teal-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Mini Royal (A-K-Q Suited):</strong> {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}</li>
                     <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '25:1' : isUnfair ? '35:1' : '40:1'}</li>
@@ -13727,7 +14149,7 @@ export default function CasinoGames() {
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-amber-300 font-bold text-sm">
-                      {isRigged ? 'Queens or Better (6/5 Rigged)' : `Jacks or Better (${isUnfair ? '8/5 Unfair' : '9/6 Full Pay'})`}
+                      {isRigged ? 'Queens or Better (6/5 Rigged · RF 2,000 Max)' : `Jacks or Better (${isUnfair ? '8/5 Unfair' : '9/6 Full Pay'})`}
                     </span>
                     <span className="text-[10px] font-mono text-indigo-300">All payouts FOR 1</span>
                   </div>
@@ -13756,7 +14178,17 @@ export default function CasinoGames() {
             ) : activeGame === 'paigow' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Ace-High Side Bet</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game (Commission-Free)</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Win Both Hands:</strong> 1:1 (No 5% commission)</li>
+                    <li><strong className="text-amber-300">Split (Win 1, Lose 1):</strong> Push (0)</li>
+                    <li><strong className="text-amber-300">Dealer Push Rule:</strong> {isRigged ? 'Dealer automatically pushes on Ace-high, King-high, and Queen-high pai gows' : 'Dealer automatically pushes on Ace-high pai gow'}</li>
+                    <li><strong className="text-amber-300">Copies (Exact Ties):</strong> Dealer wins copies</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Ace-High Side Bet</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Both Player &amp; Dealer Ace-High:</strong> {isUnfair ? '30:1' : '40:1'}</li>
                     <li><strong className="text-amber-300">Dealer Ace-High (No J, Q, K):</strong> {isRigged ? '10:1' : '15:1'}</li>
@@ -13765,7 +14197,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#061f16] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. Fortune Bonus (Player's 7 Cards)</div>
+                  <div className="text-amber-300 font-bold text-sm">3. Fortune Bonus (Player\'s 7 Cards)</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">7-Card Straight Flush (No Joker):</strong> {isRigged ? '2,500:1' : isUnfair ? '4,000:1' : '5,000:1'}</li>
                     <li><strong className="text-amber-300">Royal Flush + Royal Match (Suited K-Q):</strong> {isRigged ? '1,500:1' : '2,000:1'}</li>
@@ -13801,7 +14233,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#181105] p-3 rounded-xl border border-amber-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. 3 Card Bonus (3 Community Cards Only)</div>
+                  <div className="text-amber-300 font-bold text-sm">2. 3 Card Bonus (3 Community Cards: 3rd St, 4th St, 5th St)</div>
                   <ul className="text-amber-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Mini Royal (A-K-Q Suited):</strong> {isRigged ? '35:1' : '50:1'}</li>
                     <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '25:1' : '40:1'}</li>
@@ -13817,26 +14249,27 @@ export default function CasinoGames() {
                 <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Main Hand Paytable (Each Remaining Bet)</div>
                   <ul className="text-teal-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Royal Flush:</strong> {isRigged ? '250:1' : isUnfair ? '500:1' : '1,000:1'}</li>
-                    <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '150:1' : '200:1'}</li>
-                    <li><strong className="text-amber-300">Four of a Kind:</strong> 50:1</li>
-                    <li><strong className="text-amber-300">Full House:</strong> 11:1</li>
-                    <li><strong className="text-amber-300">Flush:</strong> 8:1</li>
-                    <li><strong className="text-amber-300">Straight:</strong> 5:1</li>
+                    <li><strong className="text-amber-300">Royal Flush:</strong> {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '100:1' : '200:1'}</li>
+                    <li><strong className="text-amber-300">Four of a Kind:</strong> {isRigged ? '40:1' : '50:1'}</li>
+                    <li><strong className="text-amber-300">Full House:</strong> {isRigged ? '8:1' : isUnfair ? '10:1' : '11:1'}</li>
+                    <li><strong className="text-amber-300">Flush:</strong> {isRigged ? '6:1' : isUnfair ? '7:1' : '8:1'}</li>
+                    <li><strong className="text-amber-300">Straight:</strong> {isRigged ? '4:1' : '5:1'}</li>
                     <li><strong className="text-amber-300">Three of a Kind:</strong> 3:1</li>
                     <li><strong className="text-amber-300">Two Pair:</strong> 2:1</li>
                     <li><strong className="text-amber-300">{isRigged ? 'Pair of Jacks or Better' : 'Pair of 10s or Better'}:</strong> 1:1</li>
+                    {isRigged && <li className="text-rose-300 font-bold">Pair of 10s loses in Rigged Mode (requires Jacks or Better to win)</li>}
                   </ul>
                 </div>
 
                 <div className="bg-[#061f18] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. 3 Card Bonus (Player's 3 Hole Cards)</div>
+                  <div className="text-amber-300 font-bold text-sm">2. 3 Card Bonus (Player\'s 3 Hole Cards)</div>
                   <ul className="text-teal-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Mini Royal (A-K-Q Suited):</strong> {isRigged ? '35:1' : '50:1'}</li>
-                    <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '25:1' : '40:1'}</li>
-                    <li><strong className="text-amber-300">Three of a Kind:</strong> {isRigged ? '20:1' : '30:1'}</li>
-                    <li><strong className="text-amber-300">Straight:</strong> {isRigged ? '5:1' : '6:1'}</li>
-                    <li><strong className="text-amber-300">Flush:</strong> 3:1</li>
+                    <li><strong className="text-amber-300">Mini Royal (A-K-Q Suited):</strong> {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> {isRigged ? '25:1' : isUnfair ? '30:1' : '40:1'}</li>
+                    <li><strong className="text-amber-300">Three of a Kind:</strong> {isRigged ? '20:1' : isUnfair ? '25:1' : '30:1'}</li>
+                    <li><strong className="text-amber-300">Straight:</strong> {isRigged ? '5:1' : isUnfair ? '5:1' : '6:1'}</li>
+                    <li><strong className="text-amber-300">Flush:</strong> {isRigged ? '2:1' : '3:1'}</li>
                     <li><strong className="text-amber-300">Pair:</strong> 1:1</li>
                   </ul>
                 </div>
@@ -13846,22 +14279,22 @@ export default function CasinoGames() {
                 <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Main &amp; Single-Number Bets</div>
                   <ul className="text-rose-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Small (Total 4–10) / Big (11–17):</strong> 1:1 (Loses on any Triple)</li>
-                    <li><strong className="text-amber-300">Odd / Even:</strong> 1:1 (Loses on any Triple)</li>
-                    <li><strong className="text-amber-300">Single Number (1–6):</strong> 1:1 (1 die), 2:1 (2 dice), 3:1 (3 dice)</li>
-                    <li><strong className="text-amber-300">Two-Dice Combo:</strong> {isUnfair ? '5:1' : '6:1'}</li>
-                    <li><strong className="text-amber-300">Specific Double (Pair):</strong> {isUnfair ? '8:1' : '11:1'}</li>
-                    <li><strong className="text-amber-300">Any Triple:</strong> {isUnfair ? '24:1' : '30:1'}</li>
-                    <li><strong className="text-amber-300">Specific Triple:</strong> {isUnfair ? '150:1' : '180:1'}</li>
+                    <li><strong className="text-amber-300">Small (Total 4–10) / Big (11–17):</strong> 1:1 ({isRigged ? 'Loses on any Double or Triple' : 'Loses on any Triple'})</li>
+                    <li><strong className="text-amber-300">Odd / Even:</strong> 1:1 ({isRigged ? 'Loses on any Double or Triple' : 'Loses on any Triple'})</li>
+                    <li><strong className="text-amber-300">Single Number (1–6):</strong> {isRigged ? '1:1 (1 die), 2:1 (2 dice), 2:1 (3 dice)' : '1:1 (1 die), 2:1 (2 dice), 3:1 (3 dice)'}</li>
+                    <li><strong className="text-amber-300">Two-Dice Combo:</strong> {isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'}</li>
+                    <li><strong className="text-amber-300">Specific Double (Pair):</strong> {isRigged ? '8:1' : isUnfair ? '8:1' : '11:1'}</li>
+                    <li><strong className="text-amber-300">Any Triple:</strong> {isRigged ? '24:1' : isUnfair ? '24:1' : '30:1'}</li>
+                    <li><strong className="text-amber-300">Specific Triple:</strong> {isRigged ? '150:1' : isUnfair ? '150:1' : '180:1'}</li>
                   </ul>
                 </div>
 
                 <div className="bg-[#23090f] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">2. Total Sum Bets</div>
                   <ul className="text-rose-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Total 4 or 17:</strong> {isUnfair ? '50:1' : '60:1'}</li>
-                    <li><strong className="text-amber-300">Total 5 or 16:</strong> {isUnfair ? '18:1' : '30:1'}</li>
-                    <li><strong className="text-amber-300">Total 6 or 15:</strong> {isUnfair ? '14:1' : '18:1'}</li>
+                    <li><strong className="text-amber-300">Total 4 or 17:</strong> {isRigged ? '50:1' : isUnfair ? '50:1' : '60:1'}</li>
+                    <li><strong className="text-amber-300">Total 5 or 16:</strong> {isRigged ? '18:1' : isUnfair ? '18:1' : '30:1'}</li>
+                    <li><strong className="text-amber-300">Total 6 or 15:</strong> {isRigged ? '14:1' : isUnfair ? '14:1' : '18:1'}</li>
                     <li><strong className="text-amber-300">Total 7 or 14:</strong> 12:1</li>
                     <li><strong className="text-amber-300">Total 8 or 13:</strong> 8:1</li>
                     <li><strong className="text-amber-300">Total 9, 10, 11, or 12:</strong> 6:1</li>
@@ -13871,16 +14304,34 @@ export default function CasinoGames() {
             ) : (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">1. Perfect Pairs</div>
+                  <div className="text-amber-300 font-bold text-sm">1. Main Hand &amp; Insurance</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong>Perfect Pair (Same Rank & Suit):</strong> 25:1</li>
-                    <li><strong>Colored Pair (Same Rank & Color):</strong> 12:1</li>
+                    <li><strong className="text-amber-300">Natural Blackjack:</strong> {isRigged ? '6:5 (Rigged)' : isUnfair ? '6:5 (Unfair)' : '3:2 (Fair)'}</li>
+                    <li><strong className="text-amber-300">Regular Winning Hand:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Insurance:</strong> 2:1</li>
+                    <li><strong className="text-amber-300">Even Money (on BJ vs Ace):</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Surrender:</strong> Recovers 50% of Bet</li>
+                    {isRigged ? (
+                      <li className="text-rose-300 font-bold">Rigged: Dealer pushes on 22, DAS banned, Double Down only on 10/11</li>
+                    ) : isUnfair ? (
+                      <li className="text-amber-300 font-bold">Unfair: Dealer wins ties, DAS banned</li>
+                    ) : (
+                      <li className="text-emerald-300 font-bold">Fair: Dealer hits soft 17, DAS allowed, Double any 2 cards</li>
+                    )}
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Perfect Pairs</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Perfect Pair (Same Rank &amp; Suit):</strong> 25:1</li>
+                    <li><strong>Colored Pair (Same Rank &amp; Color):</strong> 12:1</li>
                     <li><strong>Mixed Pair (Same Rank, Diff Color):</strong> 6:1</li>
                   </ul>
                 </div>
 
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. 21+3 Poker Hand</div>
+                  <div className="text-amber-300 font-bold text-sm">3. 21+3 Poker Hand</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong>Suited Triple:</strong> 100:1</li>
                     <li><strong>Straight Flush:</strong> 40:1</li>
@@ -13891,7 +14342,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">3. 777 (Lucky Sevens)</div>
+                  <div className="text-amber-300 font-bold text-sm">4. 777 (Lucky Sevens)</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong>Suited 7-7-7:</strong> 5,000:1</li>
                     <li><strong>Three 7s:</strong> 500:1</li>
@@ -13902,9 +14353,9 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">4. Buster Blackjack (Dealer Busts)</div>
+                  <div className="text-amber-300 font-bold text-sm">5. Buster Blackjack (Dealer Busts)</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong>8+ Cards Bust & Player BJ:</strong> 2,000:1</li>
+                    <li><strong>8+ Cards Bust &amp; Player BJ:</strong> 2,000:1</li>
                     <li><strong>8+ Cards Bust:</strong> 250:1</li>
                     <li><strong>7 Cards Bust:</strong> 50:1</li>
                     <li><strong>6 Cards Bust:</strong> 15:1</li>
@@ -13914,7 +14365,7 @@ export default function CasinoGames() {
                 </div>
 
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">5. Lucky Lucky</div>
+                  <div className="text-amber-300 font-bold text-sm">6. Lucky Lucky</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong>Suited 7-7-7:</strong> 200:1</li>
                     <li><strong>Unsuited 7-7-7:</strong> 50:1</li>
@@ -14610,24 +15061,23 @@ export default function CasinoGames() {
             <TrendingUp size={14} /> Stats
           </button>
 
-          {/* Table Limits & Rules */}
+          {/* Table Rules & Limits */}
           <button
             type="button"
             onClick={() => setShowBettingLimitsModal(true)}
             className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
           >
-            <Info size={14} /> Limits
+            <Info size={14} /> Rules & Limits
           </button>
 
-          {activeGame !== 'roulette' && (
-            <button
-              type="button"
-              onClick={() => setShowSideBetRulesModal(true)}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
-            >
-              <HelpCircle size={14} /> {activeGame === 'videopoker' || activeGame === 'sicbo' || activeGame === 'keno' ? 'Paytable' : 'Side Bets'}
-            </button>
-          )}
+          {/* Paytables (All Games) */}
+          <button
+            type="button"
+            onClick={() => setShowSideBetRulesModal(true)}
+            className="px-2.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
+          >
+            <HelpCircle size={14} /> Paytables
+          </button>
 
           {/* Bankroll Counter */}
           <div className="flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-amber-600/10 border border-amber-500/50 px-3.5 py-1.5 rounded-xl shadow">
@@ -15528,58 +15978,63 @@ export default function CasinoGames() {
             <div className="min-w-[760px] bg-[#0d0718] p-4 rounded-3xl border-2 border-purple-500/50 shadow-2xl space-y-3">
               <div className="flex border-2 border-purple-400/80 rounded-2xl overflow-hidden font-mono text-sm font-bold relative bg-purple-950/40">
                 {/* 0 / 00 / 000 COLUMN */}
-                <div className={`bg-emerald-900 border-r-2 border-purple-400/80 flex flex-col justify-between relative p-1 ${isUnfair ? 'w-24' : 'w-20'}`}>
+                <div className={`bg-emerald-900 border-r-2 border-purple-400/80 flex flex-col justify-between relative p-1 ${isRigged ? 'w-36' : isUnfair ? 'w-24' : 'w-20'}`}>
                   <div className="relative h-[208px] flex flex-col">
                     {isRigged ? (
-                      <div className="flex-1 flex flex-col gap-1.5 h-full">
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('straight', ['000'], 'Triple Zero (000)')}
-                          style={{ clipPath: 'polygon(14% 0%, 86% 0%, 100% 100%, 0% 100%)' }}
-                          className="flex-1 w-full bg-emerald-800/80 hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative border border-emerald-400/50"
-                        >
-                          <span>000</span>
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Triple Zero (000)');
-                            return b ? (
-                              <span className="absolute bottom-0.5 right-2 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                {b.wager}
-                              </span>
-                            ) : null;
-                          })()}
-                        </button>
+                      <div className="flex-1 flex flex-row gap-1 h-full">
+                        {/* LEFT SUB-COLUMN: 000 */}
+                        <div className="w-1/2 h-full flex flex-col">
+                          <button
+                            type="button"
+                            onClick={() => handlePlaceRouletteBet('straight', ['000'], 'Triple Zero (000)')}
+                            className="flex-1 w-full h-full bg-emerald-800/90 hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-400/50"
+                          >
+                            <span className="text-sm tracking-wider">000</span>
+                            {(() => {
+                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Triple Zero (000)');
+                              return b ? (
+                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
+                                  {b.wager}
+                                </span>
+                              ) : null;
+                            })()}
+                          </button>
+                        </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                        >
-                          <span>00</span>
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Double Zero (00)');
-                            return b ? (
-                              <span className="absolute bottom-0.5 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                {b.wager}
-                              </span>
-                            ) : null;
-                          })()}
-                        </button>
+                        {/* RIGHT SUB-COLUMN: 00 (top) & 0 (bottom) */}
+                        <div className="w-1/2 h-full flex flex-col gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
+                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                          >
+                            <span>00</span>
+                            {(() => {
+                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Double Zero (00)');
+                              return b ? (
+                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
+                                  {b.wager}
+                                </span>
+                              ) : null;
+                            })()}
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
-                        >
-                          <span>0</span>
-                          {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Zero (0)');
-                            return b ? (
-                              <span className="absolute bottom-0.5 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
-                                {b.wager}
-                              </span>
-                            ) : null;
-                          })()}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
+                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                          >
+                            <span>0</span>
+                            {(() => {
+                              const b = rouletteBets.find((bet) => bet.type === 'straight' && bet.label === 'Zero (0)');
+                              return b ? (
+                                <span className="absolute bottom-1 right-1 text-[8px] px-1 bg-amber-400 text-black font-black rounded-full shadow">
+                                  {b.wager}
+                                </span>
+                              ) : null;
+                            })()}
+                          </button>
+                        </div>
                       </div>
                     ) : isUnfair ? (
                       <div className="flex-1 flex flex-col gap-2 h-full">
@@ -15636,29 +16091,68 @@ export default function CasinoGames() {
                     {/* SPLIT & TRIO BUTTONS CENTERED ON BORDER / INTERSECTIONS */}
                     {isRigged ? (
                       <>
-                        {/* Split 000/3 (centered on Row 3: 32px) */}
+                        {/* Split 000/00 between left and right column (top half) */}
                         <button
                           type="button"
-                          onClick={() => handlePlaceRouletteBet('split', ['000', 3], 'Split 000-3')}
-                          className="absolute top-[32px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-8 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[6px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
-                          title="Split 000-3 (17:1)"
+                          onClick={() => handlePlaceRouletteBet('split', ['000', '00'], 'Split 000-00')}
+                          className="absolute top-[52px] left-[50%] -translate-x-1/2 -translate-y-1/2 w-8 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[6px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
+                          title="Split 000-00 (17:1)"
                         >
                           {(() => {
-                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 000-3');
-                            return b ? `${b.wager}` : '000/3';
+                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 000-00');
+                            return b ? `${b.wager}` : '000/00';
                           })()}
                         </button>
 
-                        {/* Split 00/2 (centered on Row 2: 104px) */}
+                        {/* Split 000/0 between left and right column (bottom half) */}
+                        <button
+                          type="button"
+                          onClick={() => handlePlaceRouletteBet('split', ['000', 0], 'Split 000-0')}
+                          className="absolute top-[156px] left-[50%] -translate-x-1/2 -translate-y-1/2 w-8 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[6px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
+                          title="Split 000-0 (17:1)"
+                        >
+                          {(() => {
+                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 000-0');
+                            return b ? `${b.wager}` : '000/0';
+                          })()}
+                        </button>
+
+                        {/* Split 00/3 (centered on Row 3: 32px) */}
+                        <button
+                          type="button"
+                          onClick={() => handlePlaceRouletteBet('split', ['00', 3], 'Split 00-3')}
+                          className="absolute top-[32px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
+                          title="Split 00-3 (17:1)"
+                        >
+                          {(() => {
+                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-3');
+                            return b ? `${b.wager}` : '00/3';
+                          })()}
+                        </button>
+
+                        {/* Split 00/2 (centered on Row 2: 86px) */}
                         <button
                           type="button"
                           onClick={() => handlePlaceRouletteBet('split', ['00', 2], 'Split 00-2')}
-                          className="absolute top-[104px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
+                          className="absolute top-[86px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-7 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
                           title="Split 00-2 (17:1)"
                         >
                           {(() => {
                             const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 00-2');
                             return b ? `${b.wager}` : '00/2';
+                          })()}
+                        </button>
+
+                        {/* Split 0/2 (centered on Row 2: 122px) */}
+                        <button
+                          type="button"
+                          onClick={() => handlePlaceRouletteBet('split', [0, 2], 'Split 0-2')}
+                          className="absolute top-[122px] -translate-y-1/2 -right-[5px] translate-x-1/2 w-6 h-4 bg-purple-950/95 hover:bg-amber-400 border border-amber-400/70 rounded z-30 flex items-center justify-center text-[7px] text-amber-300 hover:text-black font-black cursor-pointer shadow"
+                          title="Split 0-2 (17:1)"
+                        >
+                          {(() => {
+                            const b = rouletteBets.find((bet) => bet.type === 'split' && bet.label === 'Split 0-2');
+                            return b ? `${b.wager}` : '0/2';
                           })()}
                         </button>
 
@@ -16047,13 +16541,13 @@ export default function CasinoGames() {
                     <div
                       key={i}
                       onClick={() => handlePlaceRouletteBet('dozen', doz.nums, doz.label)}
-                      className={`py-2 px-3 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer shadow transition-colors ${
+                      className={`py-2 px-3 rounded-xl border font-bold flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer shadow transition-colors ${
                         dozBet
                           ? 'bg-purple-900/70 border-amber-400 text-white'
                           : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200'
                       }`}
                     >
-                      <span>{doz.label}</span>
+                      <span className="text-center font-black">{doz.label}</span>
                       <input
                         type="text"
                         disabled={rouletteSpinning}
@@ -16075,7 +16569,7 @@ export default function CasinoGames() {
                   { label: '1-18', type: 'evenmoney', nums: Array.from({ length: 18 }, (_, i) => i + 1) },
                   { label: 'Even', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => n % 2 === 0) },
                   { label: 'Red', type: 'evenmoney', nums: Array.from(RED_NUMBERS) },
-                  ...(isRigged ? [{ label: 'Green (0/00/000)', type: 'trio', nums: [0, '00', '000'] }] : []),
+                  ...(isRigged ? [{ label: 'Green', type: 'trio', nums: [0, '00', '000'] }] : []),
                   { label: 'Black', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => !RED_NUMBERS.has(n)) },
                   { label: 'Odd', type: 'evenmoney', nums: Array.from({ length: 36 }, (_, i) => i + 1).filter((n) => n % 2 !== 0) },
                   { label: '19-36', type: 'evenmoney', nums: Array.from({ length: 18 }, (_, i) => i + 19) },
@@ -16583,7 +17077,7 @@ export default function CasinoGames() {
                 )}
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block">BANKER ({isRigged ? '0.95:1 · 6=1:2 · 7=PUSH' : '0.95:1'})</span>
+                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block">BANKER (0.95:1)</span>
 
                   <div className="flex items-center justify-center gap-0.5 my-1">
                     <input
@@ -19958,7 +20452,7 @@ export default function CasinoGames() {
           };
           const isWinnerSpot = (type, nums) => {
             if (!sicboSettledDice || sicboRolling) return false;
-            return evaluateSicBoBetOutcome({ type, nums, wager: 1 }, sicboSettledDice, isUnfair).win;
+            return evaluateSicBoBetOutcome({ type, nums, wager: 1 }, sicboSettledDice, isUnfair, isRigged).win;
           };
 
           return (
@@ -20115,7 +20609,7 @@ export default function CasinoGames() {
                       >
                         <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">SMALL</span>
                         <span className="text-[10px] font-mono text-rose-200">Total 4–10 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">Lose on Triple</span>
+                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {amt.toLocaleString()}
@@ -20144,7 +20638,7 @@ export default function CasinoGames() {
                       >
                         <span className="text-sm sm:text-base font-black text-white">ODD</span>
                         <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">No Triple</span>
+                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {amt.toLocaleString()}
@@ -20317,7 +20811,7 @@ export default function CasinoGames() {
                       >
                         <span className="text-sm sm:text-base font-black text-white">EVEN</span>
                         <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">No Triple</span>
+                        <span className="text-[8px] text-rose-300/75">{isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {amt.toLocaleString()}
@@ -20346,7 +20840,7 @@ export default function CasinoGames() {
                       >
                         <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">BIG</span>
                         <span className="text-[10px] font-mono text-rose-200">Total 11–17 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">Lose on Triple</span>
+                        <span className="text-[9px] text-rose-300/75">{isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
                         {amt > 0 && (
                           <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
                             {amt.toLocaleString()}
@@ -20399,7 +20893,7 @@ export default function CasinoGames() {
                 <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                      Two-Dice Combos ({isUnfair ? '5:1' : '6:1'})
+                      Two-Dice Combos ({isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'})
                     </span>
                     <span className="text-[10px] font-mono text-rose-300/75">Both selected numbers appear on dice</span>
                   </div>
@@ -20442,7 +20936,7 @@ export default function CasinoGames() {
                     <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
                       Single Number Bets (1–6)
                     </span>
-                    <span className="text-[10px] font-mono text-rose-300/75">1:1 (1 die) · 2:1 (2 dice) · 3:1 (3 dice)</span>
+                    <span className="text-[10px] font-mono text-rose-300/75">1:1 (1 die) · 2:1 (2 dice) · {isRigged ? '2:1 (3 dice)' : '3:1 (3 dice)'}</span>
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                     {[1, 2, 3, 4, 5, 6].map((n) => {
@@ -20468,7 +20962,7 @@ export default function CasinoGames() {
                             {amt > 0 ? (
                               <div className="text-[10px] font-mono font-black text-amber-300">{amt.toLocaleString()}</div>
                             ) : (
-                              <div className="text-[9px] font-mono text-rose-300/80">1x–3x</div>
+                              <div className="text-[9px] font-mono text-rose-300/80">{isRigged ? '1x–2x' : '1x–3x'}</div>
                             )}
                           </div>
                         </button>
@@ -21164,7 +21658,7 @@ export default function CasinoGames() {
               : null;
           const bonusEval =
             lirCardsRevealed && lirPlayerCards.length === 3 && lirStage === 'showdown'
-              ? evaluateMsThreeCardBonus(lirPlayerCards, isUnfair, isRigged)
+              ? evaluateLirThreeCardBonus(lirPlayerCards, isUnfair, isRigged)
               : null;
           const prevLastBets =
             isMultiplayer && currentMpBettor
@@ -21220,12 +21714,12 @@ export default function CasinoGames() {
                     Each Active Bet Paid Equally · {isRigged ? 'Pair of J+ (1:1)' : 'Pair of 10+ (1:1)'}
                   </div>
                   <div className="text-[10px] text-teal-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
-                    <span>RF {isRigged ? '250:1' : isUnfair ? '500:1' : '1,000:1'}</span>
-                    <span>SF {isRigged ? '150:1' : '200:1'}</span>
-                    <span>4K 50:1</span>
-                    <span>FH 11:1</span>
-                    <span>FL 8:1</span>
-                    <span>ST 5:1</span>
+                    <span>RF {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span>
+                    <span>SF {isRigged ? '100:1' : '200:1'}</span>
+                    <span>4K {isRigged ? '40:1' : '50:1'}</span>
+                    <span>FH {isRigged ? '8:1' : isUnfair ? '10:1' : '11:1'}</span>
+                    <span>FL {isRigged ? '6:1' : isUnfair ? '7:1' : '8:1'}</span>
+                    <span>ST {isRigged ? '4:1' : '5:1'}</span>
                     <span>3K 3:1</span>
                     <span>2P 2:1</span>
                   </div>
@@ -21322,7 +21816,7 @@ export default function CasinoGames() {
                         </button>
                       )}
                       <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">
-                        3 CARD BONUS ({isRigged ? '35:1' : '50:1'})
+                        3 CARD BONUS ({isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'})
                       </span>
                       <input
                         type="text"

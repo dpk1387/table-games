@@ -18,6 +18,7 @@ import {
   setActiveCasinoSessionId,
   createCasinoSession,
   subscribeCasinoSessions,
+  formatBankroll,
 } from '@/lib/casinoSessionStore';
 import CasinoSetupDialog from '@/components/poker/CasinoSetupDialog';
 import CompletedCasinoSessionModal from '@/components/poker/CompletedCasinoSessionModal';
@@ -289,7 +290,11 @@ export default function StartScreen() {
                               <Sparkles size={11} /> Solo
                             </span>
                           )}
-                          {s.houseRulesMode === 'rigged' ? (
+                          {s.houseRulesMode === 'advantage' ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-950 border border-sky-500/50 text-sky-300 uppercase">
+                              Advantage
+                            </span>
+                          ) : s.houseRulesMode === 'rigged' ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 border border-rose-500/50 text-rose-300 uppercase">
                               Rigged
                             </span>
@@ -303,10 +308,10 @@ export default function StartScreen() {
 
                         <div className="text-xs text-slate-400 flex items-center gap-2.5 flex-wrap">
                           <span className="text-emerald-300 font-mono font-bold">
-                            Bankroll: <span className="text-white">{Math.round(displayBal).toLocaleString()}</span>
+                            Bankroll: <span className="text-white">{formatBankroll(displayBal)}</span>
                           </span>
                           <span>·</span>
-                          <span>Peak: {Math.round(s.peakBankroll || s.initialBankroll || 1000).toLocaleString()}</span>
+                          <span>Peak: {formatBankroll(s.peakBankroll || s.initialBankroll || 1000)}</span>
                           <span>·</span>
                           <span>{s.roundsPlayed || 0} rounds</span>
                           {s.lastGame && (
@@ -396,7 +401,11 @@ export default function StartScreen() {
                               Solo
                             </span>
                           )}
-                          {cs.houseRulesMode === 'rigged' ? (
+                          {cs.houseRulesMode === 'advantage' ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-950 border border-sky-500/50 text-sky-300 uppercase">
+                              Advantage
+                            </span>
+                          ) : cs.houseRulesMode === 'rigged' ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 border border-rose-500/50 text-rose-300 uppercase">
                               Rigged
                             </span>
@@ -413,7 +422,7 @@ export default function StartScreen() {
                             </span>
                           ) : profit > 0 ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300 uppercase">
-                              +{Math.round(profit).toLocaleString()} Profit
+                              +{formatBankroll(profit)} Profit
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 border border-slate-600 text-slate-300 uppercase">
@@ -425,9 +434,9 @@ export default function StartScreen() {
                         <div className="text-xs text-slate-400 flex items-center gap-3 flex-wrap">
                           <span>{cs.roundsPlayed || 0} Rounds</span>
                           <span>·</span>
-                          <span>Peak: {Math.round(cs.peakBankroll || initialBal).toLocaleString()}</span>
+                          <span>Peak: {formatBankroll(cs.peakBankroll || initialBal)}</span>
                           <span>·</span>
-                          <span>Biggest Win: +{Math.round(cs.biggestWin || 0).toLocaleString()}</span>
+                          <span>Biggest Win: +{formatBankroll(cs.biggestWin || 0)}</span>
                           {cs.completedAt && (
                             <span className="flex items-center gap-1 text-slate-500">
                               <Calendar size={12} /> {new Date(cs.completedAt).toLocaleDateString()}

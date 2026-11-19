@@ -145,8 +145,8 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                   body: 'Play Solo: Experience single-player games directly against the house. Play with Friends: Host a 2 to 7 player table with hot-seat turn taking and optional player banking.',
                 },
                 {
-                  title: 'Fair vs Unfair vs Rigged House Rules',
-                  body: 'Fair: Player-friendly payouts (3:2 BJ, Single 0 European Roulette, 9:1 Tie Baccarat, 3:1 Field 12 Craps). Unfair: 6:5 BJ, H17, Double 0 Roulette, 8:1 Tie, Crapless Craps. Rigged: Slots-level house edge (No DAS & dealer wins ties BJ, Triple 0 Roulette 32:1, Banker 6 1:2 & 7 Push, No Craps Free Odds & 7 loses come-out).',
+                  title: 'Advantage vs Fair vs Unfair vs Rigged House Rules',
+                  body: 'Advantage: Player-edge rules (4-deck BJ w/ Hi-Lo count & 5-Card Charlie, No-Zero Roulette w/ 2% win bonus, 1:1 Banker & 3:2 Natural 9 Baccarat, Joker Video Poker, etc.). Fair: Standard player-friendly casino rules. Unfair: Worse payouts (6:5 BJ, Double 0 Roulette, 8:1 Tie, Crapless Craps). Rigged: Extreme house edge.',
                 },
                 {
                   title: 'Dealer Acts as House',
@@ -232,6 +232,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               onChange={(e) => setHouseRulesMode(e.target.value)}
               className="rounded-lg border border-[#2a2f37] bg-[#15181d] px-3 py-2 text-sm text-white cursor-pointer font-medium"
             >
+              <option value="advantage">Advantage</option>
               <option value="fair">Fair</option>
               <option value="unfair">Unfair</option>
               <option value="rigged">Rigged</option>
@@ -266,14 +267,15 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               </div>
 
               {/* Custom Input */}
-              <div className="flex items-center gap-2 pt-1 max-w-xs">
+              <div className="flex items-center gap-3 pt-1 max-w-md">
                 <input
                   type="text"
                   value={soloBankroll}
                   onChange={(e) => setSoloBankroll(e.target.value)}
-                  placeholder="1000"
+                  placeholder="1000 (supports K, M, B e.g. 50K, 5M, 1B)"
                   className="w-full rounded-md bg-[#1e2227] border border-[#2a2f37] px-3 py-2 text-white text-sm focus:outline-none focus:border-[#4a5a4a]"
                 />
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">Supports K / M / B</span>
               </div>
             </div>
 
@@ -282,7 +284,9 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
                 <span className="font-bold text-white block mb-1">♠ Blackjack</span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
+                  {houseRulesMode === 'advantage'
+                    ? '4-deck shoe (no cut card), live Hi-Lo count, 5-Card Charlie auto-win, 3:2 BJ, S17, Late Surrender, DAS, 5 side bets.'
+                    : houseRulesMode === 'rigged'
                     ? '6:5 Blackjack, Dealer hits soft 17 (H17), no DAS, Double 10/11 only, Dealer pushes on 22, 5 side bets.'
                     : houseRulesMode === 'unfair'
                     ? '6:5 Blackjack payout, Dealer hits soft 17 (H17), no resplitting Aces, 5 side bets.'
@@ -292,10 +296,18 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
 
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
                 <span className="font-bold text-white block mb-1">
-                  {houseRulesMode === 'rigged' ? '🎡 Triple Zero Roulette' : houseRulesMode === 'unfair' ? '🎡 American Roulette' : '🎡 European Roulette'}
+                  {houseRulesMode === 'advantage'
+                    ? '🎡 No-Zero Roulette'
+                    : houseRulesMode === 'rigged'
+                    ? '🎡 Triple Zero Roulette'
+                    : houseRulesMode === 'unfair'
+                    ? '🎡 American Roulette'
+                    : '🎡 European Roulette'}
                 </span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
+                  {houseRulesMode === 'advantage'
+                    ? 'No-zero 36-pocket wheel (1–36 only), all wins pay a 2% bonus rounded to the lowest chip denomination.'
+                    : houseRulesMode === 'rigged'
                     ? 'Triple Zero (0, 00, 000) wheel, 39 pockets, Straight Up pays 32:1, Basket Bet (6:1), interactive felt grid.'
                     : houseRulesMode === 'unfair'
                     ? 'Double Zero (0 and 00) American wheel, 38 pockets, Basket Bet (6:1), interactive felt grid with straights, splits, and dozens.'
@@ -306,7 +318,9 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
                 <span className="font-bold text-white block mb-1">🀄 Baccarat</span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
+                  {houseRulesMode === 'advantage'
+                    ? 'Player 1:1 (Natural 9 pays 3:2), Banker 1:1 (no 5% commission), Tie 9:1, Pairs 11:1, Dragon Bonus, Big/Small bets.'
+                    : houseRulesMode === 'rigged'
                     ? 'Player 1:1, Banker wins w/ 6 pays 1:2 & w/ 7 pushes, Tie 7:1, Pairs 9:1, Dragon Bonus, Big/Small bets.'
                     : houseRulesMode === 'unfair'
                     ? 'Player 1:1, Banker 0.95:1, Tie 8:1, Pairs 10:1, Dragon Bonus (Win by 7: 5:1, max 30:1), Big/Small bets.'
@@ -317,7 +331,9 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
                 <span className="font-bold text-white block mb-1">🎲 Craps</span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
+                  {houseRulesMode === 'advantage'
+                    ? 'Standard Craps with 2 pushing on Pass Line & 11 pushing on Don\'t Pass come-out, Free Odds, 3:1 Field 12, All Tall/Small.'
+                    : houseRulesMode === 'rigged'
                     ? 'Crapless Craps, Free Odds disabled, 2/3/7/12 lose on come-out roll, Field 12 pays 2:1, Hardways, All Tall/Small.'
                     : houseRulesMode === 'unfair'
                     ? 'Crapless Craps (2, 3, 11, 12 are point numbers), Place Bets 2-12, Field 12 pays 2:1, Free Odds, Hardways, All Tall/Small.'
@@ -326,26 +342,28 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
               </div>
 
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
-                <span className="font-bold text-white block mb-1">🃏 Ultimate Texas Hold 'Em</span>
+                <span className="font-bold text-white block mb-1">🃏 Table Games</span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
-                    ? 'Dealer qualifies Pair of 4s+, Blind RF 100:1 / SF 25:1 / FH 2:1 / Flush 1:1 / Straight pushes, Trips Flush 5:1 / Straight 4:1 / Trips 2:1.'
+                  {houseRulesMode === 'advantage'
+                    ? 'UTH (Flop 2x/3x), 3 Card Poker (1 dealer card exposed), Pai Gow (player wins copies), Mississippi Stud (10s win), Let It Ride (8s+ win).'
+                    : houseRulesMode === 'rigged'
+                    ? 'UTH (Q/4+, lower Blind), 3CP (K+ qual, lower bonuses), Pai Gow (Q/K/A push), Mississippi Stud (7s/8s lose, J push), LIR (J+).'
                     : houseRulesMode === 'unfair'
-                    ? 'Equal Ante & Blind, Preflop 3x/4x, Flop 2x, River 1x or Fold, Dealer qualifies Pair+, Blind up to 500:1, Trips Flush 6:1.'
-                    : 'Equal Ante & Blind, Preflop 3x/4x, Flop 2x, River 1x or Fold, Dealer qualifies Pair+, Blind up to 500:1, Trips Flush 7:1.'}
+                    ? 'UTH (6:1 Trips Flush), 3 Card Poker (reduced Pair+/6-Card), Face Up Pai Gow (3:1 Flush), Mississippi Stud (reduced quads), Let It Ride (500:1 RF).'
+                    : 'Ultimate Texas Hold \'Em, 3 Card Poker, Face Up Pai Gow (dealer pushes A-high), Mississippi Stud (6s-10s push, J+ win), Let It Ride (10s+ win).'}
                 </p>
               </div>
 
               <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-3 text-xs">
-                <span className="font-bold text-white block mb-1">
-                  {houseRulesMode === 'rigged' ? '🎰 Video Poker (Queens or Better)' : '🎰 Video Poker (Jacks or Better)'}
-                </span>
+                <span className="font-bold text-white block mb-1">🎰 Other Games</span>
                 <p className="text-slate-400 leading-relaxed">
-                  {houseRulesMode === 'rigged'
-                    ? '6/5 Queens or Better · 2 Pair 1 for 1 · 1–5 Coins · 2,000-coin Max Royal Flush.'
+                  {houseRulesMode === 'advantage'
+                    ? 'Video Poker (9/6 Jacks + Wild Joker), Sic Bo (Big/Small/Odd/Even win on Triples), Keno (1–74 draw & selection).'
+                    : houseRulesMode === 'rigged'
+                    ? 'Video Poker (6/5 Queens or Better), Sic Bo (Big/Small/Odd/Even lose on Doubles & Triples), Keno (only 18 balls drawn).'
                     : houseRulesMode === 'unfair'
-                    ? '8/5 Jacks or Better · 1–5 Coins · Hold & Draw from 52-card deck · 4,000-coin Max Royal Flush.'
-                    : '9/6 Jacks or Better · 1–5 Coins · Hold & Draw from 52-card deck · 4,000-coin Max Royal Flush.'}
+                    ? 'Video Poker (8/5 Jacks or Better), Sic Bo (150:1 Specific Triple, 24:1 Any Triple), Keno (1–80 draw, reduced spot payouts).'
+                    : 'Video Poker (9/6 Jacks or Better), Sic Bo (180:1 Specific Triple, 30:1 Any Triple), Keno (1–80 grid with 20-ball draw & autoplay).'}
                 </p>
               </div>
             </div>

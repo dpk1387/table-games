@@ -1,17 +1,8 @@
 import React, { useId, useState } from 'react';
-import { DEFAULT_STARTING_BANKROLL, normalizeChipHistory } from '@/lib/casinoSessionStore';
+import { DEFAULT_STARTING_BANKROLL, normalizeChipHistory, formatBankroll } from '@/lib/casinoSessionStore';
 
 function formatAxisChipLabel(val) {
-  const num = Number(val) || 0;
-  if (num >= 1000000) {
-    const mVal = num / 1000000;
-    return `${mVal % 1 === 0 ? mVal : mVal.toFixed(1)}M`;
-  }
-  if (num >= 1000) {
-    const kVal = num / 1000;
-    return `${kVal % 1 === 0 ? kVal : kVal.toFixed(1)}K`;
-  }
-  return `${Math.round(num)}`;
+  return formatBankroll(val);
 }
 
 export default function ChipsHistoryChart({
@@ -107,13 +98,13 @@ export default function ChipsHistoryChart({
         {activeCoord && (
           <div className="flex items-center gap-2 text-[11px] tabular-nums">
             <span className="text-slate-400">Game #{activeCoord.round}</span>
-            <span className="font-black text-white">{activeCoord.val.toLocaleString()}</span>
+            <span className="font-black text-white">{formatBankroll(activeCoord.val)}</span>
             {activeCoord.val !== initialBankroll && (
               <span className={activeCoord.val >= initialBankroll ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
                 (
                 {activeCoord.val >= initialBankroll
-                  ? `+${(activeCoord.val - initialBankroll).toLocaleString()}`
-                  : `-${Math.abs(activeCoord.val - initialBankroll).toLocaleString()}`}
+                  ? `+${formatBankroll(activeCoord.val - initialBankroll)}`
+                  : `-${formatBankroll(Math.abs(activeCoord.val - initialBankroll))}`}
                 )
               </span>
             )}
@@ -233,13 +224,13 @@ export default function ChipsHistoryChart({
 
       <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 tabular-nums">
         <span>
-          Start: <strong className="text-slate-200">{initialBankroll.toLocaleString()}</strong>
+          Start: <strong className="text-slate-200">{formatBankroll(initialBankroll)}</strong>
         </span>
         <span>
-          Peak: <strong className="text-emerald-400">{Math.max(...points).toLocaleString()}</strong>
+          Peak: <strong className="text-emerald-400">{formatBankroll(Math.max(...points))}</strong>
         </span>
         <span>
-          Low: <strong className="text-rose-400">{Math.min(...points).toLocaleString()}</strong>
+          Low: <strong className="text-rose-400">{formatBankroll(Math.min(...points))}</strong>
         </span>
         <span>
           X: <strong className="text-emerald-300">Games Played</strong>

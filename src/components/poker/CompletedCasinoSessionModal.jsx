@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Trash2, Calendar, Sparkles, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
-import { GAME_KEYS, normalizeGameStats } from '@/lib/casinoSessionStore';
+import { GAME_KEYS, normalizeGameStats, formatBankroll, formatCurrency } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 
 const GAME_LABELS = {
@@ -20,8 +20,8 @@ const GAME_LABELS = {
 
 function formatSignedNet(val) {
   const n = Math.round(Number(val) || 0);
-  if (n > 0) return `+${n.toLocaleString()}`;
-  if (n < 0) return `-${Math.abs(n).toLocaleString()}`;
+  if (n > 0) return `+${formatCurrency(n)}`;
+  if (n < 0) return `-${formatCurrency(Math.abs(n))}`;
   return '0';
 }
 
@@ -78,7 +78,11 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
                   <Sparkles size={12} /> Solo Session
                 </span>
               )}
-              {session.houseRulesMode === 'rigged' ? (
+              {session.houseRulesMode === 'advantage' ? (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-sky-950/90 border border-sky-500/60 px-2 py-0.5 rounded">
+                  Advantage Rules
+                </span>
+              ) : session.houseRulesMode === 'rigged' ? (
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-300 bg-rose-950/90 border border-rose-500/60 px-2 py-0.5 rounded">
                   Rigged Rules
                 </span>
@@ -130,19 +134,19 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-[#181d27] border border-slate-800 rounded-xl p-3 text-center">
               <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Initial Bankroll</span>
-              <span className="text-base font-extrabold text-white">{Math.round(initialBal).toLocaleString()}</span>
+              <span className="text-base font-extrabold text-white">{formatBankroll(initialBal)}</span>
             </div>
             <div className="bg-[#181d27] border border-slate-800 rounded-xl p-3 text-center">
               <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">
                 {isCompleted ? 'Final Bankroll' : 'Current Bankroll'}
               </span>
               <span className={`text-base font-extrabold ${finalBal > initialBal ? 'text-emerald-400' : finalBal === 0 ? 'text-rose-400' : 'text-amber-300'}`}>
-                {Math.round(finalBal).toLocaleString()}
+                {formatBankroll(finalBal)}
               </span>
             </div>
             <div className="bg-[#181d27] border border-slate-800 rounded-xl p-3 text-center">
               <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Peak Bankroll</span>
-              <span className="text-base font-extrabold text-amber-300">{Math.round(session.peakBankroll || initialBal).toLocaleString()}</span>
+              <span className="text-base font-extrabold text-amber-300">{formatBankroll(session.peakBankroll || initialBal)}</span>
             </div>
             <div className="bg-[#181d27] border border-slate-800 rounded-xl p-3 text-center">
               <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Total Rounds</span>
@@ -159,7 +163,7 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
               <div>
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">Biggest Single Round Win</span>
                 <span className="text-lg font-black text-emerald-400">
-                  +{Math.round(session.biggestWin || 0).toLocaleString()}
+                  +{formatCurrency(Math.round(session.biggestWin || 0))}
                 </span>
               </div>
             </div>
@@ -171,7 +175,7 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
               <div>
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">Biggest Single Round Loss</span>
                 <span className="text-lg font-black text-rose-400">
-                  -{Math.round(session.biggestLoss || 0).toLocaleString()}
+                  -{formatCurrency(Math.round(session.biggestLoss || 0))}
                 </span>
               </div>
             </div>
@@ -351,7 +355,7 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
                             )}
                           </div>
                           <span className="text-[11px] text-slate-400 block">
-                            Peak: {Math.round(p.peakBankroll || p.bankroll || pInitial).toLocaleString()} · {p.roundsPlayed || 0} rounds
+                            Peak: {formatBankroll(p.peakBankroll || p.bankroll || pInitial)} · {p.roundsPlayed || 0} rounds
                             {(pTotals.mainNet !== 0 || pTotals.sideNet !== 0) && (
                               <> · Main: <span className={pTotals.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatSignedNet(pTotals.mainNet)}</span> · Side: <span className={pTotals.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatSignedNet(pTotals.sideNet)}</span></>
                             )}
@@ -361,10 +365,10 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
 
                       <div className="text-right shrink-0">
                         <span className="font-extrabold text-sm block text-white">
-                          {Math.round(p.bankroll || 0).toLocaleString()}
+                          {formatBankroll(p.bankroll || 0)}
                         </span>
                         <span className={`text-[11px] font-bold ${pProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {pProfit >= 0 ? `+${Math.round(pProfit).toLocaleString()}` : `-${Math.round(Math.abs(pProfit)).toLocaleString()}`}
+                          {pProfit >= 0 ? `+${formatBankroll(pProfit)}` : `-${formatBankroll(Math.abs(pProfit))}`}
                         </span>
                       </div>
                     </div>
