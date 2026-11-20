@@ -5,6 +5,7 @@ import { Play, Swords, X } from 'lucide-react';
 
 export default function CasinoWarGame({ ctx }) {
   const {
+    autoplayOn,
     bankroll,
     currentWarTier,
     handleClearAllWarBets,
@@ -23,6 +24,7 @@ export default function CasinoWarGame({ ctx }) {
     money,
     setWarSelectedChip,
     warBets,
+    warCounters,
     warDealerCard,
     warDealing,
     warError,
@@ -109,9 +111,9 @@ export default function CasinoWarGame({ ctx }) {
         </div>
       )}
 
-      {/* TABLE STRIP */}
-      <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#1a1108]/85 border border-amber-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
-        <div className="flex flex-col items-center gap-1 text-center">
+      {/* RULES (left) + SESSION STATS (right) */}
+      <div className="flex flex-col lg:flex-row items-stretch justify-between gap-3 bg-[#1a1108]/85 border border-amber-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
+        <div className="flex flex-col items-center lg:items-start justify-center gap-1 text-center lg:text-left">
           <span className="text-[10px] uppercase tracking-widest text-amber-300 font-black">Casino War</span>
           <span className="text-[11px] text-amber-100/80 font-mono">
             {isRigged
@@ -122,11 +124,28 @@ export default function CasinoWarGame({ ctx }) {
               ? '6 decks · Tie pays 10:1 · Second tie pays the raise plus a bonus unit'
               : '6 decks · Tie pays 10:1 · Surrender loses half · War pays 1:1, main pushes'}
           </span>
-          <div className="text-[11px] text-amber-200/90 font-mono flex flex-wrap justify-center gap-x-3 gap-y-0.5">
+          <div className="text-[11px] text-amber-200/90 font-mono flex flex-wrap justify-center lg:justify-start gap-x-3 gap-y-0.5">
             <span>Highest Card Wins</span>
             <span>Tie Bet {tieMult}:1</span>
             <span>Suits Never Matter</span>
+            {autoplayOn && <span className="text-emerald-300 font-bold">Autoplay ON (A)</span>}
           </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 shrink-0">
+          {[
+            { label: 'Player Wins', value: warCounters?.playerWins || 0, tone: 'text-emerald-300' },
+            { label: 'Dealer Wins', value: warCounters?.dealerWins || 0, tone: 'text-rose-300' },
+            { label: 'Wars', value: warCounters?.wars || 0, tone: 'text-amber-300' },
+            { label: 'Surrenders', value: warCounters?.surrenders || 0, tone: 'text-slate-300' },
+            { label: 'Player War Wins', value: warCounters?.playerWarWins || 0, tone: 'text-emerald-300' },
+            { label: 'Dealer War Wins', value: warCounters?.dealerWarWins || 0, tone: 'text-rose-300' },
+          ].map((stat) => (
+            <div key={stat.label} className="bg-[#120c04] border border-amber-800/60 rounded-lg px-2.5 py-1 min-w-[86px] text-center">
+              <div className={`text-base font-black font-mono leading-tight ${stat.tone}`}>{stat.value}</div>
+              <div className="text-[9px] uppercase tracking-wide text-amber-200/70 font-bold leading-tight">{stat.label}</div>
+            </div>
+          ))}
         </div>
       </div>
 

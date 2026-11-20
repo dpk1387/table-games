@@ -4626,6 +4626,24 @@ export default function CasinoGames() {
   const [warDealing, setWarDealing] = useState(false);
   const [warResultBanner, setWarResultBanner] = useState(/** @type {any} */ (null));
   const [warError, setWarError] = useState('');
+  const [warCounters, setWarCounters] = useState({ playerWins: 0, dealerWins: 0, wars: 0, surrenders: 0, playerWarWins: 0, dealerWarWins: 0 });
+
+  // A single shoe persists across hands; when the cut card is reached it is reshuffled.
+  const warShoeRef = useRef(/** @type {any[]} */ ([]));
+  const warCutRef = useRef(0);
+  const warShoeDecksRef = useRef(0);
+
+  const drawWarShoeCard = () => {
+    const deckCount = isUnfair || isRigged ? 8 : 6;
+    if (warShoeDecksRef.current !== deckCount || warShoeRef.current.length <= warCutRef.current) {
+      warShoeRef.current = deckCount === 8 ? create8DeckShoe() : create6DeckShoe();
+      warShoeDecksRef.current = deckCount;
+      const min = deckCount === 8 ? 52 : 26;
+      const max = deckCount === 8 ? 78 : 52;
+      warCutRef.current = min + Math.floor(Math.random() * (max - min + 1));
+    }
+    return warShoeRef.current.pop();
+  };
 
   const warMaxFor = (betType) => {
     const reserved = betType === 'tie' ? warBets.main || 0 : warBets.tie || 0;
@@ -4713,6 +4731,18 @@ export default function CasinoGames() {
       netProfit: res.netProfit,
       notes: res.notes,
     });
+    setWarCounters((prev) => {
+      const next = { ...prev };
+      if (res.summaryText === 'PLAYER WINS') next.playerWins += 1;
+      else if (res.summaryText === 'DEALER WINS') next.dealerWins += 1;
+      else if (res.summaryText === 'SURRENDERED') next.surrenders += 1;
+      if (res.wentToWar) {
+        next.wars += 1;
+        if (res.warOutcome === 'win') next.playerWarWins += 1;
+        else if (res.warOutcome === 'loss') next.dealerWarWins += 1;
+      }
+      return next;
+    });
     setWarStage('showdown');
     setWarDealing(false);
   };
@@ -4758,9 +4788,8 @@ export default function CasinoGames() {
     setWarDealerCard(null);
     setWarDealing(true);
 
-    const decks = isUnfair || isRigged ? create8DeckShoe() : create6DeckShoe();
-    const pCard = decks.pop();
-    const dCard = decks.pop();
+    const pCard = drawWarShoeCard();
+    const dCard = drawWarShoeCard();
 
     setTimeout(() => {
       setWarPlayerCard({ ...pCard, hidden: false });
@@ -4804,10 +4833,12 @@ export default function CasinoGames() {
     }
     setWarError('');
     setWarDealing(true);
-    const decks = isUnfair || isRigged ? create8DeckShoe() : create6DeckShoe();
-    const burnt = [decks.pop(), decks.pop(), decks.pop()];
-    const pWar = decks.pop();
-    const dWar = decks.pop();
+    // Burn three cards, then one fresh card to each side.
+    drawWarShoeCard();
+    drawWarShoeCard();
+    drawWarShoeCard();
+    const pWar = drawWarShoeCard();
+    const dWar = drawWarShoeCard();
     setTimeout(() => {
       setWarWarPlayerCard({ ...pWar, hidden: false });
       setWarWarDealerCard({ ...dWar, hidden: false });
@@ -11754,6 +11785,14 @@ export default function CasinoGames() {
   autoPgDealRef.current = handleDealPaiGow;
   const autoPgRebetRef = useRef(handleRebetPg);
   autoPgRebetRef.current = handleRebetPg;
+  const autoWarDealRef = useRef(handleDealWar);
+  autoWarDealRef.current = handleDealWar;
+  const autoWarNextRef = useRef(handleNextWarHand);
+  autoWarNextRef.current = handleNextWarHand;
+  const autoWarRebetRef = useRef(handleRebetWar);
+  autoWarRebetRef.current = handleRebetWar;
+  const autoWarGoToWarRef = useRef(handleWarGoToWar);
+  autoWarGoToWarRef.current = handleWarGoToWar;
 
   const autoplayWagersPlaced = (gameKey) => {
     if (gameKey === 'roulette') return rouletteBets.reduce((s, b) => s + b.wager, 0) >= currentRouletteTier.minBet;
@@ -11768,6 +11807,9 @@ export default function CasinoGames() {
     if (gameKey === 'paigow') {
       return (parseBetInput(pgInputTexts.main) || 0) > 0 || (pgBets.main || 0) > 0 || (pgLastBets?.main || 0) > 0 || pgStage !== 'betting';
     }
+    if (gameKey === 'casinowar') {
+      return (parseBetInput(warInputTexts.main) || 0) > 0 || (warBets.main || 0) > 0 || (warLastBets?.main || 0) > 0 || warStage !== 'betting';
+    }
     return false;
   };
 
@@ -11776,7 +11818,7 @@ export default function CasinoGames() {
       setAutoplayGame(null);
       return;
     }
-    if (!['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow'].includes(gameKey)) return;
+    if (!['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(gameKey)) return;
     if (isMultiplayer) return;
     if (!autoplayWagersPlaced(gameKey)) return;
     setAutoplayGame(gameKey);
@@ -11788,6 +11830,10 @@ export default function CasinoGames() {
       else if (gameKey === 'baccarat') autoDealBaccaratRef.current();
       else if (gameKey === 'threecard') autoTcpDealRef.current();
       else if (gameKey === 'paigow') autoPgDealRef.current();
+      else if (gameKey === 'casinowar') {
+        autoWarRebetRef.current();
+        window.setTimeout(() => autoWarDealRef.current(), 260);
+      }
     }, 500);
   };
 
@@ -11934,6 +11980,34 @@ export default function CasinoGames() {
     return undefined;
   }, [autoplayGame, pgDealing, pgStage]);
 
+  // Casino War: take the war on a tie and deal the next hand until stopped
+  useEffect(() => {
+    if (autoplayGame !== 'casinowar' || isMultiplayer) return;
+    if (warDealing) return;
+    if (warStage === 'tie') {
+      if (!warBets.main || warBets.main * 2 + (warBets.tie || 0) > bankroll) {
+        setAutoplayGame(null);
+        return undefined;
+      }
+      const id = window.setTimeout(() => autoWarGoToWarRef.current(), 650);
+      return () => window.clearTimeout(id);
+    }
+    if (warStage === 'showdown') {
+      const id = window.setTimeout(() => {
+        const last = warLastBets || {};
+        const total = (last.main || 0) + (last.tie || 0);
+        if (total <= 0 || total > bankroll) {
+          setAutoplayGame(null);
+          return;
+        }
+        autoWarNextRef.current();
+        window.setTimeout(() => autoWarDealRef.current(), 320);
+      }, 1100);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [autoplayGame, warDealing, warStage, bankroll, warBets, warLastBets]);
+
   const shortcutDispatchRef = useRef((_e) => {});
   shortcutDispatchRef.current = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -11963,7 +12037,7 @@ export default function CasinoGames() {
 
     const key = e.key === 'Enter' ? 'enter' : e.key.toLowerCase();
 
-    if (key === 'a' && ['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow'].includes(activeGame)) {
+    if (key === 'a' && ['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame)) {
       e.preventDefault();
       handleToggleAutoplay(activeGame);
       return;
@@ -14960,6 +15034,8 @@ export default function CasinoGames() {
                 <span>{isAdvantage ? 'Keno (1–74 Casino Draw)' : 'Keno (1–80 Casino Draw)'}</span>
               ) : activeGame === 'casinowar' ? (
                 <span>Casino War {isRigged ? '(75% Surrender)' : isUnfair ? '(No Surrender)' : ''}</span>
+              ) : activeGame === 'highcardflush' ? (
+                <span>High Card Flush</span>
               ) : (
                 <span>3 Card Poker</span>
               )}
@@ -15175,7 +15251,7 @@ export default function CasinoGames() {
           </button>
 
           {/* Autoplay toggle (A) */}
-          {['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow'].includes(activeGame) && !isMultiplayer && (
+          {['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame) && !isMultiplayer && (
             <button
               type="button"
               onClick={() => handleToggleAutoplay(activeGame)}
@@ -15328,7 +15404,7 @@ export default function CasinoGames() {
       ) : activeGame === 'crazy4poker' ? (
         <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
       ) : activeGame === 'casinowar' ? (
-        <CasinoWarGame ctx={{ bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setWarSelectedChip, warBets, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
+        <CasinoWarGame ctx={{ autoplayOn: autoplayGame === 'casinowar', bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setWarSelectedChip, warBets, warCounters, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
       ) : activeGame === 'highcardflush' ? (
         <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setHcfSelectedChip }} />
       ) : activeGame === 'videopoker' ? (
