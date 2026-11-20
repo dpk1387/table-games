@@ -30,7 +30,7 @@ export default function LetItRideGame({ ctx }) {
               : lirLastBets;
 
           return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0b3328] via-[#07221b] to-[#041410] border-4 sm:border-8 border-[#145946] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
+            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#28330b] via-[#1b2207] to-[#101404] border-4 sm:border-8 border-[#465914] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
 
               {/* ERROR BANNER */}
               {lirError && (
@@ -40,10 +40,10 @@ export default function LetItRideGame({ ctx }) {
               )}
 
               {/* TOP BAR: 2 COMMUNITY CARDS + PAYTABLE REFERENCE */}
-              <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-[#051a14]/85 border border-teal-700/60 rounded-2xl p-2.5 sm:p-3 z-10">
+              <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-[#141a05]/85 border border-lime-700/60 rounded-2xl p-2.5 sm:p-3 z-10">
                 <div className="flex flex-col items-center md:items-start gap-1.5 w-full md:w-auto">
                   <div className="flex items-center gap-2 flex-wrap justify-center md:justify-start">
-                    <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
+                    <span className="text-[10px] uppercase tracking-widest text-lime-300 font-black">
                       Community Cards ({revealedCommCount}/2 Revealed)
                     </span>
                     {bonusEval && bonusEval.win && (
@@ -57,7 +57,7 @@ export default function LetItRideGame({ ctx }) {
                       lirCommunityCards.map((c, i) => (
                         <div key={`lir-c-${i}`} className="flex flex-col items-center gap-0.5">
                           <CardView card={c} size="small" />
-                          <span className="text-[9px] font-mono text-teal-300/75">
+                          <span className="text-[9px] font-mono text-lime-300/75">
                             {i === 0 ? 'Community #1' : 'Community #2'}
                           </span>
                         </div>
@@ -66,7 +66,7 @@ export default function LetItRideGame({ ctx }) {
                       ['Community #1', 'Community #2'].map((lbl, i) => (
                         <div key={`lir-cb-${i}`} className="flex flex-col items-center gap-0.5">
                           <CardView card={{ hidden: true }} size="small" />
-                          <span className="text-[9px] font-mono text-teal-300/60">{lbl}</span>
+                          <span className="text-[9px] font-mono text-lime-300/60">{lbl}</span>
                         </div>
                       ))
                     )}
@@ -77,7 +77,7 @@ export default function LetItRideGame({ ctx }) {
                   <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
                     Each Active Bet Paid Equally · {isAdvantage ? 'Pair of 8+ (1:1)' : isRigged ? 'Pair of J+ (1:1)' : 'Pair of 10+ (1:1)'}
                   </div>
-                  <div className="text-[10px] text-teal-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
+                  <div className="text-[10px] text-lime-100/85 font-mono flex flex-wrap justify-center md:justify-end gap-x-2.5 gap-y-0.5">
                     <span>RF {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span>
                     <span>SF {isRigged ? '100:1' : '200:1'}</span>
                     <span>4K {isRigged ? '40:1' : '50:1'}</span>
@@ -92,11 +92,11 @@ export default function LetItRideGame({ ctx }) {
 
               {/* SHOWDOWN RESULT BANNER */}
               {lirResultBanner && (
-                <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950 via-[#082d23] to-teal-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="p-2.5 rounded-2xl bg-gradient-to-r from-lime-950 via-[#232d08] to-lime-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-black text-amber-300">🏆 {lirResultBanner.text}</span>
                     {lirResultBanner.handName && (
-                      <span className="text-teal-100 font-mono text-[11px]">{lirResultBanner.handName}</span>
+                      <span className="text-lime-100 font-mono text-[11px]">{lirResultBanner.handName}</span>
                     )}
                   </div>
                   <div className={`text-sm font-mono font-black ${lirResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -105,7 +105,7 @@ export default function LetItRideGame({ ctx }) {
                       : `-${money(Math.abs(lirResultBanner.netProfit))}`}
                   </div>
                   {lirResultBanner.notes?.length > 0 && (
-                    <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
+                    <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-lime-800/60 pt-1">
                       {lirResultBanner.notes.map((note, i) => (
                         <span key={i}><span className="text-amber-400">▪</span> {note}</span>
                       ))}
@@ -118,15 +118,15 @@ export default function LetItRideGame({ ctx }) {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
 
                 {/* LEFT COLUMN: 3 EQUAL SPOTS (1, 2, $) + 3 CARD BONUS */}
-                <div className="lg:col-span-5 bg-[#061f18]/90 p-3 rounded-2xl border-2 border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+                <div className="lg:col-span-5 bg-[#181f06]/90 p-3 rounded-2xl border-2 border-lime-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
                   <div className="grid grid-cols-2 gap-2.5">
                     {/* PER-SPOT BASE BET INPUT (SETS 1, 2, AND $ EQUALLY) */}
                     <div
                       onClick={() => handleAddLirChip('base', lirSelectedChip)}
                       className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
                         lirBets.base > 0
-                          ? 'bg-teal-500/20 border-teal-400 shadow-[0_0_15px_rgba(45,212,191,0.3)]'
-                          : 'bg-[#041410] border-teal-800/60 hover:border-teal-400'
+                          ? 'bg-lime-500/20 border-lime-400 shadow-[0_0_15px_rgba(163,230,53,0.3)]'
+                          : 'bg-[#101404] border-lime-800/60 hover:border-lime-400'
                       }`}
                     >
                       {lirStage === 'betting' && !lirDealing && lirBets.base > 0 && (
@@ -142,7 +142,7 @@ export default function LetItRideGame({ ctx }) {
                           <X size={11} />
                         </button>
                       )}
-                      <span className="text-[10px] font-black text-teal-300 tracking-wider uppercase">
+                      <span className="text-[10px] font-black text-lime-300 tracking-wider uppercase">
                         BET PER SPOT (×3)
                       </span>
                       <input
@@ -153,7 +153,7 @@ export default function LetItRideGame({ ctx }) {
                         onChange={(e) => handleLirInputChange('base', e.target.value)}
                         onBlur={() => handleLirInputBlur('base')}
                         placeholder="0"
-                        className="w-24 bg-black/50 border border-teal-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-teal-400 disabled:opacity-70"
+                        className="w-24 bg-black/50 border border-lime-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-lime-400 disabled:opacity-70"
                       />
                     </div>
 
@@ -163,7 +163,7 @@ export default function LetItRideGame({ ctx }) {
                       className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
                         lirBets.bonus3 > 0
                           ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                          : 'bg-[#041410] border-teal-800/60 hover:border-amber-400'
+                          : 'bg-[#101404] border-lime-800/60 hover:border-amber-400'
                       }`}
                     >
                       {lirStage === 'betting' && !lirDealing && lirBets.bonus3 > 0 && (
@@ -213,10 +213,10 @@ export default function LetItRideGame({ ctx }) {
                               ? 'bg-amber-400/20 border-amber-400 animate-pulse'
                               : spotAmt > 0
                               ? 'bg-emerald-500/20 border-emerald-400'
-                              : 'bg-[#041410] border-teal-900/70'
+                              : 'bg-[#101404] border-lime-900/70'
                           }`}
                         >
-                          <span className="text-[10px] font-black text-teal-200 uppercase tracking-wide">{spot.label}</span>
+                          <span className="text-[10px] font-black text-lime-200 uppercase tracking-wide">{spot.label}</span>
                           <span className="text-sm font-mono font-black text-amber-300">
                             {spot.active ? money(spotAmt) : 'PULLED'}
                           </span>
@@ -225,18 +225,18 @@ export default function LetItRideGame({ ctx }) {
                     })}
                   </div>
 
-                  <div className="text-[11px] font-mono text-teal-200/80 text-center bg-[#041410] py-1.5 px-2 rounded-xl border border-teal-900/70">
+                  <div className="text-[11px] font-mono text-lime-200/80 text-center bg-[#101404] py-1.5 px-2 rounded-xl border border-lime-900/70">
                     Initial Risk: <strong className="text-amber-300">{money(((lirBets.base || 0) * 3 + (lirBets.bonus3 || 0)))}</strong> · Active Main: <strong className="text-emerald-300">{money(activeMainWager)}</strong> ({activeMainSpots}/3 spots)
                   </div>
                 </div>
 
                 {/* RIGHT COLUMN: PLAYER 3 CARDS + PULL BACK / LET IT RIDE + CHIPS */}
-                <div className="lg:col-span-7 bg-[#061f18]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+                <div className="lg:col-span-7 bg-[#181f06]/90 p-3 rounded-2xl border border-lime-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
 
                   {/* PLAYER 3 HOLE CARDS */}
-                  <div className="flex items-center justify-between gap-3 bg-[#041410] p-2.5 rounded-xl border border-teal-800/60">
+                  <div className="flex items-center justify-between gap-3 bg-[#101404] p-2.5 rounded-xl border border-lime-800/60">
                     <div className="flex flex-col gap-1">
-                      <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
+                      <span className="text-[10px] uppercase tracking-widest text-lime-300 font-black">
                         {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s 3 Cards` : 'Your 3 Cards'}
                       </span>
                       {liveEval ? (
@@ -244,7 +244,7 @@ export default function LetItRideGame({ ctx }) {
                           {liveEval.handName} · {liveEval.outcomeLabel}
                         </span>
                       ) : lirCardsRevealed && lirPlayerCards.length === 3 ? (
-                        <span className="text-[11px] font-mono text-teal-200/85">
+                        <span className="text-[11px] font-mono text-lime-200/85">
                           {lirStage === 'decision1'
                             ? 'After 3 Cards: Pull Back Bet #1 or Let It Ride'
                             : lirStage === 'decision2'
@@ -299,7 +299,7 @@ export default function LetItRideGame({ ctx }) {
 
                   {/* BOTTOM CONTROLS: CHIPS + DEAL OR SHOWDOWN NEXT HAND */}
                   {lirStage === 'betting' ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#041410] p-2.5 rounded-xl border border-teal-800/80">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#101404] p-2.5 rounded-xl border border-lime-800/80">
                       <div className="flex items-center gap-1 flex-wrap">
                         <button
                           type="button"
@@ -319,7 +319,7 @@ export default function LetItRideGame({ ctx }) {
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
                             lirSelectedChip === 'max'
                               ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                              : 'bg-teal-950 text-amber-200 border border-amber-500/60 hover:bg-teal-900'
+                              : 'bg-lime-950 text-amber-200 border border-amber-500/60 hover:bg-lime-900'
                           }`}
                         >
                           MAX
@@ -333,7 +333,7 @@ export default function LetItRideGame({ ctx }) {
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
                               lirSelectedChip === chipVal
                                 ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300'
-                                : 'bg-[#0b3429] text-teal-200 border border-teal-700 hover:bg-[#10493a]'
+                                : 'bg-[#29340b] text-lime-200 border border-lime-700 hover:bg-[#3a4910]'
                             }`}
                           >
                             {money(chipVal)}
@@ -354,7 +354,7 @@ export default function LetItRideGame({ ctx }) {
                           type="button"
                           onClick={handleRebetLir}
                           disabled={lirDealing || (prevLastBets.base || 0) <= 0}
-                          className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-lg bg-lime-900 hover:bg-lime-800 disabled:opacity-40 text-lime-200 text-[11px] font-bold cursor-pointer"
                         >
                           Same Bet [S]
                         </button>
@@ -374,7 +374,7 @@ export default function LetItRideGame({ ctx }) {
                       </div>
                     </div>
                   ) : lirStage === 'showdown' ? (
-                    <div className="flex items-center justify-between gap-2 bg-[#041410] p-2.5 rounded-xl border border-teal-800/80">
+                    <div className="flex items-center justify-between gap-2 bg-[#101404] p-2.5 rounded-xl border border-lime-800/80">
                       <span className="text-xs font-mono font-black text-amber-300">
                         Total In Action: {money(totalLirInAction)}
                       </span>
@@ -390,14 +390,14 @@ export default function LetItRideGame({ ctx }) {
                         <button
                           type="button"
                           onClick={handleNextLirHand}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-lime-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
                         >
                           Next Hand [Enter] →
                         </button>
                       )}
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between bg-[#041410] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
+                    <div className="flex items-center justify-between bg-[#101404] px-3 py-2 rounded-xl border border-lime-800/80 text-xs font-mono text-lime-200">
                       <span>
                         {lirDealing
                           ? 'Revealing cards...'
