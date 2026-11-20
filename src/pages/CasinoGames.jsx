@@ -7,6 +7,7 @@ import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSp
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
 import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise } from '@/lib/casino/highcardflush';
+import { evaluateCasinoWar, warRankValue } from '@/lib/casino/casinowar';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
 import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
@@ -33,6 +34,7 @@ import ThreeCardPokerGame from './games/ThreeCardPokerGame';
 import CaribbeanStudGame from './games/CaribbeanStudGame';
 import Crazy4PokerGame from './games/Crazy4PokerGame';
 import HighCardFlushGame from './games/HighCardFlushGame';
+import CasinoWarGame from './games/CasinoWarGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
@@ -125,16 +127,17 @@ export default function CasinoGames() {
   }, [showGameSelector]);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
   const [showOtherGamesMenu, setShowOtherGamesMenu] = useState(false);
-  const [showSessionModal, setShowSessionModal] = useState(false);
+  const [showSessionModal, setShowSessionModal] = useState(() => loadSavedSessions().length === 0);
 
   // SESSIONS STATE
   const [sessions, setSessions] = useState(() => loadSavedSessions());
   const [activeSessionId, setActiveSessionId] = useState(() => {
     const saved = localStorage.getItem(ACTIVE_SESSION_KEY);
-    return saved || (sessions[0]?.id || 'session_default');
+    return saved || (sessions[0]?.id || '');
   });
 
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const hasSession = sessions.length > 0;
   const isMultiplayer = currentSession?.mode === 'friends';
   const houseRulesMode = currentSession?.houseRulesMode || 'fair';
   const isAdvantage = houseRulesMode === 'advantage';
@@ -748,6 +751,8 @@ export default function CasinoGames() {
 
   // 3 CARD POKER STATE & HELPERS
   const currentTcpTier = TCP_TABLE_TIERS.find((t) => t.id === tcpTierId) || TCP_TABLE_TIERS[0];
+  // Casino War reuses the poker table chip tiers.
+  const currentWarTier = currentTcpTier;
   const [tcpSelectedChip, setTcpSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentTcpTier.chips[0]));
 
   useEffect(() => {
@@ -1017,6 +1022,7 @@ export default function CasinoGames() {
     : activeGame === 'caribbeanstud' ? currentTcpTier
     : activeGame === 'crazy4poker' ? currentTcpTier
     : activeGame === 'highcardflush' ? currentTcpTier
+    : activeGame === 'casinowar' ? currentWarTier
     : activeGame === 'blackjackswitch' ? currentBjTier
     : currentBjTier;
   const money = (v) => formatBetAmount(v, activeTier.id);
@@ -4604,6 +4610,237 @@ export default function CasinoGames() {
       setHcfInputTexts({ ante: '0', flushBonus: '0', straightFlushBonus: '0', raise: '0' });
     }
   };
+
+  // ==========================================
+  // CASINO WAR HANDLERS
+  // ==========================================
+  const [warSelectedChip, setWarSelectedChip] = useState(/** @type {number | 'clear'} */ (currentWarTier.chips[0]));
+  const [warBets, setWarBets] = useState({ main: 0, tie: 0, war: 0 });
+  const [warLastBets, setWarLastBets] = useState({ main: 0, tie: 0 });
+  const [warInputTexts, setWarInputTexts] = useState({ main: '0', tie: '0' });
+  const [warStage, setWarStage] = useState(/** @type {'betting' | 'tie' | 'showdown'} */ ('betting'));
+  const [warPlayerCard, setWarPlayerCard] = useState(/** @type {any} */ (null));
+  const [warDealerCard, setWarDealerCard] = useState(/** @type {any} */ (null));
+  const [warWarPlayerCard, setWarWarPlayerCard] = useState(/** @type {any} */ (null));
+  const [warWarDealerCard, setWarWarDealerCard] = useState(/** @type {any} */ (null));
+  const [warDealing, setWarDealing] = useState(false);
+  const [warResultBanner, setWarResultBanner] = useState(/** @type {any} */ (null));
+  const [warError, setWarError] = useState('');
+
+  const warMaxFor = (betType) => {
+    const reserved = betType === 'tie' ? warBets.main || 0 : warBets.tie || 0;
+    return Math.max(0, Math.min(currentWarTier.maxBet, bankroll - reserved));
+  };
+
+  const setWarBet = (betType, value) => {
+    const next = Math.max(0, Math.round(value || 0));
+    setWarBets((prev) => ({ ...prev, [betType]: next }));
+    setWarInputTexts((prev) => ({ ...prev, [betType]: next > 0 ? money(next) : '0' }));
+  };
+
+  const handleWarInputChange = (betType, text) => {
+    if (warStage !== 'betting' || warDealing) return;
+    setWarInputTexts((prev) => ({ ...prev, [betType]: text }));
+    setWarBets((prev) => ({ ...prev, [betType]: parseBetInput(text) || 0 }));
+  };
+
+  const handleWarInputBlur = (betType) => {
+    const lowChip = currentWarTier.chips[0];
+    const raw = parseBetInput(warInputTexts[betType]) || 0;
+    const cap = warMaxFor(betType);
+    const next = raw > 0
+      ? adjustBetToConstraints(raw, {
+          minBet: betType === 'main' ? currentWarTier.minBet : lowChip,
+          maxBet: cap,
+          step: lowChip,
+          maxBankroll: cap,
+        })
+      : 0;
+    setWarBet(betType, next);
+  };
+
+  const handleClearWarBet = (betType) => {
+    if (warDealing) return;
+    setWarBet(betType, 0);
+    setWarError('');
+  };
+
+  const handleClearAllWarBets = () => {
+    if (warDealing || warStage !== 'betting') return;
+    setWarBets({ main: 0, tie: 0, war: 0 });
+    setWarInputTexts({ main: '0', tie: '0' });
+    setWarError('');
+  };
+
+  const handleRebetWar = () => {
+    if (warDealing || warStage !== 'betting') return;
+    const main = Math.max(0, Math.round(warLastBets.main || 0));
+    const tie = Math.max(0, Math.round(warLastBets.tie || 0));
+    if (main <= 0 || main + tie > bankroll) {
+      setWarError('Not enough bankroll to repeat the last bet.');
+      return;
+    }
+    setWarBets({ main, tie, war: 0 });
+    setWarInputTexts({ main: money(main), tie: tie > 0 ? money(tie) : '0' });
+    setWarError('');
+  };
+
+  const settleWarRound = ({ playerCard, dealerCard, warPlayer = null, warDealer = null, bets, surrendered = false }) => {
+    const res = evaluateCasinoWar({
+      playerCard,
+      dealerCard,
+      warPlayerCard: warPlayer,
+      warDealerCard: warDealer,
+      mainBet: bets.main || 0,
+      tieBet: bets.tie || 0,
+      warBet: bets.war || 0,
+      surrendered,
+      chip: currentWarTier.chips[0],
+      isAdvantage,
+      isUnfair,
+      isRigged,
+    });
+    const newBal = Math.max(0, bankroll + res.netProfit);
+    updateSessionStats(res.netProfit, newBal, {
+      checkBust: true,
+      incrementRound: true,
+      mainNetDelta: res.mainNet,
+      sideNetDelta: res.sideNet,
+      gameKey: 'casinowar',
+    });
+    setWarResultBanner({
+      text: res.summaryText,
+      netProfit: res.netProfit,
+      notes: res.notes,
+    });
+    setWarStage('showdown');
+    setWarDealing(false);
+  };
+
+  const handleDealWar = () => {
+    if (warDealing || warStage !== 'betting') return;
+    const lowChip = currentWarTier.chips[0];
+    const rawMain = parseBetInput(warInputTexts.main) || warBets.main || 0;
+    const main = rawMain > 0
+      ? adjustBetToConstraints(rawMain, {
+          minBet: currentWarTier.minBet,
+          maxBet: currentWarTier.maxBet,
+          step: lowChip,
+          maxBankroll: bankroll,
+        })
+      : 0;
+    if (main <= 0) {
+      setWarError(`Place a Main Bet of at least ${money(currentWarTier.minBet)} to deal.`);
+      return;
+    }
+    const rawTie = parseBetInput(warInputTexts.tie) || warBets.tie || 0;
+    const tie = rawTie > 0
+      ? adjustBetToConstraints(rawTie, {
+          minBet: lowChip,
+          maxBet: Math.min(currentWarTier.maxBet, bankroll - main),
+          step: lowChip,
+          maxBankroll: Math.max(0, bankroll - main),
+        })
+      : 0;
+    if (main + tie > bankroll) {
+      setWarError('Bankroll must cover both the Main Bet and the Tie Bet.');
+      return;
+    }
+
+    setWarBets({ main, tie, war: 0 });
+    setWarInputTexts({ main: money(main), tie: tie > 0 ? money(tie) : '0' });
+    setWarLastBets({ main, tie });
+    setWarError('');
+    setWarResultBanner(null);
+    setWarWarPlayerCard(null);
+    setWarWarDealerCard(null);
+    setWarPlayerCard(null);
+    setWarDealerCard(null);
+    setWarDealing(true);
+
+    const decks = isUnfair || isRigged ? create8DeckShoe() : create6DeckShoe();
+    const pCard = decks.pop();
+    const dCard = decks.pop();
+
+    setTimeout(() => {
+      setWarPlayerCard({ ...pCard, hidden: false });
+      setWarDealerCard({ ...dCard, hidden: false });
+      setWarDealing(false);
+      const pVal = warRankValue(pCard);
+      const dVal = warRankValue(dCard);
+      if (pVal === dVal) {
+        setWarStage('tie');
+      } else {
+        settleWarRound({ playerCard: pCard, dealerCard: dCard, bets: { main, tie, war: 0 } });
+      }
+    }, 500);
+  };
+
+  const handleWarSurrender = () => {
+    if (warDealing || warStage !== 'tie') return;
+    if (isUnfair) {
+      setWarError('Surrender is not offered on these tables.');
+      return;
+    }
+    setWarDealing(true);
+    setTimeout(() => {
+      settleWarRound({
+        playerCard: warPlayerCard,
+        dealerCard: warDealerCard,
+        bets: { ...warBets, war: 0 },
+        surrendered: true,
+      });
+    }, 350);
+  };
+
+  const handleWarGoToWar = () => {
+    if (warDealing || warStage !== 'tie') return;
+    const main = warBets.main || 0;
+    const tie = warBets.tie || 0;
+    if (main <= 0) return;
+    if (main * 2 + tie > bankroll) {
+      setWarError(`A war costs another ${money(main)}; not enough bankroll.`);
+      return;
+    }
+    setWarError('');
+    setWarDealing(true);
+    const decks = isUnfair || isRigged ? create8DeckShoe() : create6DeckShoe();
+    const burnt = [decks.pop(), decks.pop(), decks.pop()];
+    const pWar = decks.pop();
+    const dWar = decks.pop();
+    setTimeout(() => {
+      setWarWarPlayerCard({ ...pWar, hidden: false });
+      setWarWarDealerCard({ ...dWar, hidden: false });
+      settleWarRound({
+        playerCard: warPlayerCard,
+        dealerCard: warDealerCard,
+        warPlayer: pWar,
+        warDealer: dWar,
+        bets: { ...warBets, war: main },
+      });
+    }, 650);
+  };
+
+  const handleNextWarHand = () => {
+    if (warDealing) return;
+    setWarStage('betting');
+    setWarResultBanner(null);
+    setWarPlayerCard(null);
+    setWarDealerCard(null);
+    setWarWarPlayerCard(null);
+    setWarWarDealerCard(null);
+    setWarError('');
+    const main = Math.max(0, Math.round(warLastBets.main || 0));
+    const tie = Math.max(0, Math.round(warLastBets.tie || 0));
+    if (main > 0 && main + tie <= bankroll) {
+      setWarBets({ main, tie, war: 0 });
+      setWarInputTexts({ main: money(main), tie: tie > 0 ? money(tie) : '0' });
+    } else {
+      setWarBets({ main: 0, tie: 0, war: 0 });
+      setWarInputTexts({ main: '0', tie: '0' });
+    }
+  };
+
 
 
   // ==========================================
@@ -11930,6 +12167,27 @@ export default function CasinoGames() {
         e.preventDefault();
         handleHcfFold();
       }
+    } else if (activeGame === 'casinowar') {
+      if (key === 'enter') {
+        if (warStage === 'betting' && !warDealing) {
+          e.preventDefault();
+          handleDealWar();
+        } else if (warStage === 'showdown' && !warDealing) {
+          e.preventDefault();
+          handleNextWarHand();
+        }
+        return;
+      }
+      if (key === 's' && warStage === 'betting' && !warDealing) {
+        e.preventDefault();
+        handleRebetWar();
+      } else if (key === 's' && warStage === 'tie' && !warDealing) {
+        e.preventDefault();
+        handleWarSurrender();
+      } else if (key === 'w' && warStage === 'tie' && !warDealing) {
+        e.preventDefault();
+        handleWarGoToWar();
+      }
     } else if (activeGame === 'threecard') {
       if (key === 'enter') {
         if (tcpStage === 'betting' && !tcpDealing) {
@@ -12089,7 +12347,7 @@ export default function CasinoGames() {
   return (
     <div className="min-h-screen bg-[#051108] text-white flex flex-col justify-between p-2 sm:p-5 select-none relative font-sans overflow-x-hidden">
       {/* GAME SELECTOR MODAL (SHOWN AFTER SESSION IS SELECTED) */}
-      {showGameSelector && (
+      {showGameSelector && hasSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
           <div className="bg-[#0e2716] border-2 border-emerald-600/80 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl text-center space-y-4 relative my-auto">
             <button
@@ -12354,6 +12612,17 @@ export default function CasinoGames() {
                         : 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1.',
                   },
                   {
+                    key: 'casinowar',
+                    name: 'Casino War',
+                    accent: 'amber',
+                    badge: isUnfair || isRigged ? '8-Decks' : '6-Decks',
+                    blurb: isRigged
+                      ? 'Highest Card Wins · Surrender Costs 75% · War Pays 1:2 · Tie 10:1.'
+                      : isUnfair
+                      ? 'Highest Card Wins · No Surrender · Second Tie Loses · Tie 9:1.'
+                      : 'Highest Card Wins · Tie 10:1 · Surrender Half · War Pays 1:1.',
+                  },
+                  {
                     key: 'keno',
                     name: 'Keno',
                     accent: 'violet',
@@ -12375,20 +12644,20 @@ export default function CasinoGames() {
                   <div
                     key={g.key}
                     onClick={() => handleSelectGame(g.key)}
-                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
+                    className={`p-3.5 min-h-[112px] rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between ${
                       isCurrent ? accent.active : accent.idle
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-1.5 mb-1">
-                        <span className={`text-[12px] sm:text-sm font-black text-white leading-tight ${accent.name}`}>
+                        <span className={`text-sm font-black text-white leading-tight ${accent.name}`}>
                           {g.name}
                         </span>
-                        <span className="shrink-0 text-[8px] font-black px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/20 uppercase whitespace-nowrap">
+                        <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/20 uppercase whitespace-nowrap">
                           {g.badge}
                         </span>
                       </div>
-                      <p className="text-[9.5px] sm:text-[10px] text-slate-300 leading-snug">{g.blurb}</p>
+                      <p className="text-[10px] text-slate-300 leading-snug">{g.blurb}</p>
                     </div>
                     <div className={`mt-2 text-[10px] font-bold ${accent.cta}`}>Play →</div>
                   </div>
@@ -12427,16 +12696,16 @@ export default function CasinoGames() {
                     <div
                       key={grp.title}
                       onClick={() => setMenuGroup(grp.title)}
-                      className="p-3.5 rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between bg-[#0b2416] border-emerald-600/70 hover:border-amber-400/80"
+                      className="p-3.5 min-h-[136px] rounded-xl border-2 cursor-pointer transition-all shadow-lg hover:-translate-y-0.5 group flex flex-col justify-between bg-[#0b2416] border-emerald-600/70 hover:border-amber-400/80"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-1.5 mb-1">
-                          <span className="text-[12px] sm:text-sm font-black text-amber-200 leading-tight">{grp.title}</span>
-                          <span className="shrink-0 text-[8px] font-black px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/20 uppercase whitespace-nowrap">
+                          <span className="text-sm font-black text-amber-200 leading-tight">{grp.title}</span>
+                          <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-slate-200 border border-white/20 uppercase whitespace-nowrap">
                             {grp.games.length} Games
                           </span>
                         </div>
-                        <p className="text-[9.5px] sm:text-[10px] text-slate-300 leading-snug">
+                        <p className="text-[10px] text-slate-300 leading-snug">
                           {grp.games.map((g) => g.name).join(' · ')}
                         </p>
                       </div>
@@ -13457,6 +13726,35 @@ export default function CasinoGames() {
                   <div>Top Payout: <span className="text-amber-300 font-bold">Royal Flush {isRigged ? '300:1' : isUnfair ? '500:1' : '1,000:1'}</span></div>
                 </div>
               </div>
+            ) : activeGame === 'casinowar' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#1a1206] p-3.5 rounded-xl border border-amber-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-100/90 leading-relaxed font-sans">
+                    <li><strong>Bet:</strong> Place a Main Bet, plus an optional Tie Bet.</li>
+                    <li><strong>Deal [Enter]:</strong> One card to you, one card to the dealer. Rank decides the hand; suits never matter.</li>
+                    <li><strong>Win or lose:</strong> The higher rank wins 1:1 on the Main Bet.</li>
+                    <li><strong>Tie [W / S]:</strong> Your Tie Bet pays {isUnfair && !isRigged ? '9:1' : '10:1'}, then choose Surrender [S] or Go to War [W].</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#1a1206] p-3.5 rounded-xl border border-amber-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Tie Resolution</div>
+                  <ul className="list-disc pl-4 text-[11px] text-amber-100/90 space-y-1">
+                    <li><strong>Surrender:</strong> {isRigged ? 'You forfeit 75% of the Main Bet.' : isUnfair ? 'Not available in Unfair mode.' : 'You forfeit half of the Main Bet.'}</li>
+                    <li><strong>Go to War:</strong> Match your Main Bet as a raise; three cards are burnt, then one fresh card to each side.</li>
+                    <li><strong>War win:</strong> {isRigged ? 'Raise pays 1:2 and the Main Bet pushes.' : 'Raise pays 1:1 and the Main Bet pushes.'}</li>
+                    <li><strong>War tie:</strong> {isUnfair ? 'The dealer wins the war.' : isAdvantage ? 'The raise is paid with a 25% bonus and the Main Bet pushes.' : 'The raise is paid and the Main Bet pushes.'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-emerald-300 font-bold text-xs">{currentWarTier.name} ({money(currentWarTier.minBet)}-{money(currentWarTier.maxBet)})</div>
+                  <div>Main Bet: <span className="text-amber-400 font-bold">{money(currentWarTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentWarTier.maxBet)}</span></div>
+                  <div>Tie Bet: <span className="text-cyan-300 font-bold">{money(currentWarTier.minBet)}</span> – <span className="text-cyan-300 font-bold">{money(currentWarTier.maxBet)}</span></div>
+                  <div>Deck: <span className="text-emerald-300 font-bold">{isUnfair || isRigged ? '8 decks' : '6 decks'}</span></div>
+                </div>
+              </div>
             ) : (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
@@ -13981,6 +14279,35 @@ export default function CasinoGames() {
                     <li><strong className="text-amber-300">Total 8 or 13:</strong> 8:1</li>
                     <li><strong className="text-amber-300">Total 9, 10, 11, or 12:</strong> 6:1</li>
                   </ul>
+                </div>
+              </div>
+            ) : activeGame === 'casinowar' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#2b1d0b] p-3 rounded-xl border border-amber-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. The Hand</div>
+                  <ul className="text-amber-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Deal:</strong> You and the dealer each get one card. Suits never matter, only rank.</li>
+                    <li><strong className="text-amber-300">Higher card wins:</strong> Main bet pays 1:1.</li>
+                    <li><strong className="text-amber-300">Lower card:</strong> Main bet loses.</li>
+                    <li><strong className="text-amber-300">Exact tie:</strong> The Tie bet pays {isUnfair && !isRigged ? '9:1' : '10:1'}; then choose Surrender or Go to War.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#2b1d0b] p-3 rounded-xl border border-amber-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Tie Options</div>
+                  <ul className="text-amber-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Surrender:</strong> {isRigged ? 'Forfeit 75% of the main bet.' : isUnfair ? 'Not offered in Unfair mode.' : 'Forfeit half the main bet.'}</li>
+                    <li><strong className="text-amber-300">Go to War:</strong> Match your main bet as a raise. Three cards are burnt, then one fresh card to each side.</li>
+                    <li><strong className="text-amber-300">War win:</strong> {isRigged ? 'Raise pays 1:2, main bet pushes.' : 'Raise pays 1:1, main bet pushes.'}</li>
+                    <li><strong className="text-amber-300">War tie:</strong> {isUnfair ? 'Dealer wins the war.' : isAdvantage ? 'Raise is paid with a 25% bonus, main bet pushes.' : 'Raise is paid, main bet pushes.'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#2b1d0b] p-3 rounded-xl border border-amber-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentWarTier.name} ({money(currentWarTier.minBet)}-{money(currentWarTier.maxBet)})</div>
+                  <div>Main Bet: <span className="text-amber-400 font-bold">{money(currentWarTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentWarTier.maxBet)}</span></div>
+                  <div>Tie Bet max: <span className="text-cyan-300 font-bold">{money(currentWarTier.maxBet)}</span></div>
+                  <div>Deck: <span className="text-emerald-300 font-bold">{isUnfair || isRigged ? '8 decks' : '6 decks'}</span></div>
                 </div>
               </div>
             ) : (
@@ -14540,6 +14867,26 @@ export default function CasinoGames() {
         </div>
       )}
 
+      {!hasSession ? (
+        <div className="flex-1 flex items-center justify-center py-10">
+          <div className="bg-[#0c2214] border-2 border-emerald-600/80 rounded-3xl p-6 sm:p-8 text-center space-y-3 max-w-sm shadow-2xl">
+            <Layers size={26} className="mx-auto text-amber-400" />
+            <div className="text-lg font-black text-amber-300">No Casino Session</div>
+            <p className="text-xs text-emerald-300/80 leading-relaxed">
+              Nothing has been created yet. Set up a session with your own bankroll and house rules to start playing.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowSessionModal(true)}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+            >
+              Create Session
+            </button>
+            <Link to="/" className="block text-[11px] font-bold text-emerald-300 hover:text-white">← Exit to Home</Link>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* HEADER BAR */}
       <div className="max-w-6xl mx-auto w-full flex items-center justify-between gap-3 flex-wrap bg-[#0c2214] p-3.5 sm:p-4 rounded-2xl border border-emerald-800/60 shadow-2xl z-10">
         <div className="flex items-center gap-3 flex-wrap">
@@ -14611,6 +14958,8 @@ export default function CasinoGames() {
                 <span>Sic Bo (3-Dice Table)</span>
               ) : activeGame === 'keno' ? (
                 <span>{isAdvantage ? 'Keno (1–74 Casino Draw)' : 'Keno (1–80 Casino Draw)'}</span>
+              ) : activeGame === 'casinowar' ? (
+                <span>Casino War {isRigged ? '(75% Surrender)' : isUnfair ? '(No Surrender)' : ''}</span>
               ) : (
                 <span>3 Card Poker</span>
               )}
@@ -14716,6 +15065,13 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
                     : 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 10,000')
+                : activeGame === 'casinowar'
+                ? (isAdvantage ? 'One Card Each · Highest Rank Wins · Tie 10:1 · Leftover Tie Pays Raise + Bonus'
+                    : isRigged
+                    ? 'One Card Each · Highest Rank Wins · Surrender Costs 75% · War Pays 1:2 on the Raise'
+                    : isUnfair
+                    ? 'One Card Each · Highest Rank Wins · No Surrender · Second Tie Loses · Tie 9:1'
+                    : 'One Card Each · Highest Rank Wins · Tie 10:1 · Surrender Half · War Pays 1:1, Main Pushes')
                 : activeGame === 'highcardflush'
                 ? (isAdvantage ? 'Longest Flush Wins · 7-High Qualifies · Raise 2x/3x/4x · Flush & Straight Flush Bonuses'
                     : isRigged
@@ -14971,6 +15327,8 @@ export default function CasinoGames() {
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'crazy4poker' ? (
         <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
+      ) : activeGame === 'casinowar' ? (
+        <CasinoWarGame ctx={{ bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setWarSelectedChip, warBets, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
       ) : activeGame === 'highcardflush' ? (
         <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setHcfSelectedChip }} />
       ) : activeGame === 'videopoker' ? (
@@ -14986,6 +15344,8 @@ export default function CasinoGames() {
       ) : activeGame === 'letitride' ? (
         <LetItRideGame ctx={{ currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage }} />
       ) : null}
+      </>
+      )}
     </div>
   );
 }

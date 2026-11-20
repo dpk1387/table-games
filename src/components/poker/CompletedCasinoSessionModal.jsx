@@ -16,6 +16,7 @@ const GAME_LABELS = {
   caribbeanstud: 'Caribbean Stud',
   crazy4poker: 'Crazy 4 Poker',
   highcardflush: 'High Card Flush',
+  casinowar: 'Casino War',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
   mississippistud: 'Mississippi Stud',

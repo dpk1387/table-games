@@ -30,7 +30,7 @@ export function parseBankrollInput(str) {
   return isNaN(num) ? 0 : Math.round(num);
 }
 
-export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'crazy4poker', 'highcardflush', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
+export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'crazy4poker', 'highcardflush', 'casinowar', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
 
 // Derived so a new game key is never silently dropped from stats or history.
 const VALID_GAMES = new Set(GAME_KEYS);
@@ -48,6 +48,7 @@ export function createEmptyGameStats() {
     caribbeanstud: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     crazy4poker: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     highcardflush: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
+    casinowar: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     videopoker: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     paigow: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     mississippistud: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
@@ -165,32 +166,9 @@ export function getCasinoSessions() {
     }
   } catch (_) {}
 
-  const defaultSession = {
-    id: 'session_' + Date.now(),
-    name: 'Main Session',
-    mode: 'single',
-    houseRulesMode: 'fair',
-    bankroll: DEFAULT_STARTING_BANKROLL,
-    initialBankroll: DEFAULT_STARTING_BANKROLL,
-    peakBankroll: DEFAULT_STARTING_BANKROLL,
-    status: 'active',
-    biggestWin: 0,
-    biggestLoss: 0,
-    roundsPlayed: 0,
-    lastGame: null,
-    gameStats: createEmptyGameStats(),
-    gameHistory: createEmptyGameHistory(),
-    chipHistory: [DEFAULT_STARTING_BANKROLL],
-    createdAt: Date.now(),
-    lastPlayed: Date.now(),
-  };
-
-  try {
-    localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify([defaultSession]));
-    localStorage.setItem(CASINO_ACTIVE_SESSION_KEY, defaultSession.id);
-  } catch (_) {}
-
-  return [defaultSession];
+  // Nothing saved yet: return no sessions. Opening the casino must never create
+  // a session (or bankroll) on its own.
+  return [];
 }
 
 export function getActiveCasinoSessionId() {
@@ -199,7 +177,7 @@ export function getActiveCasinoSessionId() {
     if (activeId) return activeId;
   } catch (_) {}
   const list = getCasinoSessions();
-  return list[0]?.id || 'session_default';
+  return list[0]?.id || null;
 }
 
 export function setActiveCasinoSessionId(id) {
