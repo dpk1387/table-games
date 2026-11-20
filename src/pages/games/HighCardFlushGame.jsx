@@ -123,7 +123,14 @@ export default function HighCardFlushGame({ ctx }) {
           </div>
           <div className="flex items-center gap-1 sm:gap-1.5">
             {hcfDealerCards.length > 0
-              ? hcfDealerCards.map((c, i) => <CardView key={`hcf-d-${i}`} card={c} size="small" />)
+              ? hcfDealerCards.map((c, i) => (
+                  <div
+                    key={`hcf-d-${i}`}
+                    className={`rounded-lg ${dealerHand && c.suit === dealerHand.suit ? 'ring-2 ring-teal-400/80 bg-teal-400/10' : ''}`}
+                  >
+                    <CardView card={c} size="small" />
+                  </div>
+                ))
               : [0, 1, 2, 3, 4, 5, 6].map((i) => <CardView key={`hcf-db-${i}`} card={{ hidden: true }} size="small" />)}
           </div>
         </div>
