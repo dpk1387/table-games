@@ -30,7 +30,7 @@ export function parseBankrollInput(str) {
   return isNaN(num) ? 0 : Math.round(num);
 }
 
-export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'crazy4poker', 'highcardflush', 'casinowar', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
+export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'crazy4poker', 'highcardflush', 'djwild', 'casinowar', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
 
 // Derived so a new game key is never silently dropped from stats or history.
 const VALID_GAMES = new Set(GAME_KEYS);
@@ -48,6 +48,7 @@ export function createEmptyGameStats() {
     caribbeanstud: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     crazy4poker: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     highcardflush: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
+    djwild: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     casinowar: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     videopoker: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     paigow: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },

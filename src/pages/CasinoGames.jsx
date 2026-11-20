@@ -8,6 +8,15 @@ import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBB
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
 import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise } from '@/lib/casino/highcardflush';
 import { evaluateCasinoWar, warRankValue } from '@/lib/casino/casinowar';
+import {
+  createDjWildShoe,
+  evaluateDjWild,
+  evaluateDjWildHand,
+  DJ_HAND_ROWS,
+  getDjWildBlindPaytable,
+  getDjWildTripsPay,
+  getDjWildBadBeatPay,
+} from '@/lib/casino/djwild';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
 import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
@@ -35,6 +44,7 @@ import CaribbeanStudGame from './games/CaribbeanStudGame';
 import Crazy4PokerGame from './games/Crazy4PokerGame';
 import HighCardFlushGame from './games/HighCardFlushGame';
 import CasinoWarGame from './games/CasinoWarGame';
+import DjWildPokerGame from './games/DjWildPokerGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
@@ -94,6 +104,11 @@ const ADVANTAGE_RULES_BY_GAME = {
   keno: [
     'Numbers run 1-74 only: 75-80 cannot be picked or drawn.',
   ],
+  djwild: [
+    'A second joker joins the deck (54 cards).',
+    'One dealer card is exposed before you decide.',
+    'The dealer always qualifies and the Blind bet keeps its standard paytable.',
+  ],
 };
 
 // ==========================================
@@ -117,7 +132,7 @@ const GAME_MENU_ACCENTS = {
   rose: { active: 'border-rose-400 bg-gradient-to-br from-[#3b0d17] to-[#1e060b]', idle: 'border-rose-900 bg-[#1c070c] hover:border-rose-400', name: 'group-hover:text-rose-300', cta: 'text-rose-300' },
   violet: { active: 'border-violet-400 bg-gradient-to-br from-[#2a1242] to-[#140724]', idle: 'border-violet-900 bg-[#150826] hover:border-violet-400', name: 'group-hover:text-violet-300', cta: 'text-violet-300' },
   indigo: { active: 'border-indigo-400 bg-gradient-to-br from-[#161a42] to-[#0b0e26]', idle: 'border-indigo-900 bg-[#0b0d24] hover:border-indigo-400', name: 'group-hover:text-indigo-300', cta: 'text-indigo-300' },
-  blue: { active: 'border-sky-400 bg-gradient-to-br from-[#0e2b45] to-[#06182a]', idle: 'border-sky-900 bg-[#08192b] hover:border-sky-400', name: 'group-hover:text-sky-300', cta: 'text-sky-300' },
+  blue: { active: 'border-blue-400 bg-gradient-to-br from-[#12204f] to-[#070f2b]', idle: 'border-blue-800 bg-[#0a1330] hover:border-blue-400', name: 'group-hover:text-blue-300', cta: 'text-blue-300' },
   tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#08302a] to-[#04120f]', idle: 'border-teal-700 bg-[#05211d] hover:border-teal-400', name: 'group-hover:text-teal-200', cta: 'text-teal-200' },
 };
 GAME_MENU_ACCENTS.amberDark = GAME_MENU_ACCENTS.amber;
@@ -4079,6 +4094,285 @@ export default function CasinoGames() {
     } else {
       setCspBets({ ante: 0, bonus: 0, raise: 0 });
       setCspInputTexts({ ante: '0', bonus: '0' });
+    }
+  };
+
+  // ==========================================
+  // DJ WILD POKER STATE & HANDLERS
+  // ==========================================
+  const currentDjTier = currentTcpTier;
+  const [djSelectedChip, setDjSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentTcpTier.chips[0]));
+  const [djBets, setDjBets] = useState({ ante: 0, blind: 0, trips: 0, badBeat: 0, play: 0 });
+  const [djLastBets, setDjLastBets] = useState({ ante: 0, trips: 0, badBeat: 0 });
+  const [djInputTexts, setDjInputTexts] = useState({ ante: '0', trips: '0', badBeat: '0' });
+  const [djStage, setDjStage] = useState('betting'); // 'betting' | 'decision' | 'showdown'
+  const [djPlayerCards, setDjPlayerCards] = useState(/** @type {any[]} */ ([]));
+  const [djDealerCards, setDjDealerCards] = useState(/** @type {any[]} */ ([]));
+  const [djDealing, setDjDealing] = useState(false);
+  const [djResultBanner, setDjResultBanner] = useState(/** @type {any} */ (null));
+  const [djError, setDjError] = useState('');
+
+  // Side bets are capped at 25x the table minimum, like the other poker side bets.
+  const djSideBetMax = Math.min(currentDjTier.maxBet, currentDjTier.minBet * 25);
+  const djTotalSide = () => (djBets.trips || 0) + (djBets.badBeat || 0);
+  // Ante, Blind (equal to the Ante) and the 2x Play must all be covered.
+  const getDjMaxAnte = () => Math.floor(Math.max(0, bankroll - djTotalSide()) / 4);
+
+  const withDjBlind = (bets) => ({ ...bets, blind: bets.ante || 0 });
+  // Ante ceiling also has to leave room for the side bets already on the felt.
+  const getDjMaxAnteCapped = () => Math.max(0, Math.min(currentDjTier.maxBet, getDjMaxAnte()));
+
+  const handleAddDjChip = (betType, chipVal) => {
+    if (djStage !== 'betting' || djDealing) return;
+    if (betType === 'blind') return;
+    if (djSelectedChip === 'clear' || chipVal === 'clear') {
+      handleClearDjBet(betType);
+      return;
+    }
+    const lowChip = currentDjTier.chips[0];
+    const useMax = chipVal === 'max' || djSelectedChip === 'max';
+    if (betType === 'ante') {
+      const maxAnte = getDjMaxAnteCapped();
+      const rawTarget = useMax ? maxAnte : (djBets.ante || 0) + (Number(chipVal) || 0);
+      const next = adjustBetToConstraints(rawTarget, {
+        minBet: currentDjTier.minBet,
+        maxBet: currentDjTier.maxBet,
+        step: lowChip,
+        maxBankroll: maxAnte,
+      });
+      if (next <= 0) return;
+      setDjBets((prev) => withDjBlind({ ...prev, ante: next }));
+      setDjInputTexts((prev) => ({ ...prev, ante: money(next) }));
+    } else {
+      const maxSide = Math.max(0, Math.min(djSideBetMax, bankroll - (djBets.ante || 0) * 4 - (betType === 'trips' ? djBets.badBeat || 0 : djBets.trips || 0)));
+      const rawTarget = useMax ? maxSide : (djBets[betType] || 0) + (Number(chipVal) || 0);
+      const next = adjustBetToConstraints(rawTarget, {
+        minBet: lowChip,
+        maxBet: djSideBetMax,
+        step: lowChip,
+        maxBankroll: maxSide,
+      });
+      if (next <= 0) return;
+      setDjBets((prev) => ({ ...prev, [betType]: next }));
+      setDjInputTexts((prev) => ({ ...prev, [betType]: money(next) }));
+    }
+    setDjError('');
+  };
+
+  const handleDjInputChange = (betType, text) => {
+    if (djStage !== 'betting' || djDealing) return;
+    const rawVal = Math.max(0, parseBetInput(text));
+    if (betType === 'ante') {
+      const val = Math.min(rawVal, getDjMaxAnteCapped());
+      setDjBets((prev) => withDjBlind({ ...prev, ante: val }));
+      setDjInputTexts((prev) => ({ ...prev, ante: text }));
+    } else {
+      const maxSide = Math.max(0, bankroll - (djBets.ante || 0) * 4 - (betType === 'trips' ? djBets.badBeat || 0 : djBets.trips || 0));
+      const val = Math.min(rawVal, djSideBetMax, maxSide);
+      setDjBets((prev) => ({ ...prev, [betType]: val }));
+      setDjInputTexts((prev) => ({ ...prev, [betType]: text }));
+    }
+    setDjError('');
+  };
+
+  const handleDjInputBlur = (betType) => {
+    if (djStage !== 'betting' || djDealing) return;
+    const lowChip = currentDjTier.chips[0];
+    const rawVal = parseBetInput(djInputTexts[betType]);
+    if (rawVal <= 0) {
+      setDjBets((prev) => withDjBlind({ ...prev, [betType]: 0 }));
+      setDjInputTexts((prev) => ({ ...prev, [betType]: '0' }));
+      return;
+    }
+    if (betType === 'ante') {
+      const adj = adjustBetToConstraints(rawVal, {
+        minBet: currentDjTier.minBet,
+        maxBet: currentDjTier.maxBet,
+        step: lowChip,
+        maxBankroll: getDjMaxAnteCapped(),
+      });
+      setDjBets((prev) => withDjBlind({ ...prev, ante: adj }));
+      setDjInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0' }));
+    } else {
+      const adj = adjustBetToConstraints(rawVal, {
+        minBet: lowChip,
+        maxBet: djSideBetMax,
+        step: lowChip,
+        maxBankroll: Math.max(0, bankroll - (djBets.ante || 0) * 4 - (betType === 'trips' ? djBets.badBeat || 0 : djBets.trips || 0)),
+      });
+      setDjBets((prev) => ({ ...prev, [betType]: adj }));
+      setDjInputTexts((prev) => ({ ...prev, [betType]: adj > 0 ? money(adj) : '0' }));
+    }
+  };
+
+  const handleClearDjBet = (betType) => {
+    if (djStage !== 'betting' || djDealing) return;
+    setDjBets((prev) => withDjBlind({ ...prev, [betType]: 0 }));
+    setDjInputTexts((prev) => ({ ...prev, [betType]: '0' }));
+    setDjError('');
+  };
+
+  const handleClearAllDjBets = () => {
+    if (djStage !== 'betting' || djDealing) return;
+    setDjBets({ ante: 0, blind: 0, trips: 0, badBeat: 0, play: 0 });
+    setDjInputTexts({ ante: '0', trips: '0', badBeat: '0' });
+    setDjError('');
+  };
+
+  const handleRebetDj = () => {
+    if (djStage !== 'betting' || djDealing) return;
+    const ante = Math.max(0, Math.round(djLastBets.ante || 0));
+    const trips = Math.max(0, Math.round(djLastBets.trips || 0));
+    const badBeat = Math.max(0, Math.round(djLastBets.badBeat || 0));
+    if (ante <= 0) return;
+    if (ante * 4 + trips + badBeat > bankroll) {
+      setDjError('Insufficient bankroll for Same Bet.');
+      return;
+    }
+    setDjBets({ ante, blind: ante, trips, badBeat, play: 0 });
+    setDjInputTexts({ ante: money(ante), trips: trips > 0 ? money(trips) : '0', badBeat: badBeat > 0 ? money(badBeat) : '0' });
+    setDjError('');
+  };
+
+  const resolveDjSoloShowdown = (pCards, dCards, bets, isFold) => {
+    const revealed = dCards.map((c) => ({ ...c, hidden: false }));
+    const res = evaluateDjWild({
+      playerCards: pCards,
+      dealerCards: revealed,
+      ante: bets.ante,
+      blind: bets.blind,
+      play: bets.play,
+      trips: bets.trips,
+      badBeat: bets.badBeat,
+      isFold,
+      isUnfairMode: isUnfair,
+      isRiggedMode: isRigged,
+    });
+    // Reveal the dealer one card at a time, then settle.
+    const REVEAL_MS = 110;
+    const alreadyVisible = dCards.reduce((count, card) => count + (card.hidden ? 0 : 1), 0);
+    let shown = Math.max(1, alreadyVisible);
+    setDjDealerCards(dCards.slice(0, shown).map((c) => ({ ...c, hidden: false })));
+    for (let idx = shown; idx < dCards.length; idx += 1) {
+      const upTo = idx + 1;
+      setTimeout(() => {
+        setDjDealerCards(dCards.slice(0, upTo).map((c) => ({ ...c, hidden: false })));
+      }, REVEAL_MS * (upTo - shown));
+    }
+    setTimeout(() => {
+      const newBal = Math.max(0, bankroll + res.netProfit);
+      updateSessionStats(res.netProfit, newBal, {
+        checkBust: true,
+        incrementRound: true,
+        mainNetDelta: res.mainNet,
+        sideNetDelta: res.sideNet,
+        gameKey: 'djwild',
+      });
+      setDjResultBanner({
+        text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
+        handNote: `${res.pHand.isNatural ? 'Natural · ' : ''}${res.pHand.hasWild ? 'Wild hand' : 'No wilds'}`,
+        netProfit: res.netProfit,
+        notes: res.notes,
+      });
+      setDjStage('showdown');
+      setDjDealing(false);
+    }, REVEAL_MS * (dCards.length - shown) + 240);
+  };
+
+  const handleDealDj = () => {
+    if (djDealing || djStage !== 'betting') return;
+    const lowChip = currentDjTier.chips[0];
+    const rawAnte = parseBetInput(djInputTexts.ante) || djBets.ante || 0;
+    const rawTrips = parseBetInput(djInputTexts.trips) || djBets.trips || 0;
+    const rawBadBeat = parseBetInput(djInputTexts.badBeat) || djBets.badBeat || 0;
+    const normAnte = rawAnte > 0
+      ? adjustBetToConstraints(rawAnte, {
+          minBet: currentDjTier.minBet,
+          maxBet: currentDjTier.maxBet,
+          step: lowChip,
+          maxBankroll: Math.floor(bankroll / 4),
+        })
+      : 0;
+    if (normAnte <= 0) {
+      setDjError(`Place an Ante of at least ${money(currentDjTier.minBet)} to deal.`);
+      return;
+    }
+    const normTrips = rawTrips > 0
+      ? adjustBetToConstraints(rawTrips, { minBet: lowChip, maxBet: djSideBetMax, step: lowChip, maxBankroll: Math.max(0, bankroll - normAnte * 4) })
+      : 0;
+    const normBadBeat = rawBadBeat > 0
+      ? adjustBetToConstraints(rawBadBeat, { minBet: lowChip, maxBet: djSideBetMax, step: lowChip, maxBankroll: Math.max(0, bankroll - normAnte * 4 - normTrips) })
+      : 0;
+    if (normAnte * 4 + normTrips + normBadBeat > bankroll) {
+      setDjError('Bankroll must cover the Ante, the matching Blind, the 2x Play and the side bets.');
+      return;
+    }
+
+    const bets = { ante: normAnte, blind: normAnte, trips: normTrips, badBeat: normBadBeat, play: 0 };
+    setDjBets(bets);
+    setDjInputTexts({ ante: money(normAnte), trips: normTrips > 0 ? money(normTrips) : '0', badBeat: normBadBeat > 0 ? money(normBadBeat) : '0' });
+    setDjLastBets({ ante: normAnte, trips: normTrips, badBeat: normBadBeat });
+    setDjError('');
+    setDjResultBanner(null);
+    setDjDealing(true);
+
+    const shoe = createDjWildShoe({ includeJoker: !isRigged, secondJoker: isAdvantage });
+    const pCards = [shoe.pop(), shoe.pop(), shoe.pop(), shoe.pop(), shoe.pop()];
+    const dCards = [shoe.pop(), shoe.pop(), shoe.pop(), shoe.pop(), shoe.pop()].map((c, idx) => ({
+      ...c,
+      hidden: isAdvantage ? idx !== 0 : true,
+    }));
+
+    setDjPlayerCards([]);
+    setDjDealerCards([]);
+    setTimeout(() => {
+      setDjPlayerCards(pCards);
+      setDjDealerCards(dCards);
+      setDjDealing(false);
+      setDjStage('decision');
+    }, 420);
+  };
+
+  const handleDjPlay = () => {
+    if (djDealing || djStage !== 'decision') return;
+    const play = (djBets.ante || 0) * 2;
+    if (play <= 0) return;
+    if ((djBets.ante || 0) + (djBets.blind || 0) + play + djTotalSide() > bankroll) {
+      setDjError(`Insufficient bankroll for the Play wager (${money(play)})`);
+      return;
+    }
+    const updated = { ...djBets, play };
+    setDjBets(updated);
+    setDjError('');
+    setDjDealing(true);
+    setTimeout(() => resolveDjSoloShowdown(djPlayerCards, djDealerCards, updated, false), 380);
+  };
+
+  const handleDjFold = () => {
+    if (djDealing || djStage !== 'decision') return;
+    const updated = { ...djBets, play: 0 };
+    setDjBets(updated);
+    setDjError('');
+    setDjDealing(true);
+    setTimeout(() => resolveDjSoloShowdown(djPlayerCards, djDealerCards, updated, true), 380);
+  };
+
+  const handleNextDjHand = () => {
+    if (djDealing) return;
+    setDjStage('betting');
+    setDjResultBanner(null);
+    setDjPlayerCards([]);
+    setDjDealerCards([]);
+    setDjError('');
+    const ante = Math.max(0, Math.round(djLastBets.ante || 0));
+    const trips = Math.max(0, Math.round(djLastBets.trips || 0));
+    const badBeat = Math.max(0, Math.round(djLastBets.badBeat || 0));
+    if (ante > 0 && ante * 4 + trips + badBeat <= bankroll) {
+      setDjBets({ ante, blind: ante, trips, badBeat, play: 0 });
+      setDjInputTexts({ ante: money(ante), trips: trips > 0 ? money(trips) : '0', badBeat: badBeat > 0 ? money(badBeat) : '0' });
+    } else {
+      setDjBets({ ante: 0, blind: 0, trips: 0, badBeat: 0, play: 0 });
+      setDjInputTexts({ ante: '0', trips: '0', badBeat: '0' });
     }
   };
 
@@ -12225,6 +12519,27 @@ export default function CasinoGames() {
         e.preventDefault();
         handleC4Fold();
       }
+    } else if (activeGame === 'djwild') {
+      if (key === 'enter') {
+        if (djStage === 'betting' && !djDealing) {
+          e.preventDefault();
+          handleDealDj();
+        } else if (djStage === 'showdown' && !djDealing) {
+          e.preventDefault();
+          handleNextDjHand();
+        }
+        return;
+      }
+      if (key === 's' && djStage === 'betting' && !djDealing) {
+        e.preventDefault();
+        handleRebetDj();
+      } else if ((key === 'p' || key === 'b') && djStage === 'decision' && !djDealing) {
+        e.preventDefault();
+        handleDjPlay();
+      } else if (key === 'f' && djStage === 'decision' && !djDealing) {
+        e.preventDefault();
+        handleDjFold();
+      }
     } else if (activeGame === 'highcardflush') {
       if (key === 'enter') {
         if (hcfStage === 'betting' && !hcfDealing) {
@@ -12596,6 +12911,19 @@ export default function CasinoGames() {
                       : isAdvantage
                       ? '7-High Flush Qualifies · Raise 2x/3x/4x · Flush + SF Bonuses.'
                       : 'Longest Flush Wins · Dealer 9-High · 5-Card 2x · 6/7-Card 3x.',
+                  },
+                  {
+                    key: 'djwild',
+                    name: 'DJ Wild Poker',
+                    accent: 'blue',
+                    badge: '53-Cards',
+                    blurb: isAdvantage
+                      ? '2 Jokers · 1 Dealer Card Exposed · Ante/Blind/2x Play · Trips · Bad Beat.'
+                      : isRigged
+                      ? 'No Joker · Dealer Wins Ties · Blind Pushes Full House or Lower.'
+                      : isUnfair
+                      ? 'Joker + Wild Deuces · Reduced Blind Pays · Trips · Two-Way Bad Beat.'
+                      : 'Joker + Wild Deuces · Beat the Dealer · Blind 1,000:1 · Trips · Bad Beat.',
                   },
                   {
                     key: 'paigow',
@@ -13846,6 +14174,54 @@ export default function CasinoGames() {
                   <div>Deck: <span className="text-emerald-300 font-bold">{isUnfair || isRigged ? '8 decks' : '6 decks'}</span></div>
                 </div>
               </div>
+            ) : activeGame === 'djwild' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#0a1330] p-3.5 rounded-xl border border-blue-700/60 space-y-2">
+                  <div className="text-blue-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-blue-100/90 leading-relaxed font-sans">
+                    <li><strong>Bet:</strong> Equal Ante and Blind wagers, plus optional Trips and Two-Way Bad Beat side bets.</li>
+                    <li><strong>Deal [Enter]:</strong> You and the dealer each get five cards{isAdvantage ? '; one dealer card is exposed' : ''}. The deck is 53 cards — four wild deuces plus a joker{isAdvantage ? ' (a second joker is added)' : isRigged ? ' (no joker in Rigged)' : ''}.</li>
+                    <li><strong>Play [P] or Fold [F]:</strong> Play costs exactly 2x the Ante. Fold forfeits the Ante and Blind (side bets still settle).</li>
+                    <li><strong>Showdown:</strong> The dealer always qualifies. Win and Ante + Play pay 1:1 while the Blind pays its paytable (or pushes below a Straight). Lose and all three lose. An exact tie pushes all three{isRigged ? ' — Rigged: ties go to the dealer' : ''}.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#0a1330] p-3.5 rounded-xl border border-blue-700/60 space-y-1">
+                  <div className="text-blue-300 font-bold text-sm uppercase tracking-wide">2. Hand Rankings</div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] font-mono text-blue-100/90">
+                    <span>1. Five Wilds</span><span>2. Royal Flush</span>
+                    <span>3. Five of a Kind</span><span>4. Straight Flush</span>
+                    <span>5. Four of a Kind</span><span>6. Full House</span>
+                    <span>7. Flush</span><span>8. Straight</span>
+                    <span>9. Three of a Kind</span><span>10. Two Pair</span>
+                    <span>11. Pair</span><span>12. High Card</span>
+                  </div>
+                </div>
+
+                <div className="bg-[#0a1330] p-3.5 rounded-xl border border-blue-700/60 space-y-1.5">
+                  <div className="text-blue-300 font-bold text-sm uppercase tracking-wide">3. Paytables</div>
+                  <div className="text-[11px] font-mono text-blue-100/90">
+                    <div className="text-blue-200 font-bold">Blind (win only)</div>
+                    <div>Five Wilds 1,000:1 · Royal {isUnfair && !isRigged ? '25' : '50'}:1 · Five of a Kind {isUnfair && !isRigged ? '8' : '10'}:1 · Straight Flush {isUnfair && !isRigged ? '6' : '9'}:1 · Quads {isUnfair && !isRigged ? '3' : '4'}:1</div>
+                    <div>{isRigged ? 'Rigged: Full House or lower pushes.' : isUnfair ? 'Full House 2:1 · Flush 1:1 · Straight pushes.' : 'Full House 3:1 · Flush 2:1 · Straight 1:1 · Three of a Kind or lower pushes.'}</div>
+                  </div>
+                  <div className="text-[11px] font-mono text-blue-100/90">
+                    <div className="text-blue-200 font-bold">Trips (always pays, naturals pay more)</div>
+                    <div>Five Wilds 2,000:1 · Royal 90:1 (natural 1,000) · Five of a Kind 70:1 · Straight Flush 25:1 (natural 200) · Quads 6:1 (natural 60) · Full House 5:1 (natural 30) · Flush 4:1 (natural 25) · Straight 3:1 (natural 20) · Trips 1:1 (natural 6).</div>
+                  </div>
+                  <div className="text-[11px] font-mono text-blue-100/90">
+                    <div className="text-blue-200 font-bold">Two-Way Bad Beat</div>
+                    <div>Wins when the loser holds Three of a Kind or better: Royal / Five of a Kind 10,000:1 · Straight Flush 5,000:1 · Quads 500:1 · Full House 400:1 · Flush 300:1 · Straight 100:1 · Trips 9:1. Ties lose.</div>
+                  </div>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-blue-300 font-bold text-xs">{currentDjTier.name} ({money(currentDjTier.minBet)}-{money(currentDjTier.maxBet)})</div>
+                  <div>Ante / Blind: <span className="text-amber-400 font-bold">{money(currentDjTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentDjTier.maxBet)}</span> · Play: 2x Ante</div>
+                  <div>Trips / Bad Beat max: <span className="text-blue-300 font-bold">{money(djSideBetMax)}</span> (25x table min)</div>
+                  <div>Deck: <span className="text-blue-300 font-bold">{isAdvantage ? '54 cards (2 jokers)' : isRigged ? '52 cards (no joker)' : '53 cards (joker)'}</span></div>
+                </div>
+              </div>
             ) : (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
@@ -14399,6 +14775,67 @@ export default function CasinoGames() {
                   <div>Main Bet: <span className="text-amber-400 font-bold">{money(currentWarTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentWarTier.maxBet)}</span></div>
                   <div>Tie Bet max: <span className="text-cyan-300 font-bold">{money(currentWarTier.maxBet)}</span></div>
                   <div>Deck: <span className="text-emerald-300 font-bold">{isUnfair || isRigged ? '8 decks' : '6 decks'}</span></div>
+                </div>
+              </div>
+            ) : activeGame === 'djwild' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#0a1330] p-3 rounded-xl border border-blue-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Ante, Blind &amp; Play</div>
+                  <ul className="text-blue-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-blue-300">Ante &amp; Blind:</strong> Equal wagers before the deal; Trips and Two-Way Bad Beat ride along.</li>
+                    <li><strong className="text-blue-300">Play:</strong> Exactly 2x the Ante to stay in; Fold forfeits the Ante and the Blind.</li>
+                    <li><strong className="text-blue-300">Dealer:</strong> Always qualifies — there is no no-qualify payout.</li>
+                    <li><strong className="text-blue-300">Win:</strong> Ante and Play pay 1:1 and the Blind pays its table.</li>
+                    <li><strong className="text-blue-300">Wilds:</strong> {isRigged ? 'no joker, deuces are natural' : isAdvantage ? 'all four deuces plus two jokers are wild' : 'all four deuces plus the joker are wild'}.</li>
+                    <li><strong className="text-blue-300">Dealer Cards Shown:</strong> {isAdvantage ? 'one before you act' : 'none before you act'}.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#0a1330] p-3 rounded-xl border border-blue-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Blind Bet (paid when you win)</div>
+                  <ul className="text-blue-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {DJ_HAND_ROWS.filter((row) => getDjWildBlindPaytable(isUnfair, isRigged)[row.category] !== undefined).map((row) => (
+                      <li key={`djblind-${row.category}`}>
+                        <strong className="text-blue-300">{row.name}:</strong> {getDjWildBlindPaytable(isUnfair, isRigged)[row.category].toLocaleString('en-US')}:1
+                      </li>
+                    ))}
+                    <li><strong className="text-blue-300">Three of a Kind or lower:</strong> Push</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#0a1330] p-3 rounded-xl border border-blue-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Trips Side Bet (paid regardless of the showdown)</div>
+                  <ul className="text-blue-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {DJ_HAND_ROWS.filter((row) => getDjWildTripsPay(row.category)).map((row) => {
+                      const pay = getDjWildTripsPay(row.category);
+                      return (
+                        <li key={`djtrip-${row.category}`}>
+                          <strong className="text-blue-300">{row.name}:</strong> {pay.base.toLocaleString('en-US')}:1
+                          {pay.natural > 0 ? <span className="text-emerald-300"> (natural {pay.natural.toLocaleString('en-US')}:1)</span> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="text-[10px] text-blue-300/70 font-mono">A natural hand holds no twos and no jokers.</p>
+                </div>
+
+                <div className="bg-[#0a1330] p-3 rounded-xl border border-blue-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">4. Two-Way Bad Beat (both hands three of a kind or better)</div>
+                  <ul className="text-blue-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {DJ_HAND_ROWS.filter((row) => getDjWildBadBeatPay(row.category) > 0).map((row) => (
+                      <li key={`djbb-${row.category}`}>
+                        <strong className="text-blue-300">{row.name === 'Royal Flush' || row.name === 'Five of a Kind' ? 'Royal Flush / Five of a Kind' : row.name}:</strong> {getDjWildBadBeatPay(row.category).toLocaleString('en-US')}:1
+                      </li>
+                    ))}
+                    <li><strong className="text-blue-300">Tie:</strong> Loses</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#0a1330] p-3 rounded-xl border border-blue-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentDjTier.name} ({money(currentDjTier.minBet)}-{money(currentDjTier.maxBet)})</div>
+                  <div>Play: <span className="text-blue-300 font-bold">2x Ante</span></div>
+                  <div>Side bet max: <span className="text-blue-300 font-bold">{money(djSideBetMax)}</span></div>
+                  <div>Deck: <span className="text-emerald-300 font-bold">{isRigged ? '52 cards' : isAdvantage ? '54 cards (2 jokers)' : '53 cards (1 joker)'}</span></div>
                 </div>
               </div>
             ) : (
@@ -15049,6 +15486,8 @@ export default function CasinoGames() {
                 <span>Sic Bo (3-Dice Table)</span>
               ) : activeGame === 'keno' ? (
                 <span>{isAdvantage ? 'Keno (1–74 Casino Draw)' : 'Keno (1–80 Casino Draw)'}</span>
+              ) : activeGame === 'djwild' ? (
+                <span>DJ Wild Poker</span>
               ) : activeGame === 'casinowar' ? (
                 <span>Casino War {isRigged ? '(75% Surrender)' : isUnfair ? '(No Surrender)' : ''}</span>
               ) : activeGame === 'highcardflush' ? (
@@ -15158,6 +15597,13 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
                     : 'Pick 1–10 Spots · 20 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 10,000')
+                : activeGame === 'djwild'
+                ? (isAdvantage ? '54 Cards · 2 Jokers · One Dealer Card Exposed · Ante/Blind/2x Play · Trips · Bad Beat'
+                    : isRigged
+                    ? '52 Cards · No Joker · Dealer Wins Ties · Blind Pushes Full House or Lower · Trips · Bad Beat'
+                    : isUnfair
+                    ? '53 Cards · Wild Deuces + Joker · Reduced Blind Pays · Trips · Bad Beat'
+                    : '53 Cards · Four Wild Deuces + Joker · Ante/Blind/2x Play · Trips · Two-Way Bad Beat')
                 : activeGame === 'casinowar'
                 ? (isAdvantage ? 'One Card Each · Highest Rank Wins · Tie 10:1 · Leftover Tie Pays Raise + Bonus'
                     : isRigged
@@ -15222,6 +15668,7 @@ export default function CasinoGames() {
                 (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting' || (isMultiplayer && Object.keys(msMpPlayers).length > 0))) ||
                 (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting' || (isMultiplayer && Object.keys(lirMpPlayers).length > 0))) ||
                 (activeGame === 'sicbo' && sicboRolling) ||
+                (activeGame === 'djwild' && (djDealing || djStage !== 'betting')) ||
                 (activeGame === 'keno' && (kenoDrawing || kenoAutoplayMode !== 'none'))
               }
               className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
@@ -15422,6 +15869,8 @@ export default function CasinoGames() {
         <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
       ) : activeGame === 'casinowar' ? (
         <CasinoWarGame ctx={{ autoplayOn: autoplayGame === 'casinowar', bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setWarSelectedChip, warBets, warCounters, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
+      ) : activeGame === 'djwild' ? (
+        <DjWildPokerGame ctx={{ bankroll, currentDjTier, djBets, djDealerCards, djDealing, djError, djInputTexts, djLastBets, djPlayerCards, djResultBanner, djSelectedChip, djStage, handleAddDjChip, handleClearAllDjBets, handleClearDjBet, handleDealDj, handleDjFold, handleDjInputBlur, handleDjInputChange, handleDjPlay, handleNextDjHand, handleRebetDj, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setDjSelectedChip }} />
       ) : activeGame === 'highcardflush' ? (
         <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setHcfSelectedChip }} />
       ) : activeGame === 'videopoker' ? (
