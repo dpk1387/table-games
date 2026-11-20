@@ -56,7 +56,7 @@ export default function Crazy4PokerGame({ ctx }) {
       <div
         onClick={() => handleAddC4Chip(betType, c4SelectedChip)}
         className={`py-2 px-2 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-          active ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]' : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
+          active ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]' : 'bg-[#180413] border-pink-700/60 hover:border-pink-400'
         }`}
       >
         {c4Stage === 'betting' && !c4Dealing && active && (
@@ -83,13 +83,13 @@ export default function Crazy4PokerGame({ ctx }) {
           placeholder="0"
           className="w-20 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
         />
-        <span className="text-[9px] text-teal-300/70 font-mono">{hint}</span>
+        <span className="text-[9px] text-pink-300/70 font-mono">{hint}</span>
       </div>
     );
   };
 
   return (
-    <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0a2d2d] via-[#072122] to-[#041415] border-4 sm:border-8 border-[#134e4e] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
+    <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#2d0a20] via-[#210718] to-[#1a0410] border-4 sm:border-8 border-[#4e133c] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
       {c4Error && (
         <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
           ⚠️ {c4Error}
@@ -103,10 +103,10 @@ export default function Crazy4PokerGame({ ctx }) {
       )}
 
       {/* DEALER + RULES STRIP */}
-      <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#061c1d]/80 border border-teal-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#24061a]/80 border border-pink-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
         <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap justify-center">
-            <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Dealer</span>
+            <span className="text-[10px] uppercase tracking-widest text-pink-300 font-black">Dealer</span>
             {dealerBest && (
               <span className="text-[11px] font-bold text-amber-300 font-mono">
                 ({dealerBest.name}){c4ResultBanner?.qualifyNote?.includes('No Qualify') ? ' · No Qualify' : ''}
@@ -122,7 +122,7 @@ export default function Crazy4PokerGame({ ctx }) {
           </div>
         </div>
 
-        <div className="hidden md:block w-px h-16 bg-teal-800/60" />
+        <div className="hidden md:block w-px h-16 bg-pink-800/60" />
 
         <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
           <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
@@ -132,7 +132,7 @@ export default function Crazy4PokerGame({ ctx }) {
               ? 'K-High Qualifies · 3x Only with Two Pair+ · Reduced Bonus Pays'
               : 'K-High Qualifies · Play 1x–3x · Aces or Better Unlocks 3x'}
           </div>
-          <div className="text-[11px] text-teal-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
+          <div className="text-[11px] text-pink-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
             <span>Best 4 of 5 Cards</span>
             <span>Super Bonus = Ante</span>
             <span>Queens Up optional</span>
@@ -142,16 +142,16 @@ export default function Crazy4PokerGame({ ctx }) {
 
       {/* RESULT BANNER */}
       {c4ResultBanner && (
-        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950 via-[#082c2c] to-teal-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-pink-950 via-[#2c081f] to-pink-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-black text-amber-300">🏆 {c4ResultBanner.text}</span>
-            <span className="text-teal-200 font-mono text-[11px]">{c4ResultBanner.qualifyNote}</span>
+            <span className="text-pink-200 font-mono text-[11px]">{c4ResultBanner.qualifyNote}</span>
           </div>
           <div className={`text-sm font-mono font-black ${c4ResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {c4ResultBanner.netProfit >= 0 ? `+${money(c4ResultBanner.netProfit)}` : `-${money(Math.abs(c4ResultBanner.netProfit))}`}
           </div>
           {c4ResultBanner.notes?.length > 0 && (
-            <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
+            <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-pink-800/60 pt-1">
               {c4ResultBanner.notes.map((note, i) => (
                 <span key={i}><span className="text-amber-400">▪</span> {note}</span>
               ))}
@@ -162,16 +162,16 @@ export default function Crazy4PokerGame({ ctx }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
         {/* LEFT: BETS + PAYTABLES */}
-        <div className="lg:col-span-5 bg-[#082425] p-3 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-center gap-2">
+        <div className="lg:col-span-5 bg-[#24081a] p-3 rounded-2xl border-2 border-pink-600/60 shadow-2xl flex flex-col justify-center gap-2">
           <div className="grid grid-cols-3 gap-2">
             {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentC4Tier.minBet))}
             {betBox('superBonus', 'Super Bonus', 'text-amber-300', '= ante')}
             {betBox('queensUp', 'Queens Up', 'text-fuchsia-300', 'Q-Q or better')}
           </div>
 
-          <div className="bg-[#041415] border border-teal-800/70 rounded-xl p-2">
+          <div className="bg-[#1a0410] border border-pink-800/70 rounded-xl p-2">
             <div className="text-[10px] uppercase tracking-widest text-amber-300 font-black mb-1">Super Bonus (mandatory)</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-teal-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-pink-200">
               <div className="flex justify-between gap-2"><span>Four Aces</span><span className="text-amber-300 font-bold">{isUnfair ? '100' : '200'}:1</span></div>
               <div className="flex justify-between gap-2"><span>Four of a Kind</span><span className="text-amber-300 font-bold">{isUnfair ? '20' : '30'}:1</span></div>
               <div className="flex justify-between gap-2"><span>Straight Flush</span><span className="text-amber-300 font-bold">{isUnfair ? '10' : '15'}:1</span></div>
@@ -181,9 +181,9 @@ export default function Crazy4PokerGame({ ctx }) {
             </div>
           </div>
 
-          <div className="bg-[#041415] border border-teal-800/70 rounded-xl p-2">
+          <div className="bg-[#1a0410] border border-pink-800/70 rounded-xl p-2">
             <div className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black mb-1">Queens Up</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-teal-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-pink-200">
               {CRAZY4_HAND_ROWS.filter((row) => row.category >= 1).map((row) => (
                 <div key={`qu-${row.category}`} className="flex justify-between gap-2">
                   <span>{row.category === 1 ? 'Pair of Queens+' : row.name}</span>
@@ -193,16 +193,16 @@ export default function Crazy4PokerGame({ ctx }) {
             </div>
           </div>
 
-          <div className="text-[10px] font-mono text-teal-300/80 text-center">
+          <div className="text-[10px] font-mono text-pink-300/80 text-center">
             Super Bonus is paid on straights and better, and pushes when your hand beats or ties the dealer short of a straight{isRigged ? ' — rigged: it is lost when the dealer does not qualify' : ''}.
           </div>
         </div>
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
-        <div className="lg:col-span-7 bg-[#061c1d]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-          <div className="flex items-center justify-between gap-3 bg-[#041415] p-2.5 rounded-xl border border-teal-800/60">
+        <div className="lg:col-span-7 bg-[#24061a]/90 p-3 rounded-2xl border border-pink-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-3 bg-[#1a0410] p-2.5 rounded-xl border border-pink-800/60">
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Player Cards (best 4 of 5)</span>
+              <span className="text-[10px] uppercase tracking-widest text-pink-300 font-black">Player Cards (best 4 of 5)</span>
               {playerBest && (
                 <span className="text-xs font-bold text-emerald-400 font-mono">
                   {playerBest.name}
@@ -225,10 +225,10 @@ export default function Crazy4PokerGame({ ctx }) {
 
           {!c4Dealing && c4Stage === 'decision' && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 bg-[#041415] p-2 rounded-xl border border-teal-800/60">
+              <div className="flex items-center justify-between gap-2 bg-[#1a0410] p-2 rounded-xl border border-pink-800/60">
                 <div className="flex flex-col">
-                  <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Play wager</span>
-                  <span className="text-[10px] font-mono text-teal-300/70">
+                  <span className="text-[10px] uppercase tracking-widest text-pink-300 font-black">Play wager</span>
+                  <span className="text-[10px] font-mono text-pink-300/70">
                     1x = {money(ante)} · max {maxMult}x = {money(ante * maxMult)}
                   </span>
                 </div>
@@ -256,7 +256,7 @@ export default function Crazy4PokerGame({ ctx }) {
                     type="button"
                     onClick={() => handleC4Play(null)}
                     disabled={(ante + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + ante) > bankroll}
-                    className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 disabled:opacity-40 text-white font-black text-[11px] shadow cursor-pointer transition-all active:scale-95"
+                    className="px-3 py-1.5 rounded-lg bg-pink-700 hover:bg-pink-600 disabled:opacity-40 text-white font-black text-[11px] shadow cursor-pointer transition-all active:scale-95"
                   >
                     Play
                   </button>
@@ -273,7 +273,7 @@ export default function Crazy4PokerGame({ ctx }) {
           )}
 
           {c4Stage === 'betting' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1a0410] p-2.5 rounded-xl border border-pink-800/80">
               <div className="flex items-center gap-1 flex-wrap">
                 <button
                   type="button"
@@ -299,7 +299,7 @@ export default function Crazy4PokerGame({ ctx }) {
                     type="button"
                     onClick={() => setC4SelectedChip(chipVal)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                      c4SelectedChip === chipVal ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#0d3335] text-teal-200 border border-teal-700 hover:bg-[#14474a]'
+                      c4SelectedChip === chipVal ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#350d26] text-pink-200 border border-pink-700 hover:bg-[#4a1432]'
                     }`}
                   >
                     {money(chipVal)}
@@ -320,7 +320,7 @@ export default function Crazy4PokerGame({ ctx }) {
                   type="button"
                   onClick={handleRebetC4}
                   disabled={c4Dealing || (c4LastBets.ante || 0) <= 0}
-                  className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-pink-900 hover:bg-pink-800 disabled:opacity-40 text-pink-200 text-[11px] font-bold cursor-pointer"
                 >
                   Same Bet [S]
                 </button>
@@ -340,17 +340,17 @@ export default function Crazy4PokerGame({ ctx }) {
               </div>
             </div>
           ) : c4Stage === 'showdown' ? (
-            <div className="flex items-center justify-end gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
+            <div className="flex items-center justify-end gap-2 bg-[#1a0410] p-2.5 rounded-xl border border-pink-800/80">
               <button
                 type="button"
                 onClick={handleNextC4Hand}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-pink-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
               >
                 Start Next Hand →
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between bg-[#041415] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
+            <div className="flex items-center justify-between bg-[#1a0410] px-3 py-2 rounded-xl border border-pink-800/80 text-xs font-mono text-pink-200">
               <span>{c4Dealing ? 'Dealing cards...' : 'Play 1x–3x to stay in, or Fold [F]'}</span>
               <span className="font-black text-amber-300">
                 Total In: {money((c4Bets.ante || 0) + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + (c4Bets.play || 0))}
@@ -361,7 +361,7 @@ export default function Crazy4PokerGame({ ctx }) {
       </div>
 
       {isAdvantage && (
-        <div className="text-[10px] text-teal-300/70 font-mono text-center">
+        <div className="text-[10px] text-pink-300/70 font-mono text-center">
           Advantage tables run standard Crazy 4 Poker rules — no dealer cards are exposed.
         </div>
       )}

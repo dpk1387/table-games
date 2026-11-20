@@ -103,17 +103,22 @@ const ADVANTAGE_RULES_BY_GAME = {
 const GAME_MENU_ACCENTS = {
   amber: { active: 'border-amber-400 bg-gradient-to-br from-[#2b1d0b] to-[#160e06]', idle: 'border-amber-900 bg-[#1a1306] hover:border-amber-400', name: 'group-hover:text-amber-300', cta: 'text-amber-300' },
   purple: { active: 'border-purple-400 bg-gradient-to-br from-[#2a143a] to-[#180c25]', idle: 'border-purple-900 bg-[#160a24] hover:border-purple-400', name: 'group-hover:text-purple-300', cta: 'text-purple-300' },
-  red: { active: 'border-red-400 bg-gradient-to-br from-[#381014] to-[#20090c]', idle: 'border-rose-900 bg-[#1d080b] hover:border-red-400', name: 'group-hover:text-red-300', cta: 'text-red-300' },
+  red: { active: 'border-red-400 bg-gradient-to-br from-[#381014] to-[#20090c]', idle: 'border-red-900 bg-[#1d080b] hover:border-red-400', name: 'group-hover:text-red-300', cta: 'text-red-300' },
   cyan: { active: 'border-cyan-400 bg-gradient-to-br from-[#102d42] to-[#081824]', idle: 'border-cyan-900 bg-[#0b1c2b] hover:border-cyan-400', name: 'group-hover:text-cyan-300', cta: 'text-cyan-300' },
   emerald: { active: 'border-emerald-400 bg-gradient-to-br from-[#103822] to-[#082013]', idle: 'border-emerald-900 bg-[#0a2215] hover:border-emerald-400', name: 'group-hover:text-emerald-300', cta: 'text-emerald-300' },
   teal: { active: 'border-teal-400 bg-gradient-to-br from-[#0f3636] to-[#071f20]', idle: 'border-teal-900 bg-[#071e1f] hover:border-teal-400', name: 'group-hover:text-teal-300', cta: 'text-teal-300' },
-  green: { active: 'border-amber-400 bg-gradient-to-br from-[#143a21] to-[#0c2514]', idle: 'border-emerald-800 bg-[#092213] hover:border-amber-400', name: 'group-hover:text-amber-300', cta: 'text-amber-300' },
-  orange: { active: 'border-amber-400 bg-gradient-to-br from-[#3a1f14] to-[#24110c]', idle: 'border-orange-900 bg-[#23120a] hover:border-amber-400', name: 'group-hover:text-amber-300', cta: 'text-amber-300' },
+  green: { active: 'border-green-400 bg-gradient-to-br from-[#0f3319] to-[#081c0e]', idle: 'border-green-900 bg-[#08170c] hover:border-green-400', name: 'group-hover:text-green-300', cta: 'text-green-300' },
+  lime: { active: 'border-lime-400 bg-gradient-to-br from-[#1f2c07] to-[#101704]', idle: 'border-lime-900 bg-[#0d1405] hover:border-lime-400', name: 'group-hover:text-lime-300', cta: 'text-lime-300' },
+  yellow: { active: 'border-yellow-400 bg-gradient-to-br from-[#2d2607] to-[#171304]', idle: 'border-yellow-900 bg-[#141103] hover:border-yellow-400', name: 'group-hover:text-yellow-300', cta: 'text-yellow-300' },
+  sky: { active: 'border-sky-400 bg-gradient-to-br from-[#082b3a] to-[#041621]', idle: 'border-sky-900 bg-[#051a24] hover:border-sky-400', name: 'group-hover:text-sky-300', cta: 'text-sky-300' },
+  pink: { active: 'border-pink-400 bg-gradient-to-br from-[#350e22] to-[#1c0712]', idle: 'border-pink-900 bg-[#160510] hover:border-pink-400', name: 'group-hover:text-pink-300', cta: 'text-pink-300' },
+  fuchsia: { active: 'border-fuchsia-400 bg-gradient-to-br from-[#2e0b31] to-[#180619]', idle: 'border-fuchsia-900 bg-[#140515] hover:border-fuchsia-400', name: 'group-hover:text-fuchsia-300', cta: 'text-fuchsia-300' },
+  orange: { active: 'border-orange-400 bg-gradient-to-br from-[#3a1f14] to-[#24110c]', idle: 'border-orange-900 bg-[#23120a] hover:border-orange-400', name: 'group-hover:text-orange-300', cta: 'text-orange-300' },
   rose: { active: 'border-rose-400 bg-gradient-to-br from-[#3b0d17] to-[#1e060b]', idle: 'border-rose-900 bg-[#1c070c] hover:border-rose-400', name: 'group-hover:text-rose-300', cta: 'text-rose-300' },
   violet: { active: 'border-violet-400 bg-gradient-to-br from-[#2a1242] to-[#140724]', idle: 'border-violet-900 bg-[#150826] hover:border-violet-400', name: 'group-hover:text-violet-300', cta: 'text-violet-300' },
   indigo: { active: 'border-indigo-400 bg-gradient-to-br from-[#161a42] to-[#0b0e26]', idle: 'border-indigo-900 bg-[#0b0d24] hover:border-indigo-400', name: 'group-hover:text-indigo-300', cta: 'text-indigo-300' },
   blue: { active: 'border-sky-400 bg-gradient-to-br from-[#0e2b45] to-[#06182a]', idle: 'border-sky-900 bg-[#08192b] hover:border-sky-400', name: 'group-hover:text-sky-300', cta: 'text-sky-300' },
-  tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#0e382e] to-[#061f18]', idle: 'border-teal-900 bg-[#061e18] hover:border-teal-400', name: 'group-hover:text-teal-300', cta: 'text-teal-300' },
+  tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#08302a] to-[#04120f]', idle: 'border-teal-700 bg-[#05211d] hover:border-teal-400', name: 'group-hover:text-teal-200', cta: 'text-teal-200' },
 };
 GAME_MENU_ACCENTS.amberDark = GAME_MENU_ACCENTS.amber;
 
@@ -3948,23 +3953,35 @@ export default function CasinoGames() {
       isRiggedMode: isRigged,
       isAdvantageMode: isAdvantage,
     });
-    setCspDealerCards(revealed);
-    const newBal = Math.max(0, bankroll + res.netProfit);
-    updateSessionStats(res.netProfit, newBal, {
-      checkBust: true,
-      incrementRound: true,
-      mainNetDelta: res.mainNet,
-      sideNetDelta: res.sideNet,
-      gameKey: 'caribbeanstud',
-    });
-    setCspResultBanner({
-      text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
-      netProfit: res.netProfit,
-      qualifyNote: res.qualifyNote,
-      notes: res.notes,
-    });
-    setCspStage('showdown');
-    setCspDealing(false);
+    // Flip each hole card in turn (only the exposed cards start face up), then settle.
+    const firstHidden = dCards.findIndex((c) => c.hidden);
+    const visibleIdx = firstHidden === -1 ? dCards.length - 1 : firstHidden - 1;
+    const revealAt = (idx) => setCspDealerCards(dCards.slice(0, idx + 1).map((c) => ({ ...c, hidden: false })));
+    const REVEAL_MS = 130;
+    revealAt(visibleIdx);
+    let elapsed = 0;
+    for (let idx = visibleIdx + 1; idx < dCards.length; idx += 1) {
+      elapsed += REVEAL_MS;
+      setTimeout(() => revealAt(idx), elapsed);
+    }
+    setTimeout(() => {
+      const newBal = Math.max(0, bankroll + res.netProfit);
+      updateSessionStats(res.netProfit, newBal, {
+        checkBust: true,
+        incrementRound: true,
+        mainNetDelta: res.mainNet,
+        sideNetDelta: res.sideNet,
+        gameKey: 'caribbeanstud',
+      });
+      setCspResultBanner({
+        text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
+        netProfit: res.netProfit,
+        qualifyNote: res.qualifyNote,
+        notes: res.notes,
+      });
+      setCspStage('showdown');
+      setCspDealing(false);
+    }, elapsed + REVEAL_MS);
   };
 
   const handleDealCsp = () => {
@@ -12467,7 +12484,7 @@ export default function CasinoGames() {
                   {
                     key: 'blackjack',
                     name: 'Blackjack',
-                    accent: 'amber',
+                    accent: 'emerald',
                     badge: isAdvantage ? '4-Deck' : isUnfair ? '8-Deck' : '6-Deck',
                     blurb: isRigged
                       ? '6:5 BJ · H17 · Double 10/11 Only · No DAS · Push on 22.'
@@ -12524,7 +12541,7 @@ export default function CasinoGames() {
                   {
                     key: 'ultimateth',
                     name: "Ultimate Texas Hold 'Em",
-                    accent: 'emerald',
+                    accent: 'purple',
                     badge: '52-Cards',
                     blurb: isAdvantage
                       ? 'Check / 2x / 3x on Flop · Trips Flush 7:1.'
@@ -12544,7 +12561,7 @@ export default function CasinoGames() {
                   {
                     key: 'caribbeanstud',
                     name: 'Caribbean Stud',
-                    accent: 'teal',
+                    accent: 'fuchsia',
                     badge: '52-Cards',
                     blurb: isAdvantage
                       ? '2 Dealer Cards Exposed · Ace-High Qualifies · Raise 2x · Bonus.'
@@ -12557,7 +12574,7 @@ export default function CasinoGames() {
                   {
                     key: 'crazy4poker',
                     name: 'Crazy 4 Poker',
-                    accent: 'teal',
+                    accent: 'pink',
                     badge: '52-Cards',
                     blurb: isRigged
                       ? 'Ace-High Qualifies · 2x Max · Super Bonus Loses on No Qualify.'
@@ -12570,7 +12587,7 @@ export default function CasinoGames() {
                   {
                     key: 'highcardflush',
                     name: 'High Card Flush',
-                    accent: 'teal',
+                    accent: 'sky',
                     badge: '52-Cards',
                     blurb: isRigged
                       ? 'K-High Flush Qualifies · All Raises 1x · Ties Go to Dealer.'
@@ -12583,7 +12600,7 @@ export default function CasinoGames() {
                   {
                     key: 'paigow',
                     name: 'Face Up Pai Gow',
-                    accent: 'green',
+                    accent: 'emerald',
                     badge: '53-Cards',
                     blurb: isAdvantage
                       ? 'Player Wins Copies · No Commission · 4,000:1 Fortune.'
@@ -12596,7 +12613,7 @@ export default function CasinoGames() {
                   {
                     key: 'mississippistud',
                     name: 'Mississippi Stud',
-                    accent: 'amberDark',
+                    accent: 'yellow',
                     badge: '52-Cards',
                     blurb: isAdvantage
                       ? 'Pair of 10s Wins · J+ 1:1 · Royal 500:1.'
@@ -12609,7 +12626,7 @@ export default function CasinoGames() {
                   {
                     key: 'letitride',
                     name: 'Let It Ride',
-                    accent: 'tealDark',
+                    accent: 'lime',
                     badge: '52-Cards',
                     blurb: isAdvantage
                       ? 'Pair of 8s+ 1:1 · Royal 1,000:1 · 3 Card Bonus.'
@@ -12660,7 +12677,7 @@ export default function CasinoGames() {
                   {
                     key: 'blackjackswitch',
                     name: 'Blackjack Switch',
-                    accent: 'cyan',
+                    accent: 'tealDark',
                     badge: isAdvantage ? 'S17' : isUnfair ? '8-Deck' : '6-Deck',
                     blurb: isRigged
                       ? 'Switch · Push on 22 & 23 · No DAS · Super Match 40:1 Quads · Push 22 11:1.'

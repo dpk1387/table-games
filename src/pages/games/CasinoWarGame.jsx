@@ -135,10 +135,10 @@ export default function CasinoWarGame({ ctx }) {
         <div className="grid grid-cols-3 gap-1.5 shrink-0">
           {[
             { label: 'Player Wins', value: warCounters?.playerWins || 0, tone: 'text-emerald-300' },
-            { label: 'Dealer Wins', value: warCounters?.dealerWins || 0, tone: 'text-rose-300' },
             { label: 'Wars', value: warCounters?.wars || 0, tone: 'text-amber-300' },
-            { label: 'Surrenders', value: warCounters?.surrenders || 0, tone: 'text-slate-300' },
             { label: 'Player War Wins', value: warCounters?.playerWarWins || 0, tone: 'text-emerald-300' },
+            { label: 'Dealer Wins', value: warCounters?.dealerWins || 0, tone: 'text-rose-300' },
+            { label: 'Surrenders', value: warCounters?.surrenders || 0, tone: 'text-slate-300' },
             { label: 'Dealer War Wins', value: warCounters?.dealerWarWins || 0, tone: 'text-rose-300' },
           ].map((stat) => (
             <div key={stat.label} className="bg-[#120c04] border border-amber-800/60 rounded-lg px-2.5 py-1 min-w-[86px] text-center">

@@ -64,7 +64,7 @@ export default function HighCardFlushGame({ ctx }) {
           handleHcfInputChange(betType, String(value + step));
         }}
         className={`py-2 px-2 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-          active ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]' : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
+          active ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]' : 'bg-[#04131f] border-sky-700/60 hover:border-sky-400'
         }`}
       >
         {hcfStage === 'betting' && !hcfDealing && active && (
@@ -91,13 +91,13 @@ export default function HighCardFlushGame({ ctx }) {
           placeholder="0"
           className="w-20 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
         />
-        <span className="text-[9px] text-teal-300/70 font-mono text-center leading-tight">{hint}</span>
+        <span className="text-[9px] text-sky-300/70 font-mono text-center leading-tight">{hint}</span>
       </div>
     );
   };
 
   return (
-    <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0a2d2d] via-[#072122] to-[#041415] border-4 sm:border-8 border-[#134e4e] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
+    <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0a2338] via-[#071a2a] to-[#04101a] border-4 sm:border-8 border-[#133c60] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
       {hcfError && (
         <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
           ⚠️ {hcfError}
@@ -111,10 +111,10 @@ export default function HighCardFlushGame({ ctx }) {
       )}
 
       {/* DEALER + RULES STRIP */}
-      <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#061c1d]/80 border border-teal-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#061624]/80 border border-sky-800/60 rounded-2xl p-2.5 sm:p-3 z-10">
         <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap justify-center">
-            <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Dealer</span>
+            <span className="text-[10px] uppercase tracking-widest text-sky-300 font-black">Dealer</span>
             {dealerHand && (
               <span className="text-[11px] font-bold text-amber-300 font-mono">
                 ({dealerHand.name}){hcfResultBanner?.qualifyNote?.includes('No Qualify') ? ' · No Qualify' : ''}
@@ -135,7 +135,7 @@ export default function HighCardFlushGame({ ctx }) {
           </div>
         </div>
 
-        <div className="hidden md:block w-px h-16 bg-teal-800/60" />
+        <div className="hidden md:block w-px h-16 bg-sky-800/60" />
 
         <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
           <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
@@ -147,7 +147,7 @@ export default function HighCardFlushGame({ ctx }) {
               ? 'Dealer Qualifies on 7-High Flush · Raise up to 4x on 6/7-Card Flush'
               : 'Dealer Qualifies on 3-Card 9-High Flush · 5-Card 2x · 6/7-Card 3x'}
           </div>
-          <div className="text-[11px] text-teal-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
+          <div className="text-[11px] text-sky-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
             <span>Longest Flush Wins</span>
             <span>Qualify: {getHcfQualifyLabel({ isAdvantage, isUnfair, isRigged })}</span>
             <span>Pairs &amp; Straights Do Not Count</span>
@@ -157,16 +157,16 @@ export default function HighCardFlushGame({ ctx }) {
 
       {/* RESULT BANNER */}
       {hcfResultBanner && (
-        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-teal-950 via-[#082c2c] to-teal-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="p-2.5 rounded-2xl bg-gradient-to-r from-sky-950 via-[#082237] to-sky-950 border-2 border-amber-400 shadow-xl z-20 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-black text-amber-300">🏆 {hcfResultBanner.text}</span>
-            <span className="text-teal-200 font-mono text-[11px]">{hcfResultBanner.qualifyNote}</span>
+            <span className="text-sky-200 font-mono text-[11px]">{hcfResultBanner.qualifyNote}</span>
           </div>
           <div className={`text-sm font-mono font-black ${hcfResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
             {hcfResultBanner.netProfit >= 0 ? `+${money(hcfResultBanner.netProfit)}` : `-${money(Math.abs(hcfResultBanner.netProfit))}`}
           </div>
           {hcfResultBanner.notes?.length > 0 && (
-            <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-teal-800/60 pt-1">
+            <div className="w-full text-[11px] font-mono text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 border-t border-sky-800/60 pt-1">
               {hcfResultBanner.notes.map((note, i) => (
                 <span key={i}><span className="text-amber-400">▪</span> {note}</span>
               ))}
@@ -177,16 +177,16 @@ export default function HighCardFlushGame({ ctx }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
         {/* LEFT: BETS + PAYTABLES */}
-        <div className="lg:col-span-5 bg-[#082425] p-3 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-center gap-2">
+        <div className="lg:col-span-5 bg-[#081c2d] p-3 rounded-2xl border-2 border-sky-600/60 shadow-2xl flex flex-col justify-center gap-2">
           <div className="grid grid-cols-3 gap-2">
             {betBox('ante', 'Ante', 'text-cyan-300', `min ${money(currentHcfTier.minBet)}`)}
             {betBox('flushBonus', 'Flush Bonus', 'text-amber-300', '4-card flush+')}
             {betBox('straightFlushBonus', 'Straight Flush Bonus', 'text-fuchsia-300', '3-card SF+')}
           </div>
 
-          <div className="bg-[#041415] border border-teal-800/70 rounded-xl p-2">
+          <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2">
             <div className="text-[10px] uppercase tracking-widest text-amber-300 font-black mb-1">Flush Bonus</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-teal-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-sky-200">
               {HCF_FLUSH_BONUS_ROWS.map((row) => (
                 <div key={`fb-${row.length}`} className="flex justify-between gap-2">
                   <span>{row.length}-card</span>
@@ -196,9 +196,9 @@ export default function HighCardFlushGame({ ctx }) {
             </div>
           </div>
 
-          <div className="bg-[#041415] border border-teal-800/70 rounded-xl p-2">
+          <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2">
             <div className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black mb-1">Straight Flush Bonus</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-teal-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-sky-200">
               {HCF_STRAIGHT_FLUSH_ROWS.map((row) => (
                 <div key={`sf-${row.length}`} className="flex justify-between gap-2">
                   <span>{row.length}-card</span>
@@ -208,16 +208,16 @@ export default function HighCardFlushGame({ ctx }) {
             </div>
           </div>
 
-          <div className="text-[10px] font-mono text-teal-300/80 text-center">
+          <div className="text-[10px] font-mono text-sky-300/80 text-center">
             The flush you play is your longest suit{isAdvantage ? '' : ''}. Side bets settle on your own seven cards and are lost on a fold.
           </div>
         </div>
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
-        <div className="lg:col-span-7 bg-[#061c1d]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/60">
+        <div className="lg:col-span-7 bg-[#061624]/90 p-3 rounded-2xl border border-sky-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/60">
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Your Seven Cards</span>
+              <span className="text-[10px] uppercase tracking-widest text-sky-300 font-black">Your Seven Cards</span>
               {playerHand && (
                 <span className="text-xs font-bold text-emerald-400 font-mono">{playerHand.name}</span>
               )}
@@ -244,11 +244,11 @@ export default function HighCardFlushGame({ ctx }) {
 
           {!hcfDealing && hcfStage === 'decision' && (
             <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-2 bg-[#041415] p-2 rounded-xl border border-teal-800/60">
+              <div className="flex flex-col gap-2 bg-[#04101a] p-2 rounded-xl border border-sky-800/60">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-col">
-                    <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">Raise wager</span>
-                    <span className="text-[10px] font-mono text-teal-300/70">
+                    <span className="text-[10px] uppercase tracking-widest text-sky-300 font-black">Raise wager</span>
+                    <span className="text-[10px] font-mono text-sky-300/70">
                       1x = {money(ante)} · max {maxMult}x = {money(ante * maxMult)}
                     </span>
                   </div>
@@ -279,7 +279,7 @@ export default function HighCardFlushGame({ ctx }) {
                     type="button"
                     onClick={() => handleHcfRaise(null)}
                     disabled={(ante + (hcfBets.flushBonus || 0) + (hcfBets.straightFlushBonus || 0) + ante) > bankroll}
-                    className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 disabled:opacity-40 text-white font-black text-[11px] shadow cursor-pointer transition-all active:scale-95"
+                    className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 disabled:opacity-40 text-white font-black text-[11px] shadow cursor-pointer transition-all active:scale-95"
                   >
                     Raise [R]
                   </button>
@@ -296,7 +296,7 @@ export default function HighCardFlushGame({ ctx }) {
           )}
 
           {hcfStage === 'betting' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/80">
               <div className="flex items-center gap-1 flex-wrap">
                 <button
                   type="button"
@@ -313,7 +313,7 @@ export default function HighCardFlushGame({ ctx }) {
                     type="button"
                     onClick={() => setHcfSelectedChip(chipVal)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all cursor-pointer ${
-                      hcfSelectedChip === chipVal ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#0d3335] text-teal-200 border border-teal-700 hover:bg-[#14474a]'
+                      hcfSelectedChip === chipVal ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#0d2840] text-sky-200 border border-sky-700 hover:bg-[#143658]'
                     }`}
                   >
                     {money(chipVal)}
@@ -334,7 +334,7 @@ export default function HighCardFlushGame({ ctx }) {
                   type="button"
                   onClick={handleRebetHcf}
                   disabled={hcfDealing || (hcfLastBets.ante || 0) <= 0}
-                  className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-900 hover:bg-sky-800 disabled:opacity-40 text-sky-200 text-[11px] font-bold cursor-pointer"
                 >
                   Same Bet [S]
                 </button>
@@ -354,17 +354,17 @@ export default function HighCardFlushGame({ ctx }) {
               </div>
             </div>
           ) : hcfStage === 'showdown' ? (
-            <div className="flex items-center justify-end gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
+            <div className="flex items-center justify-end gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/80">
               <button
                 type="button"
                 onClick={handleNextHcfHand}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-sky-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
               >
                 Start Next Hand →
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between bg-[#041415] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
+            <div className="flex items-center justify-between bg-[#04101a] px-3 py-2 rounded-xl border border-sky-800/80 text-xs font-mono text-sky-200">
               <span>{hcfDealing ? 'Dealing cards...' : 'Raise or Fold to settle the hand'}</span>
               <span className="font-black text-amber-300">
                 Total In: {money((hcfBets.ante || 0) + (hcfBets.flushBonus || 0) + (hcfBets.straightFlushBonus || 0) + (hcfBets.raise || 0))}
