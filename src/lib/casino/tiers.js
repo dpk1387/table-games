@@ -48,6 +48,7 @@ const GAME_DISPLAY_NAMES = {
   caribbeanstud: 'Caribbean Stud',
   crazy4poker: 'Crazy 4 Poker',
   highcardflush: 'High Card Flush',
+  djwild: 'DJ Wild Poker',
   casinowar: 'Casino War',
   videopoker: 'Video Poker',
   paigow: 'Face Up Pai Gow',
