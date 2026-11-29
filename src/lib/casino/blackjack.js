@@ -144,8 +144,11 @@ function evaluateLuckyLucky(c1, c2, dCard) {
 
 function getBjSideBetMax(type, tier) {
   const tableMin = tier.minBet || 1;
-  if (type === 'pairs' || type === 'twentyOne') {
+  if (type === 'pairs' || type === 'twentyOne' || type === 'triLux') {
     return Math.min(tier.maxBet, tableMin * 50);
+  }
+  if (type === 'potOfGold') {
+    return Math.min(tier.maxBet, tableMin * 20);
   }
   return Math.min(tier.maxBet, tableMin * 25);
 }

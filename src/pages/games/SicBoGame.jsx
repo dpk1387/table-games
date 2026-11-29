@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { SICBO_TOTAL_ODDS, SICBO_TWO_DICE_COMBOS, SicBoDie, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { Play } from 'lucide-react';
@@ -634,7 +635,7 @@ export default function SicBoGame({ ctx }) {
                     disabled={sicboLastBets.length === 0 || sicboRolling || (isMultiplayer && mpStage !== 'wager')}
                     className="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Same Bet [S]
+                    Same Bet <Key>S</Key>
                   </button>
                 </div>
 
@@ -663,10 +664,10 @@ export default function SicBoGame({ ctx }) {
                           <>Show Bets →</>
                         )
                       ) : (
-                        <>Shake Dice [Enter]</>
+                        <>Shake Dice <Key>Enter</Key></>
                       )
                     ) : (
-                      'Shake Dice [Enter]'
+                      <>Shake Dice<Key>Enter</Key></>
                     )}
                   </button>
                 </div>

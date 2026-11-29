@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import {
@@ -267,7 +268,7 @@ export default function Crazy4PokerGame({ ctx }) {
                 onClick={handleC4Fold}
                 className="py-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
               >
-                Fold (Forfeit Ante &amp; Super Bonus) [F]
+                Fold (Forfeit Ante &amp; Super Bonus) <Key>F</Key>
               </button>
             </div>
           )}
@@ -322,7 +323,7 @@ export default function Crazy4PokerGame({ ctx }) {
                   disabled={c4Dealing || (c4LastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-pink-900 hover:bg-pink-800 disabled:opacity-40 text-pink-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet [S]
+                  Same Bet <Key>S</Key>
                 </button>
                 <button
                   type="button"
@@ -351,7 +352,7 @@ export default function Crazy4PokerGame({ ctx }) {
             </div>
           ) : (
             <div className="flex items-center justify-between bg-[#1a0410] px-3 py-2 rounded-xl border border-pink-800/80 text-xs font-mono text-pink-200">
-              <span>{c4Dealing ? 'Dealing cards...' : 'Play 1x–3x to stay in, or Fold [F]'}</span>
+              <span>{c4Dealing ? 'Dealing cards...' : <>Play 1x–3x to stay in, or Fold<Key>F</Key></>}</span>
               <span className="font-black text-amber-300">
                 Total In: {money((c4Bets.ante || 0) + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + (c4Bets.play || 0))}
               </span>

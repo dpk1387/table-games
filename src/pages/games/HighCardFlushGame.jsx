@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import {
@@ -49,7 +50,7 @@ export default function HighCardFlushGame({ ctx }) {
   const maxMult = playerHand ? getHcfMaxRaise(playerHand, { isAdvantage, isUnfair, isRigged }) : 1;
   const flushSuit = playerHand?.suit;
   const straightFlush = hcfPlayerCards.length === 7 ? getLongestStraightFlush(hcfPlayerCards) : { length: 0 };
-  const raiseCeilings = isRigged ? [1] : isAdvantage ? [1, 2, 3, 4] : isUnfair ? [1, 2] : [1, 2, 3];
+  const raiseCeilings = isRigged ? <Key>1</Key> : isAdvantage ? [1, 2, 3, 4] : isUnfair ? [1, 2] : [1, 2, 3];
 
   const betBox = (betType, label, accent, hint) => {
     const value = hcfBets[betType] || 0;
@@ -281,7 +282,7 @@ export default function HighCardFlushGame({ ctx }) {
                     disabled={(ante + (hcfBets.flushBonus || 0) + (hcfBets.straightFlushBonus || 0) + ante) > bankroll}
                     className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 disabled:opacity-40 text-white font-black text-[11px] shadow cursor-pointer transition-all active:scale-95"
                   >
-                    Raise [R]
+                    Raise <Key>R</Key>
                   </button>
                 </div>
               </div>
@@ -290,7 +291,7 @@ export default function HighCardFlushGame({ ctx }) {
                 onClick={handleHcfFold}
                 className="py-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
               >
-                Fold (Forfeit Ante &amp; Side Bets) [F]
+                Fold (Forfeit Ante &amp; Side Bets) <Key>F</Key>
               </button>
             </div>
           )}
@@ -336,7 +337,7 @@ export default function HighCardFlushGame({ ctx }) {
                   disabled={hcfDealing || (hcfLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-sky-900 hover:bg-sky-800 disabled:opacity-40 text-sky-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet [S]
+                  Same Bet <Key>S</Key>
                 </button>
                 <button
                   type="button"

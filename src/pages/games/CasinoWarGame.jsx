@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { getWarSurrenderLoss, getWarTieMultiplier, warRankLabel } from '@/lib/casino/casinowar';
@@ -231,7 +232,7 @@ export default function CasinoWarGame({ ctx }) {
                     onClick={handleWarSurrender}
                     className="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                   >
-                    Surrender [S] · lose {money(surrenderLoss)}
+                    Surrender <Key>S</Key> · lose {money(surrenderLoss)}
                   </button>
                 )}
                 <button
@@ -244,7 +245,7 @@ export default function CasinoWarGame({ ctx }) {
                       : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
                   }`}
                 >
-                  <Swords size={14} /> Go to War [W] · {money(mainBet)}
+                  <Swords size={14} /> Go to War <Key>W</Key> · {money(mainBet)}
                 </button>
               </div>
             </div>
@@ -291,7 +292,7 @@ export default function CasinoWarGame({ ctx }) {
                   disabled={warDealing || (warLastBets.main || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-800 disabled:opacity-40 text-amber-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet [S]
+                  Same Bet <Key>S</Key>
                 </button>
                 <button
                   type="button"

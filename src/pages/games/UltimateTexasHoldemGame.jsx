@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
@@ -230,7 +231,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                         onClick={handleUthPreflopCheck}
                         className="py-2.5 px-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Check [C]
+                        Check <Key>C</Key>
                       </button>
                       <button
                         type="button"
@@ -247,7 +248,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                         disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 4 > bankroll}
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
-                        <span>4x [B]</span>
+                        <span>4x <Key>B</Key></span>
                         {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 4))}</span>}
                       </button>
                     </>
@@ -260,7 +261,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                         onClick={handleUthFlopCheck}
                         className="py-2.5 px-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Check [C]
+                        Check <Key>C</Key>
                       </button>
                       {isAdvantage ? (
                         <>
@@ -279,7 +280,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                             disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 3 > bankroll}
                             className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                           >
-                            <span>3x [B]</span>
+                            <span>3x <Key>B</Key></span>
                             {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 3))}</span>}
                           </button>
                         </>
@@ -290,7 +291,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                           disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
                           className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                         >
-                          <span>2x [B]</span>
+                          <span>2x <Key>B</Key></span>
                           {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 2))}</span>}
                         </button>
                       )}
@@ -304,7 +305,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                         onClick={handleUthRiverFold}
                         className="py-2.5 px-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Fold [F]
+                        Fold <Key>F</Key>
                       </button>
                       <button
                         type="button"
@@ -312,7 +313,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                         disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 1 > bankroll}
                         className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                       >
-                        <span>1x [B]</span>
+                        <span>1x <Key>B</Key></span>
                         {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money((uthBets.ante * 1))}</span>}
                       </button>
                     </>
@@ -384,7 +385,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                       }
                       className="px-2.5 py-1.5 rounded-lg bg-purple-900 hover:bg-purple-800 disabled:opacity-40 text-purple-200 text-[11px] font-bold cursor-pointer"
                     >
-                      Same Bet [S]
+                      Same Bet <Key>S</Key>
                     </button>
                     <button
                       type="button"

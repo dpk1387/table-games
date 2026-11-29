@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluateMississippiStudHand, evaluateMsThreeCardBonus } from '@/lib/casino/poker';
@@ -270,7 +271,7 @@ export default function MississippiStudGame({ ctx }) {
                         onClick={handleMsFold}
                         className="py-2.5 px-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Fold [F]
+                        Fold <Key>F</Key>
                       </button>
                       {[1, 2, 3].map((mult) => {
                         const cost = mult === 1 ? street1xCost : mult === 2 ? street2xCost : street3xCost;
@@ -363,7 +364,7 @@ export default function MississippiStudGame({ ctx }) {
                           }
                           className="px-2.5 py-1.5 rounded-lg bg-yellow-900 hover:bg-yellow-800 disabled:opacity-40 text-yellow-200 text-[11px] font-bold cursor-pointer"
                         >
-                          Same Bet [S]
+                          Same Bet <Key>S</Key>
                         </button>
                         <button
                           type="button"
@@ -376,7 +377,7 @@ export default function MississippiStudGame({ ctx }) {
                           }`}
                         >
                           <Play size={14} />
-                          <span>{msDealing ? 'Dealing...' : 'Deal Hand [Enter]'}</span>
+                          <span>{msDealing ? 'Dealing...' : <>Deal Hand<Key>Enter</Key></>}</span>
                         </button>
                       </div>
                     </div>
@@ -399,7 +400,7 @@ export default function MississippiStudGame({ ctx }) {
                           onClick={handleNextMsHand}
                           className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
                         >
-                          Next Hand [Enter] →
+                          Next Hand <Key>Enter</Key> →
                         </button>
                       )}
                     </div>

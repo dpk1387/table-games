@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { Play, Trash2 } from 'lucide-react';
@@ -637,7 +638,7 @@ export default function BaccaratGame({ ctx }) {
                 disabled={(baccaratLastMainBets.player + baccaratLastMainBets.banker + baccaratLastMainBets.tie) === 0 || baccaratDealing}
                 className="px-3 py-1.5 rounded-xl bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet [S]
+                Same Bet <Key>S</Key>
               </button>
             </div>
 

@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, getCornerNums, getHorizSplitNums, getSixLineNums, getStraightNum, getStreetNums, getVertSplitNums, isRedNumber } from '@/lib/casino/roulette';
 import { Play } from 'lucide-react';
@@ -964,7 +965,7 @@ export default function RouletteGame({ ctx }) {
                 disabled={lastRouletteBets.length === 0 || rouletteSpinning}
                 className="px-3 py-1.5 rounded-xl bg-purple-900 hover:bg-purple-800 text-purple-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet [S]
+                Same Bet <Key>S</Key>
               </button>
             </div>
 

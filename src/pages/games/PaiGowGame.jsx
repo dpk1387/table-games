@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluatePaiGow2CardHand, evaluatePaiGow5CardHand, evaluatePaiGow7CardBest5, isValidPaiGowSplit } from '@/lib/casino/paigow';
@@ -140,43 +141,6 @@ export default function PaiGowGame({ ctx }) {
                 {/* LEFT COLUMN: BETS, CHIPS & ROUND ACTIONS */}
                 <div className="lg:col-span-5 bg-[#072419] p-3 rounded-2xl border-2 border-emerald-600/60 shadow-2xl flex flex-col justify-between gap-2.5">
                   <div className="space-y-2.5">
-                    {/* MAIN BET */}
-                    <div
-                      onClick={() => handleAddPgChip('main', pgSelectedChip)}
-                      className={`py-2.5 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        pgBets.main > 0
-                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
-                          : 'bg-[#041710] border-emerald-700/60 hover:border-emerald-400'
-                      }`}
-                    >
-                      {pgStage === 'betting' && !pgDealing && pgBets.main > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearPgBet('main');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear Main Bet"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[11px] font-black text-emerald-300 tracking-wider uppercase">
-                        MAIN PAI GOW BET (1:1 · No Comm)
-                      </span>
-                      <input
-                        type="text"
-                        disabled={pgStage !== 'betting' || pgDealing}
-                        value={pgInputTexts.main}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handlePgInputChange('main', e.target.value)}
-                        onBlur={() => handlePgInputBlur('main')}
-                        placeholder="0"
-                        className="w-28 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
-                      />
-                    </div>
-
                     {/* SIDE BETS: ACE-HIGH & FORTUNE BONUS */}
                     <div className="grid grid-cols-2 gap-2.5">
                       <div
@@ -201,7 +165,7 @@ export default function PaiGowGame({ ctx }) {
                           </button>
                         )}
                         <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">
-                          ACE-HIGH ({isUnfair ? '30:1' : '40:1'})
+                          ACE-HIGH
                         </span>
                         <input
                           type="text"
@@ -237,7 +201,7 @@ export default function PaiGowGame({ ctx }) {
                           </button>
                         )}
                         <span className="text-[10px] font-black text-purple-300 tracking-wider uppercase">
-                          FORTUNE ({isRigged ? '2.5K:1' : isUnfair ? '4K:1' : '5K:1'})
+                          FORTUNE
                         </span>
                         <input
                           type="text"
@@ -251,6 +215,44 @@ export default function PaiGowGame({ ctx }) {
                         />
                       </div>
                     </div>
+
+                    {/* MAIN BET */}
+                    <div
+                      onClick={() => handleAddPgChip('main', pgSelectedChip)}
+                      className={`py-2.5 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
+                        pgBets.main > 0
+                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
+                          : 'bg-[#041710] border-emerald-700/60 hover:border-emerald-400'
+                      }`}
+                    >
+                      {pgStage === 'betting' && !pgDealing && pgBets.main > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearPgBet('main');
+                          }}
+                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                          title="Clear Main Bet"
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
+                      <span className="text-[11px] font-black text-emerald-300 tracking-wider uppercase">
+                        MAIN BET
+                      </span>
+                      <input
+                        type="text"
+                        disabled={pgStage !== 'betting' || pgDealing}
+                        value={pgInputTexts.main}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => handlePgInputChange('main', e.target.value)}
+                        onBlur={() => handlePgInputBlur('main')}
+                        placeholder="0"
+                        className="w-28 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
+                      />
+                    </div>
+
                   </div>
 
                   {/* CHIPS / DEAL CONTROLS */}
@@ -319,7 +321,7 @@ export default function PaiGowGame({ ctx }) {
                             }
                             className="px-2.5 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 disabled:opacity-40 text-emerald-200 text-[11px] font-bold cursor-pointer"
                           >
-                            Same Bet [S]
+                            Same Bet <Key>S</Key>
                           </button>
                         </div>
 
@@ -334,7 +336,7 @@ export default function PaiGowGame({ ctx }) {
                           }`}
                         >
                           <Play size={14} />
-                          <span>{pgDealing ? 'Dealing...' : 'Deal [Enter]'}</span>
+                          <span>{pgDealing ? 'Dealing...' : <>Deal<Key>Enter</Key></>}</span>
                         </button>
                       </div>
                     </div>
@@ -357,7 +359,7 @@ export default function PaiGowGame({ ctx }) {
                           onClick={handleNextPgHand}
                           className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
                         >
-                          Start Next Hand [Enter] →
+                          Start Next Hand <Key>Enter</Key> →
                         </button>
                       )}
                     </div>
@@ -510,7 +512,7 @@ export default function PaiGowGame({ ctx }) {
                                 disabled={pgDealing}
                                 className="px-4 py-2 rounded-xl bg-[#0e3828] hover:bg-[#15523b] border border-emerald-500/60 text-emerald-200 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
                               >
-                                House Way [H]
+                                House Way <Key>H</Key>
                               </button>
                               <button
                                 type="button"
@@ -524,7 +526,7 @@ export default function PaiGowGame({ ctx }) {
                                     : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 cursor-pointer active:scale-95'
                                 }`}
                               >
-                                {isSplitFoul ? 'Submit Foul [Enter]' : 'Done [Enter]'}
+                                {isSplitFoul ? <>Submit Foul<Key>Enter</Key></> : <>Done<Key>Enter</Key></>}
                               </button>
                             </>
                           ) : (
@@ -534,7 +536,7 @@ export default function PaiGowGame({ ctx }) {
                               disabled={pgDealing}
                               className="px-6 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer ml-auto active:scale-95"
                             >
-                              Continue (Auto Push) [Enter] →
+                              Continue (Auto Push) <Key>Enter</Key> →
                             </button>
                           )}
                         </div>

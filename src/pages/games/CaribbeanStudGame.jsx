@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
@@ -209,7 +210,7 @@ export default function CaribbeanStudGame({ ctx }) {
                 onClick={handleCspFold}
                 className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
               >
-                Fold (Forfeit Ante) [F]
+                Fold (Forfeit Ante) <Key>F</Key>
               </button>
               <button
                 type="button"
@@ -217,7 +218,7 @@ export default function CaribbeanStudGame({ ctx }) {
                 disabled={(cspBets.ante || 0) + raiseAmount + (cspBets.bonus || 0) > bankroll}
                 className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
               >
-                <span>Raise [R]</span>
+                <span>Raise <Key>R</Key></span>
                 <span className="text-[10px] font-mono">{money(raiseAmount)}</span>
               </button>
             </div>
@@ -279,7 +280,7 @@ export default function CaribbeanStudGame({ ctx }) {
                   disabled={cspDealing || (cspLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-fuchsia-900 hover:bg-fuchsia-800 disabled:opacity-40 text-fuchsia-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet [S]
+                  Same Bet <Key>S</Key>
                 </button>
                 <button
                   type="button"
@@ -308,7 +309,7 @@ export default function CaribbeanStudGame({ ctx }) {
             </div>
           ) : (
             <div className="flex items-center justify-between bg-[#140411] px-3 py-2 rounded-xl border border-fuchsia-800/80 text-xs font-mono text-fuchsia-200">
-              <span>{cspDealing ? 'Dealing cards...' : 'Raise [R] to stay in, or Fold [F] to forfeit the Ante'}</span>
+              <span>{cspDealing ? 'Dealing cards...' : <>Raise<Key>R</Key> to stay in, or Fold<Key>F</Key> to forfeit the Ante</>}</span>
               <span className="font-black text-amber-300">
                 Total In: {money((cspBets.ante || 0) + (cspBets.bonus || 0) + (cspBets.raise || 0))}
               </span>

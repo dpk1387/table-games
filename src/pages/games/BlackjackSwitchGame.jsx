@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { create6DeckShoe, create8DeckShoe, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
@@ -9,6 +10,8 @@ import {
   settleSwitchHand,
 } from '@/lib/casino/blackjackswitch';
 import { Play, RotateCcw } from 'lucide-react';
+
+const DEALER_CARD_MS = 420;
 
 const EMPTY_HAND = () => ({ cards: [], bet: 0, isDoubled: false, isSplit: false, isNatural: false, fromSplitAces: false });
 
@@ -24,6 +27,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const [superText, setSuperText] = useState('0');
   const [push22Text, setPush22Text] = useState('0');
   const [selectedChip, setSelectedChip] = useState(currentBjTier.chips[0]);
+  const [activeBox, setActiveBox] = useState('main');
   const [hands, setHands] = useState([EMPTY_HAND(), EMPTY_HAND()]);
   const [dealerCards, setDealerCards] = useState([]);
   const [activeHand, setActiveHand] = useState(0);
@@ -34,6 +38,9 @@ export default function BlackjackSwitchGame({ ctx }) {
   const [error, setError] = useState('');
   const [lastBets, setLastBets] = useState({ wager: 0, superBet: 0, push22Bet: 0 });
   const shoeRef = useRef([]);
+  const dealerTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(dealerTimerRef.current), []);
 
   useEffect(() => {
     setSelectedChip(currentBjTier.chips[0]);
@@ -70,8 +77,9 @@ export default function BlackjackSwitchGame({ ctx }) {
     }
     const superRaw = parseInt(String(superText).replace(/[^0-9]/g, ''), 10) || superBet;
     const pushRaw = parseInt(String(push22Text).replace(/[^0-9]/g, ''), 10) || push22Bet;
-    let superVal = clampBet(superRaw, currentBjTier.maxBet);
-    let pushVal = clampBet(pushRaw, currentBjTier.maxBet);
+    const sideMax = currentBjTier.minBet * 75;
+    let superVal = clampBet(superRaw, sideMax);
+    let pushVal = clampBet(pushRaw, sideMax);
     const sideCap = Math.max(0, bankroll - base * 2);
     if (superVal + pushVal > sideCap) {
       pushVal = Math.min(pushVal, Math.max(0, sideCap - superVal));
@@ -138,18 +146,19 @@ export default function BlackjackSwitchGame({ ctx }) {
   const playDealer = (finalHands) => {
     setPhase('dealer');
     const revealed = dealerCards.map((c) => ({ ...c, hidden: false }));
-    setDealerCards(revealed);
     const dealerHasBJ = revealed.length === 2 && calculateHandTotal(revealed).total === 21;
     let current = revealed;
-    let guard = 0;
-    while (dealerShouldHit(current, { isAdvantage }) && guard < 12) {
+    const drawOne = () => {
+      if (!dealerShouldHit(current, { isAdvantage }) || current.length >= 12) {
+        // Give the last card a beat on screen before the round settles.
+        dealerTimerRef.current = setTimeout(() => finish(finalHands, current, dealerHasBJ), DEALER_CARD_MS);
+        return;
+      }
       current = [...current, draw()];
-      guard += 1;
-    }
-    setTimeout(() => {
       setDealerCards(current);
-      finish(finalHands, current, dealerHasBJ);
-    }, 450);
+      dealerTimerRef.current = setTimeout(drawOne, DEALER_CARD_MS);
+    };
+    dealerTimerRef.current = setTimeout(drawOne, DEALER_CARD_MS);
   };
 
   const finish = (finalHands, finalDealer, dealerHasBJ) => {
@@ -190,10 +199,10 @@ export default function BlackjackSwitchGame({ ctx }) {
         : h
     );
     const next = closed.findIndex((h, i) => i > activeHand && !h.stood);
+    setHands(closed);
     if (next === -1) {
       playDealer(closed);
     } else {
-      setHands(closed);
       setActiveHand(next);
     }
   };
@@ -212,7 +221,13 @@ export default function BlackjackSwitchGame({ ctx }) {
       const info = calculateHandTotal(hand.cards);
       if (info.isBust || info.total >= 21) {
         hand.stood = true;
-        advance(copy);
+        setHands(copy);
+        // A bust card needs a moment on the felt before the dealer takes over.
+        if (info.isBust) {
+          dealerTimerRef.current = setTimeout(() => advance(copy), DEALER_CARD_MS);
+        } else {
+          advance(copy);
+        }
       } else {
         setHands(copy);
       }
@@ -231,7 +246,12 @@ export default function BlackjackSwitchGame({ ctx }) {
       hand.bet += hand.bet;
       hand.cards.push(draw());
       hand.stood = true;
-      advance(copy);
+      if (calculateHandTotal(hand.cards).isBust) {
+        setHands(copy);
+        dealerTimerRef.current = setTimeout(() => advance(copy), DEALER_CARD_MS);
+      } else {
+        advance(copy);
+      }
       return;
     }
     if (type === 'surrender') {
@@ -348,16 +368,26 @@ export default function BlackjackSwitchGame({ ctx }) {
 
   const canSurrender = () => canAct && isAdvantage && hands[activeHand]?.cards.length === 2;
 
-  const chipRow = (setText, current) => (
+  const superMax = currentBjTier.minBet * 75;
+  const betTargets = {
+    main: { text: wagerText, set: setWagerText, max: currentBjTier.maxBet },
+    super: { text: superText, set: setSuperText, max: superMax },
+    push: { text: push22Text, set: setPush22Text, max: superMax },
+  };
+
+  const addChip = (boxKey, chip) => {
+    const target = betTargets[boxKey] || betTargets.main;
+    const next = clampBet(num(target.text) + chip, target.max);
+    target.set(next > 0 ? money(next) : '0');
+  };
+
+  const chipRow = (
     <div className="flex flex-wrap gap-1">
       {currentBjTier.chips.map((chip) => (
         <button
           key={chip}
           type="button"
-          onClick={() => {
-            const next = clampBet(current + chip, currentBjTier.maxBet);
-            setText(next > 0 ? money(next) : '0');
-          }}
+          onClick={() => setSelectedChip(chip)}
           className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs border transition-transform cursor-pointer ${
             selectedChip === chip
               ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
@@ -367,24 +397,28 @@ export default function BlackjackSwitchGame({ ctx }) {
           {money(chip)}
         </button>
       ))}
-      <button
-        type="button"
-        onClick={() => setText('0')}
-        className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs border bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700 cursor-pointer"
-      >
-        CLEAR
-      </button>
     </div>
   );
 
-  const betBox = (label, text, setText, accent) => (
-    <div className={`rounded-xl border-2 px-2.5 py-1.5 ${accent}`}>
+  const betBox = (boxKey, label, text, setText, accent) => (
+    <div
+      className={`rounded-xl border-2 px-2.5 py-1.5 cursor-pointer ${accent} ${
+        activeBox === boxKey ? 'ring-2 ring-amber-300/70' : ''
+      }`}
+      onClick={() => {
+        setActiveBox(boxKey);
+        if (selectedChip) addChip(boxKey, selectedChip);
+      }}
+    >
       <div className="text-[9px] sm:text-[10px] uppercase tracking-wide font-black text-teal-200/80 truncate">{label}</div>
       <input
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onFocus={() => { if (text === '0') setText(''); }}
+        onFocus={() => {
+          setActiveBox(boxKey);
+          if (text === '0') setText('');
+        }}
         onBlur={() => { if (!String(text).trim()) setText('0'); }}
         className="w-full bg-black/40 border border-amber-400/30 rounded-lg px-1 py-0.5 mt-0.5 text-amber-300 font-mono font-black text-sm focus:outline-none focus:border-amber-300"
       />
@@ -547,11 +581,11 @@ export default function BlackjackSwitchGame({ ctx }) {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-3">
             <div className="flex flex-col gap-2 w-full sm:max-w-lg">
               <div className="grid grid-cols-3 gap-2">
-                {betBox('Main (each hand)', wagerText, setWagerText, 'border-cyan-500/60 bg-cyan-500/10')}
-                {betBox('Super Match', superText, setSuperText, 'border-fuchsia-500/50 bg-fuchsia-500/10')}
-                {betBox('Push 22', push22Text, setPush22Text, 'border-indigo-500/50 bg-indigo-500/10')}
+                {betBox('main', 'Main (each hand)', wagerText, setWagerText, 'border-cyan-500/60 bg-cyan-500/10')}
+                {betBox('super', 'Super Match', superText, setSuperText, 'border-fuchsia-500/50 bg-fuchsia-500/10')}
+                {betBox('push', 'Push 22', push22Text, setPush22Text, 'border-indigo-500/50 bg-indigo-500/10')}
               </div>
-              {chipRow(setWagerText, num(wagerText))}
+              {chipRow}
               <div className="text-[10px] text-teal-300/70 font-bold">
                 Super Match settles on all four dealt cards · Push 22 pays 11:1 if the dealer finishes on 22
               </div>
@@ -593,14 +627,14 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={hasSwitched}
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm shadow disabled:opacity-40 cursor-pointer transition-transform active:scale-95"
               >
-                Switch [W]
+                Switch <Key>W</Key>
               </button>
               <button
                 type="button"
                 onClick={startAction}
                 className="px-5 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95"
               >
-                Play Hands [Enter]
+                Play Hands <Key>Enter</Key>
               </button>
             </div>
           </div>
@@ -618,7 +652,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={!canAct}
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
               >
-                Hit [H]
+                Hit <Key>H</Key>
               </button>
               <button
                 type="button"
@@ -626,7 +660,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={!canAct}
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
               >
-                Stand [S]
+                Stand <Key>S</Key>
               </button>
               <button
                 type="button"
@@ -634,7 +668,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={!canDouble()}
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
               >
-                Double [{money((hands[activeHand]?.bet || 0))}] [D]
+                Double [{money((hands[activeHand]?.bet || 0))}] <Key>D</Key>
               </button>
               <button
                 type="button"
@@ -642,7 +676,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={!canSplit()}
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
               >
-                Split [{money((hands[activeHand]?.bet || 0))}] [P]
+                Split [{money((hands[activeHand]?.bet || 0))}] <Key>P</Key>
               </button>
               {isAdvantage && (
                 <button
@@ -651,7 +685,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                   disabled={!canSurrender()}
                   className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950 disabled:opacity-40 text-rose-300 border border-rose-500/40 font-bold text-xs cursor-pointer transition-colors"
                 >
-                  Surrender [R]
+                  Surrender <Key>R</Key>
                 </button>
               )}
             </div>
@@ -677,7 +711,7 @@ export default function BlackjackSwitchGame({ ctx }) {
               onClick={handleNext}
               className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm sm:text-base shadow-xl cursor-pointer transition-transform active:scale-95"
             >
-              Deal Next Hand [Enter]
+              Deal Next Hand <Key>Enter</Key>
             </button>
           </div>
         )}
