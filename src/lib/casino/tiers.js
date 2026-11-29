@@ -40,6 +40,7 @@ const GAME_DISPLAY_NAMES = {
   blackjack: 'Blackjack',
   freebet: 'Free Bet Blackjack',
   spanish21: 'Spanish 21',
+  blackjackswitch: 'Blackjack Switch',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   craps: 'Craps',

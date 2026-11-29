@@ -7,7 +7,8 @@ import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/be
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
-import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise } from '@/lib/casino/highcardflush';
+import { getSuperMatchPays } from '@/lib/casino/blackjackswitch';
+import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise, HCF_FLUSH_BONUS_ROWS, HCF_STRAIGHT_FLUSH_ROWS, getHcfQualifyLabel } from '@/lib/casino/highcardflush';
 import { evaluateCasinoWar, warRankValue } from '@/lib/casino/casinowar';
 import {
   createDjWildShoe,
@@ -20,7 +21,15 @@ import {
 } from '@/lib/casino/djwild';
 import { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand } from '@/lib/casino/poker';
 import { createPaiGowDeck, getPaiGowRankVal, formatPaiGowRankLabel, getPaiGowStraightOrder, scorePaiGowTie, evalStandardPaiGow5CardNoWild, evaluatePaiGow5CardHand, evaluatePaiGow2CardHand, isValidPaiGowSplit, getAllPaiGowSplits, evaluatePaiGow7CardBest5, evaluatePaiGowAceHighSideBet, evaluatePaiGow7CardFortuneBonus, computePaiGowHouseWay } from '@/lib/casino/paigow';
-import { baccaratCardValue, baccaratHandTotal } from '@/lib/casino/baccarat';
+import {
+  baccaratCardValue,
+  baccaratHandTotal,
+  BACCARAT_SIDE_BET_KEYS,
+  createEmptyBaccaratSideBets,
+  createEmptyBaccaratInputTexts,
+  sumBaccaratSideBets,
+  evaluateBaccaratRound,
+} from '@/lib/casino/baccarat';
 import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
@@ -68,13 +77,28 @@ const ADVANTAGE_RULES_BY_GAME = {
     'Free doubles on hard 9, 10 and 11, and free splits on 2s through 9s and Aces.',
     'Pot of Gold is capped at 20x the table minimum, TriLux at 50x.',
   ],
+  spanish21: [
+    '6 Spanish decks with all four 10♠ added back into the shoe.',
+    'Live Hi-Lo count in the felt — true count divided by 48-card decks left.',
+    'Dealer stands on all 17s (S17) instead of hitting soft 17.',
+    '5-card Charlie: any player hand of five cards that has not busted wins automatically.',
+  ],
+  blackjackswitch: [
+    'Natural Blackjack pays 3:2 instead of 1:1, and a switched Blackjack counts as a natural.',
+    'Dealer stands on all 17s (S17) instead of hitting soft 17.',
+    'Early surrender on any two cards, and split Aces can be hit, doubled, or resplit.',
+  ],
   roulette: [
     'The zero pocket is gone: 36 numbers, and no green betting spots.',
     'Winning bets pay a 2% bonus, rounded down to the lowest chip in the stake tier.',
   ],
   baccarat: [
     'No 5% banker commission — Banker pays 1:1.',
-    'A Player natural 9 pays 3:2.',
+    'Player Natural 9 and Banker Natural 8 both pay 3:2.',
+    'Either Pair is evaluated across the full 3-card hand instead of only the initial 2 cards.',
+    'All 5 Treasures side bets push when the hand ends in a Tie.',
+    'Cover All also pushes if either hand finishes with a 3-card total of 6.',
+    'Dragon Bonus pushes when winning by 3 points (non-natural).',
   ],
   craps: [
     'Pass Line: a come-out 2 pushes instead of losing.',
@@ -109,6 +133,17 @@ const ADVANTAGE_RULES_BY_GAME = {
     'A second joker joins the deck (54 cards).',
     'One dealer card is exposed before you decide.',
     'The dealer always qualifies and the Blind bet keeps its standard paytable.',
+  ],
+  caribbeanstud: [
+    "Two of the dealer's five cards are exposed before you decide.",
+    'Dealer qualifies with any Ace-high or better instead of Ace-King.',
+  ],
+  highcardflush: [
+    'Dealer qualifies with a 3-card 7-high flush (7-3-2) instead of 9-high.',
+    'Maximum Raise scales up to 2x on a 4-card flush, 3x on a 5-card flush, and 4x on 6 or 7 cards.',
+  ],
+  casinowar: [
+    'On a second tie during War, your Raise wins with a 25% bonus and your Main Bet pushes.',
   ],
 };
 
@@ -4505,6 +4540,7 @@ export default function CasinoGames() {
     setC4Error('');
   };
 
+  const [bjSwitchPhase, setBjSwitchPhase] = useState('betting');
   const recordBjSwitchRound = (net, mainNet, sideNet) => {
     const newBal = Math.max(0, bankroll + net);
     updateSessionStats(net, newBal, {
@@ -8809,46 +8845,25 @@ export default function CasinoGames() {
     return c;
   };
 
-  const [baccaratOfferedSides, setBaccaratOfferedSides] = useState(['pairs', 'dragonBonus']);
   useEffect(() => {
-    const all = ['pairs', 'dragonBonus', 'bigSmall'];
-    const shuffled = [...all].sort(() => 0.5 - Math.random());
-    setBaccaratOfferedSides(shuffled.slice(0, 2));
-
     setBaccaratSelectedChip(currentBaccaratTier.chips[0]);
     setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-    setBaccaratInputTexts({ player: '0', banker: '0', tie: '0', pair: '0', dragon: '0', bigSmall: '0' });
-    setBaccaratPairSide({ choice: null, wager: 0 });
-    setBaccaratDragonSide({ choice: null, wager: 0 });
-    setBaccaratBigSmallSide({ choice: null, wager: 0 });
-    setBaccaratSideResults({ pairs: null, dragon: null, bigSmall: null });
+    setBaccaratSideBets(createEmptyBaccaratSideBets());
+    setBaccaratInputTexts(createEmptyBaccaratInputTexts());
+    setBaccaratSideResults({});
     setBaccaratError('');
   }, [baccaratTierId]);
 
   const [baccaratMainBets, setBaccaratMainBets] = useState({ player: 0, banker: 0, tie: 0 });
   const [baccaratLastMainBets, setBaccaratLastMainBets] = useState({ player: 0, banker: 0, tie: 0 });
+  const [baccaratSideBets, setBaccaratSideBets] = useState(() => createEmptyBaccaratSideBets());
+  const [baccaratLastSideBets, setBaccaratLastSideBets] = useState(() => createEmptyBaccaratSideBets());
 
   // Direct typed inputs with support for 'k' and 'm'
-  const [baccaratInputTexts, setBaccaratInputTexts] = useState({
-    player: '0',
-    banker: '0',
-    tie: '0',
-    pair: '0',
-    dragon: '0',
-    bigSmall: '0',
-  });
+  const [baccaratInputTexts, setBaccaratInputTexts] = useState(() => createEmptyBaccaratInputTexts());
 
-  // Side bets
-  const [baccaratPairSide, setBaccaratPairSide] = useState(/** @type {{ choice: string | null, wager: number }} */ ({ choice: null, wager: 0 }));
-  const [baccaratDragonSide, setBaccaratDragonSide] = useState(/** @type {{ choice: string | null, wager: number }} */ ({ choice: null, wager: 0 }));
-  const [baccaratBigSmallSide, setBaccaratBigSmallSide] = useState(/** @type {{ choice: string | null, wager: number }} */ ({ choice: null, wager: 0 }));
-
-  // Side bet individual profit/loss outcomes
-  const [baccaratSideResults, setBaccaratSideResults] = useState(/** @type {{ pairs: any, dragon: any, bigSmall: any }} */ ({
-    pairs: null,
-    dragon: null,
-    bigSmall: null,
-  }));
+  // Side bet individual profit/loss outcomes keyed by side bet key
+  const [baccaratSideResults, setBaccaratSideResults] = useState(/** @type {Record<string, any>} */ ({}));
 
   const [baccaratDealing, setBaccaratDealing] = useState(false);
   const [baccaratHandState, setBaccaratHandState] = useState(/** @type {any} */ (null));
@@ -9044,6 +9059,7 @@ export default function CasinoGames() {
     ]);
     setDealerCards([]);
     setGamePhase('betting');
+    setBjSwitchPhase('betting');
     setResultBanner(null);
     setDealError('');
 
@@ -9057,13 +9073,11 @@ export default function CasinoGames() {
     setRouletteError('');
 
     setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-    setBaccaratInputTexts({ player: '0', banker: '0', tie: '0', pair: '0', dragon: '0', bigSmall: '0' });
-    setBaccaratPairSide({ choice: null, wager: 0 });
-    setBaccaratDragonSide({ choice: null, wager: 0 });
-    setBaccaratBigSmallSide({ choice: null, wager: 0 });
+    setBaccaratSideBets(createEmptyBaccaratSideBets());
+    setBaccaratInputTexts(createEmptyBaccaratInputTexts());
     setBaccaratHandState(null);
     setBaccaratResultBanner(null);
-    setBaccaratSideResults({ pairs: null, dragon: null, bigSmall: null });
+    setBaccaratSideResults({});
     setBaccaratDealing(false);
     setBaccaratError('');
 
@@ -11094,40 +11108,47 @@ export default function CasinoGames() {
   // ==========================================
   // BACCARAT HANDLERS & SUSPENSEFUL DEALING
   // ==========================================
+  const getOtherBaccaratMainSum = (side, main = baccaratMainBets) => {
+    if (side === 'player') return main.tie || 0;
+    if (side === 'banker') return main.tie || 0;
+    return (main.player || 0) + (main.banker || 0);
+  };
+
+  const applyBaccaratMainUpdate = (side, val, rawText = String(val)) => {
+    setBaccaratMainBets((prev) => ({
+      player: side === 'player' ? val : side === 'banker' ? 0 : prev.player,
+      banker: side === 'banker' ? val : side === 'player' ? 0 : prev.banker,
+      tie: side === 'tie' ? val : prev.tie,
+    }));
+    setBaccaratInputTexts((prev) => ({
+      ...prev,
+      player: side === 'player' ? rawText : side === 'banker' ? '0' : prev.player,
+      banker: side === 'banker' ? rawText : side === 'player' ? '0' : prev.banker,
+      tie: side === 'tie' ? rawText : prev.tie,
+    }));
+  };
+
   const handleBaccaratMainInputChange = (side, text) => {
     if (baccaratDealing) return;
     const rawVal = parseBetInput(text);
-    const totalOthers = baccaratPairSide.wager + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
+    const totalOthers = getOtherBaccaratMainSum(side) + sumBaccaratSideBets(baccaratSideBets);
     const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
     const val = Math.min(rawVal, maxAllowed);
-
-    setBaccaratMainBets({ player: 0, banker: 0, tie: 0, [side]: val });
-    setBaccaratInputTexts((prev) => ({
-      ...prev,
-      player: side === 'player' ? text : '0',
-      banker: side === 'banker' ? text : '0',
-      tie: side === 'tie' ? text : '0',
-    }));
+    applyBaccaratMainUpdate(side, val, text);
     setBaccaratError('');
   };
 
   const handleBaccaratMainInputBlur = (side) => {
     if (baccaratDealing) return;
     const rawVal = parseBetInput(baccaratInputTexts[side]);
-    const totalOthers = baccaratPairSide.wager + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
+    const totalOthers = getOtherBaccaratMainSum(side) + sumBaccaratSideBets(baccaratSideBets);
     const adjusted = adjustBetToConstraints(rawVal, {
       minBet: currentBaccaratTier.minBet,
       maxBet: currentBaccaratTier.maxBet,
       step: currentBaccaratTier.chips[0],
       maxBankroll: Math.max(0, bankroll - totalOthers),
     });
-    setBaccaratMainBets({ player: 0, banker: 0, tie: 0, [side]: adjusted });
-    setBaccaratInputTexts((prev) => ({
-      ...prev,
-      player: side === 'player' ? String(adjusted) : '0',
-      banker: side === 'banker' ? String(adjusted) : '0',
-      tie: side === 'tie' ? String(adjusted) : '0',
-    }));
+    applyBaccaratMainUpdate(side, adjusted, String(adjusted));
     setBaccaratError('');
   };
 
@@ -11136,24 +11157,15 @@ export default function CasinoGames() {
     const current = baccaratMainBets[side] || 0;
     const next = current + chipVal;
     if (next > currentBaccaratTier.maxBet) return;
-
-    const totalOthers = baccaratPairSide.wager + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
-
+    const totalOthers = getOtherBaccaratMainSum(side) + sumBaccaratSideBets(baccaratSideBets);
     if (totalOthers + next > bankroll) return;
-
-    setBaccaratMainBets({ player: 0, banker: 0, tie: 0, [side]: next });
-    setBaccaratInputTexts((prev) => ({
-      ...prev,
-      player: side === 'player' ? String(next) : '0',
-      banker: side === 'banker' ? String(next) : '0',
-      tie: side === 'tie' ? String(next) : '0',
-    }));
+    applyBaccaratMainUpdate(side, next, String(next));
     setBaccaratError('');
   };
 
   const handleMaxBaccaratMain = (side) => {
     if (baccaratDealing) return;
-    const totalOthers = baccaratPairSide.wager + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
+    const totalOthers = getOtherBaccaratMainSum(side) + sumBaccaratSideBets(baccaratSideBets);
     const available = Math.max(0, bankroll - totalOthers);
     const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
       minBet: currentBaccaratTier.minBet,
@@ -11161,14 +11173,7 @@ export default function CasinoGames() {
       step: currentBaccaratTier.chips[0],
       maxBankroll: available,
     });
-
-    setBaccaratMainBets({ player: 0, banker: 0, tie: 0, [side]: maxVal });
-    setBaccaratInputTexts((prev) => ({
-      ...prev,
-      player: side === 'player' ? String(maxVal) : '0',
-      banker: side === 'banker' ? String(maxVal) : '0',
-      tie: side === 'tie' ? String(maxVal) : '0',
-    }));
+    applyBaccaratMainUpdate(side, maxVal, String(maxVal));
     setBaccaratError('');
   };
 
@@ -11192,280 +11197,166 @@ export default function CasinoGames() {
     handleAddBaccaratMainChip(side, baccaratSelectedChip);
   };
 
-  // Side Bet Handlers with Clear & Input
-  const handleClearPairSide = () => {
-    if (baccaratDealing) return;
-    setBaccaratPairSide({ choice: null, wager: 0 });
-    setBaccaratInputTexts((prev) => ({ ...prev, pair: '0' }));
+  // Unified Side Bet Handlers (5 Treasures, Pairs, Dragon Bonus)
+  const getTotalOtherBaccaratForSide = (sideKey) => {
+    const mainSum = (baccaratMainBets.player || 0) + (baccaratMainBets.banker || 0) + (baccaratMainBets.tie || 0);
+    const sideSum = sumBaccaratSideBets(baccaratSideBets) - (baccaratSideBets[sideKey] || 0);
+    return mainSum + sideSum;
   };
 
-  const handleClearDragonSide = () => {
+  const handleClearBaccaratSideSpot = (sideKey) => {
     if (baccaratDealing) return;
-    setBaccaratDragonSide({ choice: null, wager: 0 });
-    setBaccaratInputTexts((prev) => ({ ...prev, dragon: '0' }));
-  };
-
-  const handleClearBigSmallSide = () => {
-    if (baccaratDealing) return;
-    setBaccaratBigSmallSide({ choice: null, wager: 0 });
-    setBaccaratInputTexts((prev) => ({ ...prev, bigSmall: '0' }));
+    setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: 0 }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: '0' }));
+    setBaccaratError('');
   };
 
   const handleBaccaratSideInputChange = (sideKey, text) => {
     if (baccaratDealing) return;
     const rawVal = parseBetInput(text);
-
-    if (sideKey === 'pair') {
-      const choice = baccaratPairSide.choice || 'eitherPair';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratDragonSide.wager + baccaratBigSmallSide.wager
-      );
-      const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
-      const val = Math.min(rawVal, maxAllowed);
-      setBaccaratPairSide({ choice, wager: val });
-      setBaccaratInputTexts((prev) => ({ ...prev, pair: text }));
-    } else if (sideKey === 'dragon') {
-      const choice = baccaratDragonSide.choice || 'playerDragon';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratBigSmallSide.wager
-      );
-      const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
-      const val = Math.min(rawVal, maxAllowed);
-      setBaccaratDragonSide({ choice, wager: val });
-      setBaccaratInputTexts((prev) => ({ ...prev, dragon: text }));
-    } else if (sideKey === 'bigSmall') {
-      const choice = baccaratBigSmallSide.choice || 'small';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratDragonSide.wager
-      );
-      const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
-      const val = Math.min(rawVal, maxAllowed);
-      setBaccaratBigSmallSide({ choice, wager: val });
-      setBaccaratInputTexts((prev) => ({ ...prev, bigSmall: text }));
-    }
+    const totalOthers = getTotalOtherBaccaratForSide(sideKey);
+    const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
+    const val = Math.min(rawVal, maxAllowed);
+    setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: val }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: text }));
     setBaccaratError('');
   };
 
   const handleBaccaratSideInputBlur = (sideKey) => {
     if (baccaratDealing) return;
     const step = currentBaccaratTier.chips[0];
-    const mainSum = baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie;
-
-    if (sideKey === 'pair') {
-      const choice = baccaratPairSide.choice || 'eitherPair';
-      const totalOthers = mainSum + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
-      const adjusted = adjustBetToConstraints(parseBetInput(baccaratInputTexts.pair), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: Math.max(0, bankroll - totalOthers),
-      });
-      setBaccaratPairSide({ choice: adjusted > 0 ? choice : baccaratPairSide.choice, wager: adjusted });
-      setBaccaratInputTexts((prev) => ({ ...prev, pair: String(adjusted) }));
-    } else if (sideKey === 'dragon') {
-      const choice = baccaratDragonSide.choice || 'playerDragon';
-      const totalOthers = mainSum + baccaratPairSide.wager + baccaratBigSmallSide.wager;
-      const adjusted = adjustBetToConstraints(parseBetInput(baccaratInputTexts.dragon), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: Math.max(0, bankroll - totalOthers),
-      });
-      setBaccaratDragonSide({ choice: adjusted > 0 ? choice : baccaratDragonSide.choice, wager: adjusted });
-      setBaccaratInputTexts((prev) => ({ ...prev, dragon: String(adjusted) }));
-    } else if (sideKey === 'bigSmall') {
-      const choice = baccaratBigSmallSide.choice || 'small';
-      const totalOthers = mainSum + baccaratPairSide.wager + baccaratDragonSide.wager;
-      const adjusted = adjustBetToConstraints(parseBetInput(baccaratInputTexts.bigSmall), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: Math.max(0, bankroll - totalOthers),
-      });
-      setBaccaratBigSmallSide({ choice: adjusted > 0 ? choice : baccaratBigSmallSide.choice, wager: adjusted });
-      setBaccaratInputTexts((prev) => ({ ...prev, bigSmall: String(adjusted) }));
-    }
+    const totalOthers = getTotalOtherBaccaratForSide(sideKey);
+    const adjusted = adjustBetToConstraints(parseBetInput(baccaratInputTexts[sideKey]), {
+      minBet: step,
+      maxBet: currentBaccaratTier.maxBet,
+      step,
+      maxBankroll: Math.max(0, bankroll - totalOthers),
+    });
+    setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: adjusted }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(adjusted) }));
     setBaccaratError('');
   };
 
-  const handleAddBaccaratSideChip = (sideKey, chipVal, forcedChoice = /** @type {string | null} */ (null)) => {
+  const handleAddBaccaratSideChip = (sideKey, chipVal) => {
     if (baccaratDealing) return;
-    if (sideKey === 'pair') {
-      const choice = forcedChoice || baccaratPairSide.choice || 'eitherPair';
-      const next = (baccaratPairSide.wager || 0) + chipVal;
-      if (next > currentBaccaratTier.maxBet) return;
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratDragonSide.wager + baccaratBigSmallSide.wager
-      );
-      if (totalOthers + next > bankroll) return;
-      setBaccaratPairSide({ choice, wager: next });
-      setBaccaratInputTexts((prev) => ({ ...prev, pair: String(next) }));
-    } else if (sideKey === 'dragon') {
-      const choice = forcedChoice || baccaratDragonSide.choice || 'playerDragon';
-      const next = (baccaratDragonSide.wager || 0) + chipVal;
-      if (next > currentBaccaratTier.maxBet) return;
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratBigSmallSide.wager
-      );
-      if (totalOthers + next > bankroll) return;
-      setBaccaratDragonSide({ choice, wager: next });
-      setBaccaratInputTexts((prev) => ({ ...prev, dragon: String(next) }));
-    } else if (sideKey === 'bigSmall') {
-      const choice = forcedChoice || baccaratBigSmallSide.choice || 'small';
-      const next = (baccaratBigSmallSide.wager || 0) + chipVal;
-      if (next > currentBaccaratTier.maxBet) return;
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratDragonSide.wager
-      );
-      if (totalOthers + next > bankroll) return;
-      setBaccaratBigSmallSide({ choice, wager: next });
-      setBaccaratInputTexts((prev) => ({ ...prev, bigSmall: String(next) }));
-    }
+    const next = (baccaratSideBets[sideKey] || 0) + chipVal;
+    if (next > currentBaccaratTier.maxBet) return;
+    const totalOthers = getTotalOtherBaccaratForSide(sideKey);
+    if (totalOthers + next > bankroll) return;
+    setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: next }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(next) }));
     setBaccaratError('');
   };
 
-  const handleMaxBaccaratSide = (sideKey, forcedChoice = /** @type {string | null} */ (null)) => {
+  const handleMaxBaccaratSide = (sideKey) => {
     if (baccaratDealing) return;
     const step = currentBaccaratTier.chips[0];
-    if (sideKey === 'pair') {
-      const choice = forcedChoice || baccaratPairSide.choice || 'eitherPair';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratDragonSide.wager + baccaratBigSmallSide.wager
-      );
-      const available = Math.max(0, bankroll - totalOthers);
-      const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: available,
-      });
-      setBaccaratPairSide({ choice, wager: maxVal });
-      setBaccaratInputTexts((prev) => ({ ...prev, pair: String(maxVal) }));
-    } else if (sideKey === 'dragon') {
-      const choice = forcedChoice || baccaratDragonSide.choice || 'playerDragon';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratBigSmallSide.wager
-      );
-      const available = Math.max(0, bankroll - totalOthers);
-      const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: available,
-      });
-      setBaccaratDragonSide({ choice, wager: maxVal });
-      setBaccaratInputTexts((prev) => ({ ...prev, dragon: String(maxVal) }));
-    } else if (sideKey === 'bigSmall') {
-      const choice = forcedChoice || baccaratBigSmallSide.choice || 'small';
-      const totalOthers = (
-        baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-        baccaratPairSide.wager + baccaratDragonSide.wager
-      );
-      const available = Math.max(0, bankroll - totalOthers);
-      const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
-        minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
-        step,
-        maxBankroll: available,
-      });
-      setBaccaratBigSmallSide({ choice, wager: maxVal });
-      setBaccaratInputTexts((prev) => ({ ...prev, bigSmall: String(maxVal) }));
-    }
+    const totalOthers = getTotalOtherBaccaratForSide(sideKey);
+    const available = Math.max(0, bankroll - totalOthers);
+    const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
+      minBet: step,
+      maxBet: currentBaccaratTier.maxBet,
+      step,
+      maxBankroll: available,
+    });
+    setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: maxVal }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(maxVal) }));
     setBaccaratError('');
   };
 
-  const handleClickBaccaratSideSpot = (sideKey, forcedChoice = /** @type {string | null} */ (null)) => {
+  const handleClickBaccaratSideSpot = (sideKey) => {
     if (baccaratDealing) return;
     if (baccaratSelectedChip === 'clear') {
-      if (sideKey === 'pair') handleClearPairSide();
-      else if (sideKey === 'dragon') handleClearDragonSide();
-      else if (sideKey === 'bigSmall') handleClearBigSmallSide();
+      handleClearBaccaratSideSpot(sideKey);
       return;
     }
     if (baccaratSelectedChip === 'max') {
-      handleMaxBaccaratSide(sideKey, forcedChoice);
+      handleMaxBaccaratSide(sideKey);
       return;
     }
-    handleAddBaccaratSideChip(sideKey, baccaratSelectedChip, forcedChoice);
+    handleAddBaccaratSideChip(sideKey, baccaratSelectedChip);
   };
 
   const handleClearAllBaccaratBets = () => {
     if (baccaratDealing) return;
     setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-    setBaccaratInputTexts({ player: '0', banker: '0', tie: '0', pair: '0', dragon: '0', bigSmall: '0' });
-    setBaccaratPairSide({ choice: null, wager: 0 });
-    setBaccaratDragonSide({ choice: null, wager: 0 });
-    setBaccaratBigSmallSide({ choice: null, wager: 0 });
+    setBaccaratSideBets(createEmptyBaccaratSideBets());
+    setBaccaratInputTexts(createEmptyBaccaratInputTexts());
     setBaccaratError('');
   };
 
   const handleRebetBaccarat = () => {
     if (baccaratDealing) return;
-    const totalLast = baccaratLastMainBets.player + baccaratLastMainBets.banker + baccaratLastMainBets.tie;
+    const lastMain = (baccaratLastMainBets.player || 0) + (baccaratLastMainBets.banker || 0) + (baccaratLastMainBets.tie || 0);
+    const lastSide = sumBaccaratSideBets(baccaratLastSideBets);
+    const totalLast = lastMain + lastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
     setBaccaratMainBets({ ...baccaratLastMainBets });
-    setBaccaratInputTexts({
+    setBaccaratSideBets({ ...baccaratLastSideBets });
+    const nextInputs = {
+      ...createEmptyBaccaratInputTexts(),
       player: String(baccaratLastMainBets.player || 0),
       banker: String(baccaratLastMainBets.banker || 0),
       tie: String(baccaratLastMainBets.tie || 0),
-      pair: '0',
-      dragon: '0',
-      bigSmall: '0',
+    };
+    BACCARAT_SIDE_BET_KEYS.forEach((k) => {
+      nextInputs[k] = String(baccaratLastSideBets[k] || 0);
     });
+    setBaccaratInputTexts(nextInputs);
+    setBaccaratError('');
   };
 
   const normalizeBaccaratBetsBeforeDeal = () => {
     const step = currentBaccaratTier.chips[0];
     let rem = bankroll;
-    const normMain = {
-      player: 0,
-      banker: 0,
-      tie: 0,
-    };
-    const activeSide = ['player', 'banker', 'tie'].find((s) => (baccaratMainBets[s] || 0) > 0);
-    if (activeSide) {
-      const val = adjustBetToConstraints(baccaratMainBets[activeSide], {
+    const normMain = { player: 0, banker: 0, tie: 0 };
+
+    const activePB = (baccaratMainBets.player || 0) > 0 ? 'player' : (baccaratMainBets.banker || 0) > 0 ? 'banker' : null;
+    if (activePB) {
+      const val = adjustBetToConstraints(baccaratMainBets[activePB], {
         minBet: currentBaccaratTier.minBet,
         maxBet: currentBaccaratTier.maxBet,
         step,
         maxBankroll: rem,
       });
-      normMain[activeSide] = val;
+      normMain[activePB] = val;
+      rem = Math.max(0, rem - val);
+    }
+    if ((baccaratMainBets.tie || 0) > 0) {
+      const val = adjustBetToConstraints(baccaratMainBets.tie, {
+        minBet: currentBaccaratTier.minBet,
+        maxBet: currentBaccaratTier.maxBet,
+        step,
+        maxBankroll: rem,
+      });
+      normMain.tie = val;
       rem = Math.max(0, rem - val);
     }
 
-    const normPairW = adjustBetToConstraints(baccaratPairSide.wager || 0, { minBet: step, maxBet: currentBaccaratTier.maxBet, step, maxBankroll: rem });
-    rem = Math.max(0, rem - normPairW);
-    const normDragonW = adjustBetToConstraints(baccaratDragonSide.wager || 0, { minBet: step, maxBet: currentBaccaratTier.maxBet, step, maxBankroll: rem });
-    rem = Math.max(0, rem - normDragonW);
-    const normBigSmallW = adjustBetToConstraints(baccaratBigSmallSide.wager || 0, { minBet: step, maxBet: currentBaccaratTier.maxBet, step, maxBankroll: rem });
-
-    const normPair = { ...baccaratPairSide, wager: normPairW };
-    const normDragon = { ...baccaratDragonSide, wager: normDragonW };
-    const normBigSmall = { ...baccaratBigSmallSide, wager: normBigSmallW };
-
-    setBaccaratMainBets(normMain);
-    setBaccaratPairSide(normPair);
-    setBaccaratDragonSide(normDragon);
-    setBaccaratBigSmallSide(normBigSmall);
-    setBaccaratInputTexts({
+    const normSide = createEmptyBaccaratSideBets();
+    const nextInputs = {
+      ...createEmptyBaccaratInputTexts(),
       player: String(normMain.player),
       banker: String(normMain.banker),
       tie: String(normMain.tie),
-      pair: String(normPairW),
-      dragon: String(normDragonW),
-      bigSmall: String(normBigSmallW),
+    };
+    BACCARAT_SIDE_BET_KEYS.forEach((key) => {
+      const w = adjustBetToConstraints(baccaratSideBets[key] || 0, {
+        minBet: step,
+        maxBet: currentBaccaratTier.maxBet,
+        step,
+        maxBankroll: rem,
+      });
+      normSide[key] = w;
+      nextInputs[key] = String(w);
+      rem = Math.max(0, rem - w);
     });
 
-    return { normMain, normPair, normDragon, normBigSmall };
+    setBaccaratMainBets(normMain);
+    setBaccaratSideBets(normSide);
+    setBaccaratInputTexts(nextInputs);
+
+    return { normMain, normSide };
   };
 
   // Suspenseful multi-step Deal sequence
@@ -11473,18 +11364,16 @@ export default function CasinoGames() {
     if (baccaratDealing) return;
 
     let normMain = { ...baccaratMainBets };
-    let normPair = { ...baccaratPairSide };
-    let normDragon = { ...baccaratDragonSide };
-    let normBigSmall = { ...baccaratBigSmallSide };
+    let normSide = { ...baccaratSideBets };
 
     if (!isMultiplayer || mpStage === 'wager') {
       const normalized = normalizeBaccaratBetsBeforeDeal();
       normMain = normalized.normMain;
-      normPair = normalized.normPair;
-      normDragon = normalized.normDragon;
-      normBigSmall = normalized.normBigSmall;
+      normSide = normalized.normSide;
     }
-    const totalMain = normMain.player + normMain.banker + normMain.tie;
+    const totalMain = (normMain.player || 0) + (normMain.banker || 0) + (normMain.tie || 0);
+    const totalSide = sumBaccaratSideBets(normSide);
+    const totalAllBets = totalMain + totalSide;
 
     if (isMultiplayer) {
       if (mpStage === 'wager') {
@@ -11493,7 +11382,6 @@ export default function CasinoGames() {
           return;
         }
 
-        const totalAllBets = totalMain + normPair.wager + normDragon.wager + normBigSmall.wager;
         if (totalAllBets > bankroll) {
           setBaccaratError('Total wagers exceed your bankroll.');
           return;
@@ -11505,9 +11393,7 @@ export default function CasinoGames() {
           ...mpWagersPerPlayer,
           [currentBettor.id]: {
             mainBets: { ...normMain },
-            pairSide: { ...normPair },
-            dragonSide: { ...normDragon },
-            bigSmallSide: { ...normBigSmall },
+            sideBets: { ...normSide },
             totalAllBets,
           },
         };
@@ -11533,10 +11419,8 @@ export default function CasinoGames() {
         if (mpCurrentBetIndex < activeBettors.length - 1) {
           setMpCurrentBetIndex((prev) => prev + 1);
           setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-          setBaccaratInputTexts({ player: '0', banker: '0', tie: '0', pair: '0', dragon: '0', bigSmall: '0' });
-          setBaccaratPairSide({ choice: null, wager: 0 });
-          setBaccaratDragonSide({ choice: null, wager: 0 });
-          setBaccaratBigSmallSide({ choice: null, wager: 0 });
+          setBaccaratSideBets(createEmptyBaccaratSideBets());
+          setBaccaratInputTexts(createEmptyBaccaratInputTexts());
           return;
         }
 
@@ -11551,19 +11435,18 @@ export default function CasinoGames() {
         return;
       }
 
-      const totalAllBets = totalMain + normPair.wager + normDragon.wager + normBigSmall.wager;
       if (totalAllBets > bankroll) {
         setBaccaratError('Total wagers exceed your bankroll.');
         return;
       }
       setBaccaratLastMainBets({ ...normMain });
+      setBaccaratLastSideBets({ ...normSide });
     }
 
-    const totalAllBets = totalMain + normPair.wager + normDragon.wager + normBigSmall.wager;
     setBaccaratDealing(true);
     setBaccaratError('');
     setBaccaratResultBanner(null);
-    setBaccaratSideResults({ pairs: null, dragon: null, bigSmall: null });
+    setBaccaratSideResults({});
 
     // Step 1: Draw initial 4 cards (Player 1, Banker 1, Player 2, Banker 2)
     const p1 = drawBaccaratCard();
@@ -11591,208 +11474,41 @@ export default function CasinoGames() {
 
     // Function to finalize round
     const finalizeBaccarat = (finalPCards, finalBCards) => {
-      const pFinal = baccaratHandTotal(finalPCards);
-      const bFinal = baccaratHandTotal(finalBCards);
-
-      let winner = 'tie';
-      if (pFinal > bFinal) winner = 'player';
-      else if (bFinal > pFinal) winner = 'banker';
-
-      let mainReturns = 0;
-      let sideReturns = 0;
-
-      // 1. Main Bet resolution
-      const tieMult = isRigged ? 7 : isUnfair ? 8 : 9;
-      if (winner === 'player') {
-        if (normMain.player > 0) {
-          const playerNaturalNine = isAdvantage && pFinal === 9 && finalPCards.length === 2;
-          mainReturns += Math.round(normMain.player * (playerNaturalNine ? 2.5 : 2));
-        }
-      } else if (winner === 'banker') {
-        if (normMain.banker > 0) {
-          if (isRigged && bFinal === 7) mainReturns += normMain.banker;
-          else if (isRigged && bFinal === 6) mainReturns += Math.round(normMain.banker * 1.5);
-          else mainReturns += isAdvantage ? normMain.banker * 2 : Math.round(normMain.banker * 1.95);
-        }
-      } else if (winner === 'tie') {
-        if (normMain.tie > 0) mainReturns += normMain.tie * (tieMult + 1);
-        // Pushes on tie
-        mainReturns += normMain.player;
-        mainReturns += normMain.banker;
-      }
-
-      // 2. Pairs Side Bet (first 2 cards)
-      const pPair = p1.rank === p2.rank;
-      const bPair = b1.rank === b2.rank;
-      const eitherPair = pPair || bPair;
-      let pairProfit = 0;
-      let pairDesc = '';
-      const pairMult = isRigged ? 9 : isUnfair ? 10 : 11;
-
-      if (normPair.wager > 0) {
-        if (normPair.choice === 'playerPair') {
-          if (pPair) {
-            sideReturns += normPair.wager * (pairMult + 1);
-            pairProfit = normPair.wager * pairMult;
-            pairDesc = 'Player Pair';
-          } else {
-            pairProfit = -normPair.wager;
-            pairDesc = 'No Player Pair';
-          }
-        } else if (normPair.choice === 'bankerPair') {
-          if (bPair) {
-            sideReturns += normPair.wager * (pairMult + 1);
-            pairProfit = normPair.wager * pairMult;
-            pairDesc = 'Banker Pair';
-          } else {
-            pairProfit = -normPair.wager;
-            pairDesc = 'No Banker Pair';
-          }
-        } else if (normPair.choice === 'eitherPair') {
-          if (eitherPair) {
-            sideReturns += normPair.wager * 6;
-            pairProfit = normPair.wager * 5;
-            pairDesc = 'Either Pair';
-          } else {
-            pairProfit = -normPair.wager;
-            pairDesc = 'No Pair';
-          }
-        }
-      }
-
-      // 3. Dragon Bonus Side Bet
-      let dragonProfit = 0;
-      let dragonDesc = '';
-      if (normDragon.wager > 0) {
-        const dSide = normDragon.choice;
-        const targetWon = (dSide === 'playerDragon' && winner === 'player') || (dSide === 'bankerDragon' && winner === 'banker');
-        const targetMargin = dSide === 'playerDragon' ? pFinal - bFinal : bFinal - pFinal;
-
-        if (isNatural) {
-          if (targetWon) {
-            sideReturns += normDragon.wager * 2;
-            dragonProfit = normDragon.wager;
-            dragonDesc = 'Natural';
-          } else if (pInit === bInit) {
-            sideReturns += normDragon.wager;
-            dragonProfit = 0;
-            dragonDesc = 'Natural Tie';
-          } else {
-            dragonProfit = -normDragon.wager;
-            dragonDesc = 'Natural Loss';
-          }
-        } else if (targetWon && targetMargin >= 4) {
-          let multiplier = 1;
-          if (targetMargin === 9) multiplier = 30;
-          else if (targetMargin === 8) multiplier = 10;
-          else if (targetMargin === 7) multiplier = isUnfair ? 5 : 6;
-          else if (targetMargin === 6) multiplier = 4;
-          else if (targetMargin === 5) multiplier = 2;
-          else if (targetMargin === 4) multiplier = 1;
-
-          sideReturns += normDragon.wager * (multiplier + 1);
-          dragonProfit = normDragon.wager * multiplier;
-          dragonDesc = `Win by ${targetMargin}`;
-        } else {
-          dragonProfit = -normDragon.wager;
-          dragonDesc = targetWon ? `Win by ${targetMargin}` : 'Loss';
-        }
-      }
-
-      // 4. Big & Small Side Bet
-      let bigSmallProfit = 0;
-      let bigSmallDesc = '';
-      const totalCardsCount = finalPCards.length + finalBCards.length;
-      if (normBigSmall.wager > 0) {
-        if (normBigSmall.choice === 'small') {
-          if (totalCardsCount === 4) {
-            const ret = Math.round(normBigSmall.wager * 2.5);
-            sideReturns += ret;
-            bigSmallProfit = Math.round(ret - normBigSmall.wager);
-            bigSmallDesc = '4 cards';
-          } else {
-            bigSmallProfit = -normBigSmall.wager;
-            bigSmallDesc = `${totalCardsCount} cards`;
-          }
-        } else if (normBigSmall.choice === 'big') {
-          if (totalCardsCount === 5 || totalCardsCount === 6) {
-            const ret = Math.round(normBigSmall.wager * 1.54);
-            sideReturns += ret;
-            bigSmallProfit = Math.round(ret - normBigSmall.wager);
-            bigSmallDesc = `${totalCardsCount} cards`;
-          } else {
-            bigSmallProfit = -normBigSmall.wager;
-            bigSmallDesc = `${totalCardsCount} cards`;
-          }
-        }
-      }
+      const roundEval = evaluateBaccaratRound({
+        finalPCards,
+        finalBCards,
+        mainBets: normMain,
+        sideBets: normSide,
+        isAdvantage,
+        isUnfair,
+        isRigged,
+      });
+      const { pFinal, bFinal, winner, pPair2, bPair2, mainReturns, sideReturns, sideResults } = roundEval;
 
       if (isMultiplayer) {
         const roundResultsList = activeBettors.map((p) => {
           const pData = mpWagersPerPlayer[p.id];
           if (!pData) return { playerId: p.id, playerName: p.name, totalBet: 0, totalPayout: 0, mainPlaced: 0, mainReturns: 0, mainNet: 0, sidePlaced: 0, sideReturns: 0, sideNet: 0, netProfit: 0, summaryText: 'No bets' };
 
-          let mainReturns = 0;
           const pMain = pData.mainBets || { player: 0, banker: 0, tie: 0 };
+          const pSide = pData.sideBets || createEmptyBaccaratSideBets();
           const mainPlaced = (pMain.player || 0) + (pMain.banker || 0) + (pMain.tie || 0);
+          const sidePlaced = sumBaccaratSideBets(pSide);
           const pTotalBet = pData.totalAllBets;
 
-          if (winner === 'player') {
-            if (pMain.player > 0) mainReturns += pMain.player * 2;
-          } else if (winner === 'banker') {
-            if (pMain.banker > 0) {
-              if (isRigged && bFinal === 7) mainReturns += pMain.banker;
-              else if (isRigged && bFinal === 6) mainReturns += Math.round(pMain.banker * 1.5);
-              else mainReturns += Math.round(pMain.banker * 1.95);
-            }
-          } else if (winner === 'tie') {
-            if (pMain.tie > 0) mainReturns += pMain.tie * (tieMult + 1);
-            mainReturns += (pMain.player || 0);
-            mainReturns += (pMain.banker || 0);
-          }
+          const playerEval = evaluateBaccaratRound({
+            finalPCards,
+            finalBCards,
+            mainBets: pMain,
+            sideBets: pSide,
+            isAdvantage,
+            isUnfair,
+            isRigged,
+          });
 
-          let sideReturns = 0;
-          const sidePlaced = (pData.pairSide?.wager || 0) + (pData.dragonSide?.wager || 0) + (pData.bigSmallSide?.wager || 0);
-
-          const pPair = p1.rank === p2.rank;
-          const bPair = b1.rank === b2.rank;
-          const eitherPair = pPair || bPair;
-          if (pData.pairSide?.wager > 0) {
-            if (pData.pairSide.choice === 'playerPair' && pPair) sideReturns += Math.round(pData.pairSide.wager * (pairMult + 1));
-            else if (pData.pairSide.choice === 'bankerPair' && bPair) sideReturns += Math.round(pData.pairSide.wager * (pairMult + 1));
-            else if (pData.pairSide.choice === 'eitherPair' && eitherPair) sideReturns += Math.round(pData.pairSide.wager * 6);
-          }
-
-          if (pData.dragonSide?.wager > 0) {
-            const dSide = pData.dragonSide.choice;
-            const targetWon = (dSide === 'playerDragon' && winner === 'player') || (dSide === 'bankerDragon' && winner === 'banker');
-            const targetMargin = dSide === 'playerDragon' ? pFinal - bFinal : bFinal - pFinal;
-            if (isNatural) {
-              if (targetWon) sideReturns += pData.dragonSide.wager * 2;
-              else if (pInit === bInit) sideReturns += pData.dragonSide.wager;
-            } else if (targetWon && targetMargin >= 4) {
-              let mult = 1;
-              if (targetMargin === 9) mult = 30;
-              else if (targetMargin === 8) mult = 10;
-              else if (targetMargin === 7) mult = isUnfair ? 5 : 6;
-              else if (targetMargin === 6) mult = 4;
-              else if (targetMargin === 5) mult = 2;
-              else if (targetMargin === 4) mult = 1;
-              sideReturns += Math.round(pData.dragonSide.wager * (mult + 1));
-            }
-          }
-
-          const totalCardsCount = finalPCards.length + finalBCards.length;
-          if (pData.bigSmallSide?.wager > 0) {
-            if (pData.bigSmallSide.choice === 'small' && totalCardsCount === 4) sideReturns += Math.round(pData.bigSmallSide.wager * 2.5);
-            else if (pData.bigSmallSide.choice === 'big' && (totalCardsCount === 5 || totalCardsCount === 6)) sideReturns += Math.round(pData.bigSmallSide.wager * 1.54);
-          }
-
-          mainReturns = Math.round(mainReturns);
-          sideReturns = Math.round(sideReturns);
-          const totalPayout = Math.round(mainReturns + sideReturns);
-          const mainNet = Math.round(mainReturns - mainPlaced);
-          const sideNet = Math.round(sideReturns - sidePlaced);
+          const totalPayout = Math.round(playerEval.mainReturns + playerEval.sideReturns);
+          const mainNet = Math.round(playerEval.mainReturns - mainPlaced);
+          const sideNet = Math.round(playerEval.sideReturns - sidePlaced);
           const netProfit = Math.round(totalPayout - pTotalBet);
           return {
             playerId: p.id,
@@ -11800,10 +11516,10 @@ export default function CasinoGames() {
             totalBet: pTotalBet,
             totalPayout,
             mainPlaced,
-            mainReturns,
+            mainReturns: playerEval.mainReturns,
             mainNet,
             sidePlaced,
-            sideReturns,
+            sideReturns: playerEval.sideReturns,
             sideNet,
             netProfit,
             summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
@@ -11825,7 +11541,7 @@ export default function CasinoGames() {
         return;
       }
 
-      const sidePlaced = normPair.wager + normDragon.wager + normBigSmall.wager;
+      const sidePlaced = sumBaccaratSideBets(normSide);
       const totalPayout = Math.round(mainReturns + sideReturns);
       const mainNetDelta = Math.round(mainReturns - totalMain);
       const sideNetDelta = Math.round(sideReturns - sidePlaced);
@@ -11839,16 +11555,12 @@ export default function CasinoGames() {
         gameKey: 'baccarat',
       });
 
-      setBaccaratSideResults({
-        pairs: normPair?.wager > 0 ? { choice: normPair.choice, wager: normPair.wager, profit: Math.round(pairProfit), desc: pairDesc } : null,
-        dragon: normDragon?.wager > 0 ? { choice: normDragon.choice, wager: normDragon.wager, profit: Math.round(dragonProfit), desc: dragonDesc } : null,
-        bigSmall: normBigSmall?.wager > 0 ? { choice: normBigSmall.choice, wager: normBigSmall.wager, profit: Math.round(bigSmallProfit), desc: bigSmallDesc } : null,
-      });
+      setBaccaratSideResults(sideResults);
 
       // Roadmap update
       setBaccaratRoadmap((prev) => [
         ...prev.slice(-30),
-        { winner, pFinal, bFinal, isNatural, isPair: pPair || bPair },
+        { winner, pFinal, bFinal, isNatural, isPair: pPair2 || bPair2 },
       ]);
 
       const winnerText = winner === 'player' ? 'Player Wins!' : winner === 'banker' ? 'Banker Wins!' : 'Tie!';
@@ -12094,7 +11806,7 @@ export default function CasinoGames() {
   const visibleBjSlots = slots.slice(0, 1);
 
   const totalBaccaratWagers = baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie +
-    baccaratPairSide.wager + baccaratDragonSide.wager + baccaratBigSmallSide.wager;
+    sumBaccaratSideBets(baccaratSideBets);
 
   // ==========================================
   // AUTOPLAY (A key) — one game at a time
@@ -12860,12 +12572,12 @@ export default function CasinoGames() {
                     accent: 'red',
                     badge: '8-Deck',
                     blurb: isRigged
-                      ? 'Tie 7:1 · Banker 6=1:2 · 7=Push · Pairs 9:1 · Dragon 7 (5:1).'
+                      ? 'Tie 7:1 · Banker 6=1:2, 7=Push · 5 Treasures (35:1/20:1) · Dragon & Pairs.'
                       : isUnfair
-                      ? 'Tie 8:1 · Pairs 10:1 · Dragon Win 7 (5:1) · Big/Small.'
+                      ? 'Tie 8:1 · 5 Treasures (Blazing 2-7s 40:1, Cover 5/12:1) · Dragon & Pairs.'
                       : isAdvantage
-                      ? 'Tie 9:1 · Pairs 11:1 · Natural 9 Pays 3:2 · Banker No Commission.'
-                      : 'Tie 9:1 · Pairs 11:1 · Dragon Win 7 (6:1) · Big/Small.',
+                      ? 'No Commission · Nat 9/8 3:2 · 5 Treasures Push on Tie · Dragon & Pairs.'
+                      : 'Tie 9:1 · 5 Treasures (40:1/25:1/75:1/200:1) · Dragon Bonus · Pairs.',
                   },
                   {
                     key: 'craps',
@@ -12915,7 +12627,7 @@ export default function CasinoGames() {
                       : isRigged
                       ? 'Dealer Pair Qualifies · Ante Loses Under Two Pair · Royal 50:1.'
                       : isUnfair
-                      ? 'A-K Qualifies · Reduced Raise Paytable · Royal 50:1 · Bonus.'
+                      ? 'A-K Qualifies · Reduced Raise Paytable · Royal 70:1 · Bonus.'
                       : 'A-K Qualifies · Raise 2x · Royal 100:1 · Bonus Bet.',
                   },
                   {
@@ -12963,7 +12675,7 @@ export default function CasinoGames() {
                     accent: 'emerald',
                     badge: '53-Cards',
                     blurb: isAdvantage
-                      ? 'Player Wins Copies · No Commission · 4,000:1 Fortune.'
+                      ? 'Player Wins Copies · No Commission · 5,000:1 Fortune.'
                       : isRigged
                       ? 'Joker · A/K/Q-High Push · 2,500:1 Fortune · 30/10/3 Ace-High.'
                       : isUnfair
@@ -12991,7 +12703,7 @@ export default function CasinoGames() {
                     blurb: isAdvantage
                       ? 'Pair of 8s+ 1:1 · Royal 1,000:1 · 3 Card Bonus.'
                       : isRigged
-                      ? '3 Equal Bets · Pull Back or Let It Ride · Royal 250:1 · J+ 1:1 · 3 Card Bonus.'
+                      ? '3 Equal Bets · Pull Back or Let It Ride · Royal 300:1 · J+ 1:1 · 3 Card Bonus.'
                       : isUnfair
                       ? '3 Equal Bets · Pull Back or Let It Ride · Royal 500:1 · 10+ 1:1 · 3 Card Bonus.'
                       : '3 Equal Bets · Pull Back or Let It Ride · Royal 1,000:1 · 10+ 1:1 · 3 Card Bonus.',
@@ -13057,10 +12769,13 @@ export default function CasinoGames() {
                     name: 'Sic Bo',
                     accent: 'rose',
                     badge: '3-Dice',
-                    blurb:
-                      isAdvantage || isUnfair
-                        ? 'Big/Small & Odd/Even Win on Triples · Specific Triple 180:1 · Total 4/17 60:1.'
-                        : 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1.',
+                    blurb: isAdvantage
+                      ? 'Big/Small & Odd/Even Win on Triples · Specific Triple 180:1 · Total 4/17 60:1.'
+                      : isRigged
+                      ? 'Main Bets Lose on Double/Triple · Combos 4:1 · 3-Match Single 2:1 · Specific Triple 150:1.'
+                      : isUnfair
+                      ? 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 150:1 · Any Triple 24:1 · Total 4/17 50:1.'
+                      : 'Big/Small & Odd/Even (Lose on Triple) · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1.',
                   },
                   {
                     key: 'casinowar',
@@ -13804,20 +13519,20 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
                   <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
-                    <li><strong>Place Your Wager:</strong> Select chip denominations and click the Main betting spot. Optionally add chips to any side bets (Perfect Pairs, 21+3, 777, Buster, Lucky Lucky).</li>
+                    <li><strong>Place Your Wager:</strong> Select chip denominations and click the Main betting spot. Optionally add chips to {isSpanish21 ? 'the Match the Dealer side bet' : isFreeBet ? 'any side bets (Pot of Gold, TriLux)' : 'any side bets (Perfect Pairs, 21+3, 777, Buster, Lucky Lucky)'}.</li>
                     <li><strong>Deal:</strong> Tap <em>Deal [Enter / Space]</em>. You receive 2 cards face up; the dealer receives 1 upcard and 1 face-down hole card.</li>
                     <li><strong>Insurance Offer:</strong> If dealer's upcard is an Ace, you may buy Insurance (costs 1/2 of main bet; pays 2:1 if dealer has blackjack).</li>
                     <li><strong>Player Actions:</strong> Take your turn on each hand:
                       <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-emerald-200">
                         <li><strong>Hit <Key>H</Key>:</strong> Draw another card. Bust if total exceeds 21.</li>
                         <li><strong>Stand <Key>S</Key>:</strong> Keep current hand and end your turn.</li>
-                        <li><strong>Double Down <Key>D</Key>:</strong> Double your main bet and receive exactly 1 final card {isRigged ? '(totals of 10 or 11 only)' : ''}.</li>
+                        <li><strong>Double Down <Key>D</Key>:</strong> Double your main bet and receive {isSpanish21 ? '1 card (with Double Down Rescue available)' : 'exactly 1 final card'} {isRigged && !isSpanish21 ? '(totals of 10 or 11 only)' : ''}.</li>
                         <li><strong>Split <Key>P</Key>:</strong> Split matching rank cards into two separate hands (up to 4 hands per seat).</li>
-                        <li><strong>Surrender <Key>R</Key>:</strong> Forfeit initial 2 cards to recover half your main bet.</li>
+                        {!isFreeBet && <li><strong>Surrender <Key>R</Key>:</strong> Forfeit initial 2 cards to recover half your main bet.</li>}
                       </ul>
                     </li>
-                    <li><strong>Dealer Turn:</strong> Dealer reveals hole card and draws to at least 17 {isRigged ? '(hits soft 17; dealer 22 pushes all non-busted player hands)' : isUnfair ? '(hits soft 17)' : '(stands on all 17s)'}.</li>
-                    <li><strong>Resolution:</strong> Highest hand &le; 21 wins! Natural Blackjack pays {isUnfair ? '6:5' : '3:2'}.</li>
+                    <li><strong>Dealer Turn:</strong> Dealer reveals hole card and draws to at least 17 {isSpanish21 ? (isAdvantage ? '(stands on all 17s)' : '(hits soft 17)') : isFreeBet ? (isRigged ? '(hits soft 17; dealer 22 & 23 push)' : isAdvantage ? '(hits soft 17; dealer 22 busts)' : '(hits soft 17; dealer 22 pushes)') : isRigged ? '(hits soft 17; dealer 22 pushes all non-busted player hands)' : isUnfair ? '(hits soft 17)' : '(stands on all 17s)'}.</li>
+                    <li><strong>Resolution:</strong> Highest hand &le; 21 wins! Natural Blackjack pays {isSpanish21 ? '3:2' : isUnfair ? '6:5' : '3:2'}.</li>
                   </ol>
                 </div>
 
@@ -13825,8 +13540,8 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-emerald-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Main Bet Spot:</strong> Primary 1:1 wager against the dealer. Natural 21 pays {isUnfair ? '6:5' : '3:2'}.</li>
-                    <li><strong className="text-amber-300">Side Bet Circles:</strong> Perfect Pairs, 21+3, 777, Buster, Lucky Lucky resolve on initial cards.</li>
+                    <li><strong className="text-amber-300">Main Bet Spot:</strong> Primary 1:1 wager against the dealer. Natural 21 pays {isSpanish21 ? '3:2' : isUnfair ? '6:5' : '3:2'}.</li>
+                    <li><strong className="text-amber-300">Side Bet Circles:</strong> {isSpanish21 ? 'Match the Dealer resolves against the dealer upcard.' : isFreeBet ? 'Pot of Gold and TriLux resolve on free tokens and initial cards.' : 'Perfect Pairs, 21+3, 777, Buster, Lucky Lucky resolve on initial cards.'}</li>
                     <li><strong className="text-amber-300">Double / Rebet / Clear:</strong> Doubles bets, restores previous round wagers, or clears felt.</li>
                   </ul>
                 </div>
@@ -13835,8 +13550,16 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
                   <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
                   <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
-                  <div>Shoe: <span className="text-emerald-300 font-bold">{isAdvantage ? '4 Decks · No Cut Card' : isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
-                  <div className="text-[10px] text-amber-200/80">Dealer: {isFreeBet
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isSpanish21 ? (isAdvantage ? '6 Spanish Decks + Four 10♠' : houseRulesMode === 'unfair' ? '8 Spanish Decks' : '6 Spanish Decks') : isAdvantage ? '4 Decks · No Cut Card' : isUnfair ? '8 Decks' : '6 Decks'}</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
+                  <div className="text-[10px] text-amber-200/80">Dealer: {isSpanish21
+                    ? (isRigged
+                      ? 'H17 · 3:2 Blackjack · 21s Push · Dealer BJ Beats BJ · Double First 2 Only · Super Bonus Only'
+                      : isAdvantage
+                      ? 'S17 · 3:2 Blackjack · Live Hi-Lo Count · 5-Card Charlie · Player 21 Always Wins · Rescue'
+                      : houseRulesMode === 'unfair'
+                      ? 'H17 · 3:2 Blackjack · 8 Spanish Decks · Double Any Cards · No Re-Doubling · Rescue'
+                      : 'H17 · 3:2 Blackjack · Player 21 Always Wins · Double Any Cards · Late Surrender · Rescue')
+                    : isFreeBet
                     ? (isRigged
                       ? 'H17 · 6:5 Blackjack · Dealer 22 & 23 Push · No Free Split Aces/9s'
                       : isUnfair
@@ -13845,6 +13568,34 @@ export default function CasinoGames() {
                       ? 'H17 · 3:2 Blackjack · Dealer 22 Busts · Free Doubles & Splits'
                       : 'H17 · 3:2 Blackjack · Dealer 22 Pushes · Free Doubles & Splits')
                     : isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isAdvantage ? 'S17 · 3:2 Blackjack · Live Hi-Lo Count · 5-Card Charlie' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
+                </div>
+              </div>
+            ) : activeGame === 'blackjackswitch' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
+                    <li><strong>Two Equal Main Bets:</strong> Place an equal wager on Hand 1 and Hand 2, plus optional <strong>Super Match</strong> and <strong>Push 22</strong> side bets.</li>
+                    <li><strong>Deal <Key>Enter</Key>:</strong> Both hands receive 2 face-up cards; the dealer receives 1 upcard and 1 hole card. Super Match settles immediately.</li>
+                    <li><strong>Switch Top Cards <Key>W</Key>:</strong> Before acting on Hand 1, you may swap the top cards between Hand 1 and Hand 2 once.</li>
+                    <li><strong>Play Each Hand:</strong> Hit <Key>H</Key>, Stand <Key>S</Key>, Double <Key>D</Key> ({isUnfair && !isAdvantage ? 'hard 9, 10, or 11 only' : 'any two cards'}{isRigged ? '; no double after split' : '; DAS allowed'}), Split <Key>P</Key> ({isRigged ? 'disabled in Rigged mode' : isAdvantage ? 'up to 4 hands; split Aces can hit, double, or resplit' : 'up to 4 hands; 1 card to split Aces'}){isAdvantage ? ', or Early Surrender <Key>R</Key>' : ''}.</li>
+                    <li><strong>Dealer Turn:</strong> Dealer draws to 16 and {isAdvantage ? 'stands on all 17s' : 'hits soft 17'}. A dealer {isRigged ? '22 or 23' : '22'} pushes all non-busted player hands (except natural Blackjacks).</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots &amp; Side Bets</div>
+                  <ul className="text-emerald-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Main Bet Circles (×2):</strong> Synchronized equal bets. Natural Blackjack pays {isAdvantage ? '3:2' : '1:1'}{isUnfair && !isRigged ? ' (pushes dealer BJ)' : ''}; switched 21 counts as regular 21{isAdvantage ? ' (Advantage: switched BJ counts as natural)' : ''}.</li>
+                    <li><strong className="text-amber-300">Super Match:</strong> 4-card poker hand formed by your two initial starting hands (Pair up to Four of a Kind).</li>
+                    <li><strong className="text-amber-300">Push 22:</strong> Pays <strong>11:1</strong> whenever the dealer finishes on exactly 22.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}–{money(currentBjTier.maxBet)} per hand)</div>
+                  <div>Min Wager (×2): <span className="text-amber-400 font-bold">{money(currentBjTier.minBet * 2)}</span> · Side Bet Max: <span className="text-amber-400 font-bold">{money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 75))}</span></div>
+                  <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair && !isAdvantage ? '8 Decks' : '6 Decks'}</span> · Dealer: <span className="text-amber-200/90">{isAdvantage ? 'S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces' : isRigged ? 'H17 · 1:1 BJ · Push 22 & 23 · No Splits · No DAS' : isUnfair ? 'H17 · 1:1 BJ · Double 9/10/11 · Natural Pushes Dealer BJ' : 'H17 · 1:1 BJ · Dealer 22 Pushes · DAS'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'roulette' ? (
@@ -13921,33 +13672,33 @@ export default function CasinoGames() {
             ) : activeGame === 'baccarat' ? (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
-                <div className="bg-[#24080b] p-3.5 rounded-xl border border-red-700/60 space-y-2">
-                  <div className="text-red-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
-                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-red-100/90 leading-relaxed font-sans">
-                    <li><strong>Place Bets:</strong> Wager on Player, Banker, or Tie (and optional Pairs, Dragon Bonus, Big/Small).</li>
-                    <li><strong>Deal:</strong> Tap <em>Deal</em>. 2 cards dealt to Player and 2 to Banker.</li>
-                    <li><strong>Third-Card Rules:</strong> Automated tableau draws a 3rd card for Player if total is 0–5; Banker draws per standard casino chart.</li>
-                    <li><strong>Win:</strong> Closest total modulo 10 to 9 wins (10s and face cards count 0; Ace=1).</li>
+                <div className="bg-[#092415] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Wager on Player, Banker, or Tie, plus optional 5 Treasures, Dragon Bonus, and Pair spots directly on the felt.</li>
+                    <li><strong>Deal:</strong> Tap <em>Deal Hand</em>. 2 cards are dealt to Player and 2 to Banker.</li>
+                    <li><strong>Third-Card Rules:</strong> Player draws on 0–5 (unless a Natural 8/9 is dealt); Banker draws by standard Baccarat tableau.</li>
+                    <li><strong>Win:</strong> Closest hand total mod 10 to 9 wins (10s &amp; face cards count 0; Ace = 1).</li>
                   </ol>
                 </div>
 
                 {/* 2. WHAT EACH THING DOES */}
-                <div className="bg-[#24080b] p-3.5 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-red-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
-                  <ul className="text-red-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-red-300">Player:</strong> Pays 1:1 on Player victory. Pushes on Tie.</li>
-                    <li><strong className="text-red-300">Banker:</strong> Pays {isAdvantage ? '1:1 (no commission)' : `0.95:1 ${isRigged ? '(win on 6 pays 1:2, win on 7 is a push)' : '(5% commission)'}`}. Pushes on Tie.</li>
-                    <li><strong className="text-red-300">Tie:</strong> Pays {isRigged ? '7:1' : isUnfair ? '8:1' : '9:1'}.</li>
-                    <li><strong className="text-red-300">Player / Banker Pair:</strong> Pays {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'} on first 2 matching cards.</li>
-                    <li><strong className="text-red-300">Dragon Bonus:</strong> Pays up to 30:1 based on margin of victory or natural win.</li>
-                    <li><strong className="text-red-300">Big / Small:</strong> Bets on total cards dealt (Small=4 cards 1.5:1, Big=5/6 cards 0.54:1).</li>
+                <div className="bg-[#092415] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Side Bet Does</div>
+                  <ul className="text-emerald-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-blue-300">Player:</strong> Pays {isAdvantage ? '1:1 (Natural 9 pays 3:2)' : '1:1'}. Pushes on Tie.</li>
+                    <li><strong className="text-red-300">Banker:</strong> Pays {isAdvantage ? '1:1 (No commission · Natural 8 pays 3:2)' : isRigged ? '0.95:1 (win on 6 pays 1:2, win on 7 pushes)' : '0.95:1 (5% commission)'}. Pushes on Tie.</li>
+                    <li><strong className="text-amber-300">Tie:</strong> Pays {isRigged ? '7:1' : isUnfair ? '8:1' : '9:1'}.</li>
+                    <li><strong className="text-amber-300">5 Treasures:</strong> Fortune 7 (Banker 3-card 7), Panda 8 (Player 3-card 8), Heavenly 9 (3-card 9), Blazing 7s (same-card 7-7 tie), and Cover All (wins if any treasure hits).</li>
+                    <li><strong className="text-amber-300">Dragon Bonus:</strong> Natural win (1:1) or non-natural win by 4–9 points (up to 30:1){isAdvantage ? '; win by 3 pushes' : ''}.</li>
+                    <li><strong className="text-amber-300">Pairs:</strong> Player Pair, Banker Pair, Either Pair ({isAdvantage ? 'evaluated across full 3-card hand' : 'first 2 cards'}), &amp; Perfect Pair (suited pair).</li>
                   </ul>
                 </div>
 
                 {/* 3. TABLE LIMITS & RULES */}
-                <div className="bg-[#24080b] p-3 rounded-xl border border-red-700/60 font-mono space-y-1">
-                  <div className="text-red-300 font-bold text-xs">{currentBaccaratTier.name} ({money(currentBaccaratTier.minBet)}-{money(currentBaccaratTier.maxBet)})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
+                <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentBaccaratTier.name} ({money(currentBaccaratTier.minBet)}-{money(currentBaccaratTier.maxBet)})</div>
+                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> · Max per Spot: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
                   <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => money(c)).join(', ')}</div>
                 </div>
               </div>
@@ -14140,7 +13891,7 @@ export default function CasinoGames() {
                 <div className="bg-[#1b0b2d] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
                   <div className="text-violet-300 font-bold text-xs">{currentKenoTier.name} ({money(currentKenoTier.minBet)}-{money(currentKenoTier.maxBet)})</div>
                   <div>Min Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.minBet)}</span> · Max Ticket: <span className="text-amber-400 font-bold">{money(currentKenoTier.maxBet)}</span></div>
-                  <div>Draw: <span className="text-violet-300 font-bold">{isRigged ? '18 Balls Drawn (Rigged)' : '20 Balls Drawn'}</span> · Max Jackpot: <span className="text-amber-300 font-bold">10,000 for 1</span></div>
+                  <div>Draw: <span className="text-violet-300 font-bold">{isRigged ? '18 Balls Drawn (Rigged)' : '20 Balls Drawn'}</span> · Max Jackpot: <span className="text-amber-300 font-bold">{isUnfair ? '5,000' : '10,000'} for 1</span></div>
                 </div>
               </div>
             ) : activeGame === 'letitride' ? (
@@ -14253,6 +14004,87 @@ export default function CasinoGames() {
                   <div>Trips max: <span className="text-blue-300 font-bold">{money(djSideMax('trips'))}</span> (50x table min)</div>
                   <div>Two-Way Bad Beat max: <span className="text-blue-300 font-bold">{money(djSideMax('badBeat'))}</span> (25x table min)</div>
                   <div>Deck: <span className="text-blue-300 font-bold">{isAdvantage ? '54 cards (2 jokers)' : isRigged ? '52 cards (no joker)' : '53 cards (joker)'}</span></div>
+                </div>
+              </div>
+            ) : activeGame === 'caribbeanstud' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Place an Ante (plus an optional Bonus side bet on your own 5-card hand).</li>
+                    <li><strong>Deal <Key>Enter</Key>:</strong> You receive 5 cards face up; the dealer receives 5 cards with {isAdvantage ? '2 cards' : '1 card'} exposed.</li>
+                    <li><strong>Raise <Key>R</Key> or Fold <Key>F</Key>:</strong> Raise exactly <strong>2x</strong> your Ante to play, or Fold to forfeit the Ante (Bonus settles independently).</li>
+                    <li><strong>Dealer Qualifies:</strong> Dealer needs {isAdvantage ? 'any Ace-high or better' : isRigged ? 'a pair or better' : 'Ace-King high or better'}. If the dealer does not qualify, Ante pays 1:1 and Raise pushes{isRigged ? ' (under Two Pair loses the Ante)' : ''}.</li>
+                    <li><strong>Showdown:</strong> Beat a qualifying dealer to win 1:1 on Ante and up to {isRigged ? '50:1' : isUnfair ? '70:1' : '100:1'} on Raise.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots &amp; Side Bet</div>
+                  <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante &amp; Raise (2x):</strong> Main wagers against the dealer's 5-card poker hand.</li>
+                    <li><strong className="text-amber-300">Bonus Bet:</strong> Pays on your 5-card hand starting at a {isRigged ? 'Pair of 10s+' : isUnfair ? 'Pair of 9s+' : 'Pair of 8s+'}, regardless of the dealer hand.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
+                  <div className="text-teal-300 font-bold text-xs">{currentCspTier.name} ({money(currentCspTier.minBet)}–{money(currentCspTier.maxBet)})</div>
+                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentCspTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentCspTier.maxBet)}</span> · Bonus Max: <span className="text-amber-400 font-bold">{money(cspBonusMax)}</span></div>
+                  <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isAdvantage ? 'Ace-High+' : isRigged ? 'Pair+' : 'Ace-King High+'}</span></div>
+                </div>
+              </div>
+            ) : activeGame === 'crazy4poker' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Place an Ante (matched automatically by an equal mandatory Super Bonus), plus an optional Queens Up side bet.</li>
+                    <li><strong>Deal <Key>Enter</Key>:</strong> Both you and the dealer receive 5 cards; your best 4-card poker hand counts.</li>
+                    <li><strong>Play <Key>1</Key>–<Key>3</Key> / <Key>P</Key> or Fold <Key>F</Key>:</strong> Bet 1x Ante on any hand, or up to {isRigged ? '2x (Two Pair+)' : isUnfair ? '3x (Two Pair+)' : '3x (Pair of Aces+)'}.</li>
+                    <li><strong>Dealer Qualifies:</strong> Dealer needs {isRigged ? 'Ace-high' : 'King-high'} or better. If dealer does not qualify, Play pays 1:1 and Ante pushes.</li>
+                    <li><strong>Showdown:</strong> Beat the dealer to win 1:1 on Ante and Play. Super Bonus pays up to {isUnfair ? '100:1' : '200:1'} on Straight+ even if the dealer wins.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots &amp; Side Bets</div>
+                  <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante &amp; Super Bonus:</strong> Mandatory equal bets; Super Bonus pays Straight+ on your 4-card hand.</li>
+                    <li><strong className="text-amber-300">Queens Up:</strong> Optional side bet paying on Pair of Queens or better (up to 50:1).</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
+                  <div className="text-teal-300 font-bold text-xs">{currentC4Tier.name} ({money(currentC4Tier.minBet)}–{money(currentC4Tier.maxBet)})</div>
+                  <div>Ante &amp; Super Bonus: <span className="text-amber-400 font-bold">{money(currentC4Tier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentC4Tier.maxBet)}</span> · Queens Up Max: <span className="text-amber-400 font-bold">{money(c4QueensUpMax)}</span></div>
+                  <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'Ace-High+' : 'King-High+'}</span></div>
+                </div>
+              </div>
+            ) : activeGame === 'highcardflush' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-sky-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-sky-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Place an Ante wager, plus optional <strong>Flush Bonus</strong> and <strong>Straight Flush Bonus</strong> side bets.</li>
+                    <li><strong>Deal <Key>Enter</Key>:</strong> You and the dealer each receive 7 cards. Only your longest flush (most cards of one suit) counts.</li>
+                    <li><strong>Raise <Key>R</Key> / <Key>1</Key>–<Key>4</Key> or Fold <Key>F</Key>:</strong> Raise up to {isRigged ? '1x on any hand' : isUnfair ? '2x with a 5+ card flush (1x otherwise)' : isAdvantage ? '2x (4 cards), 3x (5 cards), or 4x (6–7 cards)' : '2x (5 cards) or 3x (6–7 cards)'}, or Fold to forfeit Ante and bonuses.</li>
+                    <li><strong>Dealer Qualifies:</strong> Dealer needs {getHcfQualifyLabel({ isAdvantage, isUnfair, isRigged })}. {isRigged ? 'On No Qualify, beating the dealer pushes Ante & Raise.' : 'On No Qualify, Ante pays 1:1 and Raise pushes.'}</li>
+                    <li><strong>Showdown:</strong> Longest flush wins (ties broken by highest ranks in that suit); winning Ante &amp; Raise both pay 1:1.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#071f20] p-3.5 rounded-xl border border-sky-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Bonus Side Bets</div>
+                  <ul className="text-sky-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Flush Bonus:</strong> Pays on a 4-card (1:1) up to 7-card (300:1) flush in your 7 cards.</li>
+                    <li><strong className="text-amber-300">Straight Flush Bonus:</strong> Pays on a 3-card (7:1) up to 7-card (8,000:1) straight flush.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#071f20] p-3 rounded-xl border border-sky-700/60 font-mono space-y-1">
+                  <div className="text-sky-300 font-bold text-xs">{currentHcfTier.name} ({money(currentHcfTier.minBet)}–{money(currentHcfTier.maxBet)})</div>
+                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentHcfTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentHcfTier.maxBet)}</span></div>
+                  <div>Flush Bonus Max: <span className="text-amber-400 font-bold">{money(Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 50))}</span> · SF Bonus Max: <span className="text-amber-400 font-bold">{money(Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 25))}</span></div>
                 </div>
               </div>
             ) : (
@@ -14385,43 +14217,41 @@ export default function CasinoGames() {
               </div>
             ) : activeGame === 'baccarat' ? (
               <div className="space-y-3 text-xs">
-                <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
+                <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Main Game Bets</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-blue-300">Player:</strong> 1:1</li>
-                    <li><strong className="text-red-300">Banker:</strong> {isRigged ? '0.95:1 (Win with 6 pays 1:2; win with 7 pushes)' : '0.95:1 (5% standard commission)'}</li>
-                    <li><strong className="text-emerald-300">Tie:</strong> {isRigged ? '7:1 (Rigged)' : '8:1 (Standard)'}</li>
+                    <li><strong className="text-blue-300">Player:</strong> 1:1{isAdvantage ? ' (Natural 9 pays 3:2)' : ''}</li>
+                    <li><strong className="text-red-300">Banker:</strong> {isAdvantage ? '1:1 (No commission · Natural 8 pays 3:2)' : isRigged ? '0.95:1 (Win with 6 pays 1:2; win with 7 pushes)' : '0.95:1 (5% standard commission)'}</li>
+                    <li><strong className="text-emerald-300">Tie:</strong> {isRigged ? '7:1' : isUnfair ? '8:1' : '9:1'}</li>
                   </ul>
                 </div>
 
-                <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. Pairs Side Bets</div>
+                <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. 5 Treasures Side Bets{isAdvantage ? ' (All push on Tie)' : ''}</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Player Pair:</strong> {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'}</li>
-                    <li><strong className="text-amber-300">Banker Pair:</strong> {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'}</li>
-                    <li><strong className="text-amber-300">Either Pair:</strong> 5:1</li>
+                    <li><strong className="text-amber-300">Fortune 7 (Banker 3-card 7 win):</strong> {isRigged ? '35:1' : '40:1'}</li>
+                    <li><strong className="text-emerald-300">Panda 8 (Player 3-card 8 win):</strong> {isRigged ? '20:1' : '25:1'}</li>
+                    <li><strong className="text-cyan-300">Heavenly 9 (3-card 9):</strong> {isRigged ? '8:1 (1 hand) · 50:1 (both) · 9-9 tie loses' : '10:1 (1 hand) · 75:1 (both hands)'}</li>
+                    <li><strong className="text-rose-300">Blazing 7s (Same-card 7-7 tie):</strong> {isUnfair ? '40:1 (both 2-card 7s) · 200:1 (both 3-card 7s)' : '50:1 (both 2-card 7s) · 200:1 (both 3-card 7s)'}</li>
+                    <li><strong className="text-yellow-300">Cover All (Any treasure wins):</strong> {isRigged ? '5:1 regardless of hits' : isUnfair ? '5:1 (1 hit) · 12:1 (2+ simultaneous hits)' : isAdvantage ? '6:1 (pushes on Tie or any 3-card 6)' : '6:1'}</li>
                   </ul>
                 </div>
 
-                <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">3. Dragon Bonus</div>
+                <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Dragon Bonus (Player / Banker)</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Win by 9 Points:</strong> 30:1</li>
-                    <li><strong className="text-amber-300">Win by 8 Points:</strong> 10:1</li>
-                    <li><strong className="text-amber-300">Win by 7 Points:</strong> {isUnfair ? '5:1' : '6:1'}</li>
-                    <li><strong className="text-amber-300">Win by 6 Points:</strong> 4:1</li>
-                    <li><strong className="text-amber-300">Win by 5 Points:</strong> 2:1</li>
-                    <li><strong className="text-amber-300">Win by 4 Points:</strong> 1:1</li>
-                    <li><strong className="text-amber-300">Natural Winner (8 or 9):</strong> 1:1</li>
-                    <li><strong className="text-amber-300">Natural Tie:</strong> PUSH (0)</li>
+                    <li><strong className="text-amber-300">Win by 9 / 8 / 7 / 6 / 5 / 4:</strong> 30:1 / 10:1 / {isUnfair ? '5:1' : '6:1'} / 4:1 / 2:1 / 1:1</li>
+                    <li><strong className="text-amber-300">Natural Winner (8 or 9):</strong> 1:1 · Natural Tie: PUSH</li>
+                    {isAdvantage && <li><strong className="text-emerald-300">Win by 3 Points:</strong> PUSH</li>}
                   </ul>
                 </div>
 
-                <div className="bg-[#1c080b] p-3 rounded-xl border border-red-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">4. Big &amp; Small</div>
+                <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">4. Pair Side Bets</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Small (4 cards total dealt):</strong> 1.5:1</li>
-                    <li><strong className="text-amber-300">Big (5 or 6 cards total dealt):</strong> 0.54:1</li>
+                    <li><strong className="text-amber-300">Player Pair / Banker Pair (first 2 cards):</strong> {isRigged ? '9:1' : isUnfair ? '10:1' : '11:1'}</li>
+                    <li><strong className="text-amber-300">Either Pair ({isAdvantage ? 'any pair in 3-card hand' : 'first 2 cards'}):</strong> 5:1</li>
+                    <li><strong className="text-amber-300">Perfect Pair (suited pair, first 2 cards):</strong> 25:1 (1 hand) · 200:1 (both hands)</li>
                   </ul>
                 </div>
               </div>
@@ -14581,6 +14411,39 @@ export default function CasinoGames() {
                     {CRAZY4_HAND_ROWS.filter((row) => row.category >= 1).map((row) => (
                       <li key={`c4qu-${row.category}`}>
                         <strong className="text-amber-300">{row.category === 1 ? 'Pair of Queens+' : row.name}:</strong> {getCrazy4QueensUpPaytable(isUnfair)[row.category]}:1
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : activeGame === 'highcardflush' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#071f20] p-3 rounded-xl border border-sky-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game (Ante &amp; Raise)</div>
+                  <ul className="text-sky-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Dealer Qualifies:</strong> {getHcfQualifyLabel({ isAdvantage, isUnfair, isRigged })}</li>
+                    <li><strong className="text-amber-300">Dealer No Qualify:</strong> {isRigged ? 'Ante & Raise push if you beat dealer; Ante loses otherwise' : 'Ante pays 1:1, Raise pushes'}</li>
+                    <li><strong className="text-amber-300">Showdown Win:</strong> Ante 1:1 &amp; Raise 1:1</li>
+                    <li><strong className="text-amber-300">Exact Tie:</strong> {isRigged ? 'Dealer wins ties' : 'Ante & Raise push'}</li>
+                    <li><strong className="text-amber-300">Max Raise:</strong> {isRigged ? '1x on all hands' : isUnfair ? '2x (5+ card flush), 1x (2–4 card)' : isAdvantage ? '4x (6–7 cards), 3x (5 cards), 2x (4 cards), 1x (2–3 cards)' : '3x (6–7 cards), 2x (5 cards), 1x (2–4 cards)'}</li>
+                  </ul>
+                </div>
+                <div className="bg-[#071f20] p-3 rounded-xl border border-sky-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Flush Bonus (Longest Flush in 7 Cards)</div>
+                  <ul className="text-sky-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {HCF_FLUSH_BONUS_ROWS.map((row) => (
+                      <li key={`hcf-fb-${row.length}`}>
+                        <strong className="text-amber-300">{row.length}-Card Flush:</strong> {row.mult.toLocaleString('en-US')}:1
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="bg-[#071f20] p-3 rounded-xl border border-sky-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Straight Flush Bonus (Longest Straight Flush)</div>
+                  <ul className="text-sky-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {HCF_STRAIGHT_FLUSH_ROWS.map((row) => (
+                      <li key={`hcf-sfb-${row.length}`}>
+                        <strong className="text-amber-300">{row.length}-Card Straight Flush:</strong> {row.mult.toLocaleString('en-US')}:1
                       </li>
                     ))}
                   </ul>
@@ -14920,7 +14783,83 @@ export default function CasinoGames() {
                   <div>TriLux max: <span className="text-emerald-300 font-bold">{money(getBjSideBetMax('triLux', currentBjTier))}</span></div>
                 </div>
               </div>
-            ) : (
+            ) : activeGame === 'spanish21' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Main Hand &amp; Special Rules</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Natural Blackjack:</strong> 3:2 ({isRigged ? 'Dealer BJ beats player BJ' : 'Player BJ beats dealer BJ'})</li>
+                    <li><strong className="text-amber-300">Player 21:</strong> {isRigged ? 'Pushes vs dealer 21' : 'Always wins against non-natural dealer 21'}</li>
+                    <li><strong className="text-amber-300">Regular Winning Hand:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Insurance / Even Money:</strong> 2:1 / 1:1</li>
+                    <li><strong className="text-amber-300">Late Surrender:</strong> Recovers 50% of bet</li>
+                    <li><strong className="text-amber-300">Double Down Rescue:</strong> {isRigged ? 'Disabled in Rigged mode' : 'Forfeit only your original 1× bet after doubling'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Automatic 21 Bonuses (Void if Doubled{isRigged ? ' · Super Bonus Only in Rigged' : ''})</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>5-Card 21:</strong> {isRigged ? '1:1' : '3:2'}</li>
+                    <li><strong>6-Card 21:</strong> {isRigged ? '1:1' : '2:1'}</li>
+                    <li><strong>7+ Card 21:</strong> {isRigged ? '1:1' : '3:1'}</li>
+                    <li><strong>6-7-8 or 7-7-7 (Mixed Suits):</strong> {isRigged ? '1:1' : '3:2'}</li>
+                    <li><strong>6-7-8 or 7-7-7 (Suited):</strong> {isRigged ? '1:1' : '2:1'}</li>
+                    <li><strong>6-7-8 or 7-7-7 (All Spades):</strong> {isRigged ? '1:1' : '3:1'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Super Bonus (Not Doubled)</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &lt; 25× Min):</strong> 10× Table Max ({money(currentBjTier.maxBet * 10)})</li>
+                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &ge; {money(currentBjTier.minBet * 25)}):</strong> 50× Table Max ({money(currentBjTier.maxBet * 50)})</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">4. Match the Dealer (Exact Rank vs Dealer Upcard)</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Unsuited Match (per card):</strong> {isUnfair || isRigged ? '3:1' : '4:1'}</li>
+                    <li><strong>Suited Match (per card):</strong> {isUnfair && !isRigged ? '11:1' : '9:1'}</li>
+                    <li><strong className="text-emerald-300">Note:</strong> 10s, Jacks, Queens, and Kings only match their exact rank; both initial cards can pay.</li>
+                  </ul>
+                </div>
+              </div>
+            ) : activeGame === 'blackjackswitch' ? (() => {
+              const smPays = getSuperMatchPays({ isUnfair, isRigged });
+              return (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game Payouts</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Natural Blackjack:</strong> {isAdvantage ? '3:2 (Switched BJ counts as natural)' : '1:1 (Switched 21 counts as regular 21)'}</li>
+                    <li><strong className="text-amber-300">Regular Winning Hand:</strong> 1:1</li>
+                    <li><strong className="text-amber-300">Dealer {isRigged ? '22 & 23' : '22'}:</strong> All non-busted hands push (natural Blackjacks still win)</li>
+                    <li><strong className="text-amber-300">Dealer Rule:</strong> {isAdvantage ? 'Stands on all 17s (S17)' : 'Hits soft 17 (H17)'}</li>
+                    <li><strong className="text-amber-300">Surrender:</strong> {isAdvantage ? 'Early Surrender recovers 50%' : 'Not offered'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Super Match (First 4 Cards Before Switch)</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Four of a Kind:</strong> {smPays[7]}:1</li>
+                    <li><strong>Two Pair:</strong> {smPays[2]}:1</li>
+                    <li><strong>Three of a Kind:</strong> {smPays[3]}:1</li>
+                    <li><strong>One Pair:</strong> {smPays[1]}:1</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Push 22 Side Bet</div>
+                  <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Dealer Final Total = 22:</strong> 11:1</li>
+                  </ul>
+                </div>
+              </div>
+              );
+            })() : (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Main Hand &amp; Insurance</div>
@@ -15345,12 +15284,10 @@ export default function CasinoGames() {
                 setWinningNumber(null);
                 setRouletteError('');
                 setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-                setBaccaratInputTexts({ player: '0', banker: '0', tie: '0', pair: '0', dragon: '0', bigSmall: '0' });
-                setBaccaratPairSide({ choice: null, wager: 0 });
-                setBaccaratDragonSide({ choice: null, wager: 0 });
-                setBaccaratBigSmallSide({ choice: null, wager: 0 });
+                setBaccaratSideBets(createEmptyBaccaratSideBets());
+                setBaccaratInputTexts(createEmptyBaccaratInputTexts());
                 setBaccaratHandState(null);
-                setBaccaratSideResults({ pairs: null, dragon: null, bigSmall: null });
+                setBaccaratSideResults({});
                 setUthStage('betting');
                 setUthResultBanner(null);
                 setUthPlayerCards([]);
@@ -15526,24 +15463,22 @@ export default function CasinoGames() {
                 <>
                   <span>
                     {isSpanish21
-                      ? 'Spanish 21 (48-Card Decks)'
+                      ? 'Spanish 21'
                       : isFreeBet
-                      ? `Free Bet Blackjack ${isUnfair ? '6:5' : '3:2'}`
-                      : isUnfair
-                      ? 'Casino Blackjack 6:5'
-                      : 'Casino Blackjack 3:2'}
+                      ? 'Free Bet Blackjack'
+                      : 'Blackjack'}
                   </span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-lg border border-emerald-700/60">
                     Shoe: {bjShoeCount} cards (Cut: {bjCutCardRef.current || 'None'})
                   </span>
                 </>
               ) : activeGame === 'roulette' ? (
-                <span>{isAdvantage ? 'Roulette (No Zero)' : isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (Double Zero 00)' : 'European Roulette (Single Zero 0)'}</span>
+                <span>Roulette</span>
               ) : activeGame === 'craps' ? (
-                <span>{isUnfair ? 'Crapless Craps (Dice Table)' : 'Craps (Dice Table)'}</span>
+                <span>Craps</span>
               ) : activeGame === 'baccarat' ? (
                 <>
-                  <span>Baccarat (Punto Banco)</span>
+                  <span>Baccarat</span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-red-400 bg-rose-950 px-2 py-0.5 rounded-lg border border-red-700/60">
                     Shoe: {baccaratShoeCount} cards (Cut: {baccaratCutCardRef.current})
                   </span>
@@ -15555,9 +15490,9 @@ export default function CasinoGames() {
               ) : activeGame === 'crazy4poker' ? (
                 <span>Crazy 4 Poker</span>
               ) : activeGame === 'blackjackswitch' ? (
-                <span>Blackjack Switch {isAdvantage ? '(S17)' : isUnfair ? '6:5 (8-Deck)' : '3:2'}</span>
+                <span>Blackjack Switch</span>
               ) : activeGame === 'videopoker' ? (
-                <span>{isRigged ? 'Video Poker (Queens or Better)' : 'Video Poker (Jacks or Better)'}</span>
+                <span>Video Poker</span>
               ) : activeGame === 'paigow' ? (
                 <span>Face Up Pai Gow Poker</span>
               ) : activeGame === 'mississippistud' ? (
@@ -15565,13 +15500,13 @@ export default function CasinoGames() {
               ) : activeGame === 'letitride' ? (
                 <span>Let It Ride</span>
               ) : activeGame === 'sicbo' ? (
-                <span>Sic Bo (3-Dice Table)</span>
+                <span>Sic Bo</span>
               ) : activeGame === 'keno' ? (
-                <span>{isAdvantage ? 'Keno (1–74 Casino Draw)' : 'Keno (1–80 Casino Draw)'}</span>
+                <span>Keno</span>
               ) : activeGame === 'djwild' ? (
                 <span>DJ Wild Poker</span>
               ) : activeGame === 'casinowar' ? (
-                <span>Casino War {isRigged ? '(75% Surrender)' : isUnfair ? '(No Surrender)' : ''}</span>
+                <span>Casino War</span>
               ) : activeGame === 'highcardflush' ? (
                 <span>High Card Flush</span>
               ) : (
@@ -15597,12 +15532,12 @@ export default function CasinoGames() {
                     : '6-Deck · H17 · 3:2 BJ · Free Doubles 9/10/11 · Free Splits 2s–9s & Aces · Dealer 22 Pushes · Pot of Gold · TriLux')
                 : activeGame === 'blackjackswitch'
                 ? (isRigged
-                    ? 'H17 · 6:5 BJ · Dealer 22 & 23 Push · No DAS · Double 9/10/11 · Super Match · Push 22'
+                    ? '6-Deck · H17 · 1:1 BJ · Dealer 22 & 23 Push · No Splits · No DAS · Double 9/10/11 · Super Match · Push 22'
                     : isUnfair
-                    ? 'H17 · 6:5 BJ · 8 Decks · Double 9/10/11 · Natural BJ Pushes Dealer BJ · Super Match · Push 22'
+                    ? '8-Deck · H17 · 1:1 BJ · Double 9/10/11 · Natural BJ Pushes Dealer BJ · Super Match · Push 22'
                     : isAdvantage
-                    ? 'S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces · Switched BJ Counts · Super Match · Push 22'
-                    : 'S17 · 3:2 BJ · Switch Once · DAS · Split to 4 · Dealer 22 Pushes · Super Match · Push 22')
+                    ? '6-Deck · S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces · Switched BJ Counts · Super Match · Push 22'
+                    : '6-Deck · H17 · 1:1 BJ · Switch Once · DAS · Split to 4 · Dealer 22 Pushes · Super Match · Push 22')
                 : activeGame === 'blackjack'
                 ? (isAdvantage ? '4-Deck · No Cut Card · Live Hi-Lo Count · 5-Card Charlie · S17 · 3:2 BJ · DAS · Multi-Side Bets' : isRigged
                     ? 'H17 · 6:5 BJ · No Resplit Aces · No DAS · Double 10/11 · Push on 22 · Multi-Side Bets'
@@ -15622,11 +15557,11 @@ export default function CasinoGames() {
                     ? 'Crapless Craps (2,3,11,12 Points) · Place 2-12 · Field 12 (2:1)'
                     : 'Standard Craps · Pass Line · Free Odds · Place Bets · Field 12 (3:1)')
                 : activeGame === 'baccarat'
-                ? (isAdvantage ? 'Player 1:1 · Natural 9 Pays 3:2 · Banker 1:1 (No Commission) · Tie 9:1 · Pairs 11:1' : isRigged
-                    ? 'Player 1:1 · Banker 0.95:1 (Win 6=1:2 · Win 7=Push) · Tie 7:1 · Pairs 9:1 · Dragon Win 7 (5:1)'
+                ? (isAdvantage ? 'Player Nat 9 & Banker Nat 8 3:2 · Banker 1:1 · 5 Treasures · Dragon Bonus · Pairs' : isRigged
+                    ? 'Banker 0.95:1 (6=1:2 · 7=Push) · Tie 7:1 · 5 Treasures · Dragon Bonus · Pairs'
                     : isUnfair
-                    ? 'Player 1:1 · Banker 0.95:1 · Tie 8:1 · Pairs 10:1 · Dragon Win 7 (5:1)'
-                    : 'Player 1:1 · Banker 0.95:1 · Tie 9:1 · Pairs 11:1 · Dragon Win 7 (6:1)')
+                    ? 'Banker 0.95:1 · Tie 8:1 · 5 Treasures · Dragon Bonus · Pairs'
+                    : 'Banker 0.95:1 · Tie 9:1 · 5 Treasures · Dragon Bonus · Pairs')
                 : activeGame === 'ultimateth'
                 ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x / 3x · Trips Flush 7:1, Straight 4:1' : isRigged
                     ? '4s+ Qualifies · Blind: Straight Push, Flush 1:1, Royal 100:1 · Trips: Straight 4:1, Flush 5:1, Trips 2:1'
@@ -15637,7 +15572,7 @@ export default function CasinoGames() {
                 ? (isAdvantage ? 'Ante + Raise 2x · Ace-High Qualifies · Two Dealer Cards Exposed · Bonus Bet' : isRigged
                     ? 'Ante + Raise 2x · Dealer Needs a Pair · Ante Loses Under Two Pair · Bonus Royal 50:1'
                     : isUnfair
-                    ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 50:1) · Bonus Bet'
+                    ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 70:1) · Bonus Bet'
                     : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1 · Bonus Bet')
                 : activeGame === 'crazy4poker'
                 ? (isRigged
@@ -15665,14 +15600,16 @@ export default function CasinoGames() {
                     : '3 Streets (1x–3x) · Royal 500:1 · J+ 1:1 · 6–10 Push · 3 Card Bonus (50:1)')
                 : activeGame === 'letitride'
                 ? (isAdvantage ? '3 Equal Bets · 8s or Better 1:1 · Royal 1,000:1 · SF 200:1 · Pull Back #1 & #2' : isRigged
-                    ? '3 Equal Bets · J+ 1:1 · Royal 250:1 · SF 150:1 · Pull Back #1 & #2 · 3 Card Bonus (30:1)'
+                    ? '3 Equal Bets · J+ 1:1 · Royal 300:1 · SF 100:1 · Pull Back #1 & #2 · 3 Card Bonus (30:1)'
                     : isUnfair
-                    ? '3 Equal Bets · 10+ 1:1 · Royal 500:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (50:1)'
-                    : '3 Equal Bets · 10+ 1:1 · Royal 1,000:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (100:1)')
+                    ? '3 Equal Bets · 10+ 1:1 · Royal 500:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (40:1)'
+                    : '3 Equal Bets · 10+ 1:1 · Royal 1,000:1 · SF 200:1 · Pull Back #1 & #2 · 3 Card Bonus (50:1)')
                 : activeGame === 'sicbo'
-                ? (isAdvantage ? 'Big/Small/Odd/Even Win on Triples · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1' : isUnfair
-                    ? 'Big/Small/Odd/Even 1:1 · Specific Triple 150:1 · Any Triple 24:1 · Total 4/17 50:1'
-                    : 'Big/Small/Odd/Even 1:1 · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1')
+                ? (isAdvantage ? 'Big/Small/Odd/Even Win on Triples · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1' : isRigged
+                    ? 'Main Bets Lose on Double/Triple · Combos 4:1 · 3-Match Single 2:1 · Specific Triple 150:1 · Total 4/17 50:1'
+                    : isUnfair
+                    ? 'Big/Small/Odd/Even Lose on Triple · Specific Triple 150:1 · Any Triple 24:1 · Total 4/17 50:1'
+                    : 'Big/Small/Odd/Even Lose on Triple · Specific Triple 180:1 · Any Triple 30:1 · Total 4/17 60:1')
                 : activeGame === 'keno'
                 ? (isAdvantage ? 'Pick 1–10 Spots · Numbers 1–74 · 20 Drawn · Payouts FOR 1 · Max 10,000' : isRigged
                     ? 'Pick 1–10 Spots · 18 Drawn · Payouts FOR 1 · Quick Pick 5/10 & Autoplay · Max 5,000'
@@ -15740,11 +15677,16 @@ export default function CasinoGames() {
               }}
               disabled={
                 ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
+                (activeGame === 'blackjackswitch' && bjSwitchPhase !== 'betting') ||
                 (activeGame === 'roulette' && rouletteSpinning) ||
                 (activeGame === 'baccarat' && baccaratDealing) ||
                 (activeGame === 'craps' && crapsRolling) ||
                 (activeGame === 'ultimateth' && (uthDealing || uthStage !== 'betting' || (isMultiplayer && Object.keys(uthMpPlayers).length > 0))) ||
                 (activeGame === 'threecard' && (tcpDealing || tcpStage !== 'betting' || (isMultiplayer && Object.keys(tcpMpPlayers).length > 0))) ||
+                (activeGame === 'caribbeanstud' && (cspDealing || cspStage !== 'betting')) ||
+                (activeGame === 'crazy4poker' && (c4Dealing || c4Stage !== 'betting')) ||
+                (activeGame === 'highcardflush' && (hcfDealing || hcfStage !== 'betting')) ||
+                (activeGame === 'casinowar' && (warDealing || warStage !== 'betting')) ||
                 (activeGame === 'videopoker' && (vpDealing || vpStage === 'hold')) ||
                 (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting' || (isMultiplayer && Object.keys(pgMpPlayers).length > 0))) ||
                 (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting' || (isMultiplayer && Object.keys(msMpPlayers).length > 0))) ||
@@ -15755,7 +15697,7 @@ export default function CasinoGames() {
               }
               className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
             >
-              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
+              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
                 const isUnlocked = bankroll >= tier.unlock;
                 return (
                   <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
@@ -15934,11 +15876,11 @@ export default function CasinoGames() {
       {activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21 ? (
         <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       ) : activeGame === 'blackjackswitch' ? (
-        <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound: recordBjSwitchRound }} />
+        <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound }} />
       ) : activeGame === 'roulette' ? (
         <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
-        <BaccaratGame ctx={{ activeBettors, baccaratBigSmallSide, baccaratDealing, baccaratDealingStageText, baccaratDragonSide, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratMainBets, baccaratOfferedSides, baccaratPairSide, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBigSmallSide, handleClearDragonSide, handleClearPairSide, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
+        <BaccaratGame ctx={{ activeBettors, baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
         <CrapsGame ctx={{ activeBettors, crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (

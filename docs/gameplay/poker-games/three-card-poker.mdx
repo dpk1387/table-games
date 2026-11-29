@@ -1,0 +1,80 @@
+---
+title: "3 Card Poker"
+description: "Fast 3-card casino poker against the dealer with Ante Bonus, Pair Plus, and 6-Card Bonus side bets."
+---
+
+Compare your 3-card poker hand head-to-head against the dealer, with automatic **Ante Bonus** payouts and optional **Pair Plus** and **6-Card Bonus** wagers.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Bets">
+    Place an **Ante** wager, plus optional **Pair Plus** and **6-Card Bonus** side bets.
+  </Step>
+  <Step title="Deal">
+    You receive three cards face up; the dealer receives three cards face down (in **Advantage** mode, **one dealer card is exposed** before you act).
+  </Step>
+  <Step title="Play or Fold">
+    Place a **Play** bet equal to your Ante (`B` or `P`) to stay in, or **Fold** (`F`) to forfeit your Ante. Side bets still settle if you fold.
+  </Step>
+  <Step title="Qualification & Showdown">
+    The dealer qualifies with **Queen-high or better** (**King-high or better** in **Rigged** mode). If the dealer does not qualify, Ante pays `1:1` and Play pushes. If the dealer qualifies and your hand wins, both Ante and Play pay `1:1`.
+  </Step>
+</Steps>
+
+## Bets & Paytables
+
+### Ante Bonus (Automatic Whenever You Play)
+
+Paid even if the dealer wins or fails to qualify:
+
+| Hand | Payout |
+| :--- | :--- |
+| **Straight Flush** | `5:1` |
+| **Three of a Kind** | `4:1` |
+| **Straight** | `1:1` |
+
+*In 3-card poker, Straight (`Q-K-A` down to `A-2-3`) beats a Flush, and Three of a Kind beats a Straight.*
+
+### Pair Plus (Your 3 Cards)
+
+| Hand | Advantage / Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- |
+| **Mini Royal (`A-K-Q` Suited)** | `50:1` | `40:1` | `30:1` |
+| **Straight Flush** | `40:1` | `35:1` | `25:1` |
+| **Three of a Kind** | `30:1` | `30:1` | `20:1` |
+| **Straight** | `6:1` | `5:1` | `6:1` |
+| **Flush** | `3:1` | `3:1` | `3:1` |
+| **Pair** | `1:1` | `1:1` | `1:1` |
+
+### 6-Card Bonus (Best 5-Card Hand of All 6 Cards)
+
+Combines your three cards with the dealer's three cards:
+
+| Hand | Advantage / Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- |
+| **Royal Flush** | `1,000:1` | `1,000:1` | `500:1` |
+| **Straight Flush** | `200:1` | `200:1` | `150:1` |
+| **Four of a Kind** | `50:1` | `50:1` | `40:1` |
+| **Full House** | `25:1` | `20:1` | `25:1` |
+| **Flush** | `15:1` | `15:1` | `15:1` |
+| **Straight** | `10:1` | `10:1` | `10:1` |
+| **Three of a Kind** | `7:1` | `7:1` | `7:1` |
+
+## House Rule Modes
+
+| Feature | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Dealer Info** | **1 dealer card exposed** before acting | All 3 hidden | All 3 hidden | All 3 hidden |
+| **Dealer Qualifies** | Queen-high+ | Queen-high+ | Queen-high+ | **King-high+** |
+| **Pair Plus / 6-Card** | Full pay | Full pay | Reduced Pair Plus & Full House | Reduced Pair Plus & 6-Card top payouts |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Start next hand |
+| `S` *(betting)* | Rebet previous wagers |
+| `P` / `B` | Play (`1x` Ante) |
+| `F` | Fold |
+| `A` | Toggle solo **Autoplay** |

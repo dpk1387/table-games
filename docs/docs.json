@@ -1,0 +1,81 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Live Casino",
+  "colors": {
+    "primary": "#16A34A",
+    "light": "#07C983",
+    "dark": "#15803D"
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Getting Started",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "getting-started/quickstart",
+              "getting-started/navigation",
+              "getting-started/house-rules",
+              "getting-started/stakes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Gameplay",
+        "groups": [
+          {
+            "group": "The Big Four",
+            "pages": [
+              "gameplay/big-four/blackjack",
+              "gameplay/big-four/roulette",
+              "gameplay/big-four/baccarat",
+              "gameplay/big-four/craps"
+            ]
+          },
+          {
+            "group": "Poker Games",
+            "pages": [
+              "gameplay/poker-games/ultimate-texas-holdem",
+              "gameplay/poker-games/three-card-poker",
+              "gameplay/poker-games/caribbean-stud",
+              "gameplay/poker-games/crazy-4-poker",
+              "gameplay/poker-games/high-card-flush",
+              "gameplay/poker-games/dj-wild-poker",
+              "gameplay/poker-games/face-up-pai-gow",
+              "gameplay/poker-games/mississippi-stud",
+              "gameplay/poker-games/let-it-ride",
+              "gameplay/poker-games/video-poker"
+            ]
+          },
+          {
+            "group": "Blackjack Games",
+            "pages": [
+              "gameplay/blackjack-games/free-bet-blackjack",
+              "gameplay/blackjack-games/spanish-21",
+              "gameplay/blackjack-games/blackjack-switch"
+            ]
+          },
+          {
+            "group": "Luck Games",
+            "pages": [
+              "gameplay/luck-games/sic-bo",
+              "gameplay/luck-games/casino-war",
+              "gameplay/luck-games/keno"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude"
+    ]
+  }
+}

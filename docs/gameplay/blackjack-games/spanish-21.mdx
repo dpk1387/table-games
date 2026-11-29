@@ -1,0 +1,60 @@
+---
+title: "Spanish 21"
+description: "48-card Spanish deck Blackjack where player 21 always wins, Double Down Rescue, 21 bonuses, Super Bonus, and Match the Dealer."
+---
+
+Played with **48-card Spanish decks** (all `10` rank cards removed while `J`, `Q`, and `K` remain). Player-friendly rules offset the missing tens: **Player 21 always wins**, **double on any number of cards**, **Double Down Rescue**, automatic **21 Bonuses**, and **Match the Dealer**.
+
+## Key Rules
+
+- **Player 21 Always Wins**: Any player `21` beats a dealer `21`, and a player natural Blackjack beats a dealer natural Blackjack (except in **Rigged** mode, where `21`s push and a dealer Blackjack beats yours).
+- **Double on Any Cards**: Double down on two, three, or more cards — including after splitting (no re-doubling in **Unfair** mode; first two cards only in **Rigged** mode).
+- **Double Down Rescue**: If you dislike your doubled draw card, click **Rescue** to surrender the double and forfeit only your original `1×` wager (disabled in **Rigged** mode).
+- **Late Surrender**: Recover `50%` of your main wager on any initial two cards.
+
+## Automatic 21 Bonuses & Super Bonus
+
+All 21 bonuses are **void if the hand was doubled** (in **Rigged** mode, only **Super Bonus** pays bonus odds):
+
+| 21 Hand | Advantage / Fair / Unfair | Rigged |
+| :--- | :--- | :--- |
+| **5-Card 21** | `3:2` | `1:1` |
+| **6-Card 21** | `2:1` | `1:1` |
+| **7+ Card 21** | `3:1` | `1:1` |
+| **6-7-8 or 7-7-7 (Mixed Suits)** | `3:2` | `1:1` |
+| **6-7-8 or 7-7-7 (Suited, non-Spades)** | `2:1` | `1:1` |
+| **6-7-8 or 7-7-7 (All Spades)** | `3:1` | `1:1` |
+
+### Super Bonus
+
+- **Suited `7-7-7` in Spades vs. Dealer `7` (not doubled)**: Pays **`10×` Table Max**, or **`50×` Table Max** when your wager is at least `25×` the table minimum!
+
+## Match the Dealer Side Bet
+
+Each of your first two cards is compared by **exact rank** (`10` does not match `J`, `Q`, or `K`) against the dealer's upcard. Both initial cards can win simultaneously:
+
+| Match Type (Per Matching Card) | Advantage / Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- |
+| **Suited Match** | `9:1` | `11:1` | `9:1` |
+| **Unsuited Match** | `4:1` | `3:1` | `3:1` |
+
+## House Rule Modes
+
+| Feature | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Shoe Composition** | **6 Spanish decks + all four `10♠` added back**; live Hi-Lo count | 6 Spanish decks | **8 Spanish decks** | 6 Spanish decks |
+| **Dealer 17 Rule** | **Stands on all 17s (`S17`)** | Hits soft 17 (`H17`) | Hits soft 17 (`H17`) | Hits soft 17 (`H17`) |
+| **Special Rules** | **5-Card Charlie** auto-win | Double any cards + Rescue | No re-doubling | 21s push, dealer BJ wins, double first 2 only, no Rescue, Super Bonus only |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Start next round |
+| `S` *(betting)* | Rebet previous wagers |
+| `I` / `N` | Accept / Decline Insurance or Even Money |
+| `H` | Hit |
+| `S` *(turn)* | Stand |
+| `D` | Double Down |
+| `P` | Split |
+| `R` | Surrender |

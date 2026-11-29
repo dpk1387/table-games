@@ -1,0 +1,122 @@
+---
+title: "Blackjack"
+description: "Classic multi-hand casino Blackjack with Insurance, Late Surrender, Double After Split, and five side bets."
+---
+
+Beat the dealer's hand total without exceeding 21. You can wager on multiple player spots (in Solo mode) and attach up to five optional side bets per seat.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Your Wagers">
+    Select a chip denomination and click the **Main** betting spot on one or more seats. Optionally wager on **Pairs**, **21+3**, **777**, **Buster**, or **Lucky**.
+  </Step>
+  <Step title="Deal">
+    Press `Enter` or click **Deal**. Each active seat receives two face-up cards; the dealer receives one face-up card and one face-down hole card.
+  </Step>
+  <Step title="Insurance & Even Money">
+    If the dealer shows an **Ace**, you may buy **Insurance** (costs `1/2` of your main bet; pays `2:1` if the dealer has Blackjack) or take **Even Money** (`1:1`) if you hold a natural Blackjack.
+  </Step>
+  <Step title="Play Your Hands">
+    Act on each hand in turn: **Hit** (`H`), **Stand** (`S`), **Double Down** (`D`), **Split** (`P`, up to 4 hands per seat), or **Surrender** (`R`, recovers `50%` of your initial bet).
+  </Step>
+  <Step title="Dealer Turn & Settlement">
+    The dealer reveals their hole card and draws until reaching 17 or higher. Highest total `<= 21` wins.
+  </Step>
+</Steps>
+
+## Main Game Payouts
+
+| Outcome | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Natural Blackjack** | `3:2` | `3:2` | `6:5` | `6:5` |
+| **Regular Win** | `1:1` | `1:1` | `1:1` | `1:1` |
+| **Insurance** | `2:1` | `2:1` | `2:1` | `2:1` |
+| **Even Money** | `1:1` | `1:1` | `1:1` | `1:1` |
+| **Late Surrender** | `50%` back | `50%` back | `50%` back | `50%` back |
+
+## Side Bets
+
+All five side bets are available on every seat and use the same payouts across modes:
+
+<Tabs>
+  <Tab title="Perfect Pairs">
+    Evaluated on your first two cards (`max bet: min(tierMax, 50× tierMin)`):
+
+    | Hand | Payout |
+    | :--- | :--- |
+    | **Perfect Pair** *(same rank & suit)* | `25:1` |
+    | **Colored Pair** *(same rank & color)* | `12:1` |
+    | **Mixed Pair** *(same rank, different color)* | `6:1` |
+  </Tab>
+  <Tab title="21+3">
+    Forms a 3-card poker hand using your first two cards plus the dealer's upcard (`max bet: min(tierMax, 50× tierMin)`):
+
+    | Hand | Payout |
+    | :--- | :--- |
+    | **Suited Triple** | `100:1` |
+    | **Straight Flush** | `40:1` |
+    | **Three of a Kind** | `30:1` |
+    | **Straight** | `10:1` |
+    | **Flush** | `5:1` |
+  </Tab>
+  <Tab title="777 (Lucky Sevens)">
+    Counts the number of `7`s in your hand (`max bet: min(tierMax, 25× tierMin)`):
+
+    | Hand | Payout |
+    | :--- | :--- |
+    | **Suited 7-7-7** | `5,000:1` |
+    | **Three 7s** | `500:1` |
+    | **Suited 7-7** | `100:1` |
+    | **Two 7s** | `50:1` |
+    | **One 7** | `3:1` |
+  </Tab>
+  <Tab title="Buster Blackjack">
+    Wins whenever the dealer busts, scaling by card count (`max bet: min(tierMax, 25× tierMin)`):
+
+    | Dealer Bust Cards | Payout |
+    | :--- | :--- |
+    | **8+ Cards & Player Blackjack** | `2,000:1` |
+    | **8+ Cards** | `250:1` |
+    | **7 Cards** | `50:1` |
+    | **6 Cards** | `15:1` |
+    | **5 Cards** | `4:1` |
+    | **3–4 Cards** | `2:1` |
+  </Tab>
+  <Tab title="Lucky Lucky">
+    Evaluated on your first two cards plus the dealer's upcard (`max bet: min(tierMax, 25× tierMin)`):
+
+    | Hand | Payout |
+    | :--- | :--- |
+    | **Suited 7-7-7** | `200:1` |
+    | **Unsuited 7-7-7** | `50:1` |
+    | **Suited 6-7-8** | `100:1` |
+    | **Unsuited 6-7-8** | `30:1` |
+    | **Suited 21** | `15:1` |
+    | **Unsuited 21** | `3:1` |
+    | **Total of 19 or 20** | `2:1` |
+  </Tab>
+</Tabs>
+
+## House Rule Modes
+
+| Rule | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Shoe Size** | 4 decks (no cut card) | 6 decks | 8 decks | 6 decks |
+| **Dealer 17 Rule** | Stands on all 17s (`S17`) | Stands on all 17s (`S17`) | Hits soft 17 (`H17`) | Hits soft 17 (`H17`) |
+| **Double After Split (DAS)** | Allowed | Allowed | Banned | Banned |
+| **Double Down Restriction** | Any 2 cards | Any 2 cards | Any 2 cards | Totals of `10` or `11` only |
+| **Special Rules** | Live Hi-Lo true & running count; **5-Card Charlie** auto-win; natural pays after dealer draw if Buster bet is live | Standard Vegas rules | Dealer wins exact ties | Dealer **22** pushes all non-busted hands |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Start next round |
+| `S` *(betting)* | Rebet previous wagers |
+| `I` / `N` | Accept / Decline Insurance or Even Money |
+| `H` | Hit |
+| `S` *(turn)* | Stand |
+| `D` | Double Down |
+| `P` | Split Pair |
+| `R` | Surrender |

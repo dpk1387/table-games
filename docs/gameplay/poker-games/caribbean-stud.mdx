@@ -1,0 +1,58 @@
+---
+title: "Caribbean Stud"
+description: "Five-card stud against the dealer with 2x Raise multipliers up to 100:1 and an independent Bonus side bet."
+---
+
+Play a classic 5-card poker showdown against the dealer's qualifying hand, with escalating **Raise** multipliers up to `100:1` and an optional **Bonus** side bet on your own hand.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Bets">
+    Wager on **Ante** and optionally on the **Bonus** side bet.
+  </Step>
+  <Step title="Deal">
+    You receive five cards face up. The dealer receives five cards with **one card exposed** (**two cards exposed** in **Advantage** mode).
+  </Step>
+  <Step title="Raise or Fold">
+    **Raise** (`R` or `B`) for exactly `2x` your Ante to challenge the dealer, or **Fold** (`F`) to forfeit your Ante. Your Bonus side bet still settles independently.
+  </Step>
+  <Step title="Qualification & Showdown">
+    The dealer qualifies with **Ace-King high or better** (**any Ace-high+** in Advantage; **Pair+** in Rigged). If the dealer does not qualify, Ante pays `1:1` and Raise pushes (in **Rigged** mode, a hand under Two Pair still loses the Ante). Against a qualifying dealer you beat, Ante pays `1:1` and Raise pays by the paytable below.
+  </Step>
+</Steps>
+
+## Raise & Bonus Paytable
+
+The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High Card or low Pairs) and settles the **Bonus** side bet on your own 5-card hand from the qualifying minimum pair upward:
+
+| Hand | Advantage / Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- |
+| **Royal Flush** | `100:1` | `70:1` | `50:1` |
+| **Straight Flush** | `50:1` | `40:1` | `30:1` |
+| **Four of a Kind** | `20:1` | `15:1` | `12:1` |
+| **Full House** | `7:1` | `6:1` | `5:1` |
+| **Flush** | `5:1` | `4:1` | `4:1` |
+| **Straight** | `4:1` | `3:1` | `3:1` |
+| **Three of a Kind** | `3:1` | `2:1` | `2:1` |
+| **Two Pair** | `2:1` | `3:2` | `3:2` |
+| **Pair** *(Bonus minimum)* | `1:1` *(Bonus: Pair of 8s+)* | `1:1` *(Bonus: Pair of 9s+)* | `1:1` *(Bonus: Pair of 10s+)* |
+| **High Card** *(Raise win only)* | `1:1` | `1:1` | `1:1` |
+
+## House Rule Modes
+
+| Feature | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Exposed Dealer Cards** | **2 cards** | 1 card | 1 card | 1 card |
+| **Dealer Qualification** | **Any Ace-high or better** | Ace-King high or better | Ace-King high or better | **Pair or better** |
+| **Dealer No Qualify** | Ante `1:1`, Raise pushes | Ante `1:1`, Raise pushes | Ante `1:1`, Raise pushes | **Under Two Pair loses Ante**; Raise pushes |
+| **Bonus Pair Minimum** | Pair of 8s+ | Pair of 8s+ | Pair of 9s+ | Pair of 10s+ |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Next hand |
+| `S` *(betting)* | Rebet previous wagers |
+| `R` / `B` | Raise (`2x` Ante) |
+| `F` | Fold |

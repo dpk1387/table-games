@@ -1,0 +1,76 @@
+---
+title: "Crazy 4 Poker"
+description: "Five cards dealt, best four-card poker hand counts — featuring 1x–3x Play bets, mandatory Super Bonus, and Queens Up."
+---
+
+Build the strongest **4-card poker hand** from five dealt cards to beat the dealer, backed by an automatic **Super Bonus** that pays even if the dealer beats you.
+
+<Note>
+  Because only **four cards** count, **Four of a Kind** is the highest possible hand (higher than a **Straight Flush**), and there is no Full House or Royal Flush. `A-2-3-4` plays as a 4-high Straight.
+</Note>
+
+## How to Play
+
+<Steps>
+  <Step title="Place Ante & Super Bonus">
+    Place an **Ante**, which is automatically matched by an equal mandatory **Super Bonus**. You may also add the optional **Queens Up** side bet.
+  </Step>
+  <Step title="Deal">
+    Both you and the dealer receive five cards. Your strongest 4-card hand is highlighted automatically.
+  </Step>
+  <Step title="Play or Fold">
+    Choose **Play** (`1`, `2`, `3`, or `P`) or **Fold** (`F`):
+    - **1x Ante**: Always allowed on any hand.
+    - **Up to 3x Ante**: Allowed with a **Pair of Aces or better** (**Two Pair or better** in **Unfair** mode; capped at **2x** with **Two Pair+** in **Rigged** mode).
+  </Step>
+  <Step title="Qualification & Showdown">
+    The dealer qualifies with **King-high or better** (**Ace-high or better** in **Rigged** mode). If the dealer does not qualify, **Play pays `1:1`** and **Ante pushes**. If the dealer qualifies and your 4-card hand wins, both Ante and Play pay `1:1`.
+  </Step>
+</Steps>
+
+## Paytables
+
+### Super Bonus (Mandatory Equal to Ante)
+
+Pays whenever you hold a **Straight or better**, **even if the dealer wins the showdown**. Below a Straight, Super Bonus **pushes** if you beat or tie the dealer or if the dealer fails to qualify (in **Rigged** mode, it loses on a no-qualify):
+
+| 4-Card Hand | Advantage / Fair / Rigged | Unfair |
+| :--- | :--- | :--- |
+| **Four Aces** | `200:1` | `100:1` |
+| **Four of a Kind** *(non-Aces)* | `30:1` | `20:1` |
+| **Straight Flush** | `15:1` | `10:1` |
+| **Three of a Kind** | `2:1` | `2:1` |
+| **Flush** | `3:2` | `3:2` |
+| **Straight** | `1:1` | `1:1` |
+
+### Queens Up Side Bet
+
+Pays strictly on your best 4-card hand (`max bet: min(tierMax, 25× tierMin)`):
+
+| 4-Card Hand | Advantage / Fair / Rigged | Unfair |
+| :--- | :--- | :--- |
+| **Four of a Kind** | `50:1` | `50:1` |
+| **Straight Flush** | `40:1` | `40:1` |
+| **Three of a Kind** | `8:1` | `7:1` |
+| **Flush** | `4:1` | `4:1` |
+| **Straight** | `3:1` | `3:1` |
+| **Two Pair** | `2:1` | `2:1` |
+| **Pair of Queens or Better** | `1:1` | `1:1` |
+
+## House Rule Modes
+
+| Feature | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Play Multiplier Rule** | `1x` any; up to `3x` on Pair of Aces+ | `1x` any; up to `3x` on Pair of Aces+ | `1x` any; up to `3x` on **Two Pair+** | `1x` any; max **`2x`** on **Two Pair+** |
+| **Dealer Qualifies** | King-high+ | King-high+ | King-high+ | **Ace-high+** |
+| **Super Bonus (< Straight)** | Pushes on no-qualify / beat / tie | Pushes on no-qualify / beat / tie | Pushes on no-qualify / beat / tie; halved top pays | **Loses on no-qualify** |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Next hand |
+| `S` *(betting)* | Rebet previous wagers |
+| `1` / `2` / `3` | Bet `1x`, `2x`, or `3x` Play |
+| `P` | Submit typed Play amount |
+| `F` | Fold |

@@ -1,0 +1,89 @@
+---
+title: "Baccarat"
+description: "8-deck Punto Banco Baccarat with realistic felt layout, 5 Treasures side bets, Dragon Bonus, and Pair bets."
+---
+
+Bet on whether **Player**, **Banker**, or **Tie** finishes closest to `9` (modulo 10). The table also features the complete **5 Treasures** suite, **Dragon Bonus** spots, and four **Pair** side bets.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Main & Side Bets">
+    Select your chips and click **Player**, **Banker**, or **Tie**, plus any optional **5 Treasures**, **Dragon Bonus**, or **Pair** spots on the felt.
+  </Step>
+  <Step title="Deal">
+    Press `Enter` or click **Deal Hand**. Two cards are dealt to Player and two to Banker from an 8-deck shoe.
+  </Step>
+  <Step title="Third-Card Drawing">
+    Cards `10`, `J`, `Q`, and `K` count as `0`, Aces count as `1`, and `2–9` count at face value. If neither hand is a Natural (`8` or `9`), Player draws on `0–5` and Banker follows the standard Baccarat tableau.
+  </Step>
+  <Step title="Settlement & Roadmap">
+    Main bets, 5 Treasures, Dragon Bonus, and Pair bets resolve simultaneously, and the round outcome updates the live Bead Road history.
+  </Step>
+</Steps>
+
+## Main Bets
+
+| Bet | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Player** | `1:1` (**Natural 9 pays `3:2`**) | `1:1` | `1:1` | `1:1` |
+| **Banker** | `1:1` (**No 5% commission · Natural 8 pays `3:2`**) | `0.95:1` *(5% commission)* | `0.95:1` *(5% commission)* | `0.95:1` *(win with 6 pays `1:2`; win with 7 **pushes**)* |
+| **Tie** | `9:1` | `9:1` | `8:1` | `7:1` |
+
+*Player and Banker main bets push when the round ends in a Tie.*
+
+## Felt Layout & Side Bets
+
+### 5 Treasures (Top Row)
+
+The five Treasures circles sit above the main Banker/Player layout:
+
+- **Fortune 7** *(top left)*: Wins if **Banker** wins the hand with a **3-card total of 7** (same as Dragon 7).
+- **Panda 8** *(top right)*: Wins if **Player** wins the hand with a **3-card total of 8**.
+- **Heavenly 9** *(bottom left)*: Wins if either Player or Banker finishes with a **3-card total of 9**, with a higher payout if **both** hands finish with a 3-card 9.
+- **Blazing 7s** *(bottom right)*: Wins if Player and Banker **tie at 7** using the **same number of cards** (both 2-card 7s or both 3-card 7s).
+- **Cover All** *(center)*: Umbrella bet that wins if **any** of Fortune 7, Panda 8, Heavenly 9, or Blazing 7s wins on that round.
+
+| Side Bet | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fortune 7** | `40:1` *(pushes on Tie)* | `40:1` | `40:1` | `35:1` |
+| **Panda 8** | `25:1` *(pushes on Tie)* | `25:1` | `25:1` | `20:1` |
+| **Heavenly 9** *(1 hand / both)* | `10:1` / `75:1` *(pushes on Tie)* | `10:1` / `75:1` | `10:1` / `75:1` | `8:1` / `50:1` *(9–9 tie loses)* |
+| **Blazing 7s** *(2-card / 3-card 7-7)* | `50:1` / `200:1` *(pushes on other Ties)* | `50:1` / `200:1` | `40:1` / `200:1` | `50:1` / `200:1` |
+| **Cover All** | `6:1` *(pushes on Tie or any 3-card 6)* | `6:1` | `5:1` (1 hit) / `12:1` (2+ hits) | `5:1` regardless of hits |
+
+### Dragon Bonus (Middle Right)
+
+Flanking the main Banker and Player spots on the right are **Player Dragon Bonus** and **Banker Dragon Bonus**:
+
+| Margin / Outcome | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Win by 9** | `30:1` | `30:1` | `30:1` | `30:1` |
+| **Win by 8** | `10:1` | `10:1` | `10:1` | `10:1` |
+| **Win by 7** | `6:1` | `6:1` | `5:1` | `6:1` |
+| **Win by 6** | `4:1` | `4:1` | `4:1` | `4:1` |
+| **Win by 5** | `2:1` | `2:1` | `2:1` | `2:1` |
+| **Win by 4** | `1:1` | `1:1` | `1:1` | `1:1` |
+| **Win by 3 (Non-Natural)** | **Push** | Loss | Loss | Loss |
+| **Natural Winner (8 or 9)** | `1:1` | `1:1` | `1:1` | `1:1` |
+| **Natural Tie** | Push | Push | Push | Push |
+
+### Pair Bets (Middle Left & Bottom Row)
+
+- **Banker Pair** *(middle left)* & **Player Pair** *(middle left)*: Evaluate the first two cards of that specific hand.
+- **Either Pair** *(bottom left)*: Wins if either Player or Banker receives a rank pair. In **Advantage** mode, Either Pair evaluates across the full **3-card hand** instead of only the first two cards.
+- **Perfect Pair** *(bottom right)*: Wins if either hand's first two cards match in both **rank and suit** (`25:1`), or `200:1` if **both** Player and Banker are dealt a suited pair on the same round.
+
+| Pair Bet | Advantage | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Player Pair / Banker Pair** | `11:1` | `11:1` | `10:1` | `9:1` |
+| **Either Pair** | `5:1` *(3-card evaluated)* | `5:1` *(first 2 cards)* | `5:1` *(first 2 cards)* | `5:1` *(first 2 cards)* |
+| **Perfect Pair** *(1 hand / both)* | `25:1` / `200:1` | `25:1` / `200:1` | `25:1` / `200:1` | `25:1` / `200:1` |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal hand |
+| `S` | Rebet previous main and side bets |
+| `A` | Toggle solo **Autoplay** |
