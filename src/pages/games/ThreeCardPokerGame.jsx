@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluate3CardPokerHand, isDealerQualifies3CP } from '@/lib/casino/poker';
@@ -258,7 +259,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       onClick={handleTcpFold}
                       className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                     >
-                      Fold (Forfeit Ante) [F]
+                      Fold (Forfeit Ante) <Key>F</Key>
                     </button>
                     <button
                       type="button"
@@ -266,7 +267,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       disabled={(tcpBets.ante || 0) * 2 + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) > bankroll}
                       className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
                     >
-                      <span>Play [P]</span>
+                      <span>Play <Key>P</Key></span>
                       <span className="text-[10px] font-mono">{money(tcpBets.ante)}</span>
                     </button>
                   </div>
@@ -350,7 +351,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       }
                       className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
                     >
-                      Same Bet [S]
+                      Same Bet <Key>S</Key>
                     </button>
                     <button
                       type="button"
@@ -395,7 +396,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       : isMultiplayer && !tcpCardsRevealed
                       ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
                       : tcpBets.ante > 0
-                      ? 'Choose Play [P] or Fold [F]'
+                      ? <>Choose Play<Key>P</Key> or Fold<Key>F</Key></>
                       : 'Side bets active · Advance when ready'}
                   </span>
                   <span className="font-black text-amber-300">

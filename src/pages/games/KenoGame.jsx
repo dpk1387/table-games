@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React, { useState } from 'react';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR } from '@/lib/casino/keno';
 import { Play } from 'lucide-react';
@@ -295,7 +296,7 @@ export default function KenoGame({ ctx }) {
                         onClick={() => handleQuickPickKeno(10)}
                         className="py-1.5 px-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 border border-indigo-500/70 text-white font-black text-xs cursor-pointer disabled:opacity-40"
                       >
-                        Quick Pick 10 [Q]
+                        Quick Pick 10 <Key>Q</Key>
                       </button>
                       <button
                         type="button"
@@ -355,7 +356,7 @@ export default function KenoGame({ ctx }) {
                                 : 'bg-violet-950 hover:bg-violet-900 border-violet-600/70 text-violet-200'
                             }`}
                           >
-                            Auto [A]: {kenoAutoplayMode === 'endless' ? 'ON' : 'OFF'}
+                            Auto <Key>A</Key>: {kenoAutoplayMode === 'endless' ? 'ON' : 'OFF'}
                           </button>
                         </div>
 
@@ -550,7 +551,7 @@ export default function KenoGame({ ctx }) {
                       onClick={handleRebetKeno}
                       className="px-3 py-1.5 rounded-xl bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
                     >
-                      Same Bet [S]
+                      Same Bet <Key>S</Key>
                     </button>
                   )}
                 </div>
@@ -597,10 +598,10 @@ export default function KenoGame({ ctx }) {
                             <>Lock Tickets →</>
                           )
                         ) : (
-                          <>Draw {isRigged ? 18 : 20} Balls [Enter]</>
+                          <>Draw {isRigged ? 18 : 20} Balls <Key>Enter</Key></>
                         )
                       ) : (
-                        'Draw [Enter]'
+                        <>Draw<Key>Enter</Key></>
                       )}
                     </button>
                   )}

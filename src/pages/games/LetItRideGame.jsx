@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluateLetItRideHand, evaluateLirThreeCardBonus } from '@/lib/casino/poker';
@@ -285,14 +286,14 @@ export default function LetItRideGame({ ctx }) {
                         onClick={handleLirPullBack}
                         className="py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 border border-cyan-300/60 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Pull Back {lirStage === 'decision1' ? 'Bet #1' : 'Bet #2'} [P]
+                        Pull Back {lirStage === 'decision1' ? 'Bet #1' : 'Bet #2'} <Key>P</Key>
                       </button>
                       <button
                         type="button"
                         onClick={handleLirLetItRide}
                         className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 border border-amber-300/60 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                       >
-                        Let It Ride [L]
+                        Let It Ride <Key>L</Key>
                       </button>
                     </div>
                   )}
@@ -356,7 +357,7 @@ export default function LetItRideGame({ ctx }) {
                           disabled={lirDealing || (prevLastBets.base || 0) <= 0}
                           className="px-2.5 py-1.5 rounded-lg bg-lime-900 hover:bg-lime-800 disabled:opacity-40 text-lime-200 text-[11px] font-bold cursor-pointer"
                         >
-                          Same Bet [S]
+                          Same Bet <Key>S</Key>
                         </button>
                         <button
                           type="button"
@@ -369,7 +370,7 @@ export default function LetItRideGame({ ctx }) {
                           }`}
                         >
                           <Play size={14} />
-                          <span>{lirDealing ? 'Dealing...' : 'Deal Hand [Enter]'}</span>
+                          <span>{lirDealing ? 'Dealing...' : <>Deal Hand<Key>Enter</Key></>}</span>
                         </button>
                       </div>
                     </div>
@@ -392,7 +393,7 @@ export default function LetItRideGame({ ctx }) {
                           onClick={handleNextLirHand}
                           className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-lime-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
                         >
-                          Next Hand [Enter] →
+                          Next Hand <Key>Enter</Key> →
                         </button>
                       )}
                     </div>
@@ -403,7 +404,7 @@ export default function LetItRideGame({ ctx }) {
                           ? 'Revealing cards...'
                           : isMultiplayer && !lirCardsRevealed
                           ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                          : 'Choose Pull Back [P] or Let It Ride [L]'}
+                          : <>Choose Pull Back<Key>P</Key> or Let It Ride<Key>L</Key></>}
                       </span>
                       <span className="font-black text-amber-300">
                         In Action: {money(totalLirInAction)}

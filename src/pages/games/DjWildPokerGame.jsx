@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import {
@@ -5,7 +6,6 @@ import {
   evaluateDjWildHand,
   getDjWildBlindPaytable,
   getDjWildTripsPay,
-  getDjWildBadBeatPay,
 } from '@/lib/casino/djwild';
 import { Play, X } from 'lucide-react';
 
@@ -173,10 +173,16 @@ export default function DjWildPokerGame({ ctx }) {
         {/* LEFT: BETS + PAYTABLES */}
         <div className="lg:col-span-5 bg-[#0a1230] p-3 rounded-2xl border-2 border-blue-700/60 shadow-2xl flex flex-col justify-center gap-2">
           <div className="grid grid-cols-2 gap-2">
-            {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentDjTier.minBet))}
-            {betBox('blind', 'Blind', 'text-cyan-200', '= ante', true)}
             {betBox('trips', 'Trips', 'text-sky-300', '3 of a kind+')}
             {betBox('badBeat', 'Two-Way Bad Beat', 'text-sky-200', 'both flush+')}
+            {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentDjTier.minBet))}
+            {betBox('blind', 'Blind', 'text-cyan-200', '= ante', true)}
+          </div>
+
+          <div className="py-2 px-2 rounded-xl border-2 border-amber-600/50 bg-[#0b1330] flex flex-col items-center justify-center gap-1">
+            <span className="text-[10px] font-black tracking-wider uppercase text-amber-300">Play</span>
+            <span className="font-mono font-black text-white text-sm">{money(ante * 2)}</span>
+            <span className="text-[9px] text-blue-200/70 font-mono">2x ante</span>
           </div>
 
           <div className="bg-[#050a1c] border border-blue-800/70 rounded-xl p-2">
@@ -191,36 +197,6 @@ export default function DjWildPokerGame({ ctx }) {
             </div>
           </div>
 
-          <div className="bg-[#050a1c] border border-blue-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-sky-300 font-black mb-1">Trips (natural pays more)</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-blue-200">
-              {DJ_HAND_ROWS.filter((row) => getDjWildTripsPay(row.category)).map((row) => {
-                const pay = getDjWildTripsPay(row.category);
-                return (
-                  <div key={`dj-t-${row.category}`} className="flex justify-between gap-2">
-                    <span>{row.name}</span>
-                    <span className="text-sky-300 font-bold">
-                      {pay.base.toLocaleString('en-US')}:1{pay.natural > 0 ? <span className="text-emerald-400"> / {pay.natural.toLocaleString('en-US')}:1</span> : null}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="text-[10px] font-mono text-blue-300/70 mt-1">Natural = no twos or jokers in the hand.</div>
-          </div>
-
-          <div className="bg-[#050a1c] border border-blue-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-sky-200 font-black mb-1">Two-Way Bad Beat</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-blue-200">
-              {DJ_HAND_ROWS.filter((row) => getDjWildBadBeatPay(row.category)).map((row) => (
-                <div key={`dj-bb-${row.category}`} className="flex justify-between gap-2">
-                  <span>{row.category === 11 ? 'Royal / Five of a Kind' : row.name}</span>
-                  <span className="text-sky-200 font-bold">{getDjWildBadBeatPay(row.category).toLocaleString('en-US')}:1</span>
-                </div>
-              ))}
-            </div>
-            <div className="text-[10px] font-mono text-blue-300/70 mt-1">Wins only when both hands are trips or better; the loser's hand sets the pay; ties lose.</div>
-          </div>
         </div>
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
@@ -259,7 +235,7 @@ export default function DjWildPokerGame({ ctx }) {
                     disabled={ante + (djBets.blind || 0) + (djBets.trips || 0) + (djBets.badBeat || 0) + ante * 2 > (ctx.bankroll || 0)}
                     className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 disabled:border-slate-800 border border-amber-300/60 text-slate-950 font-black text-[11px] shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
                   >
-                    Play 2x [P]
+                    Play 2x <Key>P</Key>
                   </button>
                 </div>
               </div>
@@ -268,7 +244,7 @@ export default function DjWildPokerGame({ ctx }) {
                 onClick={handleDjFold}
                 className="py-2 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
               >
-                Fold (Forfeit Ante &amp; Blind) [F]
+                Fold (Forfeit Ante &amp; Blind) <Key>F</Key>
               </button>
             </div>
           )}
@@ -323,7 +299,7 @@ export default function DjWildPokerGame({ ctx }) {
                   disabled={djDealing || (djLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 disabled:opacity-40 text-blue-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet [S]
+                  Same Bet <Key>S</Key>
                 </button>
                 <button
                   type="button"
@@ -336,7 +312,7 @@ export default function DjWildPokerGame({ ctx }) {
                   }`}
                 >
                   <Play size={14} />
-                  <span>{djDealing ? 'Dealing...' : 'Deal Hand [Enter]'}</span>
+                  <span>{djDealing ? 'Dealing...' : <>Deal Hand<Key>Enter</Key></>}</span>
                 </button>
               </div>
             </div>
@@ -352,7 +328,7 @@ export default function DjWildPokerGame({ ctx }) {
             </div>
           ) : (
             <div className="flex items-center justify-between bg-[#050a1c] px-3 py-2 rounded-xl border border-blue-800/80 text-xs font-mono text-blue-200">
-              <span>{djDealing ? 'Dealing cards...' : 'Play 2x to stay in, or Fold [F]'}</span>
+              <span>{djDealing ? 'Dealing cards...' : <>Play 2x to stay in, or Fold<Key>F</Key></>}</span>
               <span className="font-black text-amber-300">
                 Total In: {money(ante + (djBets.blind || 0) + (djBets.trips || 0) + (djBets.badBeat || 0) + (djBets.play || 0))}
               </span>

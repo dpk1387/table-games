@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluateVideoPokerHand, getVpPaytableRows } from '@/lib/casino/poker';
@@ -161,7 +162,7 @@ export default function VideoPokerGame({ ctx }) {
                 ) : vpStage === 'hold' ? (
                   <div className="flex items-center gap-2 flex-wrap justify-center">
                     <span className="px-3 py-1 rounded-xl bg-indigo-950/90 border border-indigo-500/60 text-xs font-bold text-indigo-200">
-                      Tap cards (or press 1–5) to HOLD, then press DRAW
+                      <span className="sm:hidden">Tap cards to HOLD, then tap DRAW</span><span className="hidden sm:inline">Tap cards (or press 1–5) to HOLD, then press DRAW</span>
                     </span>
                     {liveEval && liveEval.perCoin > 0 && (
                       <span className="px-3 py-1 rounded-xl bg-amber-400/20 border border-amber-400 text-xs font-black text-amber-300">
@@ -171,7 +172,7 @@ export default function VideoPokerGame({ ctx }) {
                   </div>
                 ) : (
                   <span className="text-xs font-bold text-indigo-300/90">
-                    Select 1 to 5 coins and press Deal [Enter]
+                    Select 1 to 5 coins and press Deal<Key>Enter</Key>
                   </span>
                 )}
               </div>
@@ -272,7 +273,7 @@ export default function VideoPokerGame({ ctx }) {
                         className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-50 text-slate-950 font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                       >
                         <Play size={14} />
-                        <span>{vpDealing ? 'Drawing...' : 'Draw [Enter]'}</span>
+                        <span>{vpDealing ? 'Drawing...' : <>Draw<Key>Enter</Key></>}</span>
                       </button>
                     </>
                   ) : vpStage === 'settled' && isMultiplayer ? (
@@ -298,7 +299,7 @@ export default function VideoPokerGame({ ctx }) {
                       }`}
                     >
                       <Play size={14} />
-                      <span>{vpDealing ? 'Dealing...' : vpStage === 'settled' ? 'Deal Next Hand [Enter]' : 'Deal [Enter]'}</span>
+                      <span>{vpDealing ? 'Dealing...' : vpStage === 'settled' ? <>Deal Next Hand<Key>Enter</Key></> : <>Deal<Key>Enter</Key></>}</span>
                     </button>
                   )}
                 </div>

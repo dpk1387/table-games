@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
@@ -127,14 +128,14 @@ export default function BlackjackGame({ ctx }) {
                         onClick={() => handleEvenMoneyDecision(true)}
                         className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs cursor-pointer shadow"
                       >
-                        Even Money (1:1) [I]
+                        Even Money (1:1) <Key>I</Key>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleEvenMoneyDecision(false)}
                         className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
                       >
-                        Decline [N]
+                        Decline <Key>N</Key>
                       </button>
                     </div>
                   </>
@@ -160,14 +161,14 @@ export default function BlackjackGame({ ctx }) {
                         disabled={!insSlot?.active || insCost <= 0 || insCost > bankroll || insSlot.insuranceBet > 0}
                         className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black text-xs cursor-pointer shadow"
                       >
-                        {insCost > bankroll ? 'Insufficient Bankroll' : `Take Insurance (${money(insCost)}) [I]`}
+                        {insCost > bankroll ? 'Insufficient Bankroll' : <>Take Insurance ({money(insCost)})<Key>I</Key></>}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleInsuranceDecision(false, 0)}
                         className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs cursor-pointer shadow"
                       >
-                        No Insurance [N]
+                        No Insurance <Key>N</Key>
                       </button>
                     </div>
                   </>
@@ -503,7 +504,7 @@ export default function BlackjackGame({ ctx }) {
                     disabled={lastWagers.reduce((s, w) => s + w, 0) === 0}
                     className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Same Bet [S]
+                    Same Bet <Key>S</Key>
                   </button>
                   <button
                     type="button"
@@ -552,7 +553,7 @@ export default function BlackjackGame({ ctx }) {
                     onClick={handleDoubleRescue}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    Double Down Rescue [R]
+                    Double Down Rescue <Key>R</Key>
                   </button>
                   <button
                     type="button"
@@ -578,7 +579,7 @@ export default function BlackjackGame({ ctx }) {
                     disabled={isActionPending || activeHand.isFinished}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    Hit [H]
+                    Hit <Key>H</Key>
                   </button>
 
                   <button
@@ -587,7 +588,7 @@ export default function BlackjackGame({ ctx }) {
                     disabled={isActionPending || activeHand.isFinished}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    Stand [S]
+                    Stand <Key>S</Key>
                   </button>
 
                   <button
@@ -596,7 +597,7 @@ export default function BlackjackGame({ ctx }) {
                     disabled={isActionPending || activeHand.isFinished || (activeHand.cards.length !== 2 && !isSpanish21) || (isSpanish21 && isRigged && activeHand.cards.length !== 2) || (freeDoubleAvailable ? false : activeHand.bet > bankroll) || (isRigged && !isSpanish21 && (activeHand.isSplit || (activeHandInfo?.total !== 10 && activeHandInfo?.total !== 11)))}
                     className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                   >
-                    {freeDoubleAvailable ? 'Free Double' : `Double (${money(activeHand.bet)})`} [D]
+                    {freeDoubleAvailable ? 'Free Double' : `Double (${money(activeHand.bet)})`} <Key>D</Key>
                   </button>
 
                   {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (
@@ -606,7 +607,7 @@ export default function BlackjackGame({ ctx }) {
                       disabled={isActionPending || activeHand.isFinished || (freeSplitAvailable ? false : activeHand.bet > bankroll) || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
                       className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                     >
-                      {freeSplitAvailable ? 'Free Split' : `Split (${money(activeHand.bet)})`} [P]
+                      {freeSplitAvailable ? 'Free Split' : `Split (${money(activeHand.bet)})`} <Key>P</Key>
                     </button>
                   )}
 
@@ -617,7 +618,7 @@ export default function BlackjackGame({ ctx }) {
                       disabled={isActionPending || activeHand.isFinished}
                       className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950 disabled:opacity-40 text-rose-300 border border-rose-500/40 font-bold text-xs cursor-pointer transition-colors"
                     >
-                      Surrender [R]
+                      Surrender <Key>R</Key>
                     </button>
                   )}
                 </div>

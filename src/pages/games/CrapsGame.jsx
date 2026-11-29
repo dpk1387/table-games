@@ -1,3 +1,4 @@
+import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { Play } from 'lucide-react';
@@ -915,7 +916,7 @@ export default function CrapsGame({ ctx }) {
                 }
                 className="px-3 py-1.5 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-700/60 text-cyan-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet [S]
+                Same Bet <Key>S</Key>
               </button>
 
               <button
