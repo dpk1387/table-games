@@ -12,32 +12,32 @@ Beat the dealer's hand total without exceeding 21. You can wager on multiple pla
     Select a chip denomination and click the **Main** betting spot on one or more seats. Optionally wager on **Pairs**, **21+3**, **777**, **Buster**, or **Lucky**.
   </Step>
   <Step title="Deal">
-    Press `Enter` or click **Deal**. Each active seat receives two face-up cards; the dealer receives one face-up card and one face-down hole card.
+    Press `Enter` or click **Deal**. Each active seat receives two face-up cards from a 6-deck shoe; the dealer receives one face-up card and one face-down hole card.
   </Step>
   <Step title="Insurance & Even Money">
     If the dealer shows an **Ace**, you may buy **Insurance** (costs `1/2` of your main bet; pays `2:1` if the dealer has Blackjack) or take **Even Money** (`1:1`) if you hold a natural Blackjack.
   </Step>
   <Step title="Play Your Hands">
-    Act on each hand in turn: **Hit** (`H`), **Stand** (`S`), **Double Down** (`D`), **Split** (`P`, up to 4 hands per seat), or **Surrender** (`R`, recovers `50%` of your initial bet).
+    Act on each hand in turn: **Hit** (`H`), **Stand** (`S`), **Double Down** (`D` on any two cards, including after a split), **Split** (`P`, up to 4 hands per seat), or **Late Surrender** (`R`, recovers `50%` of your initial bet).
   </Step>
   <Step title="Dealer Turn & Settlement">
-    The dealer reveals their hole card and draws until reaching 17 or higher. Highest total `<= 21` wins.
+    The dealer reveals their hole card and stands on all 17s (`S17`). Highest total `<= 21` wins.
   </Step>
 </Steps>
 
 ## Main Game Payouts
 
-| Outcome | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Natural Blackjack** | `3:2` | `3:2` | `6:5` | `6:5` |
-| **Regular Win** | `1:1` | `1:1` | `1:1` | `1:1` |
-| **Insurance** | `2:1` | `2:1` | `2:1` | `2:1` |
-| **Even Money** | `1:1` | `1:1` | `1:1` | `1:1` |
-| **Late Surrender** | `50%` back | `50%` back | `50%` back | `50%` back |
+| Outcome | Payout |
+| :--- | :--- |
+| **Natural Blackjack** | `3:2` |
+| **Regular Win** | `1:1` |
+| **Insurance** | `2:1` |
+| **Even Money** | `1:1` |
+| **Late Surrender** | `50%` of bet returned |
 
 ## Side Bets
 
-All five side bets are available on every seat and use the same payouts across modes:
+All five side bets are available on every seat:
 
 <Tabs>
   <Tab title="Perfect Pairs">
@@ -98,16 +98,6 @@ All five side bets are available on every seat and use the same payouts across m
   </Tab>
 </Tabs>
 
-## House Rule Modes
-
-| Rule | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Shoe Size** | 4 decks (no cut card) | 6 decks | 8 decks | 6 decks |
-| **Dealer 17 Rule** | Stands on all 17s (`S17`) | Stands on all 17s (`S17`) | Hits soft 17 (`H17`) | Hits soft 17 (`H17`) |
-| **Double After Split (DAS)** | Allowed | Allowed | Banned | Banned |
-| **Double Down Restriction** | Any 2 cards | Any 2 cards | Any 2 cards | Totals of `10` or `11` only |
-| **Special Rules** | Live Hi-Lo true & running count; **5-Card Charlie** auto-win; natural pays after dealer draw if Buster bet is live | Standard Vegas rules | Dealer wins exact ties | Dealer **22** pushes all non-busted hands |
-
 ## Keyboard Shortcuts
 
 | Key | Action |
@@ -120,3 +110,28 @@ All five side bets are available on every seat and use the same payouts across m
 | `D` | Double Down |
 | `P` | Split Pair |
 | `R` | Surrender |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **4-Deck Shoe (No Cut Card)**: Every card in the shoe is dealt before reshuffling.
+- **Live Hi-Lo Count**: Displays both the true count and the running count directly on the felt.
+- **5-Card Charlie**: Any unbusted 5-card player hand wins automatically.
+- **Buster Natural Deferral**: When a Buster side bet is live, a player natural Blackjack settles after the dealer finishes drawing.
+
+### Unfair Mode
+
+- **8-Deck Shoe**: Increases shoe size from 6 decks to 8 decks.
+- **6:5 Blackjack**: Natural Blackjack pays `6:5` instead of `3:2`.
+- **Dealer Hits Soft 17 (`H17`)**: Dealer draws on soft 17 instead of standing.
+- **No Double After Split (DAS)**: Doubling after splitting a pair is banned.
+- **Ties Lose**: Dealer wins all exact hand total ties.
+
+### Rigged Mode
+
+- **6:5 Blackjack**: Natural Blackjack pays `6:5` instead of `3:2`.
+- **Dealer Hits Soft 17 (`H17`)**: Dealer draws on soft 17.
+- **No Double After Split (DAS)**: Doubling after splitting is banned.
+- **Restricted Doubling**: Double Down is allowed only on initial two-card totals of `10` or `11`.
+- **Dealer Push 22**: A dealer total of `22` pushes all non-busted player hands instead of busting.

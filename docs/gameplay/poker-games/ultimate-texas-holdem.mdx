@@ -15,13 +15,13 @@ Make the best 5-card poker hand out of your two hole cards and five community ca
     You receive two face-up hole cards while the community cards and dealer cards remain face down. **Check** (`C`) or place a `3x` or `4x` **Play** bet (`B` bets `4x`).
   </Step>
   <Step title="Flop Decision">
-    Three community cards are revealed. If you checked pre-flop, you may **Check** (`C`) or bet `2x` Ante on **Play** (in **Advantage** mode, you may bet `2x` or `3x`, with `B` betting `3x`).
+    Three community cards are revealed. If you checked pre-flop, you may **Check** (`C`) or bet `2x` Ante on **Play** (`B`).
   </Step>
   <Step title="River Decision">
     The final two community cards are revealed. If you have not placed Play yet, bet `1x` Ante (`B`) or **Fold** (`F`) to forfeit Ante and Blind.
   </Step>
   <Step title="Showdown">
-    The dealer reveals two hole cards. Dealer qualifies with **Pair or better** (**Pair of 4s or better** in **Rigged** mode). Beat the dealer to win `1:1` on Play; Ante wins `1:1` if the dealer qualifies (and pushes otherwise).
+    The dealer reveals two hole cards. The dealer qualifies with a **Pair or better**. Beat the dealer to win `1:1` on Play; Ante wins `1:1` if the dealer qualifies (and pushes otherwise).
   </Step>
 </Steps>
 
@@ -29,37 +29,29 @@ Make the best 5-card poker hand out of your two hole cards and five community ca
 
 ### Blind Bet (When Player Wins)
 
-| Hand | Advantage / Fair / Unfair | Rigged |
-| :--- | :--- | :--- |
-| **Royal Flush** | `500:1` | `100:1` |
-| **Straight Flush** | `50:1` | `25:1` |
-| **Four of a Kind** | `10:1` | `10:1` |
-| **Full House** | `3:1` | `2:1` |
-| **Flush** | `3:2` | `1:1` |
-| **Straight** | `1:1` | Push (`0`) |
-| **Less than Straight** | Push (`0`) | Push (`0`) |
+| Hand | Payout |
+| :--- | :--- |
+| **Royal Flush** | `500:1` |
+| **Straight Flush** | `50:1` |
+| **Four of a Kind** | `10:1` |
+| **Full House** | `3:1` |
+| **Flush** | `3:2` |
+| **Straight** | `1:1` |
+| **Less than Straight** | Push (`0`) |
 
 ### Trips Side Bet
 
 Pays independently of the dealer's hand on your best 5-card hand:
 
-| Hand | Advantage / Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- |
-| **Royal Flush** | `50:1` | `50:1` | `50:1` |
-| **Straight Flush** | `40:1` | `40:1` | `40:1` |
-| **Four of a Kind** | `30:1` | `30:1` | `30:1` |
-| **Full House** | `8:1` | `8:1` | `8:1` |
-| **Flush** | `7:1` | `6:1` | `5:1` |
-| **Straight** | `4:1` | `5:1` | `4:1` |
-| **Three of a Kind** | `3:1` | `3:1` | `2:1` |
-
-## House Rule Modes
-
-| Feature | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Flop Play Options** | Check, `2x`, or `3x` | Check or `2x` | Check or `2x` | Check or `2x` |
-| **Dealer Qualification** | Pair or better | Pair or better | Pair or better | **Pair of 4s or better** |
-| **Blind / Trips Tables** | Full pay | Full pay | Trips Flush `6:1`, Straight `5:1` | Reduced Blind & Trips payouts |
+| Hand | Payout |
+| :--- | :--- |
+| **Royal Flush** | `50:1` |
+| **Straight Flush** | `40:1` |
+| **Four of a Kind** | `30:1` |
+| **Full House** | `8:1` |
+| **Flush** | `7:1` |
+| **Straight** | `4:1` |
+| **Three of a Kind** | `3:1` |
 
 ## Keyboard Shortcuts
 
@@ -68,5 +60,27 @@ Pays independently of the dealer's hand on your best 5-card hand:
 | `Enter` | Deal cards / Advance to next hand |
 | `S` *(betting)* | Rebet previous wagers |
 | `C` | Check (Pre-Flop / Flop) |
-| `B` | Bet max Play (`4x` Pre-Flop, `2x`/`3x` Flop, `1x` River) |
+| `B` | Bet max Play (`4x` Pre-Flop, `2x` Flop, `1x` River) |
 | `F` | Fold (River) |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **Expanded Flop Play Options**: On the Flop, you may Check, bet `2x`, or bet **`3x`** Ante (`B` shortcut bets `3x`).
+
+### Unfair Mode
+
+- **Modified Trips Paytable**: Trips **Flush** drops to `6:1` (from `7:1`), while Trips **Straight** pays `5:1` (up from `4:1`).
+
+### Rigged Mode
+
+- **Stricter Dealer Qualification**: The dealer requires a **Pair of 4s or better** to qualify instead of any Pair.
+- **Reduced Blind Paytable**:
+  - **Royal Flush**: `100:1`
+  - **Straight Flush**: `25:1`
+  - **Four of a Kind**: `10:1`
+  - **Full House**: `2:1`
+  - **Flush**: `1:1`
+  - **Straight or lower**: Push (`0`)
+- **Reduced Trips Paytable**: Trips **Flush** drops to `5:1` and **Three of a Kind** drops to `2:1`.

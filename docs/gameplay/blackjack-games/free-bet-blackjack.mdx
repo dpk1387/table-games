@@ -9,16 +9,16 @@ Enjoy complimentary **Free Doubles** and **Free Splits** funded by the house usi
 
 <Steps>
   <Step title="Place Wagers">
-    Place your **Main** bet, plus optional **Pot of Gold** (`max: min(tierMax, 20× minBet)`) and **TriLux** (`max: min(tierMax, 50× minBet)`) side bets.
+    Place your **Main** bet from a 6-deck shoe, plus optional **Pot of Gold** (`max: min(tierMax, 20× minBet)`) and **TriLux** (`max: min(tierMax, 50× minBet)`) side bets.
   </Step>
   <Step title="Free Double">
-    On any initial two-card hard `9`, `10`, or `11` (`10` or `11` only in **Unfair** mode), the house adds a **Free Bet Token** matching your wager instead of using your bankroll.
+    On any initial two-card hard `9`, `10`, or `11`, the house adds a **Free Bet Token** matching your wager instead of taking extra chips from your bankroll.
   </Step>
   <Step title="Free Split">
-    Split pairs of `2s` through `9s` and **Aces** for free (up to 4 hands, with Free Doubles allowed after splitting). *In **Rigged** mode, pairs of `9s` and `Aces` must be paid for.*
+    Split pairs of `2s` through `9s` and **Aces** for free (up to 4 hands, including resplitting Aces, with Free Doubles allowed after splitting).
   </Step>
   <Step title="Push 22 Catch & Settlement">
-    If you win, **both your original wager and every Free Bet Token pay `1:1`**! If you lose or push, only your own wager is at risk. In **Fair / Unfair**, a dealer total of **`22` pushes** all remaining hands (natural Blackjacks still win).
+    If you win, **both your original wager and every Free Bet Token pay `1:1`**! If you lose or push, only your own wager is at risk. A dealer total of **`22` pushes** all remaining player hands (natural Blackjacks still pay `3:2`).
   </Step>
 </Steps>
 
@@ -28,12 +28,13 @@ Enjoy complimentary **Free Doubles** and **Free Splits** funded by the house usi
 
 ### Main Hand
 
-| Outcome | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Natural Blackjack** | `3:2` | `3:2` | `6:5` | `6:5` |
-| **Regular Win** | `1:1` *(includes Free Tokens)* | `1:1` *(includes Free Tokens)* | `1:1` *(includes Free Tokens)* | `1:1` *(includes Free Tokens)* |
-| **Insurance / Even Money** | `2:1` / `1:1` | `2:1` / `1:1` | `2:1` / `1:1` | `2:1` / `1:1` |
-| **Dealer 22 Rule** | **Dealer Busts (all live hands paid!)** | Pushes remaining hands | Pushes remaining hands | **Dealer `22` & `23` both push** |
+| Outcome | Payout |
+| :--- | :--- |
+| **Natural Blackjack** | `3:2` |
+| **Regular Win** | `1:1` *(includes Free Tokens)* |
+| **Insurance** | `2:1` |
+| **Even Money** | `1:1` |
+| **Dealer `22`** | All remaining hands push *(naturals still pay `3:2`)* |
 
 ### Pot of Gold (Total Free Bet Tokens in One Hand)
 
@@ -50,15 +51,6 @@ Enjoy complimentary **Free Doubles** and **Free Splits** funded by the house usi
 
 Pays a flat **`9:1`** whenever your first two cards plus the dealer's upcard form a **Flush**, **Straight**, **Three of a Kind**, or **Straight Flush**.
 
-## House Rule Modes
-
-| Feature | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Shoe Size** | **4 decks** | 6 decks | 8 decks | 8 decks |
-| **Dealer 22** | **Dealer busts** | Pushes all non-busts | Pushes all non-busts | **Dealer `22` & `23` push** |
-| **Free Doubles** | Hard `9, 10, 11` | Hard `9, 10, 11` | Hard `10, 11` only | Hard `9, 10, 11` |
-| **Free Splits** | `2s–9s` & `Aces` (resplit Aces) | `2s–9s` & `Aces` (resplit Aces) | `2s–9s` & `Aces` (no resplit Aces) | **`2s–8s` only** (no free 9s / Aces) |
-
 ## Keyboard Shortcuts
 
 | Key | Action |
@@ -70,3 +62,24 @@ Pays a flat **`9:1`** whenever your first two cards plus the dealer's upcard for
 | `S` *(turn)* | Stand |
 | `D` | Free Double / Double Down |
 | `P` | Free Split / Split |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **4-Deck Shoe**: Reduces the shoe from 6 decks to 4 decks.
+- **Dealer `22` Busts**: A dealer total of `22` counts as a bust instead of a push, so all remaining player hands win `1:1` alongside their Free Bet Tokens.
+
+### Unfair Mode
+
+- **8-Deck Shoe**: Increases the shoe from 6 decks to 8 decks.
+- **6:5 Blackjack**: Natural Blackjack pays `6:5` instead of `3:2`.
+- **No Free Double on `9`**: Free Doubles are restricted to initial hard `10` or `11` only.
+- **No Resplitting Aces**: Split Aces cannot be resplit.
+
+### Rigged Mode
+
+- **8-Deck Shoe**: Increases the shoe from 6 decks to 8 decks.
+- **6:5 Blackjack**: Natural Blackjack pays `6:5` instead of `3:2`.
+- **Dealer `22` & `23` Push**: Both dealer `22` and `23` push all non-busted player hands instead of busting.
+- **Restricted Free Splits**: Free Splits apply only to pairs of `2s–8s` (pairs of `9s` and Aces must be paid for out of your bankroll).

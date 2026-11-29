@@ -16,13 +16,13 @@ Split seven cards from a **53-card deck** (52 standard cards plus a semi-wild Jo
     Place a **Main** bet, plus optional **Ace-High** and **Fortune Bonus** side bets.
   </Step>
   <Step title="Dealer Reveals & Auto-Push">
-    The dealer receives seven cards face up and sets their 5-card High and 2-card Low hands according to House Way. If the dealer's High hand is an auto-push Pai Gow (strictly **Ace-High** in Fair/Advantage), Main bets push automatically.
+    The dealer receives seven cards face up and sets their 5-card High and 2-card Low hands according to House Way. If the dealer's High hand is strictly **Ace-High**, Main bets push automatically.
   </Step>
   <Step title="Set Your High & Low Hands">
     Assign five cards to your **High** hand and two cards to your **Low** hand (`1–7` to toggle cards or `H` for **House Way**). Your High hand must outrank your Low hand or your hand fouls.
   </Step>
   <Step title="Showdown">
-    Beat **both** dealer hands to win `1:1` with no commission. Win one and lose one to **Push**. Lose both and your Main bet loses. Exact rank ties (**"Copies"**) go to the dealer (or to the **player** in **Advantage** mode).
+    Beat **both** dealer hands to win `1:1` with no commission. Win one and lose one to **Push**. Lose both and your Main bet loses. Exact rank ties (**"Copies"**) go to the dealer.
   </Step>
 </Steps>
 
@@ -30,35 +30,27 @@ Split seven cards from a **53-card deck** (52 standard cards plus a semi-wild Jo
 
 ### Ace-High Side Bet
 
-| Outcome | Advantage / Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- |
-| **Both Player & Dealer Ace-High** | `40:1` | `30:1` | `40:1` |
-| **Dealer Ace-High (No J, Q, K)** | `15:1` | `15:1` | `10:1` |
-| **Dealer Ace-High (Any)** | `5:1` | `5:1` | `3:1` |
+| Outcome | Payout |
+| :--- | :--- |
+| **Both Player & Dealer Ace-High** | `40:1` |
+| **Dealer Ace-High (No J, Q, K)** | `15:1` |
+| **Dealer Ace-High (Any)** | `5:1` |
 
 ### Fortune Bonus (Your 7 Cards)
 
-| Hand | Advantage / Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- |
-| **7-Card Straight Flush (No Joker)** | `5,000:1` | `4,000:1` | `2,500:1` |
-| **Royal Flush + Royal Match (`K-Q` Suited)** | `2,000:1` | `2,000:1` | `1,500:1` |
-| **7-Card Straight Flush (With Joker)** | `1,000:1` | `1,000:1` | `800:1` |
-| **Five Aces** | `400:1` | `400:1` | `300:1` |
-| **Royal Flush** | `150:1` | `150:1` | `100:1` |
-| **Straight Flush** | `50:1` | `50:1` | `50:1` |
-| **Four of a Kind** | `25:1` | `25:1` | `25:1` |
-| **Full House** | `5:1` | `5:1` | `5:1` |
-| **Flush** | `4:1` | `4:1` | `3:1` |
-| **Three of a Kind** | `3:1` | `3:1` | `3:1` |
-| **Straight** | `2:1` | `2:1` | `2:1` |
-
-## House Rule Modes
-
-| Feature | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Dealer Auto-Push** | Ace-High only | Ace-High only | **Ace-High or King-High** | **Ace-High, King-High, or Queen-High** |
-| **Copies (Exact Ties)** | **Player wins copies** | Dealer wins copies | Dealer wins copies | Dealer wins copies |
-| **Auto-Lose Fast Resolution** | If no valid split can win, settles immediately | Standard showdown | Standard showdown | Standard showdown |
+| Hand | Payout |
+| :--- | :--- |
+| **7-Card Straight Flush (No Joker)** | `5,000:1` |
+| **Royal Flush + Royal Match (`K-Q` Suited)** | `2,000:1` |
+| **7-Card Straight Flush (With Joker)** | `1,000:1` |
+| **Five Aces** | `400:1` |
+| **Royal Flush** | `150:1` |
+| **Straight Flush** | `50:1` |
+| **Four of a Kind** | `25:1` |
+| **Full House** | `5:1` |
+| **Flush** | `4:1` |
+| **Three of a Kind** | `3:1` |
+| **Straight** | `2:1` |
 
 ## Keyboard Shortcuts
 
@@ -69,3 +61,28 @@ Split seven cards from a **53-card deck** (52 standard cards plus a semi-wild Jo
 | `1`–`7` | Toggle card between High and Low hand |
 | `H` | Apply **House Way** automatic split |
 | `A` | Toggle solo **Autoplay** |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **Player Wins Copies**: Exact rank ties ("Copies") go to the player instead of the dealer.
+- **Instant Unbeatable Settlement**: When no legal way of setting your seven cards can beat either dealer hand, the round settles immediately as a loss.
+
+### Unfair Mode
+
+- **Expanded Dealer Auto-Push**: Dealer automatically pushes on both **Ace-High** and **King-High** hands.
+- **Reduced Ace-High Side Bet**: Both Player & Dealer Ace-High drops to `30:1`.
+- **Reduced Fortune Bonus**: 7-Card Straight Flush (No Joker) drops to `4,000:1`.
+
+### Rigged Mode
+
+- **Widest Dealer Auto-Push**: Dealer automatically pushes on **Ace-High**, **King-High**, and **Queen-High** hands.
+- **Reduced Ace-High Side Bet**: Dealer Ace-High (No J, Q, K) drops to `10:1`, and Dealer Ace-High (Any) drops to `3:1`.
+- **Reduced Fortune Bonus**:
+  - **7-Card Straight Flush (No Joker)**: `2,500:1`
+  - **Royal Flush + Royal Match (`K-Q` Suited)**: `1,500:1`
+  - **7-Card Straight Flush (With Joker)**: `800:1`
+  - **Five Aces**: `300:1`
+  - **Royal Flush**: `100:1`
+  - **Flush**: `3:1`

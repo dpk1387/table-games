@@ -1,9 +1,9 @@
 ---
 title: "Casino War"
-description: "High-card duel against the dealer — higher rank wins 1:1, optional Tie bet up to 10:1, and Go to War tiebreakers."
+description: "High-card duel against the dealer — higher rank wins 1:1, optional Tie bet at 10:1, and Go to War tiebreakers."
 ---
 
-One card to you, one card to the dealer — **highest card rank wins immediately** (`2` low through `Ace` high; suits never matter). Ties settle your optional **Tie Bet** and trigger **Surrender** or **Go to War**.
+One card to you, one card to the dealer from a 6-deck shoe — **highest card rank wins immediately** (`2` low through `Ace` high; suits never matter). Ties settle your optional **Tie Bet** and trigger **Surrender** or **Go to War**.
 
 ## How to Play
 
@@ -17,22 +17,12 @@ One card to you, one card to the dealer — **highest card rank wins immediately
   <Step title="Win, Lose, or Tie">
     - **Higher Rank**: Main Bet pays `1:1`; Tie Bet loses.
     - **Lower Rank**: Main Bet and Tie Bet lose.
-    - **Exact Tie**: Tie Bet wins (`10:1`, or `9:1` in **Unfair** mode). Then choose **Surrender** (`S`) or **Go to War** (`W`).
+    - **Exact Tie**: Tie Bet wins **`10:1`**. Then choose **Surrender** (`S`, forfeit `50%` of your Main Bet) or **Go to War** (`W`).
   </Step>
   <Step title="Going to War">
-    Match your Main Bet as a **War Raise**; three cards are burnt, and one fresh card goes to each side. Win the war to collect **`1:1` on the Raise** while your **Main Bet pushes** (`1:2` on Raise in **Rigged** mode).
+    Match your Main Bet as a **War Raise**; three cards are burnt, and one fresh card goes to each side. If your War card ties or beats the dealer's War card, the **Raise pays `1:1`** and your **Main Bet pushes**.
   </Step>
 </Steps>
-
-## House Rule Modes
-
-| Feature | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Shoe Size** | 6 decks | 6 decks | 8 decks | 8 decks |
-| **Tie Bet Payout** | `10:1` | `10:1` | `9:1` | `10:1` |
-| **Surrender Penalty** | `50%` of Main Bet | `50%` of Main Bet | **Not offered** | **`75%`** of Main Bet |
-| **War Win Payout** | Raise `1:1`, Main pushes | Raise `1:1`, Main pushes | Raise `1:1`, Main pushes | **Raise `1:2`**, Main pushes |
-| **Second Tie During War** | **Raise pays `1:1` + `25%` bonus**, Main pushes | Raise `1:1`, Main pushes | **Dealer wins the war** | Raise `1:2`, Main pushes |
 
 ## Keyboard Shortcuts
 
@@ -43,3 +33,22 @@ One card to you, one card to the dealer — **highest card rank wins immediately
 | `S` *(tie)* | Surrender |
 | `W` *(tie)* | Go to War |
 | `A` | Toggle solo **Autoplay** |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **Second-Tie War Bonus**: If the War showdown ends in a second tie, your **Raise pays `1:1` plus a `25%` bonus** while your Main Bet pushes.
+
+### Unfair Mode
+
+- **8-Deck Shoe**: Increases shoe size from 6 decks to 8 decks.
+- **Reduced Tie Bet**: Tie Bet pays **`9:1`** instead of `10:1`.
+- **No Surrender**: You must **Go to War** on every tie; Surrender is disabled.
+- **Second Tie Loses**: If the War showdown ends in a second tie, the **dealer wins** both your Main Bet and your War Raise.
+
+### Rigged Mode
+
+- **8-Deck Shoe**: Increases shoe size from 6 decks to 8 decks.
+- **75% Surrender Penalty**: Surrendering on an initial tie forfeits **`75%`** of your Main Bet instead of `50%`.
+- **1:2 War Raise Payout**: Winning a War pays **`1:2`** on the War Raise (while the Main Bet pushes).

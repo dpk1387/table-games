@@ -1,9 +1,9 @@
 ---
 title: "Roulette"
-description: "Physics-driven Roulette wheel with inside bets, outside bets, and No-Zero, European, American, and Triple-Zero modes."
+description: "Physics-driven Roulette wheel with inside bets, outside bets, and European, No-Zero, American, and Triple-Zero modes."
 ---
 
-Predict which pocket the ivory ball lands in on an animated physics-driven Roulette wheel. Place inside bets, outside bets, or both directly on the felt grid.
+Predict which pocket the ivory ball lands in on an animated physics-driven European Single-Zero Roulette wheel (`37` pockets: `0` and `1–36`). Place inside bets, outside bets, or both directly on the felt grid.
 
 ## How to Play
 
@@ -25,11 +25,10 @@ Predict which pocket the ivory ball lands in on an animated physics-driven Roule
 
 | Bet Type | Coverage | Payout | Max Bet Cap |
 | :--- | :--- | :--- | :--- |
-| **Straight Up** | 1 number (`0–36`, `00`, `000`) | `35:1` (`32:1` in Rigged) | `1/10th` tier max |
+| **Straight Up** | 1 number (`0–36`) | `35:1` | `1/10th` tier max |
 | **Split** | 2 adjacent numbers | `17:1` | `1/5th` tier max |
-| **Street / Trio** | 3 numbers across a row or green zero combo | `11:1` | `1/3rd` tier max |
-| **Corner / First 4** | 4 intersecting numbers | `8:1` | `1/2` tier max |
-| **Basket / Top Line** | `0-00-1-2-3` or `000-00-0-1-2` | `6:1` | `1/2` tier max |
+| **Street / Trio** | 3 numbers across a row or zero combo | `11:1` | `1/3rd` tier max |
+| **Corner / First 4** | 4 intersecting numbers (or `0-1-2-3`) | `8:1` | `1/2` tier max |
 | **Six Line** | 2 adjacent rows (6 numbers) | `5:1` | `1/2` tier max |
 
 ### Outside Bets
@@ -41,15 +40,7 @@ Predict which pocket the ivory ball lands in on an animated physics-driven Roule
 | **Red / Black** | All 18 red or 18 black numbers | `1:1` | Full tier max |
 | **Even / Odd** | All 18 even or 18 odd numbers | `1:1` | Full tier max |
 | **Low / High** | `1–18` or `19–36` | `1:1` | Full tier max |
-| **Green Spot** | Single Zero (`35:1`), Double Zero Split (`17:1`), or Triple Zero Trio (`11:1`) | Varies by mode | Scaled by coverage |
-
-## House Rule Modes
-
-| Feature | Advantage (No-Zero) | Fair (European) | Unfair (American) | Rigged (Triple-Zero) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Pockets** | **36 pockets** (`1–36` only, no green zeros) | **37 pockets** (`0` + `1–36`) | **38 pockets** (`0`, `00` + `1–36`) | **39 pockets** (`0`, `00`, `000` + `1–36`) |
-| **Straight Up Payout** | `35:1` + `2%` bonus | `35:1` | `35:1` | `32:1` |
-| **Special Mechanic** | All winning bets earn a **+2% win bonus**, rounded down to the tier's lowest chip | Includes First 4 (`8:1`) bet | Standard American Basket (`6:1`) | Dedicated Green Trio (`11:1`) & Triple-Zero house edge |
+| **Green Spot (`0`)** | Single Zero | `35:1` | `1/10th` tier max |
 
 ## Keyboard Shortcuts
 
@@ -58,3 +49,22 @@ Predict which pocket the ivory ball lands in on an animated physics-driven Roule
 | `Enter` | Spin the wheel |
 | `S` | Rebet previous wagers |
 | `A` | Toggle solo **Autoplay** |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **No-Zero Wheel (`36` Pockets)**: The `0` pocket and all green betting spots are removed, leaving numbers `1–36` only.
+- **+2% Win Bonus**: All winning bets pay an extra `2%` bonus, rounded down to the lowest chip denomination in the active stakes tier.
+
+### Unfair Mode
+
+- **American Double-Zero Wheel (`38` Pockets)**: Adds `00` alongside `0` and `1–36`.
+- **Basket Bet (`6:1`)**: Replaces First 4 with the 5-number `0-00-1-2-3` Basket bet paying `6:1`.
+- **Green Spot (`17:1`)**: The Green betting spot covers the `0-00` split at `17:1`.
+
+### Rigged Mode
+
+- **Triple-Zero Wheel (`39` Pockets)**: Adds `00` and `000` alongside `0` and `1–36`.
+- **Reduced Straight Up Payout**: Straight Up single-number bets pay **`32:1`** instead of `35:1`.
+- **Green Trio (`11:1`)**: The Green betting spot covers the `0-00-000` trio at `11:1`, and the Basket bet covers `000-00-0-1-2` at `6:1`.

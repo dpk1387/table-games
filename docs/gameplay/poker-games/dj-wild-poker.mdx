@@ -3,7 +3,7 @@ title: "DJ Wild Poker"
 description: "Five-card wild stud poker where all four deuces and the Joker are wild, featuring Blind, Trips, and Two-Way Bad Beat bets."
 ---
 
-Beat the dealer in a 5-card stud showdown using a **53-card deck** (standard 52 cards plus a Joker) where **all four Deuces (`2`s) and Jokers are completely wild**. The dealer **always qualifies**.
+Beat the dealer in a 5-card stud showdown using a **53-card deck** (standard 52 cards plus a Joker) where **all four Deuces (`2`s) and the Joker are completely wild**. The dealer **always qualifies**.
 
 ## Hand Rankings (Highest to Lowest)
 
@@ -27,13 +27,13 @@ Beat the dealer in a 5-card stud showdown using a **53-card deck** (standard 52 
     Place mandatory equal wagers on **Ante** and **Blind**, plus optional **Trips** (`max: 50× minBet`) and **Two-Way Bad Beat** (`max: 25× minBet`) side bets.
   </Step>
   <Step title="Deal">
-    You and the dealer each receive five cards (in **Advantage** mode, **one dealer card is exposed** before you act).
+    You and the dealer each receive five cards (all dealer cards remain face down until showdown).
   </Step>
   <Step title="Play or Fold">
     Choose **Play** (`P` or `B`) for exactly `2x` your Ante, or **Fold** (`F`) to forfeit Ante and Blind (Trips and Two-Way Bad Beat still settle).
   </Step>
   <Step title="Showdown">
-    The dealer always qualifies. If you win, Ante and Play pay `1:1` and Blind pays by the Blind paytable (or pushes on lower hands). Exact ties push all three bets (in **Rigged** mode, ties go to the dealer).
+    The dealer always qualifies. If you win, Ante and Play pay `1:1` and Blind pays by the Blind paytable (or pushes on Three of a Kind or lower). Exact ties push Ante, Blind, and Play.
   </Step>
 </Steps>
 
@@ -41,21 +41,21 @@ Beat the dealer in a 5-card stud showdown using a **53-card deck** (standard 52 
 
 ### Blind Bet (Paid When You Win)
 
-| Hand | Advantage / Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- |
-| **Five Wilds** | `1,000:1` | `1,000:1` | `1,000:1` |
-| **Royal Flush** | `50:1` | `25:1` | `50:1` |
-| **Five of a Kind** | `10:1` | `8:1` | `10:1` |
-| **Straight Flush** | `9:1` | `6:1` | `9:1` |
-| **Four of a Kind** | `4:1` | `3:1` | `4:1` |
-| **Full House** | `3:1` | `2:1` | Push |
-| **Flush** | `2:1` | `1:1` | Push |
-| **Straight** | `1:1` | Push | Push |
-| **Three of a Kind or Lower** | Push | Push | Push |
+| Hand | Payout |
+| :--- | :--- |
+| **Five Wilds** | `1,000:1` |
+| **Royal Flush** | `50:1` |
+| **Five of a Kind** | `10:1` |
+| **Straight Flush** | `9:1` |
+| **Four of a Kind** | `4:1` |
+| **Full House** | `3:1` |
+| **Flush** | `2:1` |
+| **Straight** | `1:1` |
+| **Three of a Kind or Lower** | Push |
 
 ### Trips Side Bet (Always Pays, Naturals Pay More)
 
-A **Natural** hand contains no `2`s and no Jokers:
+A **Natural** hand contains no `2`s and no Joker:
 
 | Hand | Wild-Assisted | Natural (No `2`s / Joker) |
 | :--- | :--- | :--- |
@@ -83,14 +83,6 @@ Pays based on the **losing hand's rank** whenever both you and the dealer hold T
 | **Straight** | `100:1` |
 | **Three of a Kind** | `9:1` |
 
-## House Rule Modes
-
-| Feature | Advantage | Fair | Unfair | Rigged |
-| :--- | :--- | :--- | :--- | :--- |
-| **Deck** | **54 cards** (`4` Deuces + **`2` Jokers**) | **53 cards** (`4` Deuces + `1` Joker) | **53 cards** (`4` Deuces + `1` Joker) | **52 cards** (**No Joker**, Deuces still wild) |
-| **Exposed Dealer Card** | **1 card exposed** | None | None | None |
-| **Exact Ties** | Push | Push | Push | **Dealer wins ties** |
-
 ## Keyboard Shortcuts
 
 | Key | Action |
@@ -99,3 +91,27 @@ Pays based on the **losing hand's rank** whenever both you and the dealer hold T
 | `S` *(betting)* | Rebet previous wagers |
 | `P` / `B` | Play (`2x` Ante) |
 | `F` | Fold |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **Second Wild Joker (`54` Cards)**: Adds a second Joker to the deck alongside the four wild Deuces.
+- **Exposed Dealer Card**: One dealer card is revealed face up before you decide to Play or Fold.
+
+### Unfair Mode
+
+- **Reduced Blind Paytable**:
+  - **Royal Flush**: `25:1`
+  - **Five of a Kind**: `8:1`
+  - **Straight Flush**: `6:1`
+  - **Four of a Kind**: `3:1`
+  - **Full House**: `2:1`
+  - **Flush**: `1:1`
+  - **Straight or lower**: Push
+
+### Rigged Mode
+
+- **No Joker (`52` Cards)**: The Joker is removed from the deck (only the four Deuces remain wild).
+- **Ties Lose**: Exact hand ties go to the dealer instead of pushing.
+- **Restricted Blind Paytable**: Full House, Flush, and Straight **push** instead of paying (only Four of a Kind `4:1` and above pay on the Blind).
