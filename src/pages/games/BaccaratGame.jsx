@@ -1,7 +1,7 @@
 import { Key } from '@/lib/shortcut';
 import React, { useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
-import { BACCARAT_SIDE_BET_KEYS, BACCARAT_SIDE_BET_LABELS, sumBaccaratSideBets } from '@/lib/casino/baccarat';
+import { BACCARAT_SIDE_BET_KEYS, BACCARAT_SIDE_BET_LABELS, getBaccaratSideBetMax, sumBaccaratSideBets } from '@/lib/casino/baccarat';
 import { Play, X, Edit2 } from 'lucide-react';
 
 export default function BaccaratGame({ ctx }) {
@@ -826,9 +826,14 @@ export default function BaccaratGame({ ctx }) {
       {/* OPTIONAL QUICK NUMERIC INPUT OVERLAY BAR WHEN EDITING A SPOT */}
       {editingSpot && !baccaratDealing && (
         <div className="z-20 max-w-md mx-auto w-full mb-2 bg-[#062916] border border-amber-300/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-xl">
-          <span className="text-xs font-bold text-amber-200 truncate">
-            Wager for {editingSpot.label}:
-          </span>
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-amber-200 truncate">
+              Wager for {editingSpot.label}
+            </div>
+            <div className="text-[10px] font-mono text-emerald-200/80">
+              Max {money(editingSpot.kind === 'main' ? currentBaccaratTier.maxBet : getBaccaratSideBetMax(editingSpot.key, currentBaccaratTier))}
+            </div>
+          </div>
           <div className="flex items-center gap-1.5">
             <input
               type="text"

@@ -25,6 +25,8 @@ import {
   baccaratCardValue,
   baccaratHandTotal,
   BACCARAT_SIDE_BET_KEYS,
+  BACCARAT_SIDE_BET_LABELS,
+  getBaccaratSideBetMax,
   createEmptyBaccaratSideBets,
   createEmptyBaccaratInputTexts,
   sumBaccaratSideBets,
@@ -11214,8 +11216,9 @@ export default function CasinoGames() {
   const handleBaccaratSideInputChange = (sideKey, text) => {
     if (baccaratDealing) return;
     const rawVal = parseBetInput(text);
+    const spotMax = getBaccaratSideBetMax(sideKey, currentBaccaratTier);
     const totalOthers = getTotalOtherBaccaratForSide(sideKey);
-    const maxAllowed = Math.min(currentBaccaratTier.maxBet, Math.max(0, bankroll - totalOthers));
+    const maxAllowed = Math.min(spotMax, Math.max(0, bankroll - totalOthers));
     const val = Math.min(rawVal, maxAllowed);
     setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: val }));
     setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: text }));
@@ -11225,10 +11228,11 @@ export default function CasinoGames() {
   const handleBaccaratSideInputBlur = (sideKey) => {
     if (baccaratDealing) return;
     const step = currentBaccaratTier.chips[0];
+    const spotMax = getBaccaratSideBetMax(sideKey, currentBaccaratTier);
     const totalOthers = getTotalOtherBaccaratForSide(sideKey);
     const adjusted = adjustBetToConstraints(parseBetInput(baccaratInputTexts[sideKey]), {
       minBet: step,
-      maxBet: currentBaccaratTier.maxBet,
+      maxBet: spotMax,
       step,
       maxBankroll: Math.max(0, bankroll - totalOthers),
     });
@@ -11239,8 +11243,12 @@ export default function CasinoGames() {
 
   const handleAddBaccaratSideChip = (sideKey, chipVal) => {
     if (baccaratDealing) return;
+    const spotMax = getBaccaratSideBetMax(sideKey, currentBaccaratTier);
     const next = (baccaratSideBets[sideKey] || 0) + chipVal;
-    if (next > currentBaccaratTier.maxBet) return;
+    if (next > spotMax) {
+      setBaccaratError(`${BACCARAT_SIDE_BET_LABELS[sideKey] || 'Side bet'} max bet is ${money(spotMax)}.`);
+      return;
+    }
     const totalOthers = getTotalOtherBaccaratForSide(sideKey);
     if (totalOthers + next > bankroll) return;
     setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: next }));
@@ -11251,11 +11259,12 @@ export default function CasinoGames() {
   const handleMaxBaccaratSide = (sideKey) => {
     if (baccaratDealing) return;
     const step = currentBaccaratTier.chips[0];
+    const spotMax = getBaccaratSideBetMax(sideKey, currentBaccaratTier);
     const totalOthers = getTotalOtherBaccaratForSide(sideKey);
     const available = Math.max(0, bankroll - totalOthers);
-    const maxVal = adjustBetToConstraints(Math.min(currentBaccaratTier.maxBet, available), {
+    const maxVal = adjustBetToConstraints(Math.min(spotMax, available), {
       minBet: step,
-      maxBet: currentBaccaratTier.maxBet,
+      maxBet: spotMax,
       step,
       maxBankroll: available,
     });
@@ -11287,20 +11296,29 @@ export default function CasinoGames() {
 
   const handleRebetBaccarat = () => {
     if (baccaratDealing) return;
-    const lastMain = (baccaratLastMainBets.player || 0) + (baccaratLastMainBets.banker || 0) + (baccaratLastMainBets.tie || 0);
-    const lastSide = sumBaccaratSideBets(baccaratLastSideBets);
+    const clampedMain = {
+      player: Math.min(baccaratLastMainBets.player || 0, currentBaccaratTier.maxBet),
+      banker: Math.min(baccaratLastMainBets.banker || 0, currentBaccaratTier.maxBet),
+      tie: Math.min(baccaratLastMainBets.tie || 0, currentBaccaratTier.maxBet),
+    };
+    const clampedSide = createEmptyBaccaratSideBets();
+    BACCARAT_SIDE_BET_KEYS.forEach((k) => {
+      clampedSide[k] = Math.min(baccaratLastSideBets[k] || 0, getBaccaratSideBetMax(k, currentBaccaratTier));
+    });
+    const lastMain = clampedMain.player + clampedMain.banker + clampedMain.tie;
+    const lastSide = sumBaccaratSideBets(clampedSide);
     const totalLast = lastMain + lastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
-    setBaccaratMainBets({ ...baccaratLastMainBets });
-    setBaccaratSideBets({ ...baccaratLastSideBets });
+    setBaccaratMainBets(clampedMain);
+    setBaccaratSideBets(clampedSide);
     const nextInputs = {
       ...createEmptyBaccaratInputTexts(),
-      player: String(baccaratLastMainBets.player || 0),
-      banker: String(baccaratLastMainBets.banker || 0),
-      tie: String(baccaratLastMainBets.tie || 0),
+      player: String(clampedMain.player),
+      banker: String(clampedMain.banker),
+      tie: String(clampedMain.tie),
     };
     BACCARAT_SIDE_BET_KEYS.forEach((k) => {
-      nextInputs[k] = String(baccaratLastSideBets[k] || 0);
+      nextInputs[k] = String(clampedSide[k] || 0);
     });
     setBaccaratInputTexts(nextInputs);
     setBaccaratError('');
@@ -11341,9 +11359,10 @@ export default function CasinoGames() {
       tie: String(normMain.tie),
     };
     BACCARAT_SIDE_BET_KEYS.forEach((key) => {
+      const spotMax = getBaccaratSideBetMax(key, currentBaccaratTier);
       const w = adjustBetToConstraints(baccaratSideBets[key] || 0, {
         minBet: step,
-        maxBet: currentBaccaratTier.maxBet,
+        maxBet: spotMax,
         step,
         maxBankroll: rem,
       });
@@ -13698,7 +13717,9 @@ export default function CasinoGames() {
                 {/* 3. TABLE LIMITS & RULES */}
                 <div className="bg-[#092415] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
                   <div className="text-amber-300 font-bold text-xs">{currentBaccaratTier.name} ({money(currentBaccaratTier.minBet)}-{money(currentBaccaratTier.maxBet)})</div>
-                  <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> · Max per Spot: <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
+                  <div>Main Bets (Player / Banker / Tie): <span className="text-amber-400 font-bold">{money(currentBaccaratTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentBaccaratTier.maxBet)}</span></div>
+                  <div>Cover All Max: <span className="text-amber-400 font-bold">{money(getBaccaratSideBetMax('coverAll', currentBaccaratTier))}</span> · Panda 8 / Heavenly 9 / Dragon Bonus / P-B-Either Pair Max: <span className="text-amber-400 font-bold">{money(getBaccaratSideBetMax('panda8', currentBaccaratTier))}</span></div>
+                  <div>Fortune 7 / Blazing 7s Max: <span className="text-amber-400 font-bold">{money(getBaccaratSideBetMax('blazing7s', currentBaccaratTier))}</span> · Perfect Pair Max: <span className="text-amber-400 font-bold">{money(getBaccaratSideBetMax('perfectPair', currentBaccaratTier))}</span></div>
                   <div>Shoe: 8 Decks · Chips: {currentBaccaratTier.chips.map((c) => money(c)).join(', ')}</div>
                 </div>
               </div>

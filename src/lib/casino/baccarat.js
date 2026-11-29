@@ -38,6 +38,27 @@ const BACCARAT_SIDE_BET_LABELS = {
   coverAll: 'Cover All',
 };
 
+const BACCARAT_SIDE_BET_MAX_MIN_MULT = {
+  blazing7s: 25,
+  fortune7: 25,
+  panda8: 50,
+  heavenly9: 50,
+  playerDragon: 50,
+  bankerDragon: 50,
+  playerPair: 50,
+  bankerPair: 50,
+  eitherPair: 50,
+  perfectPair: 20,
+};
+
+function getBaccaratSideBetMax(sideKey, tier) {
+  if (!tier) return 0;
+  if (sideKey === 'coverAll') return tier.maxBet;
+  const mult = BACCARAT_SIDE_BET_MAX_MIN_MULT[sideKey];
+  if (!mult) return tier.maxBet;
+  return Math.min(tier.maxBet, (tier.minBet || 1) * mult);
+}
+
 function createEmptyBaccaratSideBets() {
   return {
     playerPair: 0,
@@ -370,6 +391,7 @@ export {
   baccaratHandTotal,
   BACCARAT_SIDE_BET_KEYS,
   BACCARAT_SIDE_BET_LABELS,
+  getBaccaratSideBetMax,
   createEmptyBaccaratSideBets,
   createEmptyBaccaratInputTexts,
   sumBaccaratSideBets,
