@@ -6,7 +6,7 @@ import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBE
 import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
-import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, CRAZY4_HAND_ROWS } from '@/lib/casino/crazy4poker';
+import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
 import { getSuperMatchPays } from '@/lib/casino/blackjackswitch';
 import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise, HCF_FLUSH_BONUS_ROWS, HCF_STRAIGHT_FLUSH_ROWS, getHcfQualifyLabel } from '@/lib/casino/highcardflush';
 import { evaluateCasinoWar, warRankValue } from '@/lib/casino/casinowar';
@@ -108,9 +108,17 @@ const ADVANTAGE_RULES_BY_GAME = {
   ],
   ultimateth: [
     'On the flop you may Check, bet 2x or bet 3x (the B shortcut is on 3x).',
+    'Checking the flop stops on the turn (4th card), where you can Check or bet 2x.',
   ],
   threecard: [
     'One dealer card is exposed before you act.',
+  ],
+  caribbeanstud: [
+    'Two dealer cards are exposed before you act instead of one.',
+    'The dealer qualifies with any Ace-high or better.',
+  ],
+  crazy4poker: [
+    'On DiamondZ, finishing with exactly 3 diamonds pushes if at least one of them is the Ace or King of Diamonds.',
   ],
   paigow: [
     'Copies (exact ties) go to the player instead of the dealer.',
@@ -139,6 +147,9 @@ const ADVANTAGE_RULES_BY_GAME = {
   caribbeanstud: [
     "Two of the dealer's five cards are exposed before you decide.",
     'Dealer qualifies with any Ace-high or better instead of Ace-King.',
+  ],
+  crazy4poker: [
+    'DiamondZ: a 3-diamond pool containing the Ace or King of Diamonds pushes instead of losing.',
   ],
   highcardflush: [
     'Dealer qualifies with a 3-card 7-high flush (7-3-2) instead of 9-high.',
@@ -213,6 +224,7 @@ export default function CasinoGames() {
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
   const isUnfair = houseRulesMode === 'unfair' || isRigged;
+  const isCraplessCraps = isUnfair && !isRigged;
   const [activeGame, setActiveGame] = useState('blackjack'); // synced from the session by the effect below
   // Free Bet Blackjack reuses the blackjack table but adds house-funded doubles/splits.
   const isFreeBet = activeGame === 'freebet';
@@ -263,7 +275,7 @@ export default function CasinoGames() {
   const [mpPlayerHands, setMpPlayerHands] = useState(/** @type {Record<string, any>} */ ({}));
   const [mpRoundResults, setMpRoundResults] = useState(/** @type {any[]} */ ([]));
   const [mpRoundSummaryHeader, setMpRoundSummaryHeader] = useState('');
-  const [uthStage, setUthStage] = useState('betting'); // 'betting' | 'preflop' | 'flop' | 'river' | 'showdown'
+  const [uthStage, setUthStage] = useState('betting'); // 'betting' | 'preflop' | 'flop' | 'turn' | 'river' | 'showdown'
   const [uthMpQueue, setUthMpQueue] = useState(/** @type {string[]} */ ([]));
   const [uthMpQueueIdx, setUthMpQueueIdx] = useState(0);
   const [msStage, setMsStage] = useState('betting'); // 'betting' | 'street3' | 'street4' | 'street5' | 'showdown'
@@ -279,7 +291,7 @@ export default function CasinoGames() {
     ? (currentSession?.players || []).filter((p) => p.status !== 'completed' && p.name !== currentSession?.assignedDealer)
     : [];
   const currentMpBettor = isMultiplayer
-    ? (activeGame === 'ultimateth' && (uthStage === 'flop' || uthStage === 'river') && uthMpQueue[uthMpQueueIdx]
+    ? (activeGame === 'ultimateth' && (uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && uthMpQueue[uthMpQueueIdx]
         ? activeBettors.find((p) => p.id === uthMpQueue[uthMpQueueIdx]) || activeBettors[0]
         : activeGame === 'mississippistud' && (msStage === 'street4' || msStage === 'street5') && msMpQueue[msMpQueueIdx]
         ? activeBettors.find((p) => p.id === msMpQueue[msMpQueueIdx]) || activeBettors[0]
@@ -742,6 +754,36 @@ export default function CasinoGames() {
   const [crapsPassHits, setCrapsPassHits] = useState(0);
   const [crapsDontPassHits, setCrapsDontPassHits] = useState(0);
   const [crapsError, setCrapsError] = useState('');
+
+  useEffect(() => {
+    const forbidden = isCraplessCraps
+      ? ['dontPass', 'dontCome', 'layOdds']
+      : isRigged
+      ? ['place2', 'place3', 'place11', 'place12', 'takeOdds', 'layOdds']
+      : ['place2', 'place3', 'place11', 'place12'];
+    setCrapsBets((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      forbidden.forEach((k) => {
+        if (next[k]) {
+          delete next[k];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+    setCrapsInputTexts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      forbidden.forEach((k) => {
+        if (next[k]) {
+          delete next[k];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [isCraplessCraps, isRigged]);
 
   // CRAPS MULTIPLAYER BET SELECTION MODE
   const [mpCrapsBettingMode, setMpCrapsBettingMode] = useState('select_player'); // 'select_player' | 'editing_player'
@@ -1261,6 +1303,8 @@ export default function CasinoGames() {
 
   const getCrapsBetMax = (betKey, lineWager = 0) => {
     const min = currentCrapsTier.minBet;
+    if (isCraplessCraps && ['dontPass', 'dontCome', 'layOdds'].includes(betKey)) return 0;
+    if (!isCraplessCraps && ['place2', 'place3', 'place11', 'place12'].includes(betKey)) return 0;
     if (['passLine', 'dontPass', 'come', 'dontCome'].includes(betKey)) return min * 100;
     if (['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].includes(betKey)) return min * 100;
     if (betKey === 'field') return min * 100;
@@ -1961,7 +2005,7 @@ export default function CasinoGames() {
             newPoint = sum;
             tableNotes.push(`Point Established: ${sum}`);
           }
-        } else if (isUnfair) {
+        } else if (isCraplessCraps) {
           if (sum === 7) {
             setCrapsPassHits((prev) => prev + 1);
           } else {
@@ -2898,25 +2942,47 @@ export default function CasinoGames() {
       return;
     }
 
-    // Deal Turn & River one at a time
     setUthDealing(true);
     setUthPlayerCards([]);
     setUthCardsRevealed(false);
     const deck = [...uthDeckRef.current];
     const existingBoard = [...uthCommunityCardsRef.current];
+    const nextQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.flopAction === 'check').map((p) => p.id);
+
+    if (isAdvantage && nextQueue.length > 0) {
+      const c4 = drawUniqueUthCard(deck, existingBoard);
+      uthDeckRef.current = deck;
+      setUthDeck(deck);
+      dealBoardSequentially(existingBoard, [c4], () => {
+        const firstId = nextQueue[0];
+        const firstData = updatedPlayersMap[firstId];
+        setUthMpQueue(nextQueue);
+        setUthMpQueueIdx(0);
+        setUthBets({ ...firstData.bets });
+        setUthInputTexts({
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
+        });
+        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
+        setUthCardsRevealed(false);
+        setUthDealing(false);
+        setUthStage('turn');
+      });
+      return;
+    }
+
     const c4 = drawUniqueUthCard(deck, existingBoard);
     const c5 = drawUniqueUthCard(deck, [...existingBoard, c4]);
     const turnRiver = [c4, c5];
     uthDeckRef.current = deck;
     setUthDeck(deck);
 
-    const riverQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.flopAction === 'check').map((p) => p.id);
-
     dealBoardSequentially(existingBoard, turnRiver, (fullBoard) => {
-      if (riverQueue.length > 0) {
-        const firstId = riverQueue[0];
+      if (nextQueue.length > 0) {
+        const firstId = nextQueue[0];
         const firstData = updatedPlayersMap[firstId];
-        setUthMpQueue(riverQueue);
+        setUthMpQueue(nextQueue);
         setUthMpQueueIdx(0);
         setUthBets({ ...firstData.bets });
         setUthInputTexts({
@@ -3005,12 +3071,148 @@ export default function CasinoGames() {
     const deck = [...uthDeckRef.current];
     const existingBoard = [...uthCommunityCardsRef.current];
     const c4 = drawUniqueUthCard(deck, [...uthPlayerCards, ...existingBoard]);
+    if (isAdvantage) {
+      uthDeckRef.current = deck;
+      setUthDeck(deck);
+      dealBoardSequentially(existingBoard, [c4], () => {
+        setUthDealing(false);
+        setUthStage('turn');
+      });
+      return;
+    }
     const c5 = drawUniqueUthCard(deck, [...uthPlayerCards, ...existingBoard, c4]);
     const turnRiver = [c4, c5];
     uthDeckRef.current = deck;
     setUthDeck(deck);
 
     dealBoardSequentially(existingBoard, turnRiver, () => {
+      setUthDealing(false);
+      setUthStage('river');
+    });
+  };
+
+  const advanceMpAfterTurn = (updatedPlayersMap) => {
+    if (uthMpQueueIdx + 1 < uthMpQueue.length) {
+      const nextIdx = uthMpQueueIdx + 1;
+      const nextId = uthMpQueue[nextIdx];
+      const nextData = updatedPlayersMap[nextId];
+      setUthMpQueueIdx(nextIdx);
+      setUthBets({ ...nextData.bets });
+      setUthInputTexts({
+        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
+        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
+        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
+      });
+      setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
+      setUthCardsRevealed(false);
+      return;
+    }
+
+    setUthDealing(true);
+    setUthPlayerCards([]);
+    setUthCardsRevealed(false);
+    const deck = [...uthDeckRef.current];
+    const existingBoard = [...uthCommunityCardsRef.current];
+    const c5 = drawUniqueUthCard(deck, existingBoard);
+    uthDeckRef.current = deck;
+    setUthDeck(deck);
+
+    const riverQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.turnAction === 'check').map((p) => p.id);
+
+    dealBoardSequentially(existingBoard, [c5], (fullBoard) => {
+      if (riverQueue.length > 0) {
+        const firstId = riverQueue[0];
+        const firstData = updatedPlayersMap[firstId];
+        setUthMpQueue(riverQueue);
+        setUthMpQueueIdx(0);
+        setUthBets({ ...firstData.bets });
+        setUthInputTexts({
+          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
+          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
+          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
+        });
+        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
+        setUthCardsRevealed(false);
+        setUthDealing(false);
+        setUthStage('river');
+      } else {
+        finishUthMpRound(updatedPlayersMap, uthDealerCardsRef.current, fullBoard);
+      }
+    });
+  };
+
+  // Advantage Mode Turn Actions (Check or Play 2x)
+  const handleUthTurnPlay = () => {
+    if (uthDealing || uthStage !== 'turn') return;
+    if (isMultiplayer && !uthCardsRevealed) return;
+    const playWager = uthBets.ante * 2;
+    const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
+    if (committed + playWager > bankroll) {
+      setUthError(`Insufficient bankroll for Play 2x (${money(playWager)})`);
+      return;
+    }
+    setUthError('');
+
+    if (isMultiplayer && currentMpBettor) {
+      const pid = currentMpBettor.id;
+      const updatedMap = {
+        ...uthMpPlayersRef.current,
+        [pid]: {
+          ...uthMpPlayersRef.current[pid],
+          bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
+          turnAction: 'play2',
+        },
+      };
+      uthMpPlayersRef.current = updatedMap;
+      setUthMpPlayers(updatedMap);
+      setUthBets((prev) => ({ ...prev, play: playWager }));
+      advanceMpAfterTurn(updatedMap);
+      return;
+    }
+
+    setUthBets((prev) => ({ ...prev, play: playWager }));
+    setUthDealing(true);
+    const deck = [...uthDeckRef.current];
+    const existingBoard = [...uthCommunityCardsRef.current];
+    const c5 = drawUniqueUthCard(deck, [...uthPlayerCards, ...existingBoard]);
+    uthDeckRef.current = deck;
+    setUthDeck(deck);
+
+    dealBoardSequentially(existingBoard, [c5], (fullBoard) => {
+      revealDealerCardsSequentially(uthDealerCardsRef.current, (dRevealed) => {
+        resolveUthShowdown(uthPlayerCards, dRevealed, fullBoard, false, playWager);
+      });
+    });
+  };
+
+  const handleUthTurnCheck = () => {
+    if (uthDealing || uthStage !== 'turn') return;
+    if (isMultiplayer && !uthCardsRevealed) return;
+    setUthError('');
+
+    if (isMultiplayer && currentMpBettor) {
+      const pid = currentMpBettor.id;
+      const updatedMap = {
+        ...uthMpPlayersRef.current,
+        [pid]: {
+          ...uthMpPlayersRef.current[pid],
+          turnAction: 'check',
+        },
+      };
+      uthMpPlayersRef.current = updatedMap;
+      setUthMpPlayers(updatedMap);
+      advanceMpAfterTurn(updatedMap);
+      return;
+    }
+
+    setUthDealing(true);
+    const deck = [...uthDeckRef.current];
+    const existingBoard = [...uthCommunityCardsRef.current];
+    const c5 = drawUniqueUthCard(deck, [...uthPlayerCards, ...existingBoard]);
+    uthDeckRef.current = deck;
+    setUthDeck(deck);
+
+    dealBoardSequentially(existingBoard, [c5], () => {
       setUthDealing(false);
       setUthStage('river');
     });
@@ -3881,9 +4083,9 @@ export default function CasinoGames() {
   // ==========================================
   const currentCspTier = currentTcpTier;
   const [cspSelectedChip, setCspSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentTcpTier.chips[0]));
-  const [cspBets, setCspBets] = useState({ ante: 0, bonus: 0, raise: 0 });
-  const [cspLastBets, setCspLastBets] = useState({ ante: 0, bonus: 0 });
-  const [cspInputTexts, setCspInputTexts] = useState({ ante: '0', bonus: '0' });
+  const [cspBets, setCspBets] = useState({ ante: 0, raise: 0 });
+  const [cspLastBets, setCspLastBets] = useState({ ante: 0 });
+  const [cspInputTexts, setCspInputTexts] = useState({ ante: '0' });
   const [cspStage, setCspStage] = useState('betting'); // 'betting' | 'decision' | 'showdown'
   const [cspPlayerCards, setCspPlayerCards] = useState(/** @type {any[]} */ ([]));
   const [cspDealerCards, setCspDealerCards] = useState(/** @type {any[]} */ ([]));
@@ -3891,117 +4093,85 @@ export default function CasinoGames() {
   const [cspResultBanner, setCspResultBanner] = useState(/** @type {any} */ (null));
   const [cspError, setCspError] = useState('');
 
-  const cspBonusMax = Math.min(currentCspTier.maxBet, currentCspTier.minBet * 25);
-
-  const getCspMaxAnte = () =>
-    Math.floor(Math.max(0, bankroll - (cspBets.bonus || 0)) / 3);
+  const getCspMaxAnte = () => Math.floor(Math.max(0, bankroll) / 3);
 
   const handleAddCspChip = (betType, chipVal) => {
     if (cspStage !== 'betting' || cspDealing) return;
+    if (betType !== 'ante') return;
     if (cspSelectedChip === 'clear' || chipVal === 'clear') {
-      handleClearCspBet(betType);
+      handleClearCspBet('ante');
       return;
     }
     const lowChip = currentCspTier.chips[0];
     const useMax = chipVal === 'max' || cspSelectedChip === 'max';
-    if (betType === 'ante') {
-      const maxAnte = getCspMaxAnte();
-      const rawTarget = useMax ? maxAnte : (cspBets.ante || 0) + (Number(chipVal) || 0);
-      const next = adjustBetToConstraints(rawTarget, {
-        minBet: currentCspTier.minBet,
-        maxBet: currentCspTier.maxBet,
-        step: lowChip,
-        maxBankroll: maxAnte,
-      });
-      if (next <= 0) return;
-      setCspBets((prev) => ({ ...prev, ante: next }));
-      setCspInputTexts((prev) => ({ ...prev, ante: money(next) }));
-    } else {
-      const maxBonus = Math.max(0, bankroll - (cspBets.ante || 0) * 3);
-      const rawTarget = useMax ? Math.min(cspBonusMax, maxBonus) : (cspBets.bonus || 0) + (Number(chipVal) || 0);
-      const next = adjustBetToConstraints(rawTarget, {
-        minBet: lowChip,
-        maxBet: cspBonusMax,
-        step: lowChip,
-        maxBankroll: maxBonus,
-      });
-      if (next <= 0) return;
-      setCspBets((prev) => ({ ...prev, bonus: next }));
-      setCspInputTexts((prev) => ({ ...prev, bonus: money(next) }));
-    }
+    const maxAnte = getCspMaxAnte();
+    const rawTarget = useMax ? maxAnte : (cspBets.ante || 0) + (Number(chipVal) || 0);
+    const next = adjustBetToConstraints(rawTarget, {
+      minBet: currentCspTier.minBet,
+      maxBet: currentCspTier.maxBet,
+      step: lowChip,
+      maxBankroll: maxAnte,
+    });
+    if (next <= 0) return;
+    setCspBets((prev) => ({ ...prev, ante: next }));
+    setCspInputTexts({ ante: money(next) });
     setCspError('');
   };
 
   const handleCspInputChange = (betType, text) => {
-    if (cspStage !== 'betting' || cspDealing) return;
+    if (cspStage !== 'betting' || cspDealing || betType !== 'ante') return;
     const rawVal = Math.max(0, parseBetInput(text));
-    if (betType === 'ante') {
-      const val = Math.min(rawVal, getCspMaxAnte());
-      setCspBets((prev) => ({ ...prev, ante: val }));
-      setCspInputTexts((prev) => ({ ...prev, ante: text }));
-    } else {
-      const val = Math.min(rawVal, Math.max(0, bankroll - (cspBets.ante || 0) * 3));
-      setCspBets((prev) => ({ ...prev, bonus: val }));
-      setCspInputTexts((prev) => ({ ...prev, bonus: text }));
-    }
+    const val = Math.min(rawVal, getCspMaxAnte());
+    setCspBets((prev) => ({ ...prev, ante: val }));
+    setCspInputTexts({ ante: text });
     setCspError('');
   };
 
   const handleCspInputBlur = (betType) => {
-    if (cspStage !== 'betting' || cspDealing) return;
+    if (cspStage !== 'betting' || cspDealing || betType !== 'ante') return;
     const lowChip = currentCspTier.chips[0];
-    const rawVal = parseBetInput(cspInputTexts[betType]);
+    const rawVal = parseBetInput(cspInputTexts.ante);
     if (rawVal <= 0) {
-      setCspBets((prev) => ({ ...prev, [betType]: 0 }));
-      setCspInputTexts((prev) => ({ ...prev, [betType]: '0' }));
+      setCspBets((prev) => ({ ...prev, ante: 0 }));
+      setCspInputTexts({ ante: '0' });
       return;
     }
-    if (betType === 'ante') {
-      const adj = adjustBetToConstraints(rawVal, {
-        minBet: currentCspTier.minBet,
-        maxBet: currentCspTier.maxBet,
-        step: lowChip,
-        maxBankroll: getCspMaxAnte(),
-      });
-      setCspBets((prev) => ({ ...prev, ante: adj }));
-      setCspInputTexts((prev) => ({ ...prev, ante: adj > 0 ? money(adj) : '0' }));
-    } else {
-      const adj = adjustBetToConstraints(rawVal, {
-        minBet: lowChip,
-        maxBet: cspBonusMax,
-        step: lowChip,
-        maxBankroll: Math.max(0, bankroll - (cspBets.ante || 0) * 3),
-      });
-      setCspBets((prev) => ({ ...prev, bonus: adj }));
-      setCspInputTexts((prev) => ({ ...prev, bonus: adj > 0 ? money(adj) : '0' }));
-    }
+    const adj = adjustBetToConstraints(rawVal, {
+      minBet: currentCspTier.minBet,
+      maxBet: currentCspTier.maxBet,
+      step: lowChip,
+      maxBankroll: getCspMaxAnte(),
+    });
+    setCspBets((prev) => ({ ...prev, ante: adj }));
+    setCspInputTexts({ ante: adj > 0 ? money(adj) : '0' });
   };
 
   const handleClearCspBet = (betType) => {
     if (cspStage !== 'betting' || cspDealing) return;
-    setCspBets((prev) => ({ ...prev, [betType]: 0 }));
-    setCspInputTexts((prev) => ({ ...prev, [betType]: '0' }));
-    setCspError('');
+    if (betType === 'ante') {
+      setCspBets((prev) => ({ ...prev, ante: 0 }));
+      setCspInputTexts({ ante: '0' });
+      setCspError('');
+    }
   };
 
   const handleClearAllCspBets = () => {
     if (cspStage !== 'betting' || cspDealing) return;
-    setCspBets({ ante: 0, bonus: 0, raise: 0 });
-    setCspInputTexts({ ante: '0', bonus: '0' });
+    setCspBets({ ante: 0, raise: 0 });
+    setCspInputTexts({ ante: '0' });
     setCspError('');
   };
 
   const handleRebetCsp = () => {
     if (cspStage !== 'betting' || cspDealing) return;
     const ante = Math.max(0, Math.round(cspLastBets.ante || 0));
-    const bonus = Math.max(0, Math.round(cspLastBets.bonus || 0));
     if (ante <= 0) return;
-    if (ante * 3 + bonus > bankroll) {
+    if (ante * 3 > bankroll) {
       setCspError('Insufficient bankroll for Same Bet.');
       return;
     }
-    setCspBets({ ante, bonus, raise: 0 });
-    setCspInputTexts({ ante: money(ante), bonus: bonus > 0 ? money(bonus) : '0' });
+    setCspBets({ ante, raise: 0 });
+    setCspInputTexts({ ante: money(ante) });
     setCspError('');
   };
 
@@ -4011,7 +4181,6 @@ export default function CasinoGames() {
       playerCards: pCards,
       dealerCards: revealed,
       ante: bets.ante,
-      bonus: bets.bonus,
       raise: bets.raise,
       isFold,
       isUnfairMode: isUnfair,
@@ -4053,7 +4222,6 @@ export default function CasinoGames() {
     if (cspDealing || cspStage !== 'betting') return;
     const lowChip = currentCspTier.chips[0];
     const rawAnte = parseBetInput(cspInputTexts.ante) || cspBets.ante || 0;
-    const rawBonus = parseBetInput(cspInputTexts.bonus) || cspBets.bonus || 0;
     const normAnte = rawAnte > 0
       ? adjustBetToConstraints(rawAnte, {
           minBet: currentCspTier.minBet,
@@ -4062,27 +4230,19 @@ export default function CasinoGames() {
           maxBankroll: Math.floor(bankroll / 3),
         })
       : 0;
-    const normBonus = rawBonus > 0
-      ? adjustBetToConstraints(rawBonus, {
-          minBet: lowChip,
-          maxBet: cspBonusMax,
-          step: lowChip,
-          maxBankroll: Math.max(0, bankroll - normAnte * 3),
-        })
-      : 0;
 
     if (normAnte <= 0) {
       setCspError(`Place an Ante of at least ${money(currentCspTier.minBet)} to deal.`);
       return;
     }
-    if (normAnte * 3 + normBonus > bankroll) {
-      setCspError('Bankroll must cover the Ante, the 2x Raise and the Bonus bet.');
+    if (normAnte * 3 > bankroll) {
+      setCspError('Bankroll must cover the Ante and the 2x Raise.');
       return;
     }
 
-    setCspBets({ ante: normAnte, bonus: normBonus, raise: 0 });
-    setCspInputTexts({ ante: money(normAnte), bonus: normBonus > 0 ? money(normBonus) : '0' });
-    setCspLastBets({ ante: normAnte, bonus: normBonus });
+    setCspBets({ ante: normAnte, raise: 0 });
+    setCspInputTexts({ ante: money(normAnte) });
+    setCspLastBets({ ante: normAnte });
     setCspError('');
     setCspResultBanner(null);
     setCspDealing(true);
@@ -4107,7 +4267,7 @@ export default function CasinoGames() {
     if (cspDealing || cspStage !== 'decision') return;
     const raise = (cspBets.ante || 0) * 2;
     if (raise <= 0) return;
-    if ((cspBets.ante || 0) + raise + (cspBets.bonus || 0) > bankroll) {
+    if ((cspBets.ante || 0) + raise > bankroll) {
       setCspError(`Insufficient bankroll for the Raise (${money(raise)})`);
       return;
     }
@@ -4135,13 +4295,12 @@ export default function CasinoGames() {
     setCspDealerCards([]);
     setCspError('');
     const ante = Math.max(0, Math.round(cspLastBets.ante || 0));
-    const bonus = Math.max(0, Math.round(cspLastBets.bonus || 0));
-    if (ante > 0 && ante * 3 + bonus <= bankroll) {
-      setCspBets({ ante, bonus, raise: 0 });
-      setCspInputTexts({ ante: money(ante), bonus: bonus > 0 ? money(bonus) : '0' });
+    if (ante > 0 && ante * 3 <= bankroll) {
+      setCspBets({ ante, raise: 0 });
+      setCspInputTexts({ ante: money(ante) });
     } else {
-      setCspBets({ ante: 0, bonus: 0, raise: 0 });
-      setCspInputTexts({ ante: '0', bonus: '0' });
+      setCspBets({ ante: 0, raise: 0 });
+      setCspInputTexts({ ante: '0' });
     }
   };
 
@@ -4429,17 +4588,18 @@ export default function CasinoGames() {
   // ==========================================
   const currentC4Tier = currentTcpTier;
   const [c4SelectedChip, setC4SelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentC4Tier.chips[0]));
-  const [c4Bets, setC4Bets] = useState({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
-  const [c4LastBets, setC4LastBets] = useState({ ante: 0, queensUp: 0 });
-  const [c4InputTexts, setC4InputTexts] = useState({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
+  const [c4Bets, setC4Bets] = useState({ ante: 0, superBonus: 0, queensUp: 0, diamondz: 0, play: 0 });
+  const [c4LastBets, setC4LastBets] = useState({ ante: 0, queensUp: 0, diamondz: 0 });
+  const [c4InputTexts, setC4InputTexts] = useState({ ante: '0', superBonus: '0', queensUp: '0', diamondz: '0', play: '0' });
   const [c4Stage, setC4Stage] = useState(/** @type {'betting' | 'decision' | 'showdown'} */ ('betting'));
   const [c4PlayerCards, setC4PlayerCards] = useState(/** @type {any[]} */ ([]));
   const [c4DealerCards, setC4DealerCards] = useState(/** @type {any[]} */ ([]));
   const [c4Dealing, setC4Dealing] = useState(false);
   const [c4ResultBanner, setC4ResultBanner] = useState(/** @type {any} */ (null));
   const [c4Error, setC4Error] = useState('');
-  // Queens Up is capped at half the table maximum.
+  // Queens Up and DiamondZ are each capped at half the table maximum (50x table min).
   const c4QueensUpMax = Math.min(currentC4Tier.maxBet, Math.round(currentC4Tier.maxBet / 2));
+  const c4DiamondzMax = c4QueensUpMax;
 
   // Super Bonus is mandatory and always matches the Ante, so both move together.
   const applyC4Ante = React.useCallback((nextAnte) => {
@@ -4449,7 +4609,7 @@ export default function CasinoGames() {
   }, [money]);
 
   const c4MaxAnte = () => {
-    const half = Math.floor((bankroll - (c4Bets.queensUp || 0)) / 2);
+    const half = Math.floor((bankroll - (c4Bets.queensUp || 0) - (c4Bets.diamondz || 0)) / 2);
     return Math.max(0, Math.min(currentC4Tier.maxBet, half));
   };
 
@@ -4461,21 +4621,23 @@ export default function CasinoGames() {
       if (chipVal === 'max') return applyC4Ante(c4MaxAnte());
       return applyC4Ante(Math.min((c4Bets.ante || 0) + chipVal, c4MaxAnte()));
     }
-    if (betType === 'queensUp') {
+    if (betType === 'queensUp' || betType === 'diamondz') {
       if (chipVal === 'clear') {
-        setC4Bets((prev) => ({ ...prev, queensUp: 0 }));
-        setC4InputTexts((prev) => ({ ...prev, queensUp: '0' }));
+        setC4Bets((prev) => ({ ...prev, [betType]: 0 }));
+        setC4InputTexts((prev) => ({ ...prev, [betType]: '0' }));
         return;
       }
-      const cap = Math.max(0, Math.min(c4QueensUpMax, bankroll - (c4Bets.ante || 0) * 2));
+      const otherSide = betType === 'queensUp' ? (c4Bets.diamondz || 0) : (c4Bets.queensUp || 0);
+      const maxLim = betType === 'queensUp' ? c4QueensUpMax : c4DiamondzMax;
+      const cap = Math.max(0, Math.min(maxLim, bankroll - (c4Bets.ante || 0) * 2 - otherSide));
       if (chipVal === 'max') {
-        setC4Bets((prev) => ({ ...prev, queensUp: cap }));
-        setC4InputTexts((prev) => ({ ...prev, queensUp: cap > 0 ? money(cap) : '0' }));
+        setC4Bets((prev) => ({ ...prev, [betType]: cap }));
+        setC4InputTexts((prev) => ({ ...prev, [betType]: cap > 0 ? money(cap) : '0' }));
         return;
       }
-      const next = Math.min((c4Bets.queensUp || 0) + chipVal, cap);
-      setC4Bets((prev) => ({ ...prev, queensUp: next }));
-      setC4InputTexts((prev) => ({ ...prev, queensUp: next > 0 ? money(next) : '0' }));
+      const next = Math.min((c4Bets[betType] || 0) + chipVal, cap);
+      setC4Bets((prev) => ({ ...prev, [betType]: next }));
+      setC4InputTexts((prev) => ({ ...prev, [betType]: next > 0 ? money(next) : '0' }));
     }
   };
 
@@ -4496,19 +4658,21 @@ export default function CasinoGames() {
             minBet: currentC4Tier.minBet,
             maxBet: currentC4Tier.maxBet,
             step: lowChip,
-            maxBankroll: Math.max(0, Math.floor((bankroll - (c4Bets.queensUp || 0)) / 2)),
+            maxBankroll: Math.max(0, Math.floor((bankroll - (c4Bets.queensUp || 0) - (c4Bets.diamondz || 0)) / 2)),
           })
         : 0;
       applyC4Ante(next);
       return;
     }
-    if (betType === 'queensUp') {
-      const cap = Math.max(0, Math.min(c4QueensUpMax, bankroll - (c4Bets.ante || 0) * 2));
+    if (betType === 'queensUp' || betType === 'diamondz') {
+      const otherSide = betType === 'queensUp' ? (c4Bets.diamondz || 0) : (c4Bets.queensUp || 0);
+      const maxLim = betType === 'queensUp' ? c4QueensUpMax : c4DiamondzMax;
+      const cap = Math.max(0, Math.min(maxLim, bankroll - (c4Bets.ante || 0) * 2 - otherSide));
       const next = raw > 0
         ? adjustBetToConstraints(raw, { minBet: lowChip, maxBet: cap, step: lowChip, maxBankroll: cap })
         : 0;
-      setC4Bets((prev) => ({ ...prev, queensUp: next }));
-      setC4InputTexts((prev) => ({ ...prev, queensUp: next > 0 ? money(next) : '0' }));
+      setC4Bets((prev) => ({ ...prev, [betType]: next }));
+      setC4InputTexts((prev) => ({ ...prev, [betType]: next > 0 ? money(next) : '0' }));
     }
   };
 
@@ -4524,8 +4688,8 @@ export default function CasinoGames() {
 
   const handleClearAllC4Bets = () => {
     if (c4Dealing || c4Stage !== 'betting') return;
-    setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
-    setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
+    setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, diamondz: 0, play: 0 });
+    setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', diamondz: '0', play: '0' });
     setC4Error('');
   };
 
@@ -4533,12 +4697,19 @@ export default function CasinoGames() {
     if (c4Dealing || c4Stage !== 'betting') return;
     const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
     const queensUp = Math.max(0, Math.min(Math.round(c4LastBets.queensUp || 0), Math.max(0, bankroll - ante * 2)));
-    if (ante <= 0 || ante * 2 + queensUp > bankroll) {
+    const diamondz = Math.max(0, Math.min(Math.round(c4LastBets.diamondz || 0), Math.max(0, bankroll - ante * 2 - queensUp)));
+    if (ante <= 0 || ante * 2 + queensUp + diamondz > bankroll) {
       applyC4Ante(0);
       return;
     }
-    setC4Bets({ ante, superBonus: ante, queensUp, play: 0 });
-    setC4InputTexts({ ante: money(ante), superBonus: money(ante), queensUp: queensUp > 0 ? money(queensUp) : '0', play: '0' });
+    setC4Bets({ ante, superBonus: ante, queensUp, diamondz, play: 0 });
+    setC4InputTexts({
+      ante: money(ante),
+      superBonus: money(ante),
+      queensUp: queensUp > 0 ? money(queensUp) : '0',
+      diamondz: diamondz > 0 ? money(diamondz) : '0',
+      play: '0',
+    });
     setC4Error('');
   };
 
@@ -4563,10 +4734,12 @@ export default function CasinoGames() {
       ante: bets.ante,
       superBonus: bets.superBonus,
       queensUp: bets.queensUp,
+      diamondz: bets.diamondz,
       play: bets.play,
       isFold,
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
+      isAdvantageMode: isAdvantage,
     });
     const newBal = Math.max(0, bankroll + res.netProfit);
     updateSessionStats(res.netProfit, newBal, {
@@ -4579,6 +4752,7 @@ export default function CasinoGames() {
     setC4ResultBanner({
       text: `${res.summaryText} · ${res.pHand.name} vs ${res.dHand.name}`,
       netProfit: res.netProfit,
+      diamondCount: res.diamondCount,
       qualifyNote: res.qualifyNote,
       notes: res.notes,
     });
@@ -4594,12 +4768,13 @@ export default function CasinoGames() {
     const lowChip = currentC4Tier.chips[0];
     const rawAnte = parseBetInput(c4InputTexts.ante) || c4Bets.ante || 0;
     const rawQueensUp = parseBetInput(c4InputTexts.queensUp) || c4Bets.queensUp || 0;
+    const rawDiamondz = parseBetInput(c4InputTexts.diamondz) || c4Bets.diamondz || 0;
     const normAnte = rawAnte > 0
       ? adjustBetToConstraints(rawAnte, {
           minBet: currentC4Tier.minBet,
           maxBet: currentC4Tier.maxBet,
           step: lowChip,
-          maxBankroll: Math.min(currentC4Tier.maxBet, Math.floor(bankroll / 4)),
+          maxBankroll: Math.min(currentC4Tier.maxBet, Math.floor(bankroll / 2)),
         })
       : 0;
     const normQueensUp = rawQueensUp > 0
@@ -4610,24 +4785,33 @@ export default function CasinoGames() {
           maxBankroll: Math.max(0, bankroll - normAnte * 2),
         })
       : 0;
+    const normDiamondz = rawDiamondz > 0
+      ? adjustBetToConstraints(rawDiamondz, {
+          minBet: lowChip,
+          maxBet: c4DiamondzMax,
+          step: lowChip,
+          maxBankroll: Math.max(0, bankroll - normAnte * 2 - normQueensUp),
+        })
+      : 0;
 
     if (normAnte <= 0) {
       setC4Error(`Place an Ante of at least ${money(currentC4Tier.minBet)} to deal.`);
       return;
     }
-    if (normAnte * 2 + normQueensUp > bankroll) {
-      setC4Error('Bankroll must cover the Ante and the matching Super Bonus.');
+    if (normAnte * 2 + normQueensUp + normDiamondz > bankroll) {
+      setC4Error('Bankroll must cover your Ante, matching Super Bonus, and side bets.');
       return;
     }
 
-    setC4Bets({ ante: normAnte, superBonus: normAnte, queensUp: normQueensUp, play: 0 });
+    setC4Bets({ ante: normAnte, superBonus: normAnte, queensUp: normQueensUp, diamondz: normDiamondz, play: 0 });
     setC4InputTexts({
       ante: money(normAnte),
       superBonus: money(normAnte),
       queensUp: normQueensUp > 0 ? money(normQueensUp) : '0',
+      diamondz: normDiamondz > 0 ? money(normDiamondz) : '0',
       play: money(normAnte),
     });
-    setC4LastBets({ ante: normAnte, queensUp: normQueensUp });
+    setC4LastBets({ ante: normAnte, queensUp: normQueensUp, diamondz: normDiamondz });
     setC4Error('');
     setC4ResultBanner(null);
     setC4Dealing(true);
@@ -4680,7 +4864,7 @@ export default function CasinoGames() {
       setC4Error(`Play is capped at ${maxMult}x (${money(ante * maxMult)}) for this hand.`);
       return;
     }
-    if (ante + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + play > bankroll) {
+    if (ante + (c4Bets.superBonus || 0) + (c4Bets.queensUp || 0) + (c4Bets.diamondz || 0) + play > bankroll) {
       setC4Error(`Insufficient bankroll for a Play wager of ${money(play)}`);
       return;
     }
@@ -4709,12 +4893,19 @@ export default function CasinoGames() {
     setC4Error('');
     const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
     const queensUp = Math.max(0, Math.round(c4LastBets.queensUp || 0));
-    if (ante > 0 && ante * 2 + queensUp <= bankroll) {
-      setC4Bets({ ante, superBonus: ante, queensUp, play: 0 });
-      setC4InputTexts({ ante: money(ante), superBonus: money(ante), queensUp: queensUp > 0 ? money(queensUp) : '0', play: '0' });
+    const diamondz = Math.max(0, Math.round(c4LastBets.diamondz || 0));
+    if (ante > 0 && ante * 2 + queensUp + diamondz <= bankroll) {
+      setC4Bets({ ante, superBonus: ante, queensUp, diamondz, play: 0 });
+      setC4InputTexts({
+        ante: money(ante),
+        superBonus: money(ante),
+        queensUp: queensUp > 0 ? money(queensUp) : '0',
+        diamondz: diamondz > 0 ? money(diamondz) : '0',
+        play: '0',
+      });
     } else {
-      setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, play: 0 });
-      setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', play: '0' });
+      setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, diamondz: 0, play: 0 });
+      setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', diamondz: '0', play: '0' });
     }
   };
 
@@ -12215,6 +12406,9 @@ export default function CasinoGames() {
         } else if (uthStage === 'flop') {
           e.preventDefault();
           handleUthFlopPlay(isAdvantage ? 3 : 2);
+        } else if (uthStage === 'turn') {
+          e.preventDefault();
+          handleUthTurnPlay();
         } else if (uthStage === 'river') {
           e.preventDefault();
           handleUthRiverPlay();
@@ -12229,6 +12423,9 @@ export default function CasinoGames() {
         } else if (uthStage === 'flop') {
           e.preventDefault();
           handleUthFlopCheck();
+        } else if (uthStage === 'turn') {
+          e.preventDefault();
+          handleUthTurnCheck();
         }
       }
     } else if (activeGame === 'caribbeanstud') {
@@ -12642,12 +12839,12 @@ export default function CasinoGames() {
                     accent: 'fuchsia',
                     badge: '52-Cards',
                     blurb: isAdvantage
-                      ? '2 Dealer Cards Exposed · Ace-High Qualifies · Raise 2x · Bonus.'
+                      ? '2 Dealer Cards Exposed · Ace-High Qualifies · Raise 2x.'
                       : isRigged
                       ? 'Dealer Pair Qualifies · Ante Loses Under Two Pair · Royal 50:1.'
                       : isUnfair
-                      ? 'A-K Qualifies · Reduced Raise Paytable · Royal 70:1 · Bonus.'
-                      : 'A-K Qualifies · Raise 2x · Royal 100:1 · Bonus Bet.',
+                      ? 'A-K Qualifies · Reduced Raise Paytable · Royal 70:1.'
+                      : 'A-K Qualifies · Raise 2x · Royal 100:1.',
                   },
                   {
                     key: 'crazy4poker',
@@ -12655,12 +12852,12 @@ export default function CasinoGames() {
                     accent: 'pink',
                     badge: '52-Cards',
                     blurb: isRigged
-                      ? 'Ace-High Qualifies · 2x Max · Super Bonus Loses on No Qualify.'
+                      ? 'Ace-High Qualifies · 2x Max · Super Bonus Penalty · DiamondZ FOR 1.'
                       : isUnfair
-                      ? 'K-High Qualifies · 3x with Two Pair+ · Short Bonus Pays.'
+                      ? 'K-High Qualifies · 3x with Two Pair+ · Queens Up + DiamondZ.'
                       : isAdvantage
-                      ? 'K-High Qualifies · Play 1x–3x · Aces Unlock 3x · Queens Up.'
-                      : 'K-High Qualifies · Play 1x–3x (AA+) · Super Bonus + Queens Up.',
+                      ? 'K-High Qualifies · Play 1x–3x · Queens Up · DiamondZ 3♦ A/K Push.'
+                      : 'K-High Qualifies · Play 1x–3x (AA+) · Super Bonus · Queens Up · DiamondZ.',
                   },
                   {
                     key: 'highcardflush',
@@ -13659,10 +13856,10 @@ export default function CasinoGames() {
                 <div className="bg-[#081a28] p-3.5 rounded-xl border border-cyan-700/60 space-y-2">
                   <div className="text-cyan-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
                   <ol className="list-decimal pl-4 space-y-1 text-[11px] text-cyan-100/90 leading-relaxed font-sans">
-                    <li><strong>Come-Out Roll:</strong> Place bet on Pass Line or Don't Pass. Roll dice. Pass wins on 7/11, loses on 2/3/12 {isRigged ? '(in rigged: 2, 3, 7, 12 lose)' : isUnfair ? '(crapless: 7 wins, all other rolls establish Point)' : ''}.</li>
-                    <li><strong>Establish Point:</strong> A roll of 4, 5, 6, 8, 9, 10 establishes the Point. Puck flips to ON.</li>
-                    <li><strong>Point Phase:</strong> Take Free Odds behind Pass Line, Place bets on individual numbers, or play Field / Props / Hardways.</li>
-                    <li><strong>Shooting:</strong> Roll until the Point is hit (Pass Line wins!) or a 7-out occurs (Pass Line loses, Don't Pass wins, all place bets cleared).</li>
+                    <li><strong>Come-Out Roll:</strong> Place bet on {isCraplessCraps ? 'Pass Line (Crapless Craps removes Don\'t Pass, Don\'t Come, and Laying Odds)' : 'Pass Line or Don\'t Pass'}. Roll dice. Pass wins on {isRigged ? '11 (2, 3, 7, 12 lose)' : isCraplessCraps ? '7 (all other totals establish a Point)' : '7/11, loses on 2/3/12'}.</li>
+                    <li><strong>Establish Point:</strong> A roll of {isCraplessCraps ? '2, 3, 4, 5, 6, 8, 9, 10, 11, or 12' : '4, 5, 6, 8, 9, or 10'} establishes the Point. Puck flips to ON.</li>
+                    <li><strong>Point Phase:</strong> Take Free Odds behind Pass Line, Place bets on individual numbers, or play Come / Field / Props / Hardways.</li>
+                    <li><strong>Shooting:</strong> Roll until the Point is hit (Pass Line wins!) or a 7-out occurs (Pass Line loses{isCraplessCraps ? '' : ', Don\'t Pass wins'}, all place bets cleared).</li>
                   </ol>
                 </div>
 
@@ -13670,10 +13867,10 @@ export default function CasinoGames() {
                 <div className="bg-[#081a28] p-3.5 rounded-xl border border-cyan-700/60 space-y-1.5">
                   <div className="text-cyan-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot &amp; Button Does</div>
                   <ul className="text-cyan-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-cyan-300">Pass Line:</strong> Wins on Come-Out 7/11{isAdvantage ? ' (2 pushes)' : ''}; wins if Point hits before 7 (1:1).</li>
-                    <li><strong className="text-cyan-300">Don't Pass:</strong> Wins on Come-Out 2/3 ({isAdvantage ? '11 push' : '12 push'}); wins if 7 rolls before Point (1:1).</li>
-                    <li><strong className="text-cyan-300">Free Odds:</strong> 0% house edge true odds behind Pass {isRigged ? '(Disabled in Rigged)' : ''}.</li>
-                    <li><strong className="text-cyan-300">Place Bets:</strong> Wagers on 4, 5, 6, 8, 9, 10 to roll before 7. Stays active across rolls.</li>
+                    <li><strong className="text-cyan-300">Pass Line &amp; Come:</strong> Wins on {isCraplessCraps ? '7; all other totals set the point' : `7/11${isAdvantage ? ' (2 pushes Pass)' : ''}`}; wins if Point hits before 7 (1:1).</li>
+                    {!isCraplessCraps && <li><strong className="text-cyan-300">Don't Pass &amp; Don't Come:</strong> Wins on 2/3 ({isAdvantage ? '11 push' : '12 push'}); wins if 7 rolls before Point (1:1).</li>}
+                    <li><strong className="text-cyan-300">{isCraplessCraps ? 'Free Odds:' : 'Free & Lay Odds:'}</strong> 0% house edge true odds behind {isCraplessCraps ? 'Pass' : 'Pass / Don\'t Pass'} {isRigged ? '(Disabled in Rigged)' : ''}.</li>
+                    <li><strong className="text-cyan-300">Place Bets:</strong> Wagers on {isCraplessCraps ? '2, 3, 4, 5, 6, 8, 9, 10, 11, 12' : '4, 5, 6, 8, 9, 10'} to roll before 7. Stays active across rolls.</li>
                     <li><strong className="text-cyan-300">Field:</strong> Single-roll bet winning on 2 (2:1), 12 ({isUnfair ? '2:1' : '3:1'}), 3, 4, 9, 10, 11 (1:1).</li>
                     <li><strong className="text-cyan-300">Props &amp; Horn:</strong> Single-roll bets on Any 7 (4:1), Any Craps (7:1), 11/3 (15:1), 2/12 (30:1).</li>
                     <li><strong className="text-cyan-300">Hardways:</strong> Wins on exact pairs (2-2, 3-3, 4-4, 5-5) before 7 or easy total.</li>
@@ -13685,7 +13882,7 @@ export default function CasinoGames() {
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 font-mono space-y-1">
                   <div className="text-cyan-300 font-bold text-xs">{currentCrapsTier.name} ({money(currentCrapsTier.minBet)}-{money(currentCrapsTier.maxBet)})</div>
                   <div>Min Wager: <span className="text-amber-400 font-bold">{money(currentCrapsTier.minBet)}</span> · Max Line/Place: <span className="text-amber-400 font-bold">{money(currentCrapsTier.maxBet)}</span></div>
-                  <div>Mode: <span className="text-cyan-300 font-bold">{isRigged ? 'Rigged (2/3/7/12 lose on Come-out, Free Odds banned)' : isUnfair ? 'Crapless Craps (2-12 Points)' : 'Standard Fair Craps'}</span></div>
+                  <div>Mode: <span className="text-cyan-300 font-bold">{isRigged ? 'Rigged (2/3/7/12 lose on Come-out, Free Odds banned)' : isCraplessCraps ? 'Crapless Craps (2-12 Points · No Don\'t Pass / Don\'t Come / Lay Odds)' : 'Standard Fair Craps'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'baccarat' ? (
@@ -13733,7 +13930,8 @@ export default function CasinoGames() {
                     <li><strong>Deal:</strong> You receive 2 hole cards face up; 5 community cards and 2 dealer cards are face down.</li>
                     <li><strong>Pre-Flop:</strong> Check or bet 3x/4x Ante on Play.</li>
                     <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, {isAdvantage ? 'Check, bet 2x or bet 3x Ante' : 'Check or bet 2x Ante'}.</li>
-                    <li><strong>River:</strong> Final 2 community cards revealed. Bet 1x Ante or Fold.</li>
+                    {isAdvantage && <li><strong>Turn (Advantage):</strong> If you checked the flop, the 4th community card is revealed. Check or bet 2x Ante.</li>}
+                    <li><strong>River:</strong> {isAdvantage ? '5th community card revealed.' : 'Final 2 community cards revealed.'} Bet 1x Ante or Fold.</li>
                     <li><strong>Showdown:</strong> Dealer qualifies with {isRigged ? 'Pair of 4s or better' : 'Pair or better'}. Beat dealer to win Play 1:1; Ante pays 1:1 if dealer qualifies (pushes otherwise); Blind pays on qualifying hands ({isRigged ? 'Flush+' : 'Straight+'}).</li>
                   </ol>
                 </div>
@@ -14032,25 +14230,25 @@ export default function CasinoGames() {
                 <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
                   <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
-                    <li><strong>Place Bets:</strong> Place an Ante (plus an optional Bonus side bet on your own 5-card hand).</li>
+                    <li><strong>Place Ante:</strong> Place an Ante wager before the deal.</li>
                     <li><strong>Deal <Key>Enter</Key>:</strong> You receive 5 cards face up; the dealer receives 5 cards with {isAdvantage ? '2 cards' : '1 card'} exposed.</li>
-                    <li><strong>Raise <Key>R</Key> or Fold <Key>F</Key>:</strong> Raise exactly <strong>2x</strong> your Ante to play, or Fold to forfeit the Ante (Bonus settles independently).</li>
+                    <li><strong>Raise <Key>R</Key> or Fold <Key>F</Key>:</strong> Raise exactly <strong>2x</strong> your Ante to play, or Fold to forfeit the Ante.</li>
                     <li><strong>Dealer Qualifies:</strong> Dealer needs {isAdvantage ? 'any Ace-high or better' : isRigged ? 'a pair or better' : 'Ace-King high or better'}. If the dealer does not qualify, Ante pays 1:1 and Raise pushes{isRigged ? ' (under Two Pair loses the Ante)' : ''}.</li>
                     <li><strong>Showdown:</strong> Beat a qualifying dealer to win 1:1 on Ante and up to {isRigged ? '50:1' : isUnfair ? '70:1' : '100:1'} on Raise.</li>
                   </ol>
                 </div>
 
                 <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots &amp; Side Bet</div>
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots</div>
                   <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Ante &amp; Raise (2x):</strong> Main wagers against the dealer's 5-card poker hand.</li>
-                    <li><strong className="text-amber-300">Bonus Bet:</strong> Pays on your 5-card hand starting at a {isRigged ? 'Pair of 10s+' : isUnfair ? 'Pair of 9s+' : 'Pair of 8s+'}, regardless of the dealer hand.</li>
+                    <li><strong className="text-amber-300">Ante:</strong> Mandatory opening wager against the dealer.</li>
+                    <li><strong className="text-amber-300">Raise (2x):</strong> Action bet equal to twice your Ante, paid per the Raise Paytable on a qualifying showdown win.</li>
                   </ul>
                 </div>
 
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
                   <div className="text-teal-300 font-bold text-xs">{currentCspTier.name} ({money(currentCspTier.minBet)}–{money(currentCspTier.maxBet)})</div>
-                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentCspTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentCspTier.maxBet)}</span> · Bonus Max: <span className="text-amber-400 font-bold">{money(cspBonusMax)}</span></div>
+                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentCspTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentCspTier.maxBet)}</span></div>
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isAdvantage ? 'Ace-High+' : isRigged ? 'Pair+' : 'Ace-King High+'}</span></div>
                 </div>
               </div>
@@ -14059,11 +14257,11 @@ export default function CasinoGames() {
                 <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
                   <ol className="list-decimal pl-4 space-y-1 text-[11px] text-teal-100/90 leading-relaxed font-sans">
-                    <li><strong>Place Bets:</strong> Place an Ante (matched automatically by an equal mandatory Super Bonus), plus an optional Queens Up side bet.</li>
+                    <li><strong>Place Bets:</strong> Place an Ante (matched automatically by an equal mandatory Super Bonus), plus optional Queens Up and DiamondZ side bets.</li>
                     <li><strong>Deal <Key>Enter</Key>:</strong> Both you and the dealer receive 5 cards; your best 4-card poker hand counts.</li>
                     <li><strong>Play <Key>1</Key>–<Key>3</Key> / <Key>P</Key> or Fold <Key>F</Key>:</strong> Bet 1x Ante on any hand, or up to {isRigged ? '2x (Two Pair+)' : isUnfair ? '3x (Two Pair+)' : '3x (Pair of Aces+)'}.</li>
                     <li><strong>Dealer Qualifies:</strong> Dealer needs {isRigged ? 'Ace-high' : 'King-high'} or better. If dealer does not qualify, Play pays 1:1 and Ante pushes.</li>
-                    <li><strong>Showdown:</strong> Beat the dealer to win 1:1 on Ante and Play. Super Bonus pays up to {isUnfair ? '100:1' : '200:1'} on Straight+ even if the dealer wins.</li>
+                    <li><strong>Showdown:</strong> Beat the dealer to win 1:1 on Ante and Play. Super Bonus pays up to {isUnfair ? '100:1' : '200:1'} on Straight+ even if the dealer wins. DiamondZ pays on total diamonds across all 10 cards.</li>
                   </ol>
                 </div>
 
@@ -14072,12 +14270,13 @@ export default function CasinoGames() {
                   <ul className="text-teal-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-amber-300">Ante &amp; Super Bonus:</strong> Mandatory equal bets; Super Bonus pays Straight+ on your 4-card hand.</li>
                     <li><strong className="text-amber-300">Queens Up:</strong> Optional side bet paying on Pair of Queens or better (up to 50:1).</li>
+                    <li><strong className="text-amber-300">DiamondZ:</strong> Counts diamond cards across all 10 dealt cards (your 5 + dealer&apos;s 5). 4+ diamonds wins up to 1,000{isRigged ? ' for 1' : ':1'}{isAdvantage ? '; 3 diamonds pushes with A♦ or K♦' : ''}.</li>
                   </ul>
                 </div>
 
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 font-mono space-y-1">
                   <div className="text-teal-300 font-bold text-xs">{currentC4Tier.name} ({money(currentC4Tier.minBet)}–{money(currentC4Tier.maxBet)})</div>
-                  <div>Ante &amp; Super Bonus: <span className="text-amber-400 font-bold">{money(currentC4Tier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentC4Tier.maxBet)}</span> · Queens Up Max: <span className="text-amber-400 font-bold">{money(c4QueensUpMax)}</span></div>
+                  <div>Ante &amp; Super Bonus: <span className="text-amber-400 font-bold">{money(currentC4Tier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentC4Tier.maxBet)}</span> · Queens Up &amp; DiamondZ Max: <span className="text-amber-400 font-bold">{money(c4QueensUpMax)}</span></div>
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'Ace-High+' : 'King-High+'}</span></div>
                 </div>
               </div>
@@ -14282,17 +14481,19 @@ export default function CasinoGames() {
                   <div className="text-amber-300 font-bold text-sm">1. Line Bets &amp; Free/Lay Odds</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
                     <li><strong className="text-cyan-300">Pass Line / Come:</strong> 1:1{isRigged ? ' (Come-out 2, 3, 7, 12 lose)' : ''}</li>
-                    <li><strong className="text-cyan-300">Don\'t Pass / Don\'t Come:</strong> 1:1 (Push on 12)</li>
+                    {!isCraplessCraps && <li><strong className="text-cyan-300">Don\'t Pass / Don\'t Come:</strong> 1:1 (Push on 12)</li>}
                     {isRigged ? (
                       <li><strong className="text-rose-300">Free &amp; Laying Odds:</strong> Disabled in Rigged Mode</li>
                     ) : (
                       <>
+                        {isCraplessCraps && <li><strong className="text-cyan-300">Taking Odds (2/12):</strong> 6:1 (Max 2.5x line bet)</li>}
+                        {isCraplessCraps && <li><strong className="text-cyan-300">Taking Odds (3/11):</strong> 3:1 (Max 3x line bet)</li>}
                         <li><strong className="text-cyan-300">Taking Odds (4/10):</strong> 2:1 (Max 3x line bet)</li>
                         <li><strong className="text-cyan-300">Taking Odds (5/9):</strong> 3:2 (Max 4x line bet)</li>
                         <li><strong className="text-cyan-300">Taking Odds (6/8):</strong> 6:5 (Max 5x line bet)</li>
-                        <li><strong className="text-cyan-300">Laying Odds (4/10):</strong> 1:2 (Max bet wins 6x line)</li>
-                        <li><strong className="text-cyan-300">Laying Odds (5/9):</strong> 2:3 (Max bet wins 6x line)</li>
-                        <li><strong className="text-cyan-300">Laying Odds (6/8):</strong> 5:6 (Max bet wins 6x line)</li>
+                        {!isCraplessCraps && <li><strong className="text-cyan-300">Laying Odds (4/10):</strong> 1:2 (Max bet wins 6x line)</li>}
+                        {!isCraplessCraps && <li><strong className="text-cyan-300">Laying Odds (5/9):</strong> 2:3 (Max bet wins 6x line)</li>}
+                        {!isCraplessCraps && <li><strong className="text-cyan-300">Laying Odds (6/8):</strong> 5:6 (Max bet wins 6x line)</li>}
                       </>
                     )}
                   </ul>
@@ -14300,11 +14501,11 @@ export default function CasinoGames() {
 
                 <div className="bg-[#081a28] p-3 rounded-xl border border-cyan-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">
-                    {isUnfair ? '2. Place Bets (Crapless 2-12)' : '2. Place Bets (Stays across rolls)'}
+                    {isCraplessCraps ? '2. Place Bets (Crapless 2-12)' : '2. Place Bets (Stays across rolls)'}
                   </div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    {isUnfair && <li><strong className="text-cyan-300">Place 2 / Place 12:</strong> 11:2</li>}
-                    {isUnfair && <li><strong className="text-cyan-300">Place 3 / Place 11:</strong> 11:4</li>}
+                    {isCraplessCraps && <li><strong className="text-cyan-300">Place 2 / Place 12:</strong> 11:2</li>}
+                    {isCraplessCraps && <li><strong className="text-cyan-300">Place 3 / Place 11:</strong> 11:4</li>}
                     <li><strong className="text-cyan-300">Place 4 / Place 10:</strong> 9:5</li>
                     <li><strong className="text-cyan-300">Place 5 / Place 9:</strong> 7:5</li>
                     <li><strong className="text-cyan-300">Place 6 / Place 8:</strong> 7:6</li>
@@ -14376,7 +14577,7 @@ export default function CasinoGames() {
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Ante, Raise &amp; Showdown</div>
                   <ul className="text-teal-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Ante:</strong> Place before the deal; an optional Bonus side bet can ride along.</li>
+                    <li><strong className="text-amber-300">Ante:</strong> Placed before the deal.</li>
                     <li><strong className="text-amber-300">Raise:</strong> 2x the Ante to stay in. Fold and the Ante is lost.</li>
                     <li><strong className="text-amber-300">Dealer Qualifies:</strong> {isAdvantage ? 'any Ace-high or better' : isRigged ? 'a pair or better' : 'Ace-King high or better'}.</li>
                     <li><strong className="text-amber-300">No Qualify:</strong> Ante pays 1:1 and the 2x Raise pushes{isRigged ? ' (a hand under two pair still loses the Ante)' : ''}.</li>
@@ -14385,16 +14586,16 @@ export default function CasinoGames() {
                   </ul>
                 </div>
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
-                  <div className="text-amber-300 font-bold text-sm">2. Raise (&amp; Bonus) Paytable</div>
+                  <div className="text-amber-300 font-bold text-sm">2. Raise Paytable</div>
                   <ul className="text-teal-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
-                    {CARIBBEAN_RAISE_ROWS.slice(0, 8).map((row) => (
+                    {CARIBBEAN_RAISE_ROWS.map((row) => (
                       <li key={row.category}>
-                        <strong className="text-amber-300">{row.name}:</strong> {formatCaribbeanPay(getCaribbeanPaytable(isUnfair, isRigged)[row.category] || 0, isUnfair, isRigged, row.category)}
+                        <strong className="text-amber-300">{row.name}:</strong> {formatCaribbeanPay(getCaribbeanPaytable(isUnfair, isRigged)[row.category] || 0)}
                       </li>
                     ))}
                   </ul>
                   <p className="text-[10px] text-teal-300/70 font-mono">
-                    A pair is the lowest paying raise hand; high-card wins return the Raise only.
+                    Any winning Pair or High Card pays 1:1 on a qualifying Raise win.
                   </p>
                 </div>
               </div>
@@ -14403,10 +14604,10 @@ export default function CasinoGames() {
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Ante, Super Bonus &amp; Play</div>
                   <ul className="text-teal-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-amber-300">Bets:</strong> Equal Ante and Super Bonus; the Queens Up side bet is optional.</li>
+                    <li><strong className="text-amber-300">Bets:</strong> Equal Ante and Super Bonus; Queens Up and DiamondZ side bets are optional.</li>
                     <li><strong className="text-amber-300">Hands:</strong> Five cards each; the best four-card hand counts.</li>
                     <li><strong className="text-amber-300">Play:</strong> 1x the Ante on any hand, up to 3x with {isUnfair ? 'two pair or better' : 'a pair of Aces or better'}{isRigged ? ' (2x maximum, two pair or better)' : ''}.</li>
-                    <li><strong className="text-amber-300">Fold:</strong> Forfeits the Ante and Super Bonus; the Play wager is not made.</li>
+                    <li><strong className="text-amber-300">Fold:</strong> Forfeits the Ante and Super Bonus; Queens Up and DiamondZ still settle.</li>
                     <li><strong className="text-amber-300">Dealer Qualifies:</strong> {isRigged ? 'Ace-high' : 'King-high'} or better.</li>
                     <li><strong className="text-amber-300">No Qualify:</strong> Play pays 1:1 and the Ante pushes{isRigged ? ' (the Super Bonus is still lost without a straight)' : ''}.</li>
                     <li><strong className="text-amber-300">Showdown:</strong> Higher four-card hand wins 1:1 on the Ante and Play; ties push.</li>
@@ -14435,6 +14636,22 @@ export default function CasinoGames() {
                       </li>
                     ))}
                   </ul>
+                </div>
+                <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">4. DiamondZ Side Bet (10-Card Pool{isRigged ? ' · Paid FOR 1' : ''})</div>
+                  <ul className="text-teal-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    {CRAZY4_DIAMONDZ_ROWS.map((cnt) => (
+                      <li key={`c4dz-${cnt}`}>
+                        <strong className="text-amber-300">{cnt} Diamonds:</strong> {getCrazy4DiamondzPaytable({ isUnfair, isRigged })[cnt].toLocaleString('en-US')}{isRigged ? ' for 1' : ':1'}
+                      </li>
+                    ))}
+                    {isAdvantage && (
+                      <li><strong className="text-emerald-300">3♦ (w/ A♦ or K♦):</strong> Push</li>
+                    )}
+                  </ul>
+                  <p className="text-[10px] text-teal-300/70 font-mono">
+                    Counts all diamonds across your 5 cards and the dealer&apos;s 5 cards combined.
+                  </p>
                 </div>
               </div>
             ) : activeGame === 'highcardflush' ? (
@@ -15573,9 +15790,9 @@ export default function CasinoGames() {
                     : 'Single Zero 0 · First 4 8:1 · Straight, Split, Corner, Street')
                 : activeGame === 'craps'
                 ? (isAdvantage ? 'Standard Craps · 2 Pushes Pass · 11 Pushes Don\'t Pass · Field 12 (3:1)' : isRigged
-                    ? 'Crapless Craps · 2,3,7,12 Lose Come-Out · Place 2–12 (7:6/7:5/9:5) · No Odds · Field 12 (2:1)'
-                    : isUnfair
-                    ? 'Crapless Craps (2,3,11,12 Points) · Place 2-12 · Field 12 (2:1)'
+                    ? 'Standard Points (4–10) · 2,3,7,12 Lose Come-Out · No Odds · Field 12 (2:1)'
+                    : isCraplessCraps
+                    ? 'Crapless Craps (2,3,11,12 Points) · No Don\'t Pass / Don\'t Come / Lay Odds · Place 2–12 · Field 12 (2:1)'
                     : 'Standard Craps · Pass Line · Free Odds · Place Bets · Field 12 (3:1)')
                 : activeGame === 'baccarat'
                 ? (isAdvantage ? 'Player Nat 9 & Banker Nat 8 3:2 · Banker 1:1 · 5 Treasures · Dragon Bonus · Pairs' : isRigged
@@ -15584,23 +15801,25 @@ export default function CasinoGames() {
                     ? 'Banker 0.95:1 · Tie 8:1 · 5 Treasures · Dragon Bonus · Pairs'
                     : 'Banker 0.95:1 · Tie 9:1 · 5 Treasures · Dragon Bonus · Pairs')
                 : activeGame === 'ultimateth'
-                ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x / 3x · Trips Flush 7:1, Straight 4:1' : isRigged
+                ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x / 3x · Turn Check / 2x · Trips Flush 7:1, Straight 4:1' : isRigged
                     ? '4s+ Qualifies · Blind: Straight Push, Flush 1:1, Royal 100:1 · Trips: Straight 4:1, Flush 5:1, Trips 2:1'
                     : isUnfair
                     ? 'Equal Ante & Blind · Preflop 3x/4x, Flop 2x, River 1x · Trips Flush 6:1, Straight 5:1'
                     : 'Equal Ante & Blind · Preflop 3x/4x, Flop 2x, River 1x · Trips Flush 7:1, Straight 4:1')
                 : activeGame === 'caribbeanstud'
-                ? (isAdvantage ? 'Ante + Raise 2x · Ace-High Qualifies · Two Dealer Cards Exposed · Bonus Bet' : isRigged
-                    ? 'Ante + Raise 2x · Dealer Needs a Pair · Ante Loses Under Two Pair · Bonus Royal 50:1'
+                ? (isAdvantage ? 'Ante + Raise 2x · Ace-High Qualifies · Two Dealer Cards Exposed' : isRigged
+                    ? 'Ante + Raise 2x · Dealer Needs a Pair · Ante Loses Under Two Pair · Royal 50:1'
                     : isUnfair
-                    ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 70:1) · Bonus Bet'
-                    : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1 · Bonus Bet')
+                    ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 70:1)'
+                    : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1')
                 : activeGame === 'crazy4poker'
                 ? (isRigged
-                    ? 'Ante + Super Bonus + Queens Up · Ace-High Qualifies · Play 2x Max (Two Pair+) · Bonus Loses on No Qualify'
+                    ? 'Ante + Super Bonus + Queens Up + DiamondZ (For 1) · Ace-High Qualifies · Play 2x Max'
                     : isUnfair
-                    ? 'Ante + Super Bonus + Queens Up · K-High Qualifies · 3x Only with Two Pair+ · Reduced Bonus Pays'
-                    : 'Ante + Super Bonus + Queens Up · K-High Qualifies · Play 1x–3x (Aces or Better to Raise)')
+                    ? 'Ante + Super Bonus + Queens Up + DiamondZ · K-High Qualifies · 3x Only with Two Pair+'
+                    : isAdvantage
+                    ? 'Ante + Super Bonus + Queens Up + DiamondZ (3♦ A/K Push) · K-High Qualifies · Play 1x–3x'
+                    : 'Ante + Super Bonus + Queens Up + DiamondZ · K-High Qualifies · Play 1x–3x (Aces+ to Raise)')
                 : activeGame === 'videopoker'
                 ? (isAdvantage ? '9/6 Jacks or Better · 53-Card Deck with Joker · Payouts For 1 · 5-Coin Royal 4,000' : isRigged
                     ? '6/5 Queens or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 2,000'
@@ -15858,6 +16077,8 @@ export default function CasinoGames() {
                     ? 'Showdown'
                     : uthStage === 'flop'
                     ? `Flop Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
+                    : uthStage === 'turn'
+                    ? `Turn Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
                     : uthStage === 'river'
                     ? `River Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
                     : `Bet & Preflop (${mpCurrentBetIndex + 1}/${activeBettors.length})`)
@@ -15905,7 +16126,7 @@ export default function CasinoGames() {
       ) : activeGame === 'craps' ? (
         <CrapsGame ctx={{ activeBettors, crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (
-        <UltimateTexasHoldemGame ctx={{ bankroll, currentMpBettor, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleShowUthCards, handleUthFlopCheck, handleUthFlopPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isMultiplayer, money, setMpStage, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthLastBetsByPlayer, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
+        <UltimateTexasHoldemGame ctx={{ bankroll, currentMpBettor, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleShowUthCards, handleUthFlopCheck, handleUthFlopPlay, handleUthTurnCheck, handleUthTurnPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isRigged, isUnfair, isMultiplayer, money, setMpStage, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthLastBetsByPlayer, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
       ) : activeGame === 'threecard' ? (
         <ThreeCardPokerGame ctx={{ activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'caribbeanstud' ? (

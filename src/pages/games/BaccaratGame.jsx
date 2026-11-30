@@ -1,8 +1,8 @@
 import { Key } from '@/lib/shortcut';
-import React, { useState } from 'react';
+import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { BACCARAT_SIDE_BET_KEYS, BACCARAT_SIDE_BET_LABELS, getBaccaratSideBetMax, sumBaccaratSideBets } from '@/lib/casino/baccarat';
-import { Play, X, Edit2 } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 
 export default function BaccaratGame({ ctx }) {
   const {
@@ -43,8 +43,6 @@ export default function BaccaratGame({ ctx }) {
     setBaccaratSelectedChip,
     totalBaccaratWagers,
   } = ctx;
-
-  const [editingSpot, setEditingSpot] = useState(/** @type {{ kind: 'main' | 'side', key: string, label: string } | null} */ (null));
 
   const tieOdds = isRigged ? 7 : isUnfair ? 8 : 9;
   const pairOdds = isRigged ? 9 : isUnfair ? 10 : 11;
@@ -92,22 +90,31 @@ export default function BaccaratGame({ ctx }) {
     );
   };
 
-  const renderSpotControls = (kind, key, label, amount) => {
-    if (baccaratDealing) return null;
+  const renderSpotControls = (kind, key, label, amount, compact = false) => {
+    const val = baccaratInputTexts?.[key] ?? (amount > 0 ? String(amount) : '0');
     return (
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setEditingSpot({ kind, key, label });
-          }}
-          className="p-1 rounded bg-black/50 hover:bg-black/80 text-amber-200/80 hover:text-amber-200 border border-amber-200/25 cursor-pointer transition-colors"
-          title={`Type wager for ${label}`}
-        >
-          <Edit2 size={10} />
-        </button>
-        {amount > 0 && (
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <input
+          type="text"
+          disabled={baccaratDealing}
+          value={val}
+          onChange={(e) =>
+            kind === 'main'
+              ? handleBaccaratMainInputChange(key, e.target.value)
+              : handleBaccaratSideInputChange(key, e.target.value)
+          }
+          onBlur={() =>
+            kind === 'main'
+              ? handleBaccaratMainInputBlur(key)
+              : handleBaccaratSideInputBlur(key)
+          }
+          placeholder="0"
+          aria-label={`Wager for ${label}`}
+          className={`${
+            compact ? 'w-14 text-[10px] py-0.5' : 'w-16 sm:w-20 text-xs py-0.5'
+          } bg-black/55 border border-amber-200/45 rounded-md text-center font-mono font-black text-amber-200 focus:outline-none focus:border-amber-300 disabled:opacity-60`}
+        />
+        {!baccaratDealing && amount > 0 && (
           <button
             type="button"
             onClick={(e) => {
@@ -399,10 +406,10 @@ export default function BaccaratGame({ ctx }) {
 
         {/* CENTER SINGLE BETTING STATION (MATCHING PHOTO LAYOUT) */}
         <div className="w-full max-w-[640px] mx-auto bg-[#093c20]/60 rounded-[26px] border-2 border-amber-100/70 p-2.5 sm:p-3.5 shadow-[inset_0_0_40px_rgba(0,0,0,0.45)] space-y-2.5">
-          {/* 1. TOP ARC: TIE BET */}
+          {/* 1. TOP ARC: TIE BET (CENTERED) */}
           <div
             onClick={() => handleClickBaccaratMainSpot('tie')}
-            className={`relative rounded-t-2xl rounded-b-lg border-2 px-4 py-2.5 cursor-pointer transition-all flex items-center justify-between gap-2 min-h-[52px] ${
+            className={`relative rounded-t-2xl rounded-b-lg border-2 px-4 py-2 cursor-pointer transition-all flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 min-h-[54px] text-center ${
               mainResolvedWin('tie')
                 ? 'bg-emerald-700/80 border-amber-300 ring-2 ring-amber-300/60 shadow-[0_0_20px_rgba(251,191,36,0.4)]'
                 : baccaratMainBets.tie > 0
@@ -410,13 +417,13 @@ export default function BaccaratGame({ ctx }) {
                 : 'bg-[#07331b]/85 border-amber-100/75 hover:border-amber-300 hover:bg-[#0b4726]'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <span className="font-serif font-black tracking-[0.2em] text-sm sm:text-base text-amber-100">
+            <div className="flex items-center justify-center gap-2">
+              <span className="font-serif font-black tracking-[0.22em] text-sm sm:text-base text-amber-100">
                 TIE
               </span>
               <span className="font-mono font-bold text-xs text-amber-300">{tieOdds} TO 1</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center gap-2">
               {renderChipStack(baccaratMainBets.tie, 'bg-emerald-400 text-slate-950 border-emerald-100')}
               {renderSpotControls('main', 'tie', 'Tie', baccaratMainBets.tie)}
             </div>
@@ -536,7 +543,7 @@ export default function BaccaratGame({ ctx }) {
                 e.stopPropagation();
                 handleClickBaccaratSideSpot('coverAll');
               }}
-              className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[86px] h-[86px] sm:w-[98px] sm:h-[98px] rounded-full border-[3px] shadow-[0_6px_18px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center text-center p-1 cursor-pointer transition-transform hover:scale-105 ${
+              className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[96px] h-[96px] sm:w-[108px] sm:h-[108px] rounded-full border-[3px] shadow-[0_6px_18px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center text-center p-1 cursor-pointer transition-transform hover:scale-105 ${
                 baccaratSideResults?.coverAll?.outcome === 'win'
                   ? 'bg-amber-300 border-white text-slate-950 ring-4 ring-amber-300/60'
                   : baccaratSideBets.coverAll > 0
@@ -548,18 +555,25 @@ export default function BaccaratGame({ ctx }) {
               <div className="font-serif font-black text-[10px] sm:text-[11px] leading-none tracking-tight">
                 COVER ALL
               </div>
-              <div className="font-mono font-black text-[9px] sm:text-[10px] mt-0.5 text-slate-900">
+              <div className="font-mono font-black text-[9px] mt-0.5 text-slate-900">
                 {coverAllLabel}
               </div>
-              {baccaratSideBets.coverAll > 0 ? (
-                <div className="mt-1 flex flex-col items-center gap-0.5">
-                  <span className="px-1.5 py-0.2 rounded-full bg-slate-950 text-amber-300 font-mono font-black text-[9px] tabular-nums">
-                    {money(baccaratSideBets.coverAll)}
-                  </span>
-                  {renderSideOutcomeBadge('coverAll')}
-                </div>
+              <div className="mt-1" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="text"
+                  disabled={baccaratDealing}
+                  value={baccaratInputTexts?.coverAll ?? (baccaratSideBets.coverAll > 0 ? String(baccaratSideBets.coverAll) : '0')}
+                  onChange={(e) => handleBaccaratSideInputChange('coverAll', e.target.value)}
+                  onBlur={() => handleBaccaratSideInputBlur('coverAll')}
+                  placeholder="0"
+                  aria-label="Wager for Cover All"
+                  className="w-14 bg-slate-950/90 border border-slate-900 rounded-md text-center font-mono font-black text-amber-300 text-[10px] py-0.5 focus:outline-none focus:border-white disabled:opacity-70"
+                />
+              </div>
+              {baccaratSideResults?.coverAll ? (
+                <div className="mt-0.5">{renderSideOutcomeBadge('coverAll')}</div>
               ) : (
-                <div className="text-[8px] font-bold text-slate-900/75 mt-0.5">Any Treasure</div>
+                <div className="text-[7px] font-bold text-slate-900/75 mt-0.5 leading-none">Any Treasure</div>
               )}
               {!baccaratDealing && baccaratSideBets.coverAll > 0 && (
                 <button
@@ -578,11 +592,11 @@ export default function BaccaratGame({ ctx }) {
           </div>
 
           {/* 3. MIDDLE ROW: BANKER PAIR | BANKER OVAL | BANKER DRAGON BONUS */}
-          <div className="grid grid-cols-[92px_1fr_92px] sm:grid-cols-[126px_1fr_126px] items-center gap-2 sm:gap-3">
+          <div className="grid grid-cols-[106px_1fr_106px] sm:grid-cols-[142px_1fr_142px] items-center gap-2 sm:gap-3">
             {/* Middle-Left: Banker Pair */}
             <div
               onClick={() => handleClickBaccaratSideSpot('bankerPair')}
-              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[68px] ${
+              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[72px] ${
                 baccaratSideResults?.bankerPair?.outcome === 'win'
                   ? 'bg-red-800/85 border-amber-300 ring-2 ring-amber-300/60'
                   : baccaratSideBets.bankerPair > 0
@@ -590,17 +604,14 @@ export default function BaccaratGame({ ctx }) {
                   : 'bg-[#07331b]/90 border-red-400/80 hover:border-red-300 hover:bg-[#143c24]'
               }`}
             >
-              <div className="flex items-start justify-between gap-1">
-                <div>
-                  <div className="font-serif font-black text-[10px] sm:text-[11px] text-red-300 leading-tight">
-                    BANKER PAIR
-                  </div>
-                  <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">{pairOdds} TO 1</div>
+              <div>
+                <div className="font-serif font-black text-[10px] sm:text-[11px] text-red-300 leading-tight">
+                  BANKER PAIR
                 </div>
-                {renderSpotControls('side', 'bankerPair', 'Banker Pair', baccaratSideBets.bankerPair)}
+                <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">{pairOdds} TO 1</div>
               </div>
-              <div className="flex items-center gap-1 mt-1 flex-wrap">
-                {renderChipStack(baccaratSideBets.bankerPair, 'bg-red-500 text-white border-red-200')}
+              <div className="flex items-center justify-between gap-1 mt-1 flex-wrap">
+                {renderSpotControls('side', 'bankerPair', 'Banker Pair', baccaratSideBets.bankerPair, true)}
                 {renderSideOutcomeBadge('bankerPair')}
               </div>
             </div>
@@ -625,7 +636,7 @@ export default function BaccaratGame({ ctx }) {
                     ? '1:1 (No Comm · Nat 8 = 3:2)'
                     : isRigged
                     ? '0.95:1 (6=1:2 · 7=Push)'
-                    : '0.95:1 (5% Comm)'}
+                    : '0.95:1'}
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -637,7 +648,7 @@ export default function BaccaratGame({ ctx }) {
             {/* Middle-Right: Banker Dragon Bonus */}
             <div
               onClick={() => handleClickBaccaratSideSpot('bankerDragon')}
-              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[68px] ${
+              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[72px] ${
                 baccaratSideResults?.bankerDragon?.outcome === 'win'
                   ? 'bg-red-800/85 border-amber-300 ring-2 ring-amber-300/60'
                   : baccaratSideBets.bankerDragon > 0
@@ -645,28 +656,25 @@ export default function BaccaratGame({ ctx }) {
                   : 'bg-[#07331b]/90 border-red-400/80 hover:border-red-300 hover:bg-[#143c24]'
               }`}
             >
-              <div className="flex items-start justify-between gap-1">
-                <div>
-                  <div className="font-serif font-black text-[10px] sm:text-[11px] text-red-300 leading-tight">
-                    DRAGON BONUS
-                  </div>
-                  <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">Banker · 30:1</div>
+              <div>
+                <div className="font-serif font-black text-[10px] sm:text-[11px] text-red-300 leading-tight">
+                  DRAGON BONUS
                 </div>
-                {renderSpotControls('side', 'bankerDragon', 'Banker Dragon Bonus', baccaratSideBets.bankerDragon)}
+                <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">Banker · 30:1</div>
               </div>
-              <div className="flex items-center gap-1 mt-1 flex-wrap">
-                {renderChipStack(baccaratSideBets.bankerDragon, 'bg-amber-400 text-slate-950 border-amber-100')}
+              <div className="flex items-center justify-between gap-1 mt-1 flex-wrap">
+                {renderSpotControls('side', 'bankerDragon', 'Banker Dragon Bonus', baccaratSideBets.bankerDragon, true)}
                 {renderSideOutcomeBadge('bankerDragon')}
               </div>
             </div>
           </div>
 
           {/* 4. LOWER ROW: PLAYER PAIR | PLAYER OVAL | PLAYER DRAGON BONUS */}
-          <div className="grid grid-cols-[92px_1fr_92px] sm:grid-cols-[126px_1fr_126px] items-center gap-2 sm:gap-3">
+          <div className="grid grid-cols-[106px_1fr_106px] sm:grid-cols-[142px_1fr_142px] items-center gap-2 sm:gap-3">
             {/* Middle-Left: Player Pair */}
             <div
               onClick={() => handleClickBaccaratSideSpot('playerPair')}
-              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[68px] ${
+              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[72px] ${
                 baccaratSideResults?.playerPair?.outcome === 'win'
                   ? 'bg-sky-800/85 border-amber-300 ring-2 ring-amber-300/60'
                   : baccaratSideBets.playerPair > 0
@@ -674,17 +682,14 @@ export default function BaccaratGame({ ctx }) {
                   : 'bg-[#07331b]/90 border-sky-400/80 hover:border-sky-300 hover:bg-[#143c24]'
               }`}
             >
-              <div className="flex items-start justify-between gap-1">
-                <div>
-                  <div className="font-serif font-black text-[10px] sm:text-[11px] text-sky-300 leading-tight">
-                    PLAYER PAIR
-                  </div>
-                  <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">{pairOdds} TO 1</div>
+              <div>
+                <div className="font-serif font-black text-[10px] sm:text-[11px] text-sky-300 leading-tight">
+                  PLAYER PAIR
                 </div>
-                {renderSpotControls('side', 'playerPair', 'Player Pair', baccaratSideBets.playerPair)}
+                <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">{pairOdds} TO 1</div>
               </div>
-              <div className="flex items-center gap-1 mt-1 flex-wrap">
-                {renderChipStack(baccaratSideBets.playerPair, 'bg-sky-400 text-slate-950 border-sky-100')}
+              <div className="flex items-center justify-between gap-1 mt-1 flex-wrap">
+                {renderSpotControls('side', 'playerPair', 'Player Pair', baccaratSideBets.playerPair, true)}
                 {renderSideOutcomeBadge('playerPair')}
               </div>
             </div>
@@ -717,7 +722,7 @@ export default function BaccaratGame({ ctx }) {
             {/* Middle-Right: Player Dragon Bonus */}
             <div
               onClick={() => handleClickBaccaratSideSpot('playerDragon')}
-              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[68px] ${
+              className={`rounded-xl border-2 p-2 cursor-pointer transition-all flex flex-col justify-between min-h-[72px] ${
                 baccaratSideResults?.playerDragon?.outcome === 'win'
                   ? 'bg-sky-800/85 border-amber-300 ring-2 ring-amber-300/60'
                   : baccaratSideBets.playerDragon > 0
@@ -725,17 +730,14 @@ export default function BaccaratGame({ ctx }) {
                   : 'bg-[#07331b]/90 border-sky-400/80 hover:border-sky-300 hover:bg-[#143c24]'
               }`}
             >
-              <div className="flex items-start justify-between gap-1">
-                <div>
-                  <div className="font-serif font-black text-[10px] sm:text-[11px] text-sky-300 leading-tight">
-                    DRAGON BONUS
-                  </div>
-                  <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">Player · 30:1</div>
+              <div>
+                <div className="font-serif font-black text-[10px] sm:text-[11px] text-sky-300 leading-tight">
+                  DRAGON BONUS
                 </div>
-                {renderSpotControls('side', 'playerDragon', 'Player Dragon Bonus', baccaratSideBets.playerDragon)}
+                <div className="font-mono font-bold text-[9px] sm:text-[10px] text-amber-200/90">Player · 30:1</div>
               </div>
-              <div className="flex items-center gap-1 mt-1 flex-wrap">
-                {renderChipStack(baccaratSideBets.playerDragon, 'bg-amber-400 text-slate-950 border-amber-100')}
+              <div className="flex items-center justify-between gap-1 mt-1 flex-wrap">
+                {renderSpotControls('side', 'playerDragon', 'Player Dragon Bonus', baccaratSideBets.playerDragon, true)}
                 {renderSideOutcomeBadge('playerDragon')}
               </div>
             </div>
@@ -822,52 +824,6 @@ export default function BaccaratGame({ ctx }) {
           </div>
         </div>
       </div>
-
-      {/* OPTIONAL QUICK NUMERIC INPUT OVERLAY BAR WHEN EDITING A SPOT */}
-      {editingSpot && !baccaratDealing && (
-        <div className="z-20 max-w-md mx-auto w-full mb-2 bg-[#062916] border border-amber-300/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-xl">
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-amber-200 truncate">
-              Wager for {editingSpot.label}
-            </div>
-            <div className="text-[10px] font-mono text-emerald-200/80">
-              Max {money(editingSpot.kind === 'main' ? currentBaccaratTier.maxBet : getBaccaratSideBetMax(editingSpot.key, currentBaccaratTier))}
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              autoFocus
-              value={baccaratInputTexts?.[editingSpot.key] ?? '0'}
-              onChange={(e) =>
-                editingSpot.kind === 'main'
-                  ? handleBaccaratMainInputChange(editingSpot.key, e.target.value)
-                  : handleBaccaratSideInputChange(editingSpot.key, e.target.value)
-              }
-              onBlur={() =>
-                editingSpot.kind === 'main'
-                  ? handleBaccaratMainInputBlur(editingSpot.key)
-                  : handleBaccaratSideInputBlur(editingSpot.key)
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'Escape') {
-                  e.currentTarget.blur();
-                  setEditingSpot(null);
-                }
-              }}
-              placeholder="0"
-              className="w-24 bg-black/50 border border-amber-300/60 rounded-lg text-center font-mono font-bold text-white text-xs py-1 focus:outline-none focus:border-amber-300"
-            />
-            <button
-              type="button"
-              onClick={() => setEditingSpot(null)}
-              className="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* BOTTOM CHIP TRAY & DEAL BAR */}
       <div className="z-20 bg-[#062614]/95 p-3 sm:p-3.5 rounded-2xl border border-amber-200/30 shadow-2xl flex items-center justify-between gap-3 flex-wrap">

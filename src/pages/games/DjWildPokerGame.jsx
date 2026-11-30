@@ -55,12 +55,12 @@ export default function DjWildPokerGame({ ctx }) {
     return (
       <div
         onClick={() => !locked && handleAddDjChip(betType, djSelectedChip)}
-        className={`py-2 px-2 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1 shadow relative ${
+        className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all flex flex-col items-center justify-center gap-0.5 shadow relative shrink-0 ${
           locked ? 'cursor-default' : 'cursor-pointer'
         } ${
           active
             ? betType === 'ante' || betType === 'blind'
-              ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
+              ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
               : 'bg-sky-500/15 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
             : 'bg-[#0b1330] border-blue-800/60 hover:border-blue-400'
         }`}
@@ -72,13 +72,13 @@ export default function DjWildPokerGame({ ctx }) {
               e.stopPropagation();
               handleClearDjBet(betType);
             }}
-            className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+            className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
             title={`Clear ${label}`}
           >
-            <X size={11} />
+            <X size={9} />
           </button>
         )}
-        <span className={`text-[10px] font-black tracking-wider uppercase ${accent}`}>{label}</span>
+        <span className={`text-[9px] sm:text-[10px] font-black tracking-wider uppercase text-center leading-tight px-1 ${accent}`}>{label}</span>
         <input
           type="text"
           disabled={djStage !== 'betting' || djDealing || locked}
@@ -88,9 +88,9 @@ export default function DjWildPokerGame({ ctx }) {
           onChange={(e) => handleDjInputChange(betType, e.target.value)}
           onBlur={() => handleDjInputBlur(betType)}
           placeholder="0"
-          className="w-20 bg-black/50 border border-blue-500/40 rounded-lg text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-blue-400 disabled:opacity-70"
+          className="w-14 sm:w-16 bg-black/50 border border-blue-500/40 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-blue-400 disabled:opacity-70"
         />
-        <span className="text-[9px] text-blue-200/70 font-mono">{hint}</span>
+        <span className="text-[7.5px] sm:text-[8px] text-blue-200/70 font-mono text-center leading-tight px-1 truncate max-w-[76px]">{hint}</span>
       </div>
     );
   };
@@ -171,23 +171,34 @@ export default function DjWildPokerGame({ ctx }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
         {/* LEFT: BETS + PAYTABLES */}
-        <div className="lg:col-span-5 bg-[#0a1230] p-3 rounded-2xl border-2 border-blue-700/60 shadow-2xl flex flex-col justify-center gap-2">
-          <div className="grid grid-cols-2 gap-2">
-            {betBox('trips', 'Trips', 'text-sky-300', '3 of a kind+')}
-            {betBox('badBeat', 'Two-Way Bad Beat', 'text-sky-200', 'both flush+')}
-            {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentDjTier.minBet))}
-            {betBox('blind', 'Blind', 'text-cyan-200', '= ante', true)}
-          </div>
+        <div className="lg:col-span-5 bg-[#0a1230] p-3 rounded-2xl border-2 border-blue-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+          {/* BETTING CIRCLES: PLAY ON LEFT SIDE, 2x2 SPOTS ON RIGHT */}
+          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+            {/* PLAY SPOT (CIRCULAR ON LEFT SIDE) */}
+            <div className="flex flex-col items-center justify-center">
+              <div
+                className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 border-amber-500/70 bg-[#0b1330] flex flex-col items-center justify-center gap-0.5 shadow-md ${
+                  (djBets.play || 0) > 0 || ante > 0 ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]' : ''
+                }`}
+              >
+                <span className="text-[9px] sm:text-[10px] font-black tracking-wider uppercase text-amber-300">Play</span>
+                <span className="font-mono font-black text-white text-xs sm:text-sm">{money(ante * 2)}</span>
+                <span className="text-[7.5px] sm:text-[8px] text-blue-200/70 font-mono">2x Ante</span>
+              </div>
+            </div>
 
-          <div className="py-2 px-2 rounded-xl border-2 border-amber-600/50 bg-[#0b1330] flex flex-col items-center justify-center gap-1">
-            <span className="text-[10px] font-black tracking-wider uppercase text-amber-300">Play</span>
-            <span className="font-mono font-black text-white text-sm">{money(ante * 2)}</span>
-            <span className="text-[9px] text-blue-200/70 font-mono">2x ante</span>
+            {/* 2x2 CIRCLES: TRIPS & BAD BEAT TOP, ANTE & BLIND BOTTOM */}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 place-items-center">
+              {betBox('trips', 'Trips', 'text-sky-300', '3 of a kind+')}
+              {betBox('badBeat', 'Bad Beat', 'text-sky-200', '3 of a kind+')}
+              {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentDjTier.minBet))}
+              {betBox('blind', 'Blind', 'text-cyan-200', '= ante', true)}
+            </div>
           </div>
 
           <div className="bg-[#050a1c] border border-blue-800/70 rounded-xl p-2">
             <div className="text-[10px] uppercase tracking-widest text-cyan-300 font-black mb-1">Blind (when you win)</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-blue-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] sm:text-[11px] font-mono text-blue-200">
               {DJ_HAND_ROWS.filter((row) => row.category >= 3).map((row) => (
                 <div key={`dj-b-${row.category}`} className="flex justify-between gap-2">
                   <span>{row.name}</span>

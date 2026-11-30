@@ -118,116 +118,174 @@ export default function LetItRideGame({ ctx }) {
               {/* MAIN TABLE WORKSPACE: LEFT BETTING SPOTS + RIGHT PLAYER CARDS & ACTIONS */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
 
-                {/* LEFT COLUMN: 3 EQUAL SPOTS (1, 2, $) + 3 CARD BONUS */}
-                <div className="lg:col-span-5 bg-[#181f06]/90 p-3 rounded-2xl border-2 border-lime-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {/* PER-SPOT BASE BET INPUT (SETS 1, 2, AND $ EQUALLY) */}
-                    <div
-                      onClick={() => handleAddLirChip('base', lirSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        lirBets.base > 0
-                          ? 'bg-lime-500/20 border-lime-400 shadow-[0_0_15px_rgba(163,230,53,0.3)]'
-                          : 'bg-[#101404] border-lime-800/60 hover:border-lime-400'
-                      }`}
-                    >
-                      {lirStage === 'betting' && !lirDealing && lirBets.base > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClearLirBet('base');
-                          }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                          title="Clear Base Bet"
-                        >
-                          <X size={11} />
-                        </button>
-                      )}
-                      <span className="text-[10px] font-black text-lime-300 tracking-wider uppercase">
-                        BET PER SPOT (×3)
-                      </span>
-                      <input
-                        type="text"
-                        disabled={lirStage !== 'betting' || lirDealing}
-                        value={lirInputTexts.base}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => handleLirInputChange('base', e.target.value)}
-                        onBlur={() => handleLirInputBlur('base')}
-                        placeholder="0"
-                        className="w-24 bg-black/50 border border-lime-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-lime-400 disabled:opacity-70"
-                      />
-                    </div>
-
-                    {/* 3 CARD BONUS SIDE BET */}
+                {/* LEFT COLUMN: 3 EQUAL CIRCULAR SPOTS ($, 1, 2) + 3 CARD BONUS ABOVE 1 */}
+                <div className="lg:col-span-5 bg-[#181f06]/90 p-3 rounded-2xl border-2 border-lime-700/60 shadow-2xl flex flex-col justify-between gap-3">
+                  {/* TOP ROW: 3 CARD BONUS CIRCLE DIRECTLY ABOVE BET 1 */}
+                  <div className="flex justify-center">
                     <div
                       onClick={() => handleAddLirChip('bonus3', lirSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                        lirBets.bonus3 > 0
-                          ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                          : 'bg-[#101404] border-lime-800/60 hover:border-amber-400'
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow-md relative shrink-0 ${
+                        (lirBets.bonus3 || 0) > 0
+                          ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
+                          : 'bg-[#101404] border-lime-700/60 hover:border-amber-400'
                       }`}
                     >
-                      {lirStage === 'betting' && !lirDealing && lirBets.bonus3 > 0 && (
+                      {lirStage === 'betting' && !lirDealing && (lirBets.bonus3 || 0) > 0 && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleClearLirBet('bonus3');
                           }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
                           title="Clear 3 Card Bonus"
                         >
-                          <X size={11} />
+                          <X size={9} />
                         </button>
                       )}
-                      <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">
-                        3 CARD BONUS ({isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'})
+                      <span className="text-[8.5px] sm:text-[9.5px] font-black text-amber-300 tracking-wider uppercase text-center leading-tight px-1">
+                        3 CARD BONUS
                       </span>
                       <input
                         type="text"
                         disabled={lirStage !== 'betting' || lirDealing}
-                        value={lirInputTexts.bonus3}
+                        value={lirInputTexts.bonus3 ?? ''}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => handleLirInputChange('bonus3', e.target.value)}
                         onBlur={() => handleLirInputBlur('bonus3')}
                         placeholder="0"
-                        className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
+                        className="w-14 sm:w-16 bg-black/50 border border-amber-500/40 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
                       />
+                      <span className="text-[7.5px] text-amber-200/70 font-mono">
+                        {isRigged ? '30:1' : isUnfair ? '40:1' : '50:1'}
+                      </span>
                     </div>
                   </div>
 
-                  {/* THREE EQUAL CIRCLES: BET #1, BET #2, $ SPOT */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { key: '1', label: 'Bet #1', active: lirSpot1Active, isCurrent: lirStage === 'decision1' },
-                      { key: '2', label: 'Bet #2', active: lirSpot2Active, isCurrent: lirStage === 'decision2' },
-                      { key: '$', label: '$ Spot (Locked)', active: true, isCurrent: false },
-                    ].map((spot) => {
-                      const spotAmt = spot.active ? lirBets.base || 0 : 0;
-                      return (
-                        <div
-                          key={spot.key}
-                          className={`py-2.5 px-2 rounded-xl border-2 flex flex-col items-center justify-center shadow transition-all ${
-                            !spot.active
-                              ? 'bg-slate-900/60 border-slate-700/70 opacity-55'
-                              : spot.isCurrent
-                              ? 'bg-amber-400/20 border-amber-400 animate-pulse'
-                              : spotAmt > 0
-                              ? 'bg-emerald-500/20 border-emerald-400'
-                              : 'bg-[#101404] border-lime-900/70'
-                          }`}
+                  {/* BOTTOM ROW: THREE CIRCLES ($ ON LEFT, 1 IN CENTER, 2 ON RIGHT) */}
+                  <div className="flex items-center justify-center gap-3 sm:gap-4">
+                    {/* $ SPOT (ON THE LEFT) */}
+                    <div
+                      onClick={() => handleAddLirChip('base', lirSelectedChip)}
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow relative overflow-hidden shrink-0 ${
+                        (lirBets.base || 0) > 0
+                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
+                          : 'bg-[#101404] border-lime-800/60 hover:border-emerald-400'
+                      }`}
+                    >
+                      {/* Faded Big $ Watermark */}
+                      <span className="absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl font-black text-lime-400/20 pointer-events-none select-none font-sans">
+                        $
+                      </span>
+                      {lirStage === 'betting' && !lirDealing && (lirBets.base || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearLirBet('base');
+                          }}
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900 z-10"
+                          title="Clear Base Wager"
                         >
-                          <span className="text-[10px] font-black text-lime-200 uppercase tracking-wide">{spot.label}</span>
-                          <span className="text-sm font-mono font-black text-amber-300">
-                            {spot.active ? money(spotAmt) : 'PULLED'}
-                          </span>
-                        </div>
-                      );
-                    })}
+                          <X size={9} />
+                        </button>
+                      )}
+                      <span className="text-[10px] font-black text-emerald-300 tracking-wider uppercase z-10">
+                        $
+                      </span>
+                      <span className="text-xs sm:text-sm font-mono font-black text-amber-300 z-10">
+                        {money(lirBets.base || 0)}
+                      </span>
+                      <span className="text-[7.5px] font-mono text-emerald-200/70 z-10">
+                        Locked
+                      </span>
+                    </div>
+
+                    {/* 1 SPOT (IN THE CENTER) */}
+                    <div
+                      onClick={() => handleAddLirChip('base', lirSelectedChip)}
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow relative overflow-hidden shrink-0 ${
+                        !lirSpot1Active
+                          ? 'bg-slate-900/60 border-slate-700/70 opacity-60'
+                          : lirStage === 'decision1'
+                          ? 'bg-amber-400/25 border-amber-400 ring-2 ring-amber-400 animate-pulse'
+                          : (lirBets.base || 0) > 0
+                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
+                          : 'bg-[#101404] border-lime-800/60 hover:border-emerald-400'
+                      }`}
+                    >
+                      {/* Faded Big 1 Watermark */}
+                      <span className="absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl font-black text-lime-400/20 pointer-events-none select-none font-sans">
+                        1
+                      </span>
+                      {lirStage === 'betting' && !lirDealing && (lirBets.base || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearLirBet('base');
+                          }}
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900 z-10"
+                          title="Clear Base Wager"
+                        >
+                          <X size={9} />
+                        </button>
+                      )}
+                      <span className="text-[10px] font-black text-lime-300 tracking-wider uppercase z-10">
+                        1
+                      </span>
+                      <span className="text-xs sm:text-sm font-mono font-black text-amber-300 z-10">
+                        {!lirSpot1Active ? 'PULLED' : money(lirBets.base || 0)}
+                      </span>
+                      <span className="text-[7.5px] font-mono text-lime-200/70 z-10">
+                        {lirStage === 'decision1' ? 'Pull / Ride' : 'Spot 1'}
+                      </span>
+                    </div>
+
+                    {/* 2 SPOT (ON THE RIGHT) */}
+                    <div
+                      onClick={() => handleAddLirChip('base', lirSelectedChip)}
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow relative overflow-hidden shrink-0 ${
+                        !lirSpot2Active
+                          ? 'bg-slate-900/60 border-slate-700/70 opacity-60'
+                          : lirStage === 'decision2'
+                          ? 'bg-amber-400/25 border-amber-400 ring-2 ring-amber-400 animate-pulse'
+                          : (lirBets.base || 0) > 0
+                          ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
+                          : 'bg-[#101404] border-lime-800/60 hover:border-emerald-400'
+                      }`}
+                    >
+                      {/* Faded Big 2 Watermark */}
+                      <span className="absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl font-black text-lime-400/20 pointer-events-none select-none font-sans">
+                        2
+                      </span>
+                      {lirStage === 'betting' && !lirDealing && (lirBets.base || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearLirBet('base');
+                          }}
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900 z-10"
+                          title="Clear Base Wager"
+                        >
+                          <X size={9} />
+                        </button>
+                      )}
+                      <span className="text-[10px] font-black text-lime-300 tracking-wider uppercase z-10">
+                        2
+                      </span>
+                      <span className="text-xs sm:text-sm font-mono font-black text-amber-300 z-10">
+                        {!lirSpot2Active ? 'PULLED' : money(lirBets.base || 0)}
+                      </span>
+                      <span className="text-[7.5px] font-mono text-lime-200/70 z-10">
+                        {lirStage === 'decision2' ? 'Pull / Ride' : 'Spot 2'}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="text-[11px] font-mono text-lime-200/80 text-center bg-[#101404] py-1.5 px-2 rounded-xl border border-lime-900/70">
-                    Initial Risk: <strong className="text-amber-300">{money(((lirBets.base || 0) * 3 + (lirBets.bonus3 || 0)))}</strong> · Active Main: <strong className="text-emerald-300">{money(activeMainWager)}</strong> ({activeMainSpots}/3 spots)
+                    Per spot: <strong className="text-amber-300">{money(lirBets.base || 0)}</strong> · Active: <strong className="text-emerald-300">{money(activeMainWager)}</strong> ({activeMainSpots}/3)
                   </div>
                 </div>
 

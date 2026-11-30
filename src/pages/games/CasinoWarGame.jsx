@@ -133,20 +133,37 @@ export default function CasinoWarGame({ ctx }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 shrink-0">
-          {[
-            { label: 'Player Wins', value: warCounters?.playerWins || 0, tone: 'text-emerald-300' },
-            { label: 'Wars', value: warCounters?.wars || 0, tone: 'text-amber-300' },
-            { label: 'Player War Wins', value: warCounters?.playerWarWins || 0, tone: 'text-emerald-300' },
-            { label: 'Dealer Wins', value: warCounters?.dealerWins || 0, tone: 'text-rose-300' },
-            { label: 'Surrenders', value: warCounters?.surrenders || 0, tone: 'text-slate-300' },
-            { label: 'Dealer War Wins', value: warCounters?.dealerWarWins || 0, tone: 'text-rose-300' },
-          ].map((stat) => (
-            <div key={stat.label} className="bg-[#120c04] border border-amber-800/60 rounded-lg px-2.5 py-1 min-w-[86px] text-center">
-              <div className={`text-base font-black font-mono leading-tight ${stat.tone}`}>{stat.value}</div>
-              <div className="text-[9px] uppercase tracking-wide text-amber-200/70 font-bold leading-tight">{stat.label}</div>
+        <div className="flex items-center gap-2 flex-wrap shrink-0 justify-center">
+          <div className="bg-[#120c04] border border-amber-800/60 rounded-xl px-3 py-1.5 min-w-[120px] text-center shadow-inner">
+            <div className="text-lg font-black font-mono leading-tight flex items-center justify-center gap-1.5">
+              <span className="text-emerald-300" title="Player Wins">{warCounters?.playerWins || 0}</span>
+              <span className="text-slate-400 text-sm font-bold">–</span>
+              <span className="text-rose-300" title="Dealer Wins">{warCounters?.dealerWins || 0}</span>
             </div>
-          ))}
+            <div className="text-[9px] uppercase tracking-wider text-amber-300 font-black leading-tight mt-0.5">
+              Regular Wins (P–D)
+            </div>
+          </div>
+
+          <div className="bg-[#120c04] border border-amber-800/60 rounded-xl px-3 py-1.5 min-w-[120px] text-center shadow-inner">
+            <div className="text-lg font-black font-mono leading-tight flex items-center justify-center gap-1.5">
+              <span className="text-emerald-300" title="Player War Wins">{warCounters?.playerWarWins || 0}</span>
+              <span className="text-slate-400 text-sm font-bold">–</span>
+              <span className="text-rose-300" title="Dealer War Wins">{warCounters?.dealerWarWins || 0}</span>
+            </div>
+            <div className="text-[9px] uppercase tracking-wider text-rose-300 font-black leading-tight mt-0.5">
+              War Wins (P–D)
+            </div>
+          </div>
+
+          <div className="bg-[#120c04] border border-amber-800/60 rounded-xl px-2.5 py-1.5 min-w-[100px] text-center shadow-inner">
+            <div className="text-xs font-black font-mono leading-tight text-amber-200">
+              Wars: <span className="text-amber-300">{warCounters?.wars || 0}</span> · Surr: <span className="text-slate-300">{warCounters?.surrenders || 0}</span>
+            </div>
+            <div className="text-[9px] uppercase tracking-wider text-amber-200/60 font-bold leading-tight mt-0.5">
+              Session Stats
+            </div>
+          </div>
         </div>
       </div>
 

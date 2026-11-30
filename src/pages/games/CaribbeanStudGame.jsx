@@ -38,53 +38,10 @@ export default function CaribbeanStudGame({ ctx }) {
   } = ctx;
 
   const paytable = getCaribbeanPaytable(isUnfair, isRigged);
-  const bonusMinLabel = isRigged ? 'pair of 10s or better' : isUnfair ? 'pair of 9s or better' : 'pair of 8s or better';
   const dealerEval = cspStage === 'showdown' && cspDealerCards.length === 5 ? evaluate7CardPokerHand(cspDealerCards) : null;
   const playerEval = cspStage !== 'betting' && cspPlayerCards.length === 5 ? evaluate7CardPokerHand(cspPlayerCards) : null;
   const raiseAmount = (cspBets.ante || 0) * 2;
-
-  const betBox = (betType, label, accent, disabledNote) => {
-    const value = cspBets[betType] || 0;
-    const active = value > 0;
-    return (
-      <div
-        onClick={() => handleAddCspChip(betType, cspSelectedChip)}
-        className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-          active
-            ? betType === 'ante'
-              ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
-              : 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-            : 'bg-[#180416] border-fuchsia-700/60 hover:border-fuchsia-400'
-        }`}
-      >
-        {cspStage === 'betting' && !cspDealing && active && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleClearCspBet(betType);
-            }}
-            className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-            title={`Clear ${label}`}
-          >
-            <X size={11} />
-          </button>
-        )}
-        <span className={`text-[11px] font-black tracking-wider uppercase ${accent}`}>{label}</span>
-        <input
-          type="text"
-          disabled={cspStage !== 'betting' || cspDealing}
-          value={cspInputTexts[betType]}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => handleCspInputChange(betType, e.target.value)}
-          onBlur={() => handleCspInputBlur(betType)}
-          placeholder="0"
-          className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-        />
-        {disabledNote && <span className="text-[9px] text-fuchsia-300/70 font-mono">{disabledNote}</span>}
-      </div>
-    );
-  };
+  const activeRaise = cspBets.raise || 0;
 
   return (
     <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#2d0a28] via-[#21071e] to-[#140411] border-4 sm:border-8 border-[#4e1346] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
@@ -125,7 +82,7 @@ export default function CaribbeanStudGame({ ctx }) {
         <div className="flex flex-col items-center md:items-start gap-1 text-center md:text-left">
           <div className="text-[10px] uppercase font-black tracking-widest text-amber-300">
             {isAdvantage
-              ? 'Two Dealer Cards Exposed · Ace-High Qualifies'
+              ? 'Two Dealer Cards Exposed · Any Ace-High Qualifies'
               : isRigged
               ? 'Dealer Needs a Pair · Ante Loses Under Two Pair Without a Qualify'
               : isUnfair
@@ -135,7 +92,7 @@ export default function CaribbeanStudGame({ ctx }) {
           <div className="text-[11px] text-fuchsia-200/90 font-mono flex flex-wrap justify-center md:justify-start gap-x-3 gap-y-0.5">
             <span>Raise: 2x Ante</span>
             <span>Ante Pays 1:1</span>
-            <span>Bonus Bet: {bonusMinLabel}</span>
+            <span>No-Qualify Raise Pushes</span>
           </div>
         </div>
       </div>
@@ -161,34 +118,93 @@ export default function CaribbeanStudGame({ ctx }) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-        {/* LEFT: BETS + PAYTABLE */}
-        <div className="lg:col-span-5 bg-[#240821] p-3 rounded-2xl border-2 border-fuchsia-600/60 shadow-2xl flex flex-col justify-center gap-2.5">
-          <div className="grid grid-cols-2 gap-2.5">
-            {betBox('ante', 'Ante', 'text-cyan-300', 'min ' + money(currentCspTier.minBet))}
-            {betBox('bonus', 'Bonus', 'text-amber-300', bonusMinLabel)}
-          </div>
-          <div className={`py-2.5 px-2.5 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
-            cspBets.raise > 0 ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]' : 'bg-[#130311] border-fuchsia-900/80'
-          }`}>
-            <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">RAISE (2X)</span>
-            <span className="text-base font-mono font-black text-amber-300">{money(cspBets.raise || raiseAmount)}</span>
+        {/* LEFT FELT: LEFT HALF ANTE -> RAISE (2X) | RIGHT HALF RAISE PAYTABLE */}
+        <div className="lg:col-span-6 bg-[#240821] p-3.5 rounded-2xl border-2 border-fuchsia-600/60 shadow-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          {/* Left Half: Ante stacked over Raise (2X) */}
+          <div className="flex flex-col items-center justify-center gap-3">
+            <div
+              onClick={() => handleAddCspChip('ante', cspSelectedChip)}
+              className={`w-full max-w-[190px] py-3 px-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
+                (cspBets.ante || 0) > 0
+                  ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
+                  : 'bg-[#180416] border-fuchsia-700/60 hover:border-fuchsia-400'
+              }`}
+            >
+              {cspStage === 'betting' && !cspDealing && (cspBets.ante || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleClearCspBet('ante');
+                  }}
+                  className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                  title="Clear Ante"
+                >
+                  <X size={11} />
+                </button>
+              )}
+              <span className="text-xs font-black tracking-widest uppercase text-cyan-300">Ante</span>
+              <input
+                type="text"
+                disabled={cspStage !== 'betting' || cspDealing}
+                value={cspInputTexts.ante}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => handleCspInputChange('ante', e.target.value)}
+                onBlur={() => handleCspInputBlur('ante')}
+                placeholder="0"
+                className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
+              />
+              <span className="text-[9px] text-fuchsia-300/70 font-mono">min {money(currentCspTier.minBet)}</span>
+            </div>
+
+            <div className="text-[10px] font-mono text-fuchsia-300/60 uppercase tracking-widest">▼ 2x Raise ▼</div>
+
+            <div
+              className={`w-full max-w-[190px] py-3 px-3 rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 shadow ${
+                activeRaise > 0
+                  ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
+                  : 'bg-[#130311] border-fuchsia-900/80'
+              }`}
+            >
+              <span className="text-xs font-black text-amber-300 tracking-widest uppercase">Raise (2x)</span>
+              <span className="text-base font-mono font-black text-amber-300">{money(activeRaise || raiseAmount)}</span>
+              <span className="text-[9px] font-mono text-fuchsia-300/70">
+                {activeRaise > 0 ? 'Locked In' : cspStage === 'decision' ? 'Click Raise or [R]' : 'Equal to 2x Ante'}
+              </span>
+            </div>
           </div>
 
-          <div className="bg-[#140411] border border-fuchsia-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black mb-1">Raise &amp; Bonus Paytable</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-fuchsia-200">
-              {CARIBBEAN_RAISE_ROWS.map((row) => (
-                <div key={row.category} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{row.name}</span>
-                  <span className="text-amber-300 font-bold">{formatCaribbeanPay(paytable[row.category] || 0, isUnfair, isRigged, row.category)}</span>
+          {/* Right Half: Raise Paytable */}
+          <div className="bg-[#140411] border border-fuchsia-800/70 rounded-xl p-3 flex flex-col justify-between h-full">
+            <div>
+              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-black mb-1.5 border-b border-fuchsia-800/60 pb-1 text-center">
+                Raise Paytable ({isRigged ? 'Rigged' : isUnfair ? 'Unfair' : 'Fair'})
+              </div>
+              <div className="space-y-1 text-[11px] font-mono text-fuchsia-200">
+                {CARIBBEAN_RAISE_ROWS.map((row) => (
+                  <div key={row.category} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{row.name}</span>
+                    <span className="text-amber-300 font-bold shrink-0">{formatCaribbeanPay(paytable[row.category] || 0)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-fuchsia-900/60 text-fuchsia-300/80">
+                  <span>High Card Win</span>
+                  <span className="text-amber-300 font-bold">1:1</span>
                 </div>
-              ))}
+              </div>
+            </div>
+            <div className="text-[9px] font-mono text-fuchsia-300/75 text-center mt-2 pt-1.5 border-t border-fuchsia-900/60">
+              {isRigged
+                ? 'Qualifies w/ Pair+ · Under Two Pair loses Ante on no qualify'
+                : isAdvantage
+                ? '2 dealer cards exposed · Any Ace qualifies'
+                : 'Dealer qualifies with Ace-King or better'}
             </div>
           </div>
         </div>
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
-        <div className="lg:col-span-7 bg-[#1c0619]/90 p-3 rounded-2xl border border-fuchsia-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+        <div className="lg:col-span-6 bg-[#1c0619]/90 p-3 rounded-2xl border border-fuchsia-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-3 bg-[#140411] p-2.5 rounded-xl border border-fuchsia-800/60">
             <div className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black">Player Cards</span>
@@ -215,7 +231,7 @@ export default function CaribbeanStudGame({ ctx }) {
               <button
                 type="button"
                 onClick={handleCspRaise}
-                disabled={(cspBets.ante || 0) + raiseAmount + (cspBets.bonus || 0) > bankroll}
+                disabled={(cspBets.ante || 0) + raiseAmount > bankroll}
                 className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
               >
                 <span>Raise <Key>R</Key></span>
@@ -269,7 +285,7 @@ export default function CaribbeanStudGame({ ctx }) {
                 <button
                   type="button"
                   onClick={handleClearAllCspBets}
-                  disabled={cspDealing || ((cspBets.ante || 0) + (cspBets.bonus || 0) <= 0)}
+                  disabled={cspDealing || (cspBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-bold cursor-pointer"
                 >
                   Clear All
@@ -311,7 +327,7 @@ export default function CaribbeanStudGame({ ctx }) {
             <div className="flex items-center justify-between bg-[#140411] px-3 py-2 rounded-xl border border-fuchsia-800/80 text-xs font-mono text-fuchsia-200">
               <span>{cspDealing ? 'Dealing cards...' : <>Raise<Key>R</Key> to stay in, or Fold<Key>F</Key> to forfeit the Ante</>}</span>
               <span className="font-black text-amber-300">
-                Total In: {money((cspBets.ante || 0) + (cspBets.bonus || 0) + (cspBets.raise || 0))}
+                Total In: {money((cspBets.ante || 0) + (cspBets.raise || 0))}
               </span>
             </div>
           )}

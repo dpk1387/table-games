@@ -87,50 +87,31 @@ export default function ThreeCardPokerGame({ ctx }) {
           {/* MAIN WORKSPACE: LEFT BETTING LAYOUT + RIGHT PLAYER CARDS & ACTIONS */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
 
-            {/* LEFT COLUMN: PAIR PLUS, 6-CARD BONUS, ANTE, PLAY */}
-            <div className="lg:col-span-5 bg-[#082425] p-3 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-center gap-2.5">
-              {/* TOP ROW: SIDE BETS (PAIR PLUS + 6-CARD BONUS) */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  onClick={() => handleAddTcpChip('pairPlus', tcpSelectedChip)}
-                  className={`py-2 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                    tcpBets.pairPlus > 0
-                      ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
-                  }`}
-                >
-                  {tcpStage === 'betting' && !tcpDealing && tcpBets.pairPlus > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearTcpBet('pairPlus');
-                      }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                      title="Clear Pair Plus"
-                    >
-                      <X size={11} />
-                    </button>
-                  )}
-                  <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PAIR PLUS</span>
-                  <input
-                    type="text"
-                    disabled={tcpStage !== 'betting' || tcpDealing}
-                    value={tcpInputTexts.pairPlus}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleTcpInputChange('pairPlus', e.target.value)}
-                    onBlur={() => handleTcpInputBlur('pairPlus')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                  />
+            {/* LEFT COLUMN: AUTHENTIC 3-CARD POKER FELT LAYOUT */}
+            <div className="lg:col-span-6 bg-[#082425] p-3 sm:p-4 rounded-2xl border-2 border-teal-600/60 shadow-2xl flex flex-col justify-between gap-3">
+              {/* TOP SECTION: 6 CARD BONUS PAYS + 6 CARD BONUS CIRCLE */}
+              <div className="grid grid-cols-[1fr_auto] items-center gap-3 bg-[#041819]/80 border border-teal-800/60 rounded-xl p-2.5">
+                <div className="text-[10px] font-mono">
+                  <div className="text-[10px] font-black text-amber-300 tracking-wider uppercase mb-1">
+                    6 Card Bonus Pays
+                  </div>
+                  <div className="space-y-0.5 text-teal-100/90">
+                    <div className="flex justify-between gap-2"><span>Royal Flush</span><span className="text-amber-300 font-bold">{isRigged ? '500' : '1,000'} to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Straight Flush</span><span className="text-amber-300 font-bold">{isRigged ? '150' : '200'} to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Four-of-a-Kind</span><span className="text-amber-300 font-bold">{isRigged ? '40' : '50'} to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Full House</span><span className="text-amber-300 font-bold">{isUnfair ? '20' : '25'} to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Flush</span><span className="text-amber-300 font-bold">15 to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Straight</span><span className="text-amber-300 font-bold">10 to 1</span></div>
+                    <div className="flex justify-between gap-2"><span>Three-of-a-Kind</span><span className="text-amber-300 font-bold">7 to 1</span></div>
+                  </div>
                 </div>
 
                 <div
                   onClick={() => handleAddTcpChip('sixCard', tcpSelectedChip)}
-                  className={`py-2 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
+                  className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-[3px] transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow shrink-0 ${
                     tcpBets.sixCard > 0
                       ? 'bg-purple-500/20 border-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
+                      : 'bg-[#041819] border-teal-200/75 hover:border-purple-300'
                   }`}
                 >
                   {tcpStage === 'betting' && !tcpDealing && tcpBets.sixCard > 0 && (
@@ -140,13 +121,15 @@ export default function ThreeCardPokerGame({ ctx }) {
                         e.stopPropagation();
                         handleClearTcpBet('sixCard');
                       }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                      className="absolute -top-1 -right-1 p-1 rounded-full bg-rose-950 text-rose-200 hover:bg-rose-800 border border-rose-400/50"
                       title="Clear 6-Card Bonus"
                     >
-                      <X size={11} />
+                      <X size={10} />
                     </button>
                   )}
-                  <span className="text-[11px] font-black text-purple-300 tracking-wider uppercase">6-CARD BONUS</span>
+                  <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase text-center leading-tight">
+                    6 Card<br />Bonus
+                  </span>
                   <input
                     type="text"
                     disabled={tcpStage !== 'betting' || tcpDealing}
@@ -155,64 +138,150 @@ export default function ThreeCardPokerGame({ ctx }) {
                     onChange={(e) => handleTcpInputChange('sixCard', e.target.value)}
                     onBlur={() => handleTcpInputBlur('sixCard')}
                     placeholder="0"
-                    className="w-24 bg-black/50 border border-purple-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-purple-400 disabled:opacity-70"
+                    aria-label="6 Card Bonus wager"
+                    className="w-16 bg-black/55 border border-purple-400/50 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-purple-300 disabled:opacity-70"
                   />
                 </div>
               </div>
 
-              {/* BOTTOM ROW: ANTE & PLAY */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div
-                  onClick={() => handleAddTcpChip('ante', tcpSelectedChip)}
-                  className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-                    tcpBets.ante > 0
-                      ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
-                      : 'bg-[#041819] border-teal-700/60 hover:border-teal-400'
-                  }`}
-                >
-                  {tcpStage === 'betting' && !tcpDealing && tcpBets.ante > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearTcpBet('ante');
-                      }}
-                      className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-                      title="Clear Ante"
-                    >
-                      <X size={11} />
-                    </button>
-                  )}
-                  <span className="text-[11px] font-black text-cyan-300 tracking-wider uppercase">ANTE</span>
-                  <input
-                    type="text"
-                    disabled={tcpStage !== 'betting' || tcpDealing}
-                    value={tcpInputTexts.ante}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleTcpInputChange('ante', e.target.value)}
-                    onBlur={() => handleTcpInputBlur('ante')}
-                    placeholder="0"
-                    className="w-24 bg-black/50 border border-cyan-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-cyan-300 disabled:opacity-70"
-                  />
+              {/* BOTTOM SECTION: LEFT VERTICAL STACK (PAIR PLUS CIRCLE -> ANTE DIAMOND -> FRAMED PLAY DIAMOND) + RIGHT PAYTABLES */}
+              <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-4">
+                {/* LEFT STACK */}
+                <div className="flex flex-col items-center justify-center gap-2.5 px-1">
+                  {/* PAIR PLUS CIRCLE */}
+                  <div
+                    onClick={() => handleAddTcpChip('pairPlus', tcpSelectedChip)}
+                    className={`relative w-24 h-24 rounded-full border-[3px] transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow ${
+                      tcpBets.pairPlus > 0
+                        ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.35)]'
+                        : 'bg-[#041819] border-amber-300/80 hover:border-amber-300'
+                    }`}
+                  >
+                    {tcpStage === 'betting' && !tcpDealing && tcpBets.pairPlus > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearTcpBet('pairPlus');
+                        }}
+                        className="absolute -top-1 -right-1 p-1 rounded-full bg-rose-950 text-rose-200 hover:bg-rose-800 border border-rose-400/50"
+                        title="Clear Pair Plus"
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                    <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase text-center leading-tight">
+                      Pair<br />Plus
+                    </span>
+                    <input
+                      type="text"
+                      disabled={tcpStage !== 'betting' || tcpDealing}
+                      value={tcpInputTexts.pairPlus}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => handleTcpInputChange('pairPlus', e.target.value)}
+                      onBlur={() => handleTcpInputBlur('pairPlus')}
+                      placeholder="0"
+                      aria-label="Pair Plus wager"
+                      className="w-16 bg-black/55 border border-amber-500/45 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
+                    />
+                  </div>
+
+                  {/* ANTE DIAMOND */}
+                  <div
+                    onClick={() => handleAddTcpChip('ante', tcpSelectedChip)}
+                    className="relative w-24 h-24 flex items-center justify-center cursor-pointer group"
+                  >
+                    <div
+                      className={`absolute inset-2 rotate-45 rounded-lg border-[3px] transition-all shadow ${
+                        tcpBets.ante > 0
+                          ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
+                          : 'bg-[#041819] border-amber-300/80 group-hover:border-cyan-300'
+                      }`}
+                    />
+                    {tcpStage === 'betting' && !tcpDealing && tcpBets.ante > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearTcpBet('ante');
+                        }}
+                        className="absolute -top-1 -right-1 z-20 p-1 rounded-full bg-rose-950 text-rose-200 hover:bg-rose-800 border border-rose-400/50"
+                        title="Clear Ante"
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                    <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
+                      <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">Ante</span>
+                      <input
+                        type="text"
+                        disabled={tcpStage !== 'betting' || tcpDealing}
+                        value={tcpInputTexts.ante}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => handleTcpInputChange('ante', e.target.value)}
+                        onBlur={() => handleTcpInputBlur('ante')}
+                        placeholder="0"
+                        aria-label="Ante wager"
+                        className="w-14 bg-black/60 border border-cyan-500/45 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-cyan-300 disabled:opacity-70"
+                      />
+                    </div>
+                  </div>
+
+                  {/* FRAMED PLAY DIAMOND */}
+                  <div className="p-2 rounded-xl border-2 border-teal-100/75 bg-[#041819]/70 flex items-center justify-center">
+                    <div className="relative w-24 h-24 flex items-center justify-center">
+                      <div
+                        className={`absolute inset-2 rotate-45 rounded-lg border-[3px] shadow ${
+                          tcpBets.play > 0
+                            ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
+                            : 'bg-[#031314] border-amber-300/70'
+                        }`}
+                      />
+                      <div className="relative z-10 flex flex-col items-center justify-center">
+                        <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">Play</span>
+                        <span className="text-xs font-mono font-black text-amber-200 tabular-nums">
+                          {money(tcpBets.play || 0)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div
-                  className={`py-2.5 px-2.5 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
-                    tcpBets.play > 0
-                      ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
-                      : 'bg-[#031314] border-teal-900/80'
-                  }`}
-                >
-                  <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase">PLAY</span>
-                  <span className="text-base font-mono font-black text-amber-300">
-                    {money((tcpBets.play || 0))}
-                  </span>
+                {/* RIGHT PAYTABLES: PAIR PLUS PAYS + ANTE BONUS */}
+                <div className="flex flex-col gap-2.5 text-[10px] font-mono">
+                  <div className="bg-[#041819]/80 border border-teal-800/70 rounded-xl p-2.5">
+                    <div className="text-[10px] font-black text-amber-300 tracking-wider uppercase mb-1">
+                      Pair Plus Pays
+                    </div>
+                    <div className="space-y-0.5 text-teal-100/90">
+                      <div className="flex justify-between gap-2"><span>Mini Royal</span><span className="text-amber-300 font-bold">{isRigged ? '30' : isUnfair ? '40' : '50'} to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Straight Flush</span><span className="text-amber-300 font-bold">{isRigged ? '25' : isUnfair ? '35' : '40'} to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Three-of-a-Kind</span><span className="text-amber-300 font-bold">{isRigged ? '20' : '30'} to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Straight</span><span className="text-amber-300 font-bold">{isUnfair ? '5' : '6'} to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Flush</span><span className="text-amber-300 font-bold">3 to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Pair</span><span className="text-amber-300 font-bold">1 to 1</span></div>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#041819]/80 border border-teal-800/70 rounded-xl p-2.5">
+                    <div className="text-[10px] font-black text-amber-300 tracking-wider uppercase mb-1">
+                      Ante Bonus
+                    </div>
+                    <div className="space-y-0.5 text-teal-100/90">
+                      <div className="flex justify-between gap-2"><span>Straight Flush</span><span className="text-amber-300 font-bold">5 to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Three-of-a-Kind</span><span className="text-amber-300 font-bold">4 to 1</span></div>
+                      <div className="flex justify-between gap-2"><span>Straight</span><span className="text-amber-300 font-bold">1 to 1</span></div>
+                    </div>
+                    <div className="mt-1.5 pt-1 border-t border-teal-800/60 text-[9px] text-teal-300/80">
+                      Dealer qualifies: {isRigged ? 'King-high+' : 'Queen-high+'}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* RIGHT COLUMN: PLAYER 3 CARDS + PLAY/FOLD + CHIP CONTROLS */}
-            <div className="lg:col-span-7 bg-[#061c1d]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+            <div className="lg:col-span-6 bg-[#061c1d]/90 p-3 rounded-2xl border border-teal-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
 
               {/* PLAYER CARDS + SHOW CARDS */}
               <div className="flex items-center justify-between gap-3 bg-[#041415] p-2.5 rounded-xl border border-teal-800/60">

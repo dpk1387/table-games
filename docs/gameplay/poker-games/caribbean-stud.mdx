@@ -1,30 +1,30 @@
 ---
 title: "Caribbean Stud"
-description: "Five-card stud against the dealer with 2x Raise multipliers up to 100:1 and an independent Bonus side bet."
+description: "Five-card stud against the dealer with 2x Raise multipliers up to 100:1."
 ---
 
-Play a classic 5-card poker showdown against the dealer's qualifying hand, with escalating **Raise** multipliers up to `100:1` and an optional **Bonus** side bet on your own hand.
+Play a classic 5-card poker showdown against the dealer's qualifying hand, featuring escalating **2x Raise** multipliers up to `100:1`.
 
 ## How to Play
 
 <Steps>
-  <Step title="Place Bets">
-    Wager on **Ante** and optionally on the **Bonus** side bet.
+  <Step title="Place Ante">
+    Place an **Ante** wager from the table minimum up to the **table maximum**.
   </Step>
   <Step title="Deal">
     You receive five cards face up. The dealer receives five cards with **one card exposed**.
   </Step>
   <Step title="Raise or Fold">
-    **Raise** (`R` or `B`) for exactly `2x` your Ante to challenge the dealer, or **Fold** (`F`) to forfeit your Ante. Your Bonus side bet still settles independently.
+    **Raise** (`R` or `B`) for exactly `2x` your Ante to challenge the dealer, or **Fold** (`F`) to forfeit your Ante.
   </Step>
   <Step title="Qualification & Showdown">
     The dealer qualifies with **Ace-King high or better**. If the dealer does not qualify, Ante pays `1:1` and Raise pushes. Against a qualifying dealer you beat, Ante pays `1:1` and Raise pays according to the paytable below.
   </Step>
 </Steps>
 
-## Raise & Bonus Paytable
+## Raise Paytable
 
-The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High Card or low Pairs) and settles the **Bonus** side bet on your own 5-card hand starting from a **Pair of 8s or better**. **Bonus max bet:** up to **25 times the table minimum**.
+When the dealer qualifies and your 5-card hand wins the showdown, your **2x Raise** pays according to your hand rank (minimum `1:1` on High Card or Pair wins):
 
 | Hand | Payout |
 | :--- | :--- |
@@ -36,7 +36,7 @@ The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High C
 | **Straight** | `4:1` |
 | **Three of a Kind** | `3:1` |
 | **Two Pair** | `2:1` |
-| **Pair** *(Bonus minimum: Pair of 8s+)* | `1:1` |
+| **Pair** | `1:1` |
 | **High Card** *(Raise win only)* | `1:1` |
 
 ## Keyboard Shortcuts
@@ -44,7 +44,7 @@ The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High C
 | Key | Action |
 | :--- | :--- |
 | `Enter` | Deal cards / Next hand |
-| `S` *(betting)* | Rebet previous wagers |
+| `S` *(betting)* | Rebet previous Ante wager |
 | `R` / `B` | Raise (`2x` Ante) |
 | `F` | Fold |
 
@@ -57,8 +57,7 @@ The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High C
 
 ### Unfair Mode
 
-- **Higher Bonus Minimum**: The Bonus side bet requires at least a **Pair of 9s or better** to win (Pair of 8s loses).
-- **Reduced Raise & Bonus Paytable**:
+- **Reduced Raise Paytable**:
   - **Royal Flush**: `70:1`
   - **Straight Flush**: `40:1`
   - **Four of a Kind**: `15:1`
@@ -72,8 +71,7 @@ The paytable scales your **2x Raise** on a showdown win (minimum `1:1` on High C
 
 - **Stricter Dealer Qualification**: The dealer requires a **Pair or better** to qualify.
 - **No-Qualify Penalty**: When the dealer does not qualify, any player hand under **Two Pair loses the Ante** (Raise still pushes).
-- **Higher Bonus Minimum**: The Bonus side bet requires at least a **Pair of 10s or better** to win.
-- **Reduced Raise & Bonus Paytable**:
+- **Reduced Raise Paytable**:
   - **Royal Flush**: `50:1`
   - **Straight Flush**: `30:1`
   - **Four of a Kind**: `12:1`

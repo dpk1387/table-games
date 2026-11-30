@@ -44,11 +44,22 @@ const QUEENS_UP_PAYTABLES = {
   unfair: { 7: 50, 6: 40, 3: 7, 5: 4, 4: 3, 2: 2, 1: 1 },
 };
 
+export const CRAZY4_DIAMONDZ_ROWS = [10, 9, 8, 7, 6, 5, 4];
+
+const DIAMONDZ_PAYTABLES = {
+  fair: { 10: 1000, 9: 400, 8: 200, 7: 100, 6: 15, 5: 4, 4: 2 },
+  unfair: { 10: 1000, 9: 400, 8: 200, 7: 100, 6: 12, 5: 3, 4: 2 },
+  rigged: { 10: 1000, 9: 400, 8: 200, 7: 100, 6: 12, 5: 3, 4: 2 },
+};
+
 export const getCrazy4SuperBonusPaytable = (isUnfairMode = false) =>
   isUnfairMode ? SUPER_BONUS_PAYTABLES.unfair : SUPER_BONUS_PAYTABLES.fair;
 
 export const getCrazy4QueensUpPaytable = (isUnfairMode = false) =>
   isUnfairMode ? QUEENS_UP_PAYTABLES.unfair : QUEENS_UP_PAYTABLES.fair;
+
+export const getCrazy4DiamondzPaytable = ({ isUnfair = false, isRigged = false } = {}) =>
+  isRigged ? DIAMONDZ_PAYTABLES.rigged : isUnfair ? DIAMONDZ_PAYTABLES.unfair : DIAMONDZ_PAYTABLES.fair;
 
 export const getCrazy4SuperBonusMultiplier = (hand, isUnfairMode = false) => {
   if (!hand) return 0;
@@ -63,6 +74,44 @@ export const getCrazy4QueensUpMultiplier = (hand, isUnfairMode = false) => {
   if (hand.category === CAT.PAIR) return hand.tie[0] >= 12 ? table[1] : 0;
   return table[hand.category] || 0;
 };
+
+export function evaluateCrazy4Diamondz(playerCards = [], dealerCards = [], { isAdvantage = false, isUnfair = false, isRigged = false } = {}) {
+  const pool = [...(playerCards || []).slice(0, 5), ...(dealerCards || []).slice(0, 5)];
+  const diamonds = pool.filter((c) => c && c.suit === 'd');
+  const count = diamonds.length;
+  const table = getCrazy4DiamondzPaytable({ isUnfair, isRigged });
+  const mult = table[count] || 0;
+  const hasAceOrKingDiamond = diamonds.some((c) => c.rank === 'A' || c.rank === 'K');
+
+  if (mult > 0) {
+    return {
+      count,
+      outcome: 'win',
+      isForOne: Boolean(isRigged),
+      mult,
+      returnMultiplier: isRigged ? mult : mult + 1,
+      profitMultiplier: isRigged ? mult - 1 : mult,
+    };
+  }
+  if (isAdvantage && count === 3 && hasAceOrKingDiamond) {
+    return {
+      count,
+      outcome: 'push',
+      isForOne: false,
+      mult: 0,
+      returnMultiplier: 1,
+      profitMultiplier: 0,
+    };
+  }
+  return {
+    count,
+    outcome: 'loss',
+    isForOne: Boolean(isRigged),
+    mult: 0,
+    returnMultiplier: 0,
+    profitMultiplier: -1,
+  };
+}
 
 export function evaluate4CardHand(cards) {
   const empty = { category: CAT.HIGH, name: CATEGORY_NAMES[CAT.HIGH], score: 0, tie: [], usedCardIds: [] };
@@ -166,10 +215,12 @@ export function evaluateCrazy4({
   ante = 0,
   superBonus = 0,
   queensUp = 0,
+  diamondz = 0,
   play = 0,
   isFold = false,
   isUnfairMode = false,
   isRiggedMode = false,
+  isAdvantageMode = false,
 }) {
   const pBest = best4CardHand(playerCards);
   const dBest = best4CardHand(dealerCards);
@@ -184,6 +235,25 @@ export function evaluateCrazy4({
   if (queensUp > 0) {
     queensReturn = queensMult > 0 ? queensUp * (queensMult + 1) : 0;
     notes.push(queensMult > 0 ? `Queens Up (${pHand.name}): +${Math.round(queensUp * queensMult)}` : `Queens Up: -${queensUp}`);
+  }
+
+  // DiamondZ counts diamonds across all 10 dealt cards, independent of fold/main hand.
+  let diamondzReturn = 0;
+  const diamondzEval = evaluateCrazy4Diamondz(playerCards, dealerCards, {
+    isAdvantage: isAdvantageMode,
+    isUnfair: isUnfairMode,
+    isRigged: isRiggedMode,
+  });
+  if (diamondz > 0) {
+    diamondzReturn = Math.round(diamondz * diamondzEval.returnMultiplier);
+    if (diamondzEval.outcome === 'win') {
+      const profit = Math.round(diamondzReturn - diamondz);
+      notes.push(`DiamondZ (${diamondzEval.count}♦): +${profit}`);
+    } else if (diamondzEval.outcome === 'push') {
+      notes.push(`DiamondZ (${diamondzEval.count}♦ A/K): Push`);
+    } else {
+      notes.push(`DiamondZ (${diamondzEval.count}♦): -${diamondz}`);
+    }
   }
 
   // Super Bonus is mandatory and matches the Ante.
@@ -237,15 +307,16 @@ export function evaluateCrazy4({
   }
 
   const mainInvested = ante + play;
-  const sideInvested = superBonus + queensUp;
+  const sideInvested = superBonus + queensUp + diamondz;
   const mainNet = Math.round(mainReturns - mainInvested);
-  const sideNet = Math.round(superReturn + queensReturn - sideInvested);
-  const returns = Math.round(mainReturns + superReturn + queensReturn);
+  const sideNet = Math.round(superReturn + queensReturn + diamondzReturn - sideInvested);
+  const returns = Math.round(mainReturns + superReturn + queensReturn + diamondzReturn);
 
   return {
     pHand,
     dHand,
     dealerQualifies,
+    diamondCount: diamondzEval.count,
     returns,
     totalInvested: mainInvested + sideInvested,
     mainNet,

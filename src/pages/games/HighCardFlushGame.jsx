@@ -50,52 +50,36 @@ export default function HighCardFlushGame({ ctx }) {
   const maxMult = playerHand ? getHcfMaxRaise(playerHand, { isAdvantage, isUnfair, isRigged }) : 1;
   const flushSuit = playerHand?.suit;
   const straightFlush = hcfPlayerCards.length === 7 ? getLongestStraightFlush(hcfPlayerCards) : { length: 0 };
-  const raiseCeilings = isRigged ? <Key>1</Key> : isAdvantage ? [1, 2, 3, 4] : isUnfair ? [1, 2] : [1, 2, 3];
+  const raiseCeilings = isRigged ? [1] : isAdvantage ? [1, 2, 3, 4] : isUnfair ? [1, 2] : [1, 2, 3];
 
-  const betBox = (betType, label, accent, hint) => {
+  const handleSpotClick = (betType) => {
+    if (hcfStage !== 'betting' || hcfDealing) return;
     const value = hcfBets[betType] || 0;
-    const active = value > 0;
-    return (
-      <div
-        onClick={() => {
-          if (hcfStage !== 'betting' || hcfDealing) return;
-          const chip = hcfSelectedChip;
-          if (chip === 'clear') return handleClearHcfBet(betType);
-          const step = typeof chip === 'number' ? chip : currentHcfTier.maxBet;
-          handleHcfInputChange(betType, String(value + step));
-        }}
-        className={`py-2 px-2 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
-          active ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]' : 'bg-[#04131f] border-sky-700/60 hover:border-sky-400'
-        }`}
-      >
-        {hcfStage === 'betting' && !hcfDealing && active && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleClearHcfBet(betType);
-            }}
-            className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
-            title={`Clear ${label}`}
-          >
-            <X size={11} />
-          </button>
-        )}
-        <span className={`text-[10px] font-black tracking-wider uppercase text-center leading-tight ${accent}`}>{label}</span>
-        <input
-          type="text"
-          disabled={hcfStage !== 'betting' || hcfDealing}
-          value={hcfInputTexts[betType]}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => handleHcfInputChange(betType, e.target.value)}
-          onBlur={() => handleHcfInputBlur(betType)}
-          placeholder="0"
-          className="w-20 bg-black/50 border border-amber-500/40 rounded-lg text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-        />
-        <span className="text-[9px] text-sky-300/70 font-mono text-center leading-tight">{hint}</span>
-      </div>
-    );
+    const chip = hcfSelectedChip;
+    if (chip === 'clear') return handleClearHcfBet(betType);
+    const step = typeof chip === 'number' ? chip : currentHcfTier.maxBet;
+    handleHcfInputChange(betType, String(value + step));
   };
+
+  const raiseRuleRows = isRigged
+    ? [{ mult: '1x', label: 'Any Flush (Rigged Cap)' }]
+    : isUnfair
+    ? [
+        { mult: '1x', label: '2, 3 or 4 Card Flush' },
+        { mult: '2x', label: '5, 6 or 7 Card Flush' },
+      ]
+    : isAdvantage
+    ? [
+        { mult: '1x', label: '2 or 3 Card Flush' },
+        { mult: '2x', label: '4 Card Flush' },
+        { mult: '3x', label: '5 Card Flush' },
+        { mult: '4x', label: '6 or 7 Card Flush' },
+      ]
+    : [
+        { mult: '1x', label: '2, 3 or 4 Card Flush' },
+        { mult: '2x', label: '5 Card Flush' },
+        { mult: '3x', label: '6 or 7 Card Flush' },
+      ];
 
   return (
     <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0a2338] via-[#071a2a] to-[#04101a] border-4 sm:border-8 border-[#133c60] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
@@ -177,45 +161,171 @@ export default function HighCardFlushGame({ ctx }) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
-        {/* LEFT: BETS + PAYTABLES */}
-        <div className="lg:col-span-5 bg-[#081c2d] p-3 rounded-2xl border-2 border-sky-600/60 shadow-2xl flex flex-col justify-center gap-2">
-          <div className="grid grid-cols-3 gap-2">
-            {betBox('ante', 'Ante', 'text-cyan-300', `min ${money(currentHcfTier.minBet)}`)}
-            {betBox('flushBonus', 'Flush Bonus', 'text-amber-300', '4-card flush+')}
-            {betBox('straightFlushBonus', 'Straight Flush Bonus', 'text-fuchsia-300', '3-card SF+')}
-          </div>
+        {/* LEFT: AUTHENTIC HIGH CARD FLUSH FELT LAYOUT */}
+        <div className="lg:col-span-6 bg-[#081c2d] p-3 sm:p-4 rounded-2xl border-2 border-sky-600/60 shadow-2xl grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-4">
+          {/* LEFT SPOTS STACK: FLUSH + STRAIGHT FLUSH CIRCLES -> ANTE DIAMOND -> FRAMED RAISE DIAMOND */}
+          <div className="flex flex-col items-center justify-center gap-2.5">
+            {/* TOP: FLUSH & STRAIGHT FLUSH SIDE-BY-SIDE CIRCLES */}
+            <div className="flex items-center justify-center gap-3">
+              {[
+                { key: 'flushBonus', label: 'Flush', accent: 'text-amber-300', border: 'border-amber-300/80' },
+                { key: 'straightFlushBonus', label: 'Straight\nFlush', accent: 'text-fuchsia-300', border: 'border-fuchsia-300/80' },
+              ].map((spot) => {
+                const val = hcfBets[spot.key] || 0;
+                return (
+                  <div
+                    key={spot.key}
+                    onClick={() => handleSpotClick(spot.key)}
+                    className={`relative w-22 h-22 sm:w-24 sm:h-24 rounded-full border-[3px] transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow ${
+                      val > 0
+                        ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
+                        : `bg-[#04131f] ${spot.border} hover:border-cyan-300`
+                    }`}
+                  >
+                    {hcfStage === 'betting' && !hcfDealing && val > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearHcfBet(spot.key);
+                        }}
+                        className="absolute -top-1 -right-1 p-1 rounded-full bg-rose-950 text-rose-200 hover:bg-rose-800 border border-rose-400/50"
+                        title={`Clear ${spot.label}`}
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                    <span className={`text-[9px] font-black uppercase text-center leading-tight whitespace-pre-line ${spot.accent}`}>
+                      {spot.label}
+                    </span>
+                    <input
+                      type="text"
+                      disabled={hcfStage !== 'betting' || hcfDealing}
+                      value={hcfInputTexts[spot.key]}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => handleHcfInputChange(spot.key, e.target.value)}
+                      onBlur={() => handleHcfInputBlur(spot.key)}
+                      placeholder="0"
+                      aria-label={`${spot.label} wager`}
+                      className="w-14 bg-black/55 border border-amber-500/45 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
+                    />
+                  </div>
+                );
+              })}
+            </div>
 
-          <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-amber-300 font-black mb-1">Flush Bonus</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-sky-200">
-              {HCF_FLUSH_BONUS_ROWS.map((row) => (
-                <div key={`fb-${row.length}`} className="flex justify-between gap-2">
-                  <span>{row.length}-card</span>
-                  <span className="text-amber-300 font-bold">{row.mult}:1</span>
+            {/* MIDDLE: ANTE DIAMOND */}
+            <div
+              onClick={() => handleSpotClick('ante')}
+              className="relative w-24 h-24 flex items-center justify-center cursor-pointer group"
+            >
+              <div
+                className={`absolute inset-2 rotate-45 rounded-lg border-[3px] transition-all shadow ${
+                  (hcfBets.ante || 0) > 0
+                    ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.35)]'
+                    : 'bg-[#04131f] border-amber-300/80 group-hover:border-cyan-300'
+                }`}
+              />
+              {hcfStage === 'betting' && !hcfDealing && (hcfBets.ante || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleClearHcfBet('ante');
+                  }}
+                  className="absolute -top-1 -right-1 z-20 p-1 rounded-full bg-rose-950 text-rose-200 hover:bg-rose-800 border border-rose-400/50"
+                  title="Clear Ante"
+                >
+                  <X size={10} />
+                </button>
+              )}
+              <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
+                <span className="text-[10px] font-black text-cyan-300 tracking-wider uppercase">Ante</span>
+                <input
+                  type="text"
+                  disabled={hcfStage !== 'betting' || hcfDealing}
+                  value={hcfInputTexts.ante}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => handleHcfInputChange('ante', e.target.value)}
+                  onBlur={() => handleHcfInputBlur('ante')}
+                  placeholder="0"
+                  aria-label="Ante wager"
+                  className="w-14 bg-black/60 border border-cyan-500/45 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-cyan-300 disabled:opacity-70"
+                />
+              </div>
+            </div>
+
+            {/* BOTTOM: FRAMED RAISE DIAMOND + RAISE RULES */}
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="p-2 rounded-xl border-2 border-sky-200/75 bg-[#04101a]/70 flex items-center justify-center">
+                <div className="relative w-24 h-24 flex items-center justify-center">
+                  <div
+                    className={`absolute inset-2 rotate-45 rounded-lg border-[3px] shadow ${
+                      (hcfBets.raise || 0) > 0
+                        ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
+                        : 'bg-[#030d16] border-amber-300/70'
+                    }`}
+                  />
+                  <div className="relative z-10 flex flex-col items-center justify-center text-center">
+                    <div className="text-[8px] font-mono text-amber-200/80 leading-none">
+                      {raiseCeilings.map((m) => `${m}x`).join(' · ')}
+                    </div>
+                    <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase mt-0.5">Raise</span>
+                    <span className="text-xs font-mono font-black text-amber-200 tabular-nums">
+                      {money(hcfBets.raise || 0)}
+                    </span>
+                  </div>
                 </div>
-              ))}
+              </div>
+
+              <div className="text-[9px] font-mono text-sky-200/85 space-y-0.5 text-center">
+                {raiseRuleRows.map((r) => (
+                  <div key={r.mult}>
+                    <span className="text-amber-300 font-bold">{r.mult}:</span> {r.label}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2">
-            <div className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black mb-1">Straight Flush Bonus</div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] font-mono text-sky-200">
-              {HCF_STRAIGHT_FLUSH_ROWS.map((row) => (
-                <div key={`sf-${row.length}`} className="flex justify-between gap-2">
-                  <span>{row.length}-card</span>
-                  <span className="text-fuchsia-300 font-bold">{row.mult}:1</span>
-                </div>
-              ))}
+          {/* RIGHT PAYTABLES STACK: STRAIGHT FLUSH ON TOP, FLUSH BELOW */}
+          <div className="flex flex-col justify-center gap-3">
+            <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2.5">
+              <div className="text-[10px] uppercase tracking-widest text-fuchsia-300 font-black mb-1.5 text-center border-b border-sky-800/60 pb-1">
+                Straight Flush
+              </div>
+              <div className="space-y-1 text-[11px] font-mono text-sky-200">
+                {HCF_STRAIGHT_FLUSH_ROWS.map((row) => (
+                  <div key={`sf-${row.length}`} className="flex justify-between gap-2">
+                    <span>{row.length} Card</span>
+                    <span className="text-fuchsia-300 font-bold tabular-nums">{row.mult.toLocaleString()} to 1</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="text-[10px] font-mono text-sky-300/80 text-center">
-            The flush you play is your longest suit{isAdvantage ? '' : ''}. Side bets settle on your own seven cards and are lost on a fold.
+            <div className="bg-[#04101a] border border-sky-800/70 rounded-xl p-2.5">
+              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-black mb-1.5 text-center border-b border-sky-800/60 pb-1">
+                Flush
+              </div>
+              <div className="space-y-1 text-[11px] font-mono text-sky-200">
+                {HCF_FLUSH_BONUS_ROWS.map((row) => (
+                  <div key={`fb-${row.length}`} className="flex justify-between gap-2">
+                    <span>{row.length} Card</span>
+                    <span className="text-amber-300 font-bold tabular-nums">{row.mult} to 1</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="text-[9px] font-mono text-sky-300/75 text-center leading-snug">
+              Side bets settle on your 7 cards and are forfeited on a fold.
+            </div>
           </div>
         </div>
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
-        <div className="lg:col-span-7 bg-[#061624]/90 p-3 rounded-2xl border border-sky-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
+        <div className="lg:col-span-6 bg-[#061624]/90 p-3 rounded-2xl border border-sky-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/60">
             <div className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-widest text-sky-300 font-black">Your Seven Cards</span>

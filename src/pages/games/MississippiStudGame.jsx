@@ -111,13 +111,14 @@ export default function MississippiStudGame({ ctx }) {
               {/* MAIN TABLE WORKSPACE: LEFT BET SPOTS + RIGHT PLAYER CARDS & ACTIONS */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch z-10 flex-1">
 
-                {/* LEFT COLUMN: ANTE, 3 CARD BONUS, AND 3RD/4TH/5TH STREET BET SPOTS */}
-                <div className="lg:col-span-5 bg-[#171402]/90 p-3 rounded-2xl border-2 border-yellow-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-                  <div className="grid grid-cols-2 gap-2.5">
+                {/* LEFT COLUMN: ANTE, 3 CARD BONUS, AND 3RD/4TH/5TH STREET CIRCULAR BET SPOTS */}
+                <div className="lg:col-span-5 bg-[#171402]/90 p-3 rounded-2xl border-2 border-yellow-700/60 shadow-2xl flex flex-col justify-between gap-3">
+                  {/* TOP ROW: ANTE & 3 CARD BONUS CIRCLES */}
+                  <div className="flex items-center justify-center gap-4 sm:gap-6">
                     {/* ANTE SPOT */}
                     <div
                       onClick={() => handleAddMsChip('ante', msSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow relative shrink-0 ${
                         msBets.ante > 0
                           ? 'bg-yellow-500/20 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.35)]'
                           : 'bg-[#100d02] border-yellow-800/60 hover:border-yellow-400'
@@ -130,13 +131,13 @@ export default function MississippiStudGame({ ctx }) {
                             e.stopPropagation();
                             handleClearMsBet('ante');
                           }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
                           title="Clear Ante"
                         >
-                          <X size={11} />
+                          <X size={9} />
                         </button>
                       )}
-                      <span className="text-[11px] font-black text-yellow-300 tracking-wider uppercase">ANTE</span>
+                      <span className="text-[10px] font-black text-yellow-300 tracking-wider uppercase">ANTE</span>
                       <input
                         type="text"
                         disabled={msStage !== 'betting' || msDealing}
@@ -145,17 +146,18 @@ export default function MississippiStudGame({ ctx }) {
                         onChange={(e) => handleMsInputChange('ante', e.target.value)}
                         onBlur={() => handleMsInputBlur('ante')}
                         placeholder="0"
-                        className="w-24 bg-black/50 border border-yellow-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-yellow-400 disabled:opacity-70"
+                        className="w-14 sm:w-16 bg-black/50 border border-yellow-500/40 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-yellow-400 disabled:opacity-70"
                       />
+                      <span className="text-[7.5px] text-yellow-200/70 font-mono">min {money(currentMsTier.minBet)}</span>
                     </div>
 
                     {/* 3 CARD BONUS SIDE BET */}
                     <div
                       onClick={() => handleAddMsChip('bonus3', msSelectedChip)}
-                      className={`py-2.5 px-2.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-1 shadow relative ${
+                      className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow relative shrink-0 ${
                         msBets.bonus3 > 0
                           ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)]'
-                          : 'bg-[#100d02] border-yellow-800/60 hover:border-emerald-400'
+                          : 'bg-[#100d02] border-emerald-700/60 hover:border-emerald-400'
                       }`}
                     >
                       {msStage === 'betting' && !msDealing && msBets.bonus3 > 0 && (
@@ -165,13 +167,15 @@ export default function MississippiStudGame({ ctx }) {
                             e.stopPropagation();
                             handleClearMsBet('bonus3');
                           }}
-                          className="absolute top-1.5 right-1.5 p-0.5 rounded bg-rose-950 text-rose-300 hover:bg-rose-900"
+                          className="absolute top-1 right-2 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
                           title="Clear 3 Card Bonus"
                         >
-                          <X size={11} />
+                          <X size={9} />
                         </button>
                       )}
-                      <span className="text-[10px] font-black text-emerald-300 tracking-wider uppercase">3 CARD BONUS ({isRigged ? '35:1' : '50:1'})</span>
+                      <span className="text-[8.5px] sm:text-[9px] font-black text-emerald-300 tracking-wider uppercase text-center leading-tight px-1">
+                        3 CARD BONUS
+                      </span>
                       <input
                         type="text"
                         disabled={msStage !== 'betting' || msDealing}
@@ -180,33 +184,34 @@ export default function MississippiStudGame({ ctx }) {
                         onChange={(e) => handleMsInputChange('bonus3', e.target.value)}
                         onBlur={() => handleMsInputBlur('bonus3')}
                         placeholder="0"
-                        className="w-24 bg-black/50 border border-emerald-500/40 rounded-lg text-center font-mono font-black text-white text-sm py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
+                        className="w-14 sm:w-16 bg-black/50 border border-emerald-500/40 rounded text-center font-mono font-black text-white text-xs py-0.5 focus:outline-none focus:border-emerald-400 disabled:opacity-70"
                       />
+                      <span className="text-[7.5px] text-emerald-200/70 font-mono">{isRigged ? '35:1' : '50:1'}</span>
                     </div>
                   </div>
 
-                  {/* 3RD / 4TH / 5TH STREET BET SPOTS */}
-                  <div className="grid grid-cols-3 gap-2">
+                  {/* BOTTOM ROW: 3RD / 4TH / 5TH STREET CIRCULAR BET SPOTS */}
+                  <div className="flex items-center justify-center gap-3 sm:gap-4">
                     {[
-                      { key: 'street3', label: '3rd Street', stageKey: 'street3' },
-                      { key: 'street4', label: '4th Street', stageKey: 'street4' },
-                      { key: 'street5', label: '5th Street', stageKey: 'street5' },
+                      { key: 'street3', label: '3rd St', stageKey: 'street3' },
+                      { key: 'street4', label: '4th St', stageKey: 'street4' },
+                      { key: 'street5', label: '5th St', stageKey: 'street5' },
                     ].map((spot) => {
                       const amt = msBets[spot.key] || 0;
                       const isCurrentStreet = msStage === spot.stageKey;
                       return (
                         <div
                           key={spot.key}
-                          className={`py-2 px-2 rounded-xl border-2 flex flex-col items-center justify-center shadow ${
+                          className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full border-2 flex flex-col items-center justify-center shadow transition-all shrink-0 ${
                             amt > 0
-                              ? 'bg-yellow-400/20 border-yellow-400'
+                              ? 'bg-yellow-400/20 border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.3)]'
                               : isCurrentStreet
                               ? 'bg-cyan-500/15 border-cyan-400 animate-pulse'
                               : 'bg-[#0d0b02] border-yellow-900/70'
                           }`}
                         >
-                          <span className="text-[10px] font-black text-yellow-200 uppercase tracking-wide">{spot.label}</span>
-                          <span className="text-sm font-mono font-black text-yellow-300">
+                          <span className="text-[9px] sm:text-[10px] font-black text-yellow-200 uppercase tracking-wide">{spot.label}</span>
+                          <span className="text-xs sm:text-sm font-mono font-black text-yellow-300">
                             {money(amt)}
                           </span>
                         </div>

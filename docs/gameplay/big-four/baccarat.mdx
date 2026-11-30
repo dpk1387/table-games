@@ -11,16 +11,56 @@ Bet on whether **Player**, **Banker**, or **Tie** finishes closest to `9` (modul
   <Step title="Place Main & Side Bets">
     Select your chips and click **Player**, **Banker**, or **Tie**, plus any optional **5 Treasures**, **Dragon Bonus**, or **Pair** spots on the felt.
   </Step>
-  <Step title="Deal">
+  <Step title="Deal Initial Two Cards">
     Press `Enter` or click **Deal Hand**. Two cards are dealt to Player and two to Banker from an 8-deck shoe.
   </Step>
-  <Step title="Third-Card Drawing">
-    Cards `10`, `J`, `Q`, and `K` count as `0`, Aces count as `1`, and `2–9` count at face value. If neither hand is a Natural (`8` or `9`), Player draws on `0–5` and Banker follows the standard Baccarat tableau.
+  <Step title="Check for Naturals">
+    Cards `10`, `J`, `Q`, and `K` count as `0`, Aces count as `1`, and `2–9` count at face value (sum is modulo 10). If either Player or Banker has an initial total of **`8` or `9`** (a **Natural**), both hands stand immediately — no further cards are drawn.
   </Step>
-  <Step title="Settlement & Roadmap">
+  <Step title="Third-Card Drawing Rules">
+    If neither hand is a Natural, the **Player** draws first on totals `0–5` and stands on `6–7`. The **Banker** then acts according to the official Punto Banco tableau based on the Banker's total and the Player's third card.
+  </Step>
+  <Step title="Settlement & Bead Road">
     Main bets, 5 Treasures, Dragon Bonus, and Pair bets resolve simultaneously, and the round outcome updates the live Bead Road history.
   </Step>
 </Steps>
+
+## Third-Card Drawing Rules (Tableau)
+
+Baccarat hands are dealt strictly by fixed mathematical rules with no player decision-making.
+
+### 1. Natural Rule
+If either the **Player** or **Banker** is dealt a 2-card total of **`8` or `9`**, this is an automatic **Natural**. Both hands stand immediately; neither side draws a third card under any circumstance.
+
+### 2. Player Hand Rule
+If neither side has a Natural, the **Player** acts first:
+
+| Player 2-Card Total | Action |
+| :--- | :--- |
+| **`0, 1, 2, 3, 4, or 5`** | **Draws a third card** |
+| **`6 or 7`** | **Stands** (takes no third card) |
+| **`8 or 9`** | **Natural** (both hands stand) |
+
+### 3. Banker Hand Rule
+The Banker's drawing action depends on whether the Player took a third card:
+
+#### Case A: If Player Stood (Player total was 6 or 7)
+When the Player draws no cards, the Banker follows the simple Player rule:
+- Banker draws on **`0, 1, 2, 3, 4, or 5`**
+- Banker stands on **`6 or 7`**
+
+#### Case B: If Player Drew a Third Card
+When the Player draws a third card, the Banker acts according to Banker's 2-card total and the exact rank value of the **Player's third card**:
+
+| Banker 2-Card Total | Banker Draws If Player's 3rd Card Is: | Banker Stands If Player's 3rd Card Is: |
+| :--- | :--- | :--- |
+| **`0, 1, or 2`** | **Always draws** (`0, 1, 2, 3, 4, 5, 6, 7, 8, 9`) | *Never stands* |
+| **`3`** | `0, 1, 2, 3, 4, 5, 6, 7, 9` | **`8`** |
+| **`4`** | `2, 3, 4, 5, 6, 7` | **`0, 1, 8, 9`** |
+| **`5`** | `4, 5, 6, 7` | **`0, 1, 2, 3, 8, 9`** |
+| **`6`** | `6, 7` | **`0, 1, 2, 3, 4, 5, 8, 9`** |
+| **`7`** | *Never draws* | **Always stands** (`0–9`) |
+| **`8 or 9`** | *Never draws* | **Natural** (both hands stand) |
 
 ## Main Bets
 
@@ -29,7 +69,7 @@ Main spots (**Player**, **Banker**, and **Tie**) accept wagers from the table mi
 | Bet | Payout | Tie Rule | Max Bet |
 | :--- | :--- | :--- | :--- |
 | **Player** | `1:1` | Push | Table maximum |
-| **Banker** | `0.95:1` *(5% commission)* | Push | Table maximum |
+| **Banker** | `0.95:1` | Push | Table maximum |
 | **Tie** | `9:1` | Wins | Table maximum |
 
 ## Felt Layout & Side Bets

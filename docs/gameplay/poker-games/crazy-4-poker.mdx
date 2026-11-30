@@ -1,9 +1,9 @@
 ---
 title: "Crazy 4 Poker"
-description: "Five cards dealt, best four-card poker hand counts — featuring 1x–3x Play bets, mandatory Super Bonus, and Queens Up."
+description: "Five cards dealt, best four-card poker hand counts — featuring 1x–3x Play bets, mandatory Super Bonus, Queens Up, and DiamondZ."
 ---
 
-Build the strongest **4-card poker hand** from five dealt cards to beat the dealer, backed by an automatic **Super Bonus** that pays even if the dealer beats you.
+Build the strongest **4-card poker hand** from five dealt cards to beat the dealer, backed by an automatic **Super Bonus** plus optional **Queens Up** and **DiamondZ** side bets.
 
 <Note>
   Because only **four cards** count, **Four of a Kind** is the highest possible hand (higher than a **Straight Flush**), and there is no Full House or Royal Flush. `A-2-3-4` plays as a 4-high Straight.
@@ -12,14 +12,14 @@ Build the strongest **4-card poker hand** from five dealt cards to beat the deal
 ## How to Play
 
 <Steps>
-  <Step title="Place Ante & Super Bonus">
-    Place an **Ante**, which is automatically matched by an equal mandatory **Super Bonus**. You may also add the optional **Queens Up** side bet.
+  <Step title="Place Ante, Super Bonus & Side Bets">
+    Place an **Ante**, which is automatically matched by an equal mandatory **Super Bonus**. Betting spots are organized into two aligned columns: **Queens Up** (top left), **Ante** (center left), and **Play** (bottom left), balanced against **DiamondZ** (top right) and **Super Bonus** (center right).
   </Step>
   <Step title="Deal">
     Both you and the dealer receive five cards. Your strongest 4-card hand is highlighted automatically.
   </Step>
   <Step title="Play or Fold">
-    Choose **Play** (`1`, `2`, `3`, or `P`) or **Fold** (`F`). You may bet **`1x` Ante** on any hand, or up to **`3x` Ante** with a **Pair of Aces or better**.
+    Choose **Play** (`1`, `2`, `3`, or `P`) or **Fold** (`F`). You may bet **`1x` Ante** on any hand, or up to **`3x` Ante** with a **Pair of Aces or better**. Side bets still settle if you fold.
   </Step>
   <Step title="Qualification & Showdown">
     The dealer qualifies with **King-high or better**. If the dealer does not qualify, **Play pays `1:1`** and **Ante pushes**. If the dealer qualifies and your 4-card hand wins, both Ante and Play pay `1:1`.
@@ -55,6 +55,20 @@ Pays strictly on your best 4-card hand. **Max bet:** up to **half the table maxi
 | **Two Pair** | `2:1` |
 | **Pair of Queens or Better** | `1:1` |
 
+### DiamondZ Side Bet
+
+Counts the total number of **diamond-suited (`♦`)** cards across **all 10 dealt cards combined** (your 5 cards plus the dealer's 5 cards). Requires at least **4 diamonds** to win (`0–3` diamonds lose). Settlement is completely independent of poker hand rankings, dealer qualification, or whether you fold. **Max bet:** up to **half the table maximum** (**50 times the table minimum**).
+
+| Total Diamonds (10-Card Pool) | Payout |
+| :--- | :--- |
+| **10 Diamonds** | `1,000:1` |
+| **9 Diamonds** | `400:1` |
+| **8 Diamonds** | `200:1` |
+| **7 Diamonds** | `100:1` |
+| **6 Diamonds** | `15:1` |
+| **5 Diamonds** | `4:1` |
+| **4 Diamonds** | `2:1` |
+
 ## Keyboard Shortcuts
 
 | Key | Action |
@@ -69,16 +83,18 @@ Pays strictly on your best 4-card hand. **Max bet:** up to **half the table maxi
 
 ### Advantage Mode
 
-- Crazy 4 Poker plays identically to Fair mode with no rule modifications.
+- **DiamondZ `A♦` / `K♦` Save**: If all 10 dealt cards contain exactly **`3` diamonds** and at least one of them is the **Ace of Diamonds (`A♦`)** or **King of Diamonds (`K♦`)**, your **DiamondZ** wager **pushes** instead of losing.
 
 ### Unfair Mode
 
 - **Expanded 3x Play Threshold**: You may bet up to `3x` Ante on **Two Pair or better** (instead of requiring a Pair of Aces or better).
 - **Reduced Super Bonus**: Four Aces drops to `100:1`, Four of a Kind drops to `20:1`, and Straight Flush drops to `10:1`.
 - **Reduced Queens Up**: Three of a Kind drops to `7:1`.
+- **Reduced DiamondZ**: `6` diamonds drops from `15:1` to **`12:1`**, and `5` diamonds drops from `4:1` to **`3:1`**.
 
 ### Rigged Mode
 
 - **Stricter Dealer Qualification**: The dealer requires **Ace-high or better** to qualify instead of King-high.
 - **2x Play Cap**: Play bets are capped at **`2x` Ante** maximum (requiring Two Pair or better).
 - **Super Bonus No-Qualify Penalty**: When your hand is below a Straight and the dealer fails to qualify, your Super Bonus wager **loses** instead of pushing.
+- **DiamondZ Paid FOR 1**: Uses the same reduced multipliers (`6` diamonds `12`, `5` diamonds `3`, `4` diamonds `2`), but all DiamondZ payouts are settled **FOR 1** (your original stake is not returned on top of the payout).

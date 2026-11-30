@@ -23,14 +23,20 @@ export default function BlackjackGame({ ctx }) {
     !(isRigged && (activeRank === 'A' || activeRank === '9'));
 
   return (
-        <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+        <div className={`max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden border-4 sm:border-8 ${
+          isSpanish21
+            ? 'bg-gradient-to-b from-[#3d1a06] via-[#281003] to-[#140701] border-[#6e2e09]'
+            : 'bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-[#15532b]'
+        }`}>
           <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
             <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.25em] text-xs sm:text-base uppercase drop-shadow-md">
               {isSpanish21
                 ? (isRigged ? '21 BONUSES VOID · SUPER BONUS ONLY' : 'PLAYER 21 ALWAYS WINS · 3 TO 2 BJ')
                 : isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2'}
             </div>
-            <div className="text-emerald-200 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
+            <div className={`font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2 ${
+              isSpanish21 ? 'text-orange-200' : 'text-emerald-200'
+            }`}>
               {isSpanish21
                 ? (isAdvantage
                     ? 'DEALER STANDS ON ALL 17S · DOUBLE ANY CARDS · RESCUE · 5-CARD CHARLIE'
@@ -47,7 +53,9 @@ export default function BlackjackGame({ ctx }) {
             </div>
           </div>
 
-          <div className="hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed border-amber-400/30 rounded-t-full pointer-events-none" />
+          <div className={`hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed rounded-t-full pointer-events-none ${
+            isSpanish21 ? 'border-orange-500/30' : 'border-amber-400/30'
+          }`} />
 
           {isAdvantage && (
             <div className="absolute right-2.5 sm:right-5 top-2.5 z-20 rounded-xl bg-black/70 border border-sky-400/60 px-2.5 py-1.5 text-center shadow-lg">
@@ -199,9 +207,15 @@ export default function BlackjackGame({ ctx }) {
                     gamePhase === 'betting' ? 'min-h-[220px] sm:min-h-[260px] justify-between' : ''
                   } ${
                     isCurrentSlot
-                      ? 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+                      ? isSpanish21
+                        ? 'border-amber-400 bg-[#3a1804] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+                        : 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
                       : slot.active
-                      ? 'border-emerald-600/80 bg-[#092b16]'
+                      ? isSpanish21
+                        ? 'border-orange-500/80 bg-[#281003]'
+                        : 'border-emerald-600/80 bg-[#092b16]'
+                      : isSpanish21
+                      ? 'border-orange-700/50 bg-[#160802]/80'
                       : 'border-emerald-700/50 bg-[#061d0e]/80'
                   }`}
                 >
@@ -216,7 +230,9 @@ export default function BlackjackGame({ ctx }) {
                     </button>
                   )}
 
-                  <div className={`flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-emerald-800/60 ${showClearSlotBtn ? 'pr-16' : ''}`}>
+                  <div className={`flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b ${
+                    isSpanish21 ? 'border-orange-800/60' : 'border-emerald-800/60'
+                  } ${showClearSlotBtn ? 'pr-16' : ''}`}>
                     <span className="truncate">
                       {isMultiplayer
                         ? (mpStage === 'action'
@@ -225,7 +241,7 @@ export default function BlackjackGame({ ctx }) {
                         : `Hand ${slotIdx + 1}`}
                     </span>
                     {slot.active && (
-                      <span className="font-mono text-emerald-300 shrink-0">
+                      <span className={`font-mono shrink-0 ${isSpanish21 ? 'text-orange-300' : 'text-emerald-300'}`}>
                         Main Bet: {money(slot.originalBet)}
                       </span>
                     )}
@@ -243,7 +259,9 @@ export default function BlackjackGame({ ctx }) {
                             <div key={sideId} className="flex flex-col items-center">
                               <div
                                 onClick={() => handleClickBjSideSpot(slotIdx, sideId)}
-                                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 bg-[#0b2413] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
+                                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
+                                  isSpanish21 ? 'bg-[#291004]' : 'bg-[#0b2413]'
+                                } ${
                                   (sideWagers[slotIdx]?.[sideId] || 0) > 0
                                     ? 'border-amber-400 ring-2 ring-amber-400/30'
                                     : 'border-amber-400/60 hover:border-amber-300'
@@ -251,7 +269,7 @@ export default function BlackjackGame({ ctx }) {
                                 title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : money(bjSelectedChip)} to ${sideDef.name}`}
                               >
                                 <span className="text-[7px] sm:text-[8px] font-black text-amber-300 uppercase leading-[1.05] px-1 text-center break-words">{sideDef.name}</span>
-                                <span className="text-[8px] text-emerald-400 font-bold">{sideDef.label}</span>
+                                <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-400' : 'text-emerald-400'}`}>{sideDef.label}</span>
                                 <input
                                   type="text"
                                   value={bjSideInputTexts[slotIdx]?.[sideId] ?? ''}
@@ -270,7 +288,11 @@ export default function BlackjackGame({ ctx }) {
                       <div className="flex flex-col items-center">
                         <div
                           onClick={() => handleClickBjMainSpot(slotIdx)}
-                          className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#0d3b1f] to-[#072412] shadow-2xl flex flex-col items-center justify-center space-y-1 relative group cursor-pointer transition-all hover:scale-105 ${
+                          className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 shadow-2xl flex flex-col items-center justify-center space-y-1 relative group cursor-pointer transition-all hover:scale-105 ${
+                            isSpanish21
+                              ? 'bg-gradient-to-b from-[#3d1a04] to-[#1f0b01]'
+                              : 'bg-gradient-to-b from-[#0d3b1f] to-[#072412]'
+                          } ${
                             wagers[slotIdx] > 0
                               ? 'border-amber-400 ring-4 ring-amber-400/30'
                               : 'border-amber-400/70 hover:border-amber-300'
@@ -287,7 +309,7 @@ export default function BlackjackGame({ ctx }) {
                             placeholder="0"
                             className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
                           />
-                          <span className="text-[8px] text-emerald-300/80 font-bold">
+                          <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-300/80' : 'text-emerald-300/80'}`}>
                             {bjSelectedChip === 'clear' ? 'Tap to Clear' : bjSelectedChip === 'max' ? 'Tap for MAX' : `+${money(bjSelectedChip)}`}
                           </span>
                         </div>
@@ -448,11 +470,17 @@ export default function BlackjackGame({ ctx }) {
           </div>
 
           {/* BOTTOM ACTION BAR */}
-          <div className="z-20 bg-[#091a0e] p-2.5 sm:p-4 rounded-2xl border border-emerald-700/80 shadow-2xl">
+          <div className={`z-20 p-2.5 sm:p-4 rounded-2xl border shadow-2xl ${
+            isSpanish21
+              ? 'bg-[#180a02] border-orange-800/80'
+              : 'bg-[#091a0e] border-emerald-700/80'
+          }`}>
             {gamePhase === 'betting' ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-emerald-300 mr-0.5">Chip:</span>
+                  <span className={`text-xs font-bold mr-0.5 ${
+                    isSpanish21 ? 'text-orange-300' : 'text-emerald-300'
+                  }`}>Chip:</span>
                   {currentBjTier.chips.map((chip) => (
                     <button
                       key={chip}
@@ -461,6 +489,8 @@ export default function BlackjackGame({ ctx }) {
                       className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
                         bjSelectedChip === chip
                           ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
+                          : isSpanish21
+                          ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border-orange-800'
                           : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
                       }`}
                     >
@@ -470,22 +500,14 @@ export default function BlackjackGame({ ctx }) {
                   <button
                     type="button"
                     onClick={() => setBjSelectedChip('max')}
-                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      bjSelectedChip === 'max'
-                        ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                        : 'bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                    }`}
+                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform bg-rose-900/80 hover:bg-rose-800 text-rose-100 border-rose-500/60"
                   >
                     MAX
                   </button>
                   <button
                     type="button"
                     onClick={() => setBjSelectedChip('clear')}
-                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
-                      bjSelectedChip === 'clear'
-                        ? 'bg-rose-500 text-white border-rose-300 scale-105 shadow-lg'
-                        : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700'
-                    }`}
+                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-700"
                   >
                     CLEAR
                   </button>
@@ -502,7 +524,11 @@ export default function BlackjackGame({ ctx }) {
                     type="button"
                     onClick={handleRebet}
                     disabled={lastWagers.reduce((s, w) => s + w, 0) === 0}
-                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer ${
+                      isSpanish21
+                        ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border border-orange-800'
+                        : 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200'
+                    }`}
                   >
                     Same Bet <Key>S</Key>
                   </button>
@@ -510,13 +536,19 @@ export default function BlackjackGame({ ctx }) {
                     type="button"
                     onClick={handleDoubleWagers}
                     disabled={totalBjWagerPlaced === 0}
-                    className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer ${
+                      isSpanish21
+                        ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border border-orange-800'
+                        : 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200'
+                    }`}
                   >
                     2x Bets
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-emerald-800/50">
+                <div className={`flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 ${
+                  isSpanish21 ? 'border-orange-800/50' : 'border-emerald-800/50'
+                }`}>
                   <div className="text-left sm:text-right">
                     <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                     <div className="text-sm sm:text-base font-black font-mono text-amber-300">

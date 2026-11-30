@@ -155,143 +155,163 @@ export default function SicBoGame({ ctx }) {
                 </div>
               )}
 
-              {/* SIC BO BETTING FELT */}
+              {/* AUTHENTIC SIC BO BETTING FELT (MATCHING CASINO TABLE LAYOUT) */}
               <div className="space-y-2.5 z-10">
-                {/* SECTION 1: SMALL / ODD / SPECIFIC DOUBLES / TRIPLES / EVEN / BIG */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
-                  {/* SMALL */}
-                  {(() => {
-                    const amt = getBetAmt('small', []);
-                    const won = isWinnerSpot('small', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('small', [], 'Small (4–10)')}
-                        className={`lg:col-span-2 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">SMALL</span>
-                        <span className="text-[10px] font-mono text-rose-200">Total 4–10 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {money(amt)}
+                {/* TOP SECTION: SMALL WING + DOUBLES/TRIPLES/ANY TRIPLE + BIG WING */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
+                  {/* LEFT WING: SMALL (4 TO 10) + ODD */}
+                  <div className="lg:col-span-2 flex flex-col gap-1.5">
+                    {(() => {
+                      const amt = getBetAmt('small', []);
+                      const won = isWinnerSpot('small', []);
+                      return (
+                        <button
+                          type="button"
+                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          onClick={() => handlePlaceSicboBet('small', [], 'Small (4–10)')}
+                          className={`flex-1 p-2 sm:p-3 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
+                            won
+                              ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
+                              : amt > 0
+                              ? 'bg-amber-500/20 border-amber-400'
+                              : 'bg-[#1b060d] border-amber-500/60 hover:border-amber-400'
+                          }`}
+                        >
+                          <span className="text-xl sm:text-2xl font-serif font-black text-amber-300 tracking-wider">
+                            SMALL
                           </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-
-                  {/* ODD */}
-                  {(() => {
-                    const amt = getBetAmt('odd', []);
-                    const won = isWinnerSpot('odd', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('odd', [], 'Odd')}
-                        className={`lg:col-span-1 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-sm sm:text-base font-black text-white">ODD</span>
-                        <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {money(amt)}
+                          <span className="text-[10px] text-rose-200/90 font-medium">Are numbers</span>
+                          <span className="text-base sm:text-lg font-black font-mono text-white tracking-wide">
+                            4 to 10
                           </span>
-                        )}
-                      </button>
-                    );
-                  })()}
-
-                  {/* CENTER BLOCK: SPECIFIC DOUBLES + ANY TRIPLE + SPECIFIC TRIPLES */}
-                  <div className="col-span-2 sm:col-span-4 lg:col-span-6 bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
-                      {[1, 2, 3, 4, 5, 6].map((n) => {
-                        const amt = getBetAmt('double', [n]);
-                        const won = isWinnerSpot('double', [n]);
-                        return (
-                          <button
-                            key={`dbl-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
-                            className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Double ${n}-${n} (${isUnfair ? '8:1' : '11:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '8:1' : '11:1'}
+                          <span className="text-[11px] font-mono font-bold text-amber-300 mt-0.5">1 wins 1</span>
+                          <span className="text-[8px] sm:text-[9px] text-rose-300/80 text-center leading-tight mt-0.5">
+                            {isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose if any triple appears'}
+                          </span>
+                          {amt > 0 && (
+                            <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px] shadow">
+                              {money(amt)}
                             </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {money(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                          )}
+                        </button>
+                      );
+                    })()}
+
+                    {/* ODD BET (COMPACT AUXILIARY) */}
+                    {(() => {
+                      const amt = getBetAmt('odd', []);
+                      const won = isWinnerSpot('odd', []);
+                      return (
+                        <button
+                          type="button"
+                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          onClick={() => handlePlaceSicboBet('odd', [], 'Odd')}
+                          className={`py-1.5 px-2 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
+                            won
+                              ? 'bg-emerald-500/25 border-emerald-400 ring-1 ring-emerald-400'
+                              : amt > 0
+                              ? 'bg-amber-500/20 border-amber-400'
+                              : 'bg-[#18050b] border-rose-800/80 hover:border-amber-400'
+                          }`}
+                        >
+                          <span className="text-xs font-black text-white">ODD</span>
+                          <span className="text-[10px] font-mono font-bold text-amber-300">1 wins 1</span>
+                          {amt > 0 && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                              {money(amt)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
+                  </div>
+
+                  {/* CENTER GRID: 5 COLUMNS (DOUBLES 1-3 | TRIPLES 1-3 | ANY TRIPLE | TRIPLES 4-6 | DOUBLES 4-6) */}
+                  <div className="lg:col-span-8 bg-[#150409] border border-amber-500/60 rounded-xl p-1.5 sm:p-2 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    {/* COLUMN 1: DOUBLES 1-3 */}
+                    <div className="flex flex-col gap-1">
+                      <div className="text-[9px] uppercase font-bold text-center text-amber-300/90 py-0.5 border-b border-rose-900/60">
+                        Each double 1 wins {isUnfair ? '8' : '11'}
+                      </div>
+                      <div className="flex flex-col gap-1 flex-1 justify-between">
+                        {[1, 2, 3].map((n) => {
+                          const amt = getBetAmt('double', [n]);
+                          const won = isWinnerSpot('double', [n]);
+                          const words = { 1: 'one', 2: 'two', 3: 'three' };
+                          return (
+                            <button
+                              key={`dbl-${n}`}
+                              type="button"
+                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
+                              className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
+                                won
+                                  ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
+                                  : amt > 0
+                                  ? 'bg-amber-500/20 border-amber-400'
+                                  : 'bg-[#250911] border-rose-800/80 hover:border-amber-400'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1">
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                              </div>
+                              <span className="text-[9px] text-rose-300/80 mt-0.5">double {words[n]}</span>
+                              {amt > 0 && (
+                                <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                                  {money(amt)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-7 gap-1 items-stretch">
-                      {[1, 2, 3].map((n) => {
-                        const amt = getBetAmt('triple', [n]);
-                        const won = isWinnerSpot('triple', [n]);
-                        return (
-                          <button
-                            key={`trp-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
-                            className={`p-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Triple ${n}-${n}-${n} (${isUnfair ? '150:1' : '180:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '150:1' : '180:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {money(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                    {/* COLUMN 2: TRIPLES 1-3 */}
+                    <div className="flex flex-col gap-1">
+                      <div className="text-[9px] uppercase font-bold text-center text-amber-300/90 py-0.5 border-b border-rose-900/60">
+                        Each triple 1 wins {isUnfair ? '150' : '180'}
+                      </div>
+                      <div className="flex flex-col gap-1 flex-1 justify-between">
+                        {[1, 2, 3].map((n) => {
+                          const amt = getBetAmt('triple', [n]);
+                          const won = isWinnerSpot('triple', [n]);
+                          return (
+                            <button
+                              key={`trp-${n}`}
+                              type="button"
+                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
+                              className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
+                                won
+                                  ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
+                                  : amt > 0
+                                  ? 'bg-amber-500/20 border-amber-400'
+                                  : 'bg-[#250911] border-rose-800/80 hover:border-amber-400'
+                              }`}
+                            >
+                              <div className="flex items-center gap-0.5">
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                              </div>
+                              {amt > 0 && (
+                                <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                                  {money(amt)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                      {/* ANY TRIPLE */}
+                    {/* COLUMN 3: ANY TRIPLE (CENTERPIECE) */}
+                    <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
+                      <div className="text-[9px] uppercase font-bold text-center text-amber-300/90 py-0.5 border-b border-rose-900/60">
+                        1 wins {isUnfair ? '24' : '30'}
+                      </div>
                       {(() => {
                         const amt = getBetAmt('anytriple', []);
                         const won = isWinnerSpot('anytriple', []);
@@ -300,132 +320,190 @@ export default function SicBoGame({ ctx }) {
                             type="button"
                             disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
                             onClick={() => handlePlaceSicboBet('anytriple', [], 'Any Triple')}
-                            className={`p-1 rounded-lg border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
+                            className={`p-1.5 rounded-lg border-2 flex flex-col items-center justify-between cursor-pointer transition-all flex-1 ${
                               won
                                 ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
                                 : amt > 0
                                 ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-amber-950/40 border-amber-500/60 hover:border-amber-300'
+                                : 'bg-[#2a0b14] border-amber-500/70 hover:border-amber-300'
                             }`}
-                            title={`Any Triple (${isUnfair ? '24:1' : '30:1'})`}
                           >
-                            <span className="text-[9px] font-black text-amber-300 uppercase leading-tight text-center">
-                              Any Triple
+                            <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase text-center">
+                              ANY TRIPLE
                             </span>
-                            <span className="text-[10px] font-mono font-black text-white">
-                              {isUnfair ? '24:1' : '30:1'}
-                            </span>
+
+                            {/* 6 TRIPLE DICE ILLUSTRATIONS */}
+                            <div className="grid grid-cols-2 gap-x-1.5 gap-y-0.5 my-1">
+                              {[1, 2, 3, 4, 5, 6].map((n) => (
+                                <div key={`any-ill-${n}`} className="flex items-center gap-0.5 justify-center">
+                                  <SicBoDie value={n} size="xs" />
+                                  <SicBoDie value={n} size="xs" />
+                                  <SicBoDie value={n} size="xs" />
+                                </div>
+                              ))}
+                            </div>
+
                             {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                              <span className="mt-0.5 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
                                 {money(amt)}
                               </span>
                             )}
                           </button>
                         );
                       })()}
+                    </div>
 
-                      {[4, 5, 6].map((n) => {
-                        const amt = getBetAmt('triple', [n]);
-                        const won = isWinnerSpot('triple', [n]);
-                        return (
-                          <button
-                            key={`trp-${n}`}
-                            type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                            onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
-                            className={`p-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                              won
-                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                                : amt > 0
-                                ? 'bg-amber-500/20 border-amber-400'
-                                : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                            }`}
-                            title={`Specific Triple ${n}-${n}-${n} (${isUnfair ? '150:1' : '180:1'})`}
-                          >
-                            <div className="flex items-center gap-0.5">
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                              <SicBoDie value={n} size="xs" />
-                            </div>
-                            <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">
-                              {isUnfair ? '150:1' : '180:1'}
-                            </span>
-                            {amt > 0 && (
-                              <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                                {money(amt)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                    {/* COLUMN 4: TRIPLES 4-6 */}
+                    <div className="flex flex-col gap-1">
+                      <div className="text-[9px] uppercase font-bold text-center text-amber-300/90 py-0.5 border-b border-rose-900/60">
+                        Each triple 1 wins {isUnfair ? '150' : '180'}
+                      </div>
+                      <div className="flex flex-col gap-1 flex-1 justify-between">
+                        {[4, 5, 6].map((n) => {
+                          const amt = getBetAmt('triple', [n]);
+                          const won = isWinnerSpot('triple', [n]);
+                          return (
+                            <button
+                              key={`trp-${n}`}
+                              type="button"
+                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
+                              className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
+                                won
+                                  ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
+                                  : amt > 0
+                                  ? 'bg-amber-500/20 border-amber-400'
+                                  : 'bg-[#250911] border-rose-800/80 hover:border-amber-400'
+                              }`}
+                            >
+                              <div className="flex items-center gap-0.5">
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                              </div>
+                              {amt > 0 && (
+                                <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                                  {money(amt)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* COLUMN 5: DOUBLES 4-6 */}
+                    <div className="flex flex-col gap-1">
+                      <div className="text-[9px] uppercase font-bold text-center text-amber-300/90 py-0.5 border-b border-rose-900/60">
+                        Each double 1 wins {isUnfair ? '8' : '11'}
+                      </div>
+                      <div className="flex flex-col gap-1 flex-1 justify-between">
+                        {[4, 5, 6].map((n) => {
+                          const amt = getBetAmt('double', [n]);
+                          const won = isWinnerSpot('double', [n]);
+                          const words = { 4: 'four', 5: 'five', 6: 'six' };
+                          return (
+                            <button
+                              key={`dbl-${n}`}
+                              type="button"
+                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
+                              className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
+                                won
+                                  ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
+                                  : amt > 0
+                                  ? 'bg-amber-500/20 border-amber-400'
+                                  : 'bg-[#250911] border-rose-800/80 hover:border-amber-400'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1">
+                                <SicBoDie value={n} size="xs" />
+                                <SicBoDie value={n} size="xs" />
+                              </div>
+                              <span className="text-[9px] text-rose-300/80 mt-0.5">double {words[n]}</span>
+                              {amt > 0 && (
+                                <span className="mt-0.5 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                                  {money(amt)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
-                  {/* EVEN */}
-                  {(() => {
-                    const amt = getBetAmt('even', []);
-                    const won = isWinnerSpot('even', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('even', [], 'Even')}
-                        className={`lg:col-span-1 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-sm sm:text-base font-black text-white">EVEN</span>
-                        <span className="text-[10px] font-mono text-rose-200">1:1</span>
-                        <span className="text-[8px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'No Dbl/Triple' : 'No Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {money(amt)}
+                  {/* RIGHT WING: BIG (11 TO 17) + EVEN */}
+                  <div className="lg:col-span-2 flex flex-col gap-1.5">
+                    {(() => {
+                      const amt = getBetAmt('big', []);
+                      const won = isWinnerSpot('big', []);
+                      return (
+                        <button
+                          type="button"
+                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          onClick={() => handlePlaceSicboBet('big', [], 'Big (11–17)')}
+                          className={`flex-1 p-2 sm:p-3 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
+                            won
+                              ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
+                              : amt > 0
+                              ? 'bg-amber-500/20 border-amber-400'
+                              : 'bg-[#1b060d] border-amber-500/60 hover:border-amber-400'
+                          }`}
+                        >
+                          <span className="text-xl sm:text-2xl font-serif font-black text-amber-300 tracking-wider">
+                            BIG
                           </span>
-                        )}
-                      </button>
-                    );
-                  })()}
+                          <span className="text-[10px] text-rose-200/90 font-medium">Are numbers</span>
+                          <span className="text-base sm:text-lg font-black font-mono text-white tracking-wide">
+                            11 to 17
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-amber-300 mt-0.5">1 wins 1</span>
+                          <span className="text-[8px] sm:text-[9px] text-rose-300/80 text-center leading-tight mt-0.5">
+                            {isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose if any triple appears'}
+                          </span>
+                          {amt > 0 && (
+                            <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px] shadow">
+                              {money(amt)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
 
-                  {/* BIG */}
-                  {(() => {
-                    const amt = getBetAmt('big', []);
-                    const won = isWinnerSpot('big', []);
-                    return (
-                      <button
-                        type="button"
-                        disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                        onClick={() => handlePlaceSicboBet('big', [], 'Big (11–17)')}
-                        className={`lg:col-span-2 p-2.5 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
-                          won
-                            ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
-                            : amt > 0
-                            ? 'bg-amber-500/20 border-amber-400'
-                            : 'bg-[#1f070e] border-rose-700/70 hover:border-amber-400'
-                        }`}
-                      >
-                        <span className="text-base sm:text-lg font-black text-amber-300 tracking-wide">BIG</span>
-                        <span className="text-[10px] font-mono text-rose-200">Total 11–17 · 1:1</span>
-                        <span className="text-[9px] text-rose-300/75">{isAdvantage ? 'Triples Win' : isRigged ? 'Lose on Dbl/Triple' : 'Lose on Triple'}</span>
-                        {amt > 0 && (
-                          <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[10px]">
-                            {money(amt)}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })()}
+                    {/* EVEN BET (COMPACT AUXILIARY) */}
+                    {(() => {
+                      const amt = getBetAmt('even', []);
+                      const won = isWinnerSpot('even', []);
+                      return (
+                        <button
+                          type="button"
+                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          onClick={() => handlePlaceSicboBet('even', [], 'Even')}
+                          className={`py-1.5 px-2 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
+                            won
+                              ? 'bg-emerald-500/25 border-emerald-400 ring-1 ring-emerald-400'
+                              : amt > 0
+                              ? 'bg-amber-500/20 border-amber-400'
+                              : 'bg-[#18050b] border-rose-800/80 hover:border-amber-400'
+                          }`}
+                        >
+                          <span className="text-xs font-black text-white">EVEN</span>
+                          <span className="text-[10px] font-mono font-bold text-amber-300">1 wins 1</span>
+                          {amt > 0 && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
+                              {money(amt)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
+                  </div>
                 </div>
 
-                {/* SECTION 2: TOTAL SUM (4 TO 17) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                    Total Sum Bets (4–17)
-                  </div>
-                  <div className="grid grid-cols-7 lg:grid-cols-14 gap-1">
+                {/* MIDDLE ROW: TOTAL SUM STRIP (4 TO 17) */}
+                <div className="bg-[#150409] border border-amber-500/60 rounded-xl p-1.5 overflow-x-auto">
+                  <div className="grid grid-cols-[repeat(14,minmax(0,1fr))] min-w-[700px] gap-1">
                     {[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((tot) => {
                       const amt = getBetAmt('total', [tot]);
                       const won = isWinnerSpot('total', [tot]);
@@ -437,16 +515,16 @@ export default function SicBoGame({ ctx }) {
                           type="button"
                           disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
                           onClick={() => handlePlaceSicboBet('total', [tot], `Total ${tot}`)}
-                          className={`py-1.5 px-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
+                          className={`py-2 px-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
                             won
                               ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
                               : amt > 0
                               ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
+                              : 'bg-[#220710] border-rose-800/70 hover:border-amber-400'
                           }`}
                         >
-                          <span className="text-sm font-black font-mono text-white leading-none">{tot}</span>
-                          <span className="text-[9px] font-mono text-amber-300 font-bold mt-0.5">{oddsVal}:1</span>
+                          <span className="text-base font-black font-mono text-amber-200 leading-none">{tot}</span>
+                          <span className="text-[9px] font-mono text-rose-200/90 font-medium mt-1">1 wins {oddsVal}</span>
                           {amt > 0 && (
                             <span className="mt-0.5 px-1 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
                               {money(amt)}
@@ -458,57 +536,66 @@ export default function SicBoGame({ ctx }) {
                   </div>
                 </div>
 
-                {/* SECTION 3: TWO-DICE COMBOS (15 PAIRS) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                      Two-Dice Combos ({isRigged ? '4:1' : isUnfair ? '5:1' : '6:1'})
-                    </span>
-                    <span className="text-[10px] font-mono text-rose-300/75">Both selected numbers appear on dice</span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-15 gap-1">
-                    {SICBO_TWO_DICE_COMBOS.map(([a, b]) => {
-                      const amt = getBetAmt('combo', [a, b]);
-                      const won = isWinnerSpot('combo', [a, b]);
-                      return (
-                        <button
-                          key={`cmb-${a}-${b}`}
-                          type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
-                          onClick={() => handlePlaceSicboBet('combo', [a, b], `Combo ${a}&${b}`)}
-                          className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
-                            won
-                              ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
-                              : amt > 0
-                              ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
-                          }`}
-                        >
-                          <div className="flex items-center gap-0.5">
-                            <SicBoDie value={a} size="xs" />
-                            <SicBoDie value={b} size="xs" />
-                          </div>
-                          {amt > 0 && (
-                            <span className="mt-1 px-1.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px]">
-                              {money(amt)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                {/* TWO DICE COMBOS (DOMINO PAIRS ROW) */}
+                <div className="bg-[#150409] border border-amber-500/60 rounded-xl p-1.5 overflow-x-auto">
+                  <div className="flex min-w-[740px] gap-1 items-stretch">
+                    {/* LEFT HEADER BANNER */}
+                    <div className="w-20 sm:w-24 shrink-0 bg-[#1b060d] border border-amber-500/50 rounded-lg p-1.5 flex flex-col items-center justify-center text-center">
+                      <span className="text-amber-400 font-serif font-black tracking-wider text-xs leading-tight">TWO</span>
+                      <span className="text-amber-400 font-serif font-black tracking-wider text-xs leading-tight">DICE</span>
+                      <div className="w-8 h-[1px] bg-amber-500/40 my-0.5"></div>
+                      <span className="text-[9px] font-mono font-bold text-amber-200 leading-tight">
+                        1 wins {isRigged ? '4' : isUnfair ? '5' : '6'}
+                      </span>
+                    </div>
+
+                    {/* 15 DOMINO COMBOS */}
+                    <div className="flex-1 grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
+                      {SICBO_TWO_DICE_COMBOS.map(([a, b]) => {
+                        const amt = getBetAmt('combo', [a, b]);
+                        const won = isWinnerSpot('combo', [a, b]);
+                        return (
+                          <button
+                            key={`cmb-${a}-${b}`}
+                            type="button"
+                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                            onClick={() => handlePlaceSicboBet('combo', [a, b], `Combo ${a}&${b}`)}
+                            className={`p-1 rounded-lg border flex flex-col items-center justify-between cursor-pointer transition-all ${
+                              won
+                                ? 'bg-emerald-500/30 border-emerald-400 ring-1 ring-emerald-400'
+                                : amt > 0
+                                ? 'bg-amber-500/20 border-amber-400'
+                                : 'bg-[#220710] border-rose-800/70 hover:border-amber-400'
+                            }`}
+                          >
+                            <div className="flex flex-col items-center gap-0.5 my-0.5">
+                              <SicBoDie value={a} size="xs" />
+                              <SicBoDie value={b} size="xs" />
+                            </div>
+                            <span className="text-[8px] font-mono text-rose-200/90 leading-tight">{a} and {b}</span>
+                            {amt > 0 && (
+                              <span className="mt-0.5 px-1 rounded-full bg-amber-400 text-black font-mono font-black text-[8px]">
+                                {money(amt)}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
-                {/* SECTION 4: SINGLE NUMBERS (1 TO 6) */}
-                <div className="bg-[#150409] border border-rose-800/80 rounded-xl p-2 space-y-1.5">
-                  <div className="flex items-center justify-between flex-wrap gap-1">
-                    <span className="text-[10px] uppercase tracking-widest font-black text-amber-300/90">
-                      Single Number Bets (1–6)
-                    </span>
-                    <span className="text-[10px] font-mono text-rose-300/75">1:1 (1 die) · 2:1 (2 dice) · {isRigged ? '2:1 (3 dice)' : '3:1 (3 dice)'}</span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                    {[1, 2, 3, 4, 5, 6].map((n) => {
+                {/* BOTTOM ROW: SINGLE NUMBERS (ONE TO SIX) + FOOTER BANNER */}
+                <div className="bg-[#150409] border border-amber-500/60 rounded-xl p-1.5 sm:p-2 space-y-1">
+                  <div className="grid grid-cols-6 gap-1 sm:gap-1.5">
+                    {[
+                      { n: 1, label: 'ONE' },
+                      { n: 2, label: 'TWO' },
+                      { n: 3, label: 'THREE' },
+                      { n: 4, label: 'FOUR' },
+                      { n: 5, label: 'FIVE' },
+                      { n: 6, label: 'SIX' },
+                    ].map(({ n, label }) => {
                       const amt = getBetAmt('single', [n]);
                       const won = isWinnerSpot('single', [n]);
                       return (
@@ -517,26 +604,31 @@ export default function SicBoGame({ ctx }) {
                           type="button"
                           disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
                           onClick={() => handlePlaceSicboBet('single', [n], `Single ${n}`)}
-                          className={`p-2 rounded-xl border-2 flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                          className={`p-1.5 sm:p-2 rounded-lg border flex items-center justify-center gap-1.5 sm:gap-2.5 cursor-pointer transition-all ${
                             won
-                              ? 'bg-emerald-500/25 border-emerald-400 ring-2 ring-emerald-400'
+                              ? 'bg-emerald-500/25 border-emerald-400 ring-1 ring-emerald-400'
                               : amt > 0
                               ? 'bg-amber-500/20 border-amber-400'
-                              : 'bg-[#250911] border-rose-800/70 hover:border-amber-400'
+                              : 'bg-[#220710] border-rose-800/70 hover:border-amber-400'
                           }`}
                         >
+                          <span className="text-xs sm:text-sm font-black font-serif text-amber-300">{label}</span>
                           <SicBoDie value={n} size="sm" />
-                          <div className="text-left">
-                            <div className="text-xs font-black text-white">No. {n}</div>
-                            {amt > 0 ? (
-                              <div className="text-[10px] font-mono font-black text-amber-300">{money(amt)}</div>
-                            ) : (
-                              <div className="text-[9px] font-mono text-rose-300/80">{isRigged ? '1x–2x' : '1x–3x'}</div>
-                            )}
-                          </div>
+                          {amt > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-[9px] shadow">
+                              {money(amt)}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* 3-PART FOOTER PAYOUT BAR */}
+                  <div className="grid grid-cols-3 border border-amber-500/50 rounded-lg bg-[#140408] text-center font-mono font-bold text-[9px] sm:text-[11px] text-amber-300 divide-x divide-amber-500/40 py-1">
+                    <div>1:1 ON ONE DICE</div>
+                    <div>2:1 ON TWO DICE</div>
+                    <div>{isRigged ? '2:1' : '3:1'} ON THREE DICE</div>
                   </div>
                 </div>
 
