@@ -209,4 +209,14 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
   );
 }
 
-export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView };
+
+// Reserves a card's footprint while a hand is still being dealt, so cards land
+// in fixed positions instead of re-centering after every new card.
+function CardSlot({ size = 'normal', sideways = false }) {
+  const dims = sideways
+    ? (size === 'small' ? 'w-14 sm:w-16 h-10 sm:h-11' : 'w-[62px] sm:w-[82px] h-12 sm:h-16')
+    : (size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22');
+  return <div className={`${dims} rounded-xl border-2 border-dashed border-white/15 bg-black/10`} aria-hidden="true" />;
+}
+
+export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView, CardSlot };

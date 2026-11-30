@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluateMississippiStudHand, evaluateMsThreeCardBonus } from '@/lib/casino/poker';
 import { Play, X } from 'lucide-react';
 
@@ -47,23 +47,16 @@ export default function MississippiStudGame({ ctx }) {
                     )}
                   </div>
                   <div className="flex items-center gap-2 justify-center">
-                    {msCommunityCards.length > 0 ? (
-                      msCommunityCards.map((c, i) => (
-                        <div key={`ms-c-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={c} size="small" />
-                          <span className="text-[9px] font-mono text-yellow-300/70">
-                            {i === 0 ? '3rd Street' : i === 1 ? '4th Street' : '5th Street'}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      ['3rd Street', '4th Street', '5th Street'].map((lbl, i) => (
-                        <div key={`ms-cb-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={{ hidden: true }} size="small" />
-                          <span className="text-[9px] font-mono text-yellow-300/60">{lbl}</span>
-                        </div>
-                      ))
-                    )}
+                    {[0, 1, 2].map((i) => (
+                      <div key={`ms-c-${i}`} className="flex flex-col items-center gap-0.5">
+                        {msCommunityCards[i]
+                          ? <CardView card={msCommunityCards[i]} size="small" />
+                          : <CardSlot size="small" />}
+                        <span className="text-[9px] font-mono text-yellow-300/70">
+                          {i === 0 ? '3rd Street' : i === 1 ? '4th Street' : '5th Street'}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -257,14 +250,11 @@ export default function MississippiStudGame({ ctx }) {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {msPlayerCards.length > 0 ? (
-                        msPlayerCards.map((c, i) => <CardView key={`ms-p-${i}`} card={c} size="small" />)
-                      ) : (
-                        <>
-                          <CardView key="ms-pb-1" card={{ hidden: true }} size="small" />
-                          <CardView key="ms-pb-2" card={{ hidden: true }} size="small" />
-                        </>
-                      )}
+                      {[0, 1].map((i) => (
+                        msPlayerCards[i]
+                          ? <CardView key={`ms-p-${i}`} card={msPlayerCards[i]} size="small" />
+                          : <CardSlot key={`ms-p-slot-${i}`} size="small" />
+                      ))}
                     </div>
                   </div>
 

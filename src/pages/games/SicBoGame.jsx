@@ -646,7 +646,7 @@ export default function SicBoGame({ ctx }) {
                           <input
                             type="text"
                             disabled={sicboRolling}
-                            value={sicboInputTexts[b.key] ?? String(b.wager || 0)}
+                            value={sicboInputTexts[b.key] ?? money(b.wager || 0)}
                             onChange={(e) => handleDirectSicboBetChange(b, e.target.value)}
                             onBlur={() => handleDirectSicboBetBlur(b)}
                             className="w-16 bg-black/50 border border-amber-400/50 rounded text-center font-mono font-black text-amber-300 text-[11px] py-0.5 focus:outline-none focus:border-amber-300"

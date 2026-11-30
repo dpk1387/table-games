@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluate3CardPokerHand, isDealerQualifies3CP } from '@/lib/casino/poker';
 import { Play, X } from 'lucide-react';
 
@@ -36,17 +36,11 @@ export default function ThreeCardPokerGame({ ctx }) {
                 })()}
               </div>
               <div className="flex items-center gap-2">
-                {tcpDealerCards.length > 0 ? (
-                  tcpDealerCards.map((c, i) => (
-                    <CardView key={`tcp-d-${i}`} card={c} size="small" />
-                  ))
-                ) : (
-                  <>
-                    <CardView key="tcp-db-1" card={{ hidden: true }} size="small" />
-                    <CardView key="tcp-db-2" card={{ hidden: true }} size="small" />
-                    <CardView key="tcp-db-3" card={{ hidden: true }} size="small" />
-                  </>
-                )}
+                {[0, 1, 2].map((i) => (
+                  tcpDealerCards[i]
+                    ? <CardView key={`tcp-d-${i}`} card={tcpDealerCards[i]} size="small" />
+                    : <CardSlot key={`tcp-d-slot-${i}`} size="small" />
+                ))}
               </div>
             </div>
 
@@ -307,15 +301,11 @@ export default function ThreeCardPokerGame({ ctx }) {
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  {tcpPlayerCards.length > 0 ? (
-                    tcpPlayerCards.map((c, i) => <CardView key={`tcp-p-${i}`} card={c} size="small" />)
-                  ) : (
-                    <>
-                      <CardView key="tcp-pb-1" card={{ hidden: true }} size="small" />
-                      <CardView key="tcp-pb-2" card={{ hidden: true }} size="small" />
-                      <CardView key="tcp-pb-3" card={{ hidden: true }} size="small" />
-                    </>
-                  )}
+                  {[0, 1, 2].map((i) => (
+                    tcpPlayerCards[i]
+                      ? <CardView key={`tcp-p-${i}`} card={tcpPlayerCards[i]} size="small" />
+                      : <CardSlot key={`tcp-p-slot-${i}`} size="small" />
+                  ))}
                 </div>
               </div>
 

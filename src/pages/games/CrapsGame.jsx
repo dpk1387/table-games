@@ -508,7 +508,7 @@ export default function CrapsGame({ ctx }) {
                             <input
                               type="text"
                               disabled={crapsRolling}
-                              value={crapsInputTexts[item.key] ?? (wager > 0 ? String(wager) : '0')}
+                              value={crapsInputTexts[item.key] ?? (wager > 0 ? money(wager) : '0')}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => handleCrapsInputChange(item.key, e.target.value)}
                               onBlur={() => handleCrapsInputBlur(item.key)}
@@ -783,7 +783,7 @@ export default function CrapsGame({ ctx }) {
                         <input
                           type="text"
                           disabled={crapsRolling}
-                          value={crapsInputTexts[bBet.key] ?? (wager > 0 ? String(wager) : '0')}
+                          value={crapsInputTexts[bBet.key] ?? (wager > 0 ? money(wager) : '0')}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => handleCrapsInputChange(bBet.key, e.target.value)}
                           onBlur={() => handleCrapsInputBlur(bBet.key)}
@@ -854,7 +854,7 @@ export default function CrapsGame({ ctx }) {
                         <input
                           type="text"
                           disabled={crapsRolling}
-                          value={crapsInputTexts[hw.key] ?? (wager > 0 ? String(wager) : '0')}
+                          value={crapsInputTexts[hw.key] ?? (wager > 0 ? money(wager) : '0')}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => handleCrapsInputChange(hw.key, e.target.value)}
                           onBlur={() => handleCrapsInputBlur(hw.key)}
@@ -890,7 +890,7 @@ export default function CrapsGame({ ctx }) {
                         <input
                           type="text"
                           disabled={crapsRolling}
-                          value={crapsInputTexts[pr.key] ?? (wager > 0 ? String(wager) : '0')}
+                          value={crapsInputTexts[pr.key] ?? (wager > 0 ? money(wager) : '0')}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => handleCrapsInputChange(pr.key, e.target.value)}
                           onBlur={() => handleCrapsInputBlur(pr.key)}
