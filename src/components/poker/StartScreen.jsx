@@ -9,6 +9,7 @@ import {
   Calendar,
   Eye,
   Sparkles,
+  BookOpen,
 } from 'lucide-react';
 import {
   getCasinoSessions,
@@ -99,6 +100,14 @@ export default function StartScreen() {
               </p>
             </div>
           </div>
+          <a
+            href="https://casino.mintlify.site/getting-started/quickstart"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 shadow flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <BookOpen size={14} /> Documentation
+          </a>
         </div>
 
         {/* Primary Action Buttons: Split Casino Games into Play Solo and Play with Friends */}

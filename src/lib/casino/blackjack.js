@@ -53,8 +53,16 @@ function evaluate21Plus3(c1, c2, dCard) {
   return { win: false, multiplier: 0, label: null };
 }
 
-function evaluate777(cards) {
-  if (!cards || cards.length === 0) return { win: false, multiplier: 0, label: null };
+function evaluate777(arg1, arg2, arg3) {
+  let cards = [];
+  if (Array.isArray(arg1)) {
+    cards = arg1;
+  } else if (arg1 && arg2 && arg3) {
+    cards = [arg1, arg2, arg3];
+  } else if (arg1 && arg2) {
+    cards = [arg1, arg2];
+  }
+  if (cards.length === 0) return { win: false, multiplier: 0, label: null };
   const sevens = cards.filter((c) => c.rank === '7');
   if (sevens.length === 1) {
     return { win: true, multiplier: 3, label: 'One 7 (3:1)' };

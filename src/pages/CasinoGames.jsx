@@ -9738,7 +9738,7 @@ export default function CasinoGames() {
 
         const pairsEval = safeSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
         const twentyOneEval = safeSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-        const sevensEval = safeSideWagers.sevens > 0 ? evaluate777([pCard1, pCard2]) : { win: false };
+        const sevensEval = safeSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
         const luckyEval = safeSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
 
         allPlayerHandsMap[bettor.id] = {
@@ -9825,7 +9825,7 @@ export default function CasinoGames() {
 
         const pairsEval = sideW.pairs > 0 ? evaluatePerfectPairs(card1, card2) : { win: false };
         const twentyOneEval = sideW.twentyOne > 0 ? evaluate21Plus3(card1, card2, dCard1) : { win: false };
-        const sevensEval = sideW.sevens > 0 ? evaluate777([card1, card2]) : { win: false };
+        const sevensEval = sideW.sevens > 0 ? evaluate777(card1, card2, dCard1) : { win: false };
         const luckyEval = sideW.luckyLucky > 0 ? evaluateLuckyLucky(card1, card2, dCard1) : { win: false };
         const triLuxEval = sideW.triLux > 0 ? evaluateTriLux(card1, card2, dCard1) : { win: false };
 
@@ -9978,7 +9978,7 @@ export default function CasinoGames() {
 
             const pairsEval = safeNextSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
             const twentyOneEval = safeNextSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-            const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777([pCard1, pCard2]) : { win: false };
+            const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
             const luckyEval = safeNextSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
 
             nextSlot = {
@@ -10221,7 +10221,7 @@ export default function CasinoGames() {
 
           const pairsEval = safeNextSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
           const twentyOneEval = safeNextSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-          const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777([pCard1, pCard2]) : { win: false };
+          const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
           const luckyEval = safeNextSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
 
           nextSlot = {
@@ -10262,23 +10262,6 @@ export default function CasinoGames() {
     const newCards = [...activeHand.cards, newCard];
     const totalInfo = calculateHandTotal(newCards, activeHand.isSplit);
 
-    let extra777Payout = 0;
-    let updatedSevens = /** @type {any} */ (null);
-    const currentSlotData = slots[activeSlotIdx];
-    if (currentSlotData?.sideWagers?.sevens > 0 && newCards.length === 3) {
-      updatedSevens = evaluate777(newCards);
-      const prevSevens = currentSlotData.sideResults?.sevens;
-      if (updatedSevens.win) {
-        const prevPayout = prevSevens?.win ? currentSlotData.sideWagers.sevens * (prevSevens.multiplier + 1) : 0;
-        const newPayout = currentSlotData.sideWagers.sevens * (updatedSevens.multiplier + 1);
-        extra777Payout = Math.round(newPayout - prevPayout);
-      }
-    }
-
-    if (extra777Payout > 0 && !isMultiplayer) {
-      updateSessionStats(extra777Payout, bankroll + extra777Payout, { checkBust: false, incrementRound: false });
-    }
-
     const curSlotIdx = activeSlotIdx;
     const curHandIdx = activeHandIdx;
     const updatedSlots = slots.map((s, sIdx) => {
@@ -10295,7 +10278,6 @@ export default function CasinoGames() {
       });
       return {
         ...s,
-        sideResults: updatedSevens ? { ...s.sideResults, sevens: updatedSevens } : s.sideResults,
         hands: newHands,
       };
     });
@@ -12939,7 +12921,7 @@ export default function CasinoGames() {
                   {
                     key: 'freebet',
                     name: 'Free Bet Blackjack',
-                    accent: 'green',
+                    accent: 'blue',
                     badge: isAdvantage ? '4-Deck' : isUnfair ? '8-Deck' : '6-Deck',
                     blurb: isRigged
                       ? '6:5 BJ · H17 · No Free Split Aces/9s · Push on 22 & 23 · 5 Side Bets.'

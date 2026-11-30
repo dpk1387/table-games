@@ -177,19 +177,18 @@ export default function PaiGowGame({ ctx }) {
                 </div>
 
                 {/* CENTER: AUTHENTIC FELT STATION (ACE HIGH ABOVE FORTUNE, MAIN BET ABOVE L, L BOX, H BOX) */}
-                <div className="lg:col-span-6 bg-[#062016]/90 p-2.5 sm:p-3 rounded-2xl border-2 border-emerald-600/70 shadow-2xl flex flex-col justify-between gap-2">
+                <div className="lg:col-span-6 bg-[#062016]/90 p-2 sm:p-2.5 rounded-2xl border-2 border-emerald-600/70 shadow-2xl flex flex-col justify-between gap-1.5">
                   {/* FOUL WARNING */}
                   {pgStage === 'setting' && isSplitFoul && (
-                    <div className="p-1.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-black shadow">
+                    <div className="p-1 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-black shadow">
                       ⚠️ FOUL: Lo hand beats Hi hand! Main bet will lose unless fixed.
                     </div>
                   )}
 
                   {/* BETTING CIRCLES: CIRCLE ABOVE L = MAIN BET · RIGHT OF MAIN BET = FORTUNE · ABOVE FORTUNE = ACE HIGH */}
-                  <div className="flex items-end justify-center gap-4 sm:gap-8 pt-1">
+                  <div className="flex items-end justify-center gap-4 sm:gap-8 pt-0.5">
                     {/* LEFT COLUMN: MAIN BET CIRCLE (SITS DIRECTLY ABOVE L BOX) */}
                     <div className="flex flex-col items-center">
-                      <div className="h-16 sm:h-20" /> {/* Spacer aligning Main Bet with Fortune row */}
                       {(() => {
                         const active = (pgBets.main || 0) > 0;
                         return (
@@ -235,54 +234,9 @@ export default function PaiGowGame({ ctx }) {
                       })()}
                     </div>
 
-                    {/* RIGHT COLUMN: ACE HIGH CIRCLE ON TOP, FORTUNE CIRCLE BELOW IT */}
-                    <div className="flex flex-col items-center gap-1.5 sm:gap-2">
-                      {/* ACE HIGH SPOT (ABOVE FORTUNE) */}
-                      {(() => {
-                        const active = (pgBets.aceHigh || 0) > 0;
-                        return (
-                          <div
-                            onClick={() => handleAddPgChip('aceHigh', pgSelectedChip)}
-                            className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow-md relative shrink-0 ${
-                              active
-                                ? 'bg-amber-500/25 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
-                                : 'bg-[#041710] border-amber-500/70 hover:border-amber-300'
-                            }`}
-                          >
-                            {pgStage === 'betting' && !pgDealing && active && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleClearPgBet('aceHigh');
-                                }}
-                                className="absolute top-0.5 right-1.5 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
-                                title="Clear Ace-High"
-                              >
-                                <X size={9} />
-                              </button>
-                            )}
-                            <span className="text-[8.5px] sm:text-[9.5px] font-black tracking-wider uppercase text-amber-300 text-center">
-                              ACE HIGH
-                            </span>
-                            <input
-                              type="text"
-                              disabled={pgStage !== 'betting' || pgDealing}
-                              value={pgInputTexts.aceHigh ?? ''}
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => handlePgInputChange('aceHigh', e.target.value)}
-                              onBlur={() => handlePgInputBlur('aceHigh')}
-                              placeholder="0"
-                              className="w-13 sm:w-14 bg-black/50 border border-amber-500/40 rounded text-center font-mono font-black text-white text-[11px] py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
-                            />
-                            <span className="text-[7px] text-amber-200/70 font-mono text-center">
-                              dealer A-hi
-                            </span>
-                          </div>
-                        );
-                      })()}
-
-                      {/* FORTUNE BONUS SPOT (RIGHT OF MAIN BET) */}
+                    {/* RIGHT SIDE: FORTUNE (LEFT) AND ACE HIGH (RIGHT) */}
+                    <div className="flex items-end gap-2 sm:gap-3">
+                      {/* FORTUNE BONUS SPOT */}
                       {(() => {
                         const active = (pgBets.fortune || 0) > 0;
                         return (
@@ -326,15 +280,56 @@ export default function PaiGowGame({ ctx }) {
                           </div>
                         );
                       })()}
+
+                      {/* ACE HIGH SPOT (RIGHT OF FORTUNE) */}
+                      {(() => {
+                        const active = (pgBets.aceHigh || 0) > 0;
+                        return (
+                          <div
+                            onClick={() => handleAddPgChip('aceHigh', pgSelectedChip)}
+                            className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow-md relative shrink-0 ${
+                              active
+                                ? 'bg-amber-500/25 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
+                                : 'bg-[#041710] border-amber-500/70 hover:border-amber-300'
+                            }`}
+                          >
+                            {pgStage === 'betting' && !pgDealing && active && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleClearPgBet('aceHigh');
+                                }}
+                                className="absolute top-0.5 right-1.5 p-0.5 rounded-full bg-rose-950 text-rose-300 hover:bg-rose-900"
+                                title="Clear Ace-High"
+                              >
+                                <X size={9} />
+                              </button>
+                            )}
+                            <span className="text-[8.5px] sm:text-[9.5px] font-black tracking-wider uppercase text-amber-300 text-center">
+                              ACE HIGH
+                            </span>
+                            <input
+                              type="text"
+                              disabled={pgStage !== 'betting' || pgDealing}
+                              value={pgInputTexts.aceHigh ?? ''}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => handlePgInputChange('aceHigh', e.target.value)}
+                              onBlur={() => handlePgInputBlur('aceHigh')}
+                              placeholder="0"
+                              className="w-13 sm:w-14 bg-black/50 border border-amber-500/40 rounded text-center font-mono font-black text-white text-[11px] py-0.5 focus:outline-none focus:border-amber-400 disabled:opacity-70"
+                            />
+                            <span className="text-[7px] text-amber-200/70 font-mono text-center">
+                              dealer A-hi
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
-                  {/* L BOX: RECTANGLE WITH RED 'L' (LOW HAND · 2 CARDS) */}
-                  <div className="w-full bg-[#082b1e]/90 border-2 border-emerald-500/70 rounded-xl p-2 relative flex flex-col items-center shadow-lg min-h-[82px] sm:min-h-[96px] justify-between">
-                    {/* Prominent Red L Background Watermark */}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0">
-                      <span className="text-5xl sm:text-6xl font-black text-rose-600/30 font-sans">L</span>
-                    </div>
+                  {/* L BOX: RECTANGLE (LOW HAND · 2 CARDS) */}
+                  <div className="w-full bg-[#082b1e]/90 border-2 border-emerald-500/70 rounded-xl p-2 relative flex flex-col items-center shadow-lg min-h-[76px] sm:min-h-[88px] justify-between">
 
                     <div className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-emerald-300 z-10 mb-1">
                       <span className="flex items-center gap-1.5">
@@ -378,12 +373,8 @@ export default function PaiGowGame({ ctx }) {
                     </div>
                   </div>
 
-                  {/* H BOX: LARGE RECTANGLE WITH BIG RED 'H' (HIGH HAND · 5 CARDS) */}
-                  <div className="w-full bg-black/85 border-2 border-amber-500/60 rounded-2xl p-2.5 relative flex flex-col items-center shadow-inner min-h-[100px] sm:min-h-[114px] justify-between">
-                    {/* Big Red H Background Watermark */}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0">
-                      <span className="text-7xl sm:text-8xl font-black text-rose-600/30 font-sans">H</span>
-                    </div>
+                  {/* H BOX: LARGE RECTANGLE (HIGH HAND · 5 CARDS) */}
+                  <div className="w-full bg-black/85 border-2 border-amber-500/60 rounded-2xl p-2 relative flex flex-col items-center shadow-inner min-h-[90px] sm:min-h-[104px] justify-between">
 
                     <div className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-300 z-10 mb-1">
                       <span className="flex items-center gap-1.5">

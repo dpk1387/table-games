@@ -26,6 +26,8 @@ export default function BlackjackGame({ ctx }) {
         <div className={`max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden border-4 sm:border-8 ${
           isSpanish21
             ? 'bg-gradient-to-b from-[#3d1a06] via-[#281003] to-[#140701] border-[#6e2e09]'
+            : isFreeBet
+            ? 'bg-gradient-to-b from-[#112244] via-[#09152e] to-[#040814] border-[#1d3b75]'
             : 'bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-[#15532b]'
         }`}>
           <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
@@ -35,7 +37,7 @@ export default function BlackjackGame({ ctx }) {
                 : isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2'}
             </div>
             <div className={`font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2 ${
-              isSpanish21 ? 'text-orange-200' : 'text-emerald-200'
+              isSpanish21 ? 'text-orange-200' : isFreeBet ? 'text-blue-200' : 'text-emerald-200'
             }`}>
               {isSpanish21
                 ? (isAdvantage
@@ -54,7 +56,7 @@ export default function BlackjackGame({ ctx }) {
           </div>
 
           <div className={`hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed rounded-t-full pointer-events-none ${
-            isSpanish21 ? 'border-orange-500/30' : 'border-amber-400/30'
+            isSpanish21 ? 'border-orange-500/30' : isFreeBet ? 'border-blue-500/30' : 'border-amber-400/30'
           }`} />
 
           {isAdvantage && (
@@ -209,13 +211,19 @@ export default function BlackjackGame({ ctx }) {
                     isCurrentSlot
                       ? isSpanish21
                         ? 'border-amber-400 bg-[#3a1804] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+                        : isFreeBet
+                        ? 'border-amber-400 bg-[#0e2248] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
                         : 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
                       : slot.active
                       ? isSpanish21
                         ? 'border-orange-500/80 bg-[#281003]'
+                        : isFreeBet
+                        ? 'border-blue-500/80 bg-[#091730]'
                         : 'border-emerald-600/80 bg-[#092b16]'
                       : isSpanish21
                       ? 'border-orange-700/50 bg-[#160802]/80'
+                      : isFreeBet
+                      ? 'border-blue-700/50 bg-[#050f22]/80'
                       : 'border-emerald-700/50 bg-[#061d0e]/80'
                   }`}
                 >
@@ -231,7 +239,7 @@ export default function BlackjackGame({ ctx }) {
                   )}
 
                   <div className={`flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b ${
-                    isSpanish21 ? 'border-orange-800/60' : 'border-emerald-800/60'
+                    isSpanish21 ? 'border-orange-800/60' : isFreeBet ? 'border-blue-800/60' : 'border-emerald-800/60'
                   } ${showClearSlotBtn ? 'pr-16' : ''}`}>
                     <span className="truncate">
                       {isMultiplayer
@@ -241,7 +249,7 @@ export default function BlackjackGame({ ctx }) {
                         : `Hand ${slotIdx + 1}`}
                     </span>
                     {slot.active && (
-                      <span className={`font-mono shrink-0 ${isSpanish21 ? 'text-orange-300' : 'text-emerald-300'}`}>
+                      <span className={`font-mono shrink-0 ${isSpanish21 ? 'text-orange-300' : isFreeBet ? 'text-blue-300' : 'text-emerald-300'}`}>
                         Main Bet: {money(slot.originalBet)}
                       </span>
                     )}
@@ -260,7 +268,7 @@ export default function BlackjackGame({ ctx }) {
                               <div
                                 onClick={() => handleClickBjSideSpot(slotIdx, sideId)}
                                 className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
-                                  isSpanish21 ? 'bg-[#291004]' : 'bg-[#0b2413]'
+                                  isSpanish21 ? 'bg-[#291004]' : isFreeBet ? 'bg-[#13284f]' : 'bg-[#0b2413]'
                                 } ${
                                   (sideWagers[slotIdx]?.[sideId] || 0) > 0
                                     ? 'border-amber-400 ring-2 ring-amber-400/30'
@@ -269,7 +277,7 @@ export default function BlackjackGame({ ctx }) {
                                 title={`Click to apply ${bjSelectedChip === 'clear' ? 'Clear' : bjSelectedChip === 'max' ? 'MAX' : money(bjSelectedChip)} to ${sideDef.name}`}
                               >
                                 <span className="text-[7px] sm:text-[8px] font-black text-amber-300 uppercase leading-[1.05] px-1 text-center break-words">{sideDef.name}</span>
-                                <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-400' : 'text-emerald-400'}`}>{sideDef.label}</span>
+                                <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-400' : isFreeBet ? 'text-blue-400' : 'text-emerald-400'}`}>{sideDef.label}</span>
                                 <input
                                   type="text"
                                   value={bjSideInputTexts[slotIdx]?.[sideId] ?? ''}
@@ -291,6 +299,8 @@ export default function BlackjackGame({ ctx }) {
                           className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 shadow-2xl flex flex-col items-center justify-center space-y-1 relative group cursor-pointer transition-all hover:scale-105 ${
                             isSpanish21
                               ? 'bg-gradient-to-b from-[#3d1a04] to-[#1f0b01]'
+                              : isFreeBet
+                              ? 'bg-gradient-to-b from-[#162d5a] to-[#0a152d]'
                               : 'bg-gradient-to-b from-[#0d3b1f] to-[#072412]'
                           } ${
                             wagers[slotIdx] > 0
@@ -309,7 +319,7 @@ export default function BlackjackGame({ ctx }) {
                             placeholder="0"
                             className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
                           />
-                          <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-300/80' : 'text-emerald-300/80'}`}>
+                          <span className={`text-[8px] font-bold ${isSpanish21 ? 'text-orange-300/80' : isFreeBet ? 'text-blue-300/80' : 'text-emerald-300/80'}`}>
                             {bjSelectedChip === 'clear' ? 'Tap to Clear' : bjSelectedChip === 'max' ? 'Tap for MAX' : `+${money(bjSelectedChip)}`}
                           </span>
                         </div>
@@ -473,13 +483,15 @@ export default function BlackjackGame({ ctx }) {
           <div className={`z-20 p-2.5 sm:p-4 rounded-2xl border shadow-2xl ${
             isSpanish21
               ? 'bg-[#180a02] border-orange-800/80'
+              : isFreeBet
+              ? 'bg-[#0a162e] border-blue-800/80'
               : 'bg-[#091a0e] border-emerald-700/80'
           }`}>
             {gamePhase === 'betting' ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className={`text-xs font-bold mr-0.5 ${
-                    isSpanish21 ? 'text-orange-300' : 'text-emerald-300'
+                    isSpanish21 ? 'text-orange-300' : isFreeBet ? 'text-blue-300' : 'text-emerald-300'
                   }`}>Chip:</span>
                   {currentBjTier.chips.map((chip) => (
                     <button
@@ -491,6 +503,8 @@ export default function BlackjackGame({ ctx }) {
                           ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
                           : isSpanish21
                           ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border-orange-800'
+                          : isFreeBet
+                          ? 'bg-blue-950 hover:bg-blue-900 text-blue-200 border-blue-800'
                           : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
                       }`}
                     >
@@ -527,6 +541,8 @@ export default function BlackjackGame({ ctx }) {
                     className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer ${
                       isSpanish21
                         ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border border-orange-800'
+                        : isFreeBet
+                        ? 'bg-blue-950 hover:bg-blue-900 text-blue-200 border border-blue-800'
                         : 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200'
                     }`}
                   >
@@ -539,6 +555,8 @@ export default function BlackjackGame({ ctx }) {
                     className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer ${
                       isSpanish21
                         ? 'bg-orange-950 hover:bg-orange-900 text-orange-200 border border-orange-800'
+                        : isFreeBet
+                        ? 'bg-blue-950 hover:bg-blue-900 text-blue-200 border border-blue-800'
                         : 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200'
                     }`}
                   >
@@ -547,7 +565,7 @@ export default function BlackjackGame({ ctx }) {
                 </div>
 
                 <div className={`flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 ${
-                  isSpanish21 ? 'border-orange-800/50' : 'border-emerald-800/50'
+                  isSpanish21 ? 'border-orange-800/50' : isFreeBet ? 'border-blue-800/50' : 'border-emerald-800/50'
                 }`}>
                   <div className="text-left sm:text-right">
                     <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>

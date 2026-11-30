@@ -424,7 +424,6 @@ export default function BaccaratGame({ ctx }) {
               <span className="font-mono font-bold text-xs text-amber-300">{tieOdds} TO 1</span>
             </div>
             <div className="flex items-center justify-center gap-2">
-              {renderChipStack(baccaratMainBets.tie, 'bg-emerald-400 text-slate-950 border-emerald-100')}
               {renderSpotControls('main', 'tie', 'Tie', baccaratMainBets.tie)}
             </div>
           </div>
@@ -453,7 +452,6 @@ export default function BaccaratGame({ ctx }) {
                   {renderSpotControls('side', 'fortune7', 'Fortune 7', baccaratSideBets.fortune7)}
                 </div>
                 <div className="flex items-center gap-1.5 mt-1.5 min-h-[22px]">
-                  {renderChipStack(baccaratSideBets.fortune7, 'bg-slate-950 text-amber-300 border-amber-300')}
                   {renderSideOutcomeBadge('fortune7')}
                 </div>
               </div>
@@ -480,7 +478,6 @@ export default function BaccaratGame({ ctx }) {
                 </div>
                 <div className="flex items-center justify-end gap-1.5 mt-1.5 min-h-[22px]">
                   {renderSideOutcomeBadge('panda8')}
-                  {renderChipStack(baccaratSideBets.panda8, 'bg-slate-950 text-emerald-300 border-emerald-300')}
                 </div>
               </div>
 
@@ -505,7 +502,6 @@ export default function BaccaratGame({ ctx }) {
                   {renderSpotControls('side', 'heavenly9', 'Heavenly 9', baccaratSideBets.heavenly9)}
                 </div>
                 <div className="flex items-center gap-1.5 mt-1.5 min-h-[22px]">
-                  {renderChipStack(baccaratSideBets.heavenly9, 'bg-slate-950 text-cyan-300 border-cyan-300')}
                   {renderSideOutcomeBadge('heavenly9')}
                 </div>
               </div>
@@ -532,7 +528,6 @@ export default function BaccaratGame({ ctx }) {
                 </div>
                 <div className="flex items-center justify-end gap-1.5 mt-1.5 min-h-[22px]">
                   {renderSideOutcomeBadge('blazing7s')}
-                  {renderChipStack(baccaratSideBets.blazing7s, 'bg-slate-950 text-amber-300 border-amber-300')}
                 </div>
               </div>
             </div>
@@ -640,7 +635,6 @@ export default function BaccaratGame({ ctx }) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
-                {renderChipStack(baccaratMainBets.banker, 'bg-red-500 text-white border-red-200')}
                 {renderSpotControls('main', 'banker', 'Banker', baccaratMainBets.banker)}
               </div>
             </div>
@@ -714,7 +708,6 @@ export default function BaccaratGame({ ctx }) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
-                {renderChipStack(baccaratMainBets.player, 'bg-sky-400 text-slate-950 border-sky-100')}
                 {renderSpotControls('main', 'player', 'Player', baccaratMainBets.player)}
               </div>
             </div>
@@ -766,7 +759,6 @@ export default function BaccaratGame({ ctx }) {
               </div>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {renderSideOutcomeBadge('eitherPair')}
-                {renderChipStack(baccaratSideBets.eitherPair, 'bg-amber-400 text-slate-950 border-amber-100')}
                 {renderSpotControls('side', 'eitherPair', 'Either Pair', baccaratSideBets.eitherPair)}
               </div>
             </div>
@@ -794,7 +786,6 @@ export default function BaccaratGame({ ctx }) {
               </div>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {renderSideOutcomeBadge('perfectPair')}
-                {renderChipStack(baccaratSideBets.perfectPair, 'bg-amber-400 text-slate-950 border-amber-100')}
                 {renderSpotControls('side', 'perfectPair', 'Perfect Pair', baccaratSideBets.perfectPair)}
               </div>
             </div>
