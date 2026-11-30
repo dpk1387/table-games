@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import {
   best4CardHand,
   getCrazy4MaxPlayMultiplier,
@@ -122,11 +122,9 @@ export default function Crazy4PokerGame({ ctx }) {
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            {c4DealerCards.length > 0 ? (
-              c4DealerCards.map((c, i) => <CardView key={`c4-d-${i}`} card={c} size="small" />)
-            ) : (
-              [0, 1, 2, 3, 4].map((i) => <CardView key={`c4-db-${i}`} card={{ hidden: true }} size="small" />)
-            )}
+{[0, 1, 2, 3, 4].map((i) => (
+              c4DealerCards[i] ? <CardView key={`c4-d-${i}`} card={c4DealerCards[i]} size="small" /> : <CardSlot key={`c4-d-slot-${i}`} size="small" />
+            ))}
           </div>
         </div>
 
@@ -288,11 +286,9 @@ export default function Crazy4PokerGame({ ctx }) {
               )}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {c4PlayerCards.length > 0 ? (
-                c4PlayerCards.map((c, i) => <CardView key={`c4-p-${i}`} card={c} size="small" />)
-              ) : (
-                [0, 1, 2, 3, 4].map((i) => <CardView key={`c4-pb-${i}`} card={{ hidden: true }} size="small" />)
-              )}
+{[0, 1, 2, 3, 4].map((i) => (
+                c4PlayerCards[i] ? <CardView key={`c4-p-${i}`} card={c4PlayerCards[i]} size="small" /> : <CardSlot key={`c4-p-slot-${i}`} size="small" />
+              ))}
             </div>
           </div>
 

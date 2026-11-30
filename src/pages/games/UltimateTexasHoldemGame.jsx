@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
 import { Play } from 'lucide-react';
 
@@ -95,21 +95,18 @@ export default function UltimateTexasHoldemGame({ ctx }) {
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            {uthDealerCards.length > 0 ? (
-              uthDealerCards.map((c, i) => (
-                <CardView
-                  key={`d-card-${i}`}
-                  card={c}
-                  size="small"
-                  highlight={uthStage === 'showdown' && !!uthDealerHandEval?.bestCardIds?.includes(c.id)}
-                />
-              ))
-            ) : (
-              <>
-                <CardView key="d-back-1" card={{ hidden: true }} size="small" />
-                <CardView key="d-back-2" card={{ hidden: true }} size="small" />
-              </>
-            )}
+            {[0, 1].map((i) => (
+              uthDealerCards[i]
+                ? (
+                  <CardView
+                    key={`d-card-${i}`}
+                    card={uthDealerCards[i]}
+                    size="small"
+                    highlight={uthStage === 'showdown' && !!uthDealerHandEval?.bestCardIds?.includes(uthDealerCards[i].id)}
+                  />
+                )
+                : <CardSlot key={`d-slot-${i}`} size="small" />
+            ))}
           </div>
         </div>
 
@@ -354,14 +351,11 @@ export default function UltimateTexasHoldemGame({ ctx }) {
             </div>
 
             <div className="flex items-center gap-2">
-              {uthPlayerCards.length > 0 ? (
-                uthPlayerCards.map((c, i) => <CardView key={`p-card-${i}`} card={c} size="small" />)
-              ) : (
-                <>
-                  <CardView key="p-back-1" card={{ hidden: true }} size="small" />
-                  <CardView key="p-back-2" card={{ hidden: true }} size="small" />
-                </>
-              )}
+              {[0, 1].map((i) => (
+                uthPlayerCards[i]
+                  ? <CardView key={`p-card-${i}`} card={uthPlayerCards[i]} size="small" />
+                  : <CardSlot key={`p-slot-${i}`} size="small" />
+              ))}
             </div>
           </div>
 

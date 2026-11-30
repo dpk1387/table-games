@@ -774,7 +774,7 @@ export default function RouletteGame({ ctx }) {
                         <input
                           type="text"
                           disabled={rouletteSpinning}
-                          value={rouletteInputTexts[colKey] ?? (colBet ? String(colBet.wager) : '0')}
+                          value={rouletteInputTexts[colKey] ?? (colBet ? money(colBet.wager) : '0')}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => handleDirectRouletteBetChange('column', colNums, colLabel, e.target.value)}
                           onBlur={() => handleDirectRouletteBetBlur('column', colNums, colLabel)}
@@ -811,7 +811,7 @@ export default function RouletteGame({ ctx }) {
                       <input
                         type="text"
                         disabled={rouletteSpinning}
-                        value={rouletteInputTexts[dozKey] ?? (dozBet ? String(dozBet.wager) : '0')}
+                        value={rouletteInputTexts[dozKey] ?? (dozBet ? money(dozBet.wager) : '0')}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => handleDirectRouletteBetChange('dozen', doz.nums, doz.label, e.target.value)}
                         onBlur={() => handleDirectRouletteBetBlur('dozen', doz.nums, doz.label)}
@@ -855,7 +855,7 @@ export default function RouletteGame({ ctx }) {
                       <input
                         type="text"
                         disabled={rouletteSpinning}
-                        value={rouletteInputTexts[emKey] ?? (emBet ? String(emBet.wager) : '0')}
+                        value={rouletteInputTexts[emKey] ?? (emBet ? money(emBet.wager) : '0')}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => handleDirectRouletteBetChange(em.type, em.nums, em.label, e.target.value)}
                         onBlur={() => handleDirectRouletteBetBlur(em.type, em.nums, em.label)}
@@ -885,7 +885,7 @@ export default function RouletteGame({ ctx }) {
                           <input
                             type="text"
                             disabled={rouletteSpinning}
-                            value={rouletteInputTexts[bKey] ?? String(b.wager || 0)}
+                            value={rouletteInputTexts[bKey] ?? money(b.wager || 0)}
                             onChange={(e) => handleDirectRouletteBetChange(b.type, b.numbers, b.label, e.target.value)}
                             onBlur={() => handleDirectRouletteBetBlur(b.type, b.numbers, b.label)}
                             className="w-16 bg-black/50 border border-amber-400/50 rounded text-center font-mono font-black text-amber-300 text-[11px] py-0.5 focus:outline-none focus:border-amber-300"

@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
 import { getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS } from '@/lib/casino/caribbeanstud';
 import { Play, X } from 'lucide-react';
@@ -69,11 +69,9 @@ export default function CaribbeanStudGame({ ctx }) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            {cspDealerCards.length > 0 ? (
-              cspDealerCards.map((c, i) => <CardView key={`csp-d-${i}`} card={c} size="small" />)
-            ) : (
-              [0, 1, 2, 3, 4].map((i) => <CardView key={`csp-db-${i}`} card={{ hidden: true }} size="small" />)
-            )}
+{[0, 1, 2, 3, 4].map((i) => (
+              cspDealerCards[i] ? <CardView key={`csp-d-${i}`} card={cspDealerCards[i]} size="small" /> : <CardSlot key={`csp-d-slot-${i}`} size="small" />
+            ))}
           </div>
         </div>
 
@@ -167,7 +165,7 @@ export default function CaribbeanStudGame({ ctx }) {
               }`}
             >
               <span className="text-xs font-black text-amber-300 tracking-widest uppercase">Raise (2x)</span>
-              <span className="text-base font-mono font-black text-amber-300">{money(activeRaise || raiseAmount)}</span>
+              <span className="text-base font-mono font-black text-amber-300">{money(activeRaise)}</span>
               <span className="text-[9px] font-mono text-fuchsia-300/70">
                 {activeRaise > 0 ? 'Locked In' : cspStage === 'decision' ? 'Click Raise or [R]' : 'Equal to 2x Ante'}
               </span>
@@ -211,11 +209,9 @@ export default function CaribbeanStudGame({ ctx }) {
               {playerEval && <span className="text-xs font-bold text-emerald-400 font-mono">{playerEval.name}</span>}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {cspPlayerCards.length > 0 ? (
-                cspPlayerCards.map((c, i) => <CardView key={`csp-p-${i}`} card={c} size="small" />)
-              ) : (
-                [0, 1, 2, 3, 4].map((i) => <CardView key={`csp-pb-${i}`} card={{ hidden: true }} size="small" />)
-              )}
+{[0, 1, 2, 3, 4].map((i) => (
+                cspPlayerCards[i] ? <CardView key={`csp-p-${i}`} card={cspPlayerCards[i]} size="small" /> : <CardSlot key={`csp-p-slot-${i}`} size="small" />
+              ))}
             </div>
           </div>
 

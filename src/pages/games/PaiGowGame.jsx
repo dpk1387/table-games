@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluatePaiGow2CardHand, evaluatePaiGow5CardHand, evaluatePaiGow7CardBest5, isValidPaiGowSplit } from '@/lib/casino/paigow';
 import { Play, X } from 'lucide-react';
 
@@ -101,15 +101,11 @@ export default function PaiGowGame({ ctx }) {
                   </div>
                 ) : (
                   <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                    {pgDealerCards.length > 0 ? (
-                      pgDealerCards.map((c, i) => (
-                        <CardView key={c.id || `pg-d-${i}`} card={c} size="small" />
-                      ))
-                    ) : (
-                      Array.from({ length: 7 }).map((_, i) => (
-                        <CardView key={`pg-db-${i}`} card={{ hidden: true }} size="small" />
-                      ))
-                    )}
+                    {Array.from({ length: 7 }).map((_, i) => (
+                      pgDealerCards[i]
+                        ? <CardView key={pgDealerCards[i].id || `pg-d-${i}`} card={pgDealerCards[i]} size="small" />
+                        : <CardSlot key={`pg-d-slot-${i}`} size="small" />
+                    ))}
                   </div>
                 )}
               </div>

@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluateLetItRideHand, evaluateLirThreeCardBonus } from '@/lib/casino/poker';
 import { Play, X } from 'lucide-react';
 
@@ -54,23 +54,16 @@ export default function LetItRideGame({ ctx }) {
                     )}
                   </div>
                   <div className="flex items-center gap-2.5 justify-center">
-                    {lirCommunityCards.length > 0 ? (
-                      lirCommunityCards.map((c, i) => (
-                        <div key={`lir-c-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={c} size="small" />
-                          <span className="text-[9px] font-mono text-lime-300/75">
-                            {i === 0 ? 'Community #1' : 'Community #2'}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      ['Community #1', 'Community #2'].map((lbl, i) => (
-                        <div key={`lir-cb-${i}`} className="flex flex-col items-center gap-0.5">
-                          <CardView card={{ hidden: true }} size="small" />
-                          <span className="text-[9px] font-mono text-lime-300/60">{lbl}</span>
-                        </div>
-                      ))
-                    )}
+                    {[0, 1].map((i) => (
+                      <div key={`lir-c-${i}`} className="flex flex-col items-center gap-0.5">
+                        {lirCommunityCards[i]
+                          ? <CardView card={lirCommunityCards[i]} size="small" />
+                          : <CardSlot size="small" />}
+                        <span className="text-[9px] font-mono text-lime-300/75">
+                          {i === 0 ? 'Community #1' : 'Community #2'}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -324,15 +317,11 @@ export default function LetItRideGame({ ctx }) {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {lirPlayerCards.length > 0 ? (
-                        lirPlayerCards.map((c, i) => <CardView key={`lir-p-${i}`} card={c} size="small" />)
-                      ) : (
-                        <>
-                          <CardView key="lir-pb-1" card={{ hidden: true }} size="small" />
-                          <CardView key="lir-pb-2" card={{ hidden: true }} size="small" />
-                          <CardView key="lir-pb-3" card={{ hidden: true }} size="small" />
-                        </>
-                      )}
+                      {[0, 1, 2].map((i) => (
+                        lirPlayerCards[i]
+                          ? <CardView key={`lir-p-${i}`} card={lirPlayerCards[i]} size="small" />
+                          : <CardSlot key={`lir-p-slot-${i}`} size="small" />
+                      ))}
                     </div>
                   </div>
 

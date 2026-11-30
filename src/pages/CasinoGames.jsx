@@ -1134,6 +1134,7 @@ export default function CasinoGames() {
     : activeGame === 'caribbeanstud' ? currentTcpTier
     : activeGame === 'crazy4poker' ? currentTcpTier
     : activeGame === 'highcardflush' ? currentTcpTier
+    : activeGame === 'djwild' ? currentTcpTier
     : activeGame === 'casinowar' ? currentWarTier
     : activeGame === 'blackjackswitch' ? currentBjTier
     : currentBjTier;
@@ -3937,12 +3938,12 @@ export default function CasinoGames() {
       if (isFirst) scheduleTcp(() => setTcpDealerCards([dCards[0]]), 280);
       scheduleTcp(() => setTcpPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 410);
       if (isFirst) scheduleTcp(() => setTcpDealerCards([dCards[0], dCards[1]]), 540);
+      if (isFirst) scheduleTcp(() => setTcpDealerCards(dCards), 670);
       scheduleTcp(() => {
         setTcpPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]);
-        if (isFirst) setTcpDealerCards(dCards);
         setTcpDealing(false);
         setTcpStage('decision');
-      }, 670);
+      }, isFirst ? 800 : 670);
       return;
     }
 
@@ -4809,7 +4810,7 @@ export default function CasinoGames() {
       superBonus: money(normAnte),
       queensUp: normQueensUp > 0 ? money(normQueensUp) : '0',
       diamondz: normDiamondz > 0 ? money(normDiamondz) : '0',
-      play: money(normAnte),
+      play: '0',
     });
     setC4LastBets({ ante: normAnte, queensUp: normQueensUp, diamondz: normDiamondz });
     setC4Error('');
@@ -5077,7 +5078,7 @@ export default function CasinoGames() {
       ante: money(ante),
       flushBonus: flushBonus > 0 ? money(flushBonus) : '0',
       straightFlushBonus: straightFlushBonus > 0 ? money(straightFlushBonus) : '0',
-      raise: money(ante),
+      raise: '0',
     });
     setHcfLastBets({ ante, flushBonus, straightFlushBonus });
     setHcfError('');
@@ -5718,7 +5719,7 @@ export default function CasinoGames() {
     });
     if (next <= 0) return;
     setPgBets((prev) => ({ ...prev, [betType]: next }));
-    setPgInputTexts((prev) => ({ ...prev, [betType]: String(next) }));
+    setPgInputTexts((prev) => ({ ...prev, [betType]: money(next) }));
     setPgError('');
   };
 
@@ -5757,7 +5758,7 @@ export default function CasinoGames() {
       maxBankroll: maxBankrollForBet,
     });
     setPgBets((prev) => ({ ...prev, [betType]: adj }));
-    setPgInputTexts((prev) => ({ ...prev, [betType]: String(adj) }));
+    setPgInputTexts((prev) => ({ ...prev, [betType]: money(adj) }));
   };
 
   const handleClearPgBet = (betType) => {
@@ -5789,7 +5790,7 @@ export default function CasinoGames() {
       return;
     }
     setPgBets({ main, aceHigh, fortune });
-    setPgInputTexts({ main: String(main), aceHigh: String(aceHigh), fortune: String(fortune) });
+    setPgInputTexts({ main: money(main), aceHigh: money(aceHigh), fortune: money(fortune) });
     setPgError('');
   };
 
@@ -6070,7 +6071,7 @@ export default function CasinoGames() {
     const effectiveBets = { main: normMain, aceHigh: normAceHigh, fortune: normFortune };
     if (normMain !== pgBets.main || normAceHigh !== pgBets.aceHigh || normFortune !== pgBets.fortune) {
       setPgBets(effectiveBets);
-      setPgInputTexts({ main: String(normMain), aceHigh: String(normAceHigh), fortune: String(normFortune) });
+      setPgInputTexts({ main: money(normMain), aceHigh: money(normAceHigh), fortune: money(normFortune) });
     }
 
     if (normMain <= 0) {
@@ -6421,7 +6422,7 @@ export default function CasinoGames() {
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: maxAllowed }));
-        setMsInputTexts((prev) => ({ ...prev, ante: String(maxAllowed) }));
+        setMsInputTexts((prev) => ({ ...prev, ante: money(maxAllowed) }));
       } else {
         const current = msBets.ante || 0;
         const rawNext = current === 0 ? Math.max(currentMsTier.minBet, chipVal) : current + chipVal;
@@ -6436,7 +6437,7 @@ export default function CasinoGames() {
           return;
         }
         setMsBets((prev) => ({ ...prev, ante: next }));
-        setMsInputTexts((prev) => ({ ...prev, ante: String(next) }));
+        setMsInputTexts((prev) => ({ ...prev, ante: money(next) }));
       }
     } else if (betType === 'bonus3') {
       const availAfterAnte = Math.max(0, bankroll - (msBets.ante || 0));
@@ -6449,7 +6450,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setMsBets((prev) => ({ ...prev, bonus3: next }));
-      setMsInputTexts((prev) => ({ ...prev, bonus3: String(next) }));
+      setMsInputTexts((prev) => ({ ...prev, bonus3: money(next) }));
     }
     setMsError('');
   };
@@ -6490,7 +6491,7 @@ export default function CasinoGames() {
         maxBankroll: Math.max(0, bankroll - (msBets.bonus3 || 0)),
       });
       setMsBets((prev) => ({ ...prev, ante: adj }));
-      setMsInputTexts((prev) => ({ ...prev, ante: String(adj) }));
+      setMsInputTexts((prev) => ({ ...prev, ante: money(adj) }));
     } else if (betType === 'bonus3') {
       const adj = adjustBetToConstraints(rawVal, {
         minBet: lowChip,
@@ -6499,7 +6500,7 @@ export default function CasinoGames() {
         maxBankroll: Math.max(0, bankroll - (msBets.ante || 0)),
       });
       setMsBets((prev) => ({ ...prev, bonus3: adj }));
-      setMsInputTexts((prev) => ({ ...prev, bonus3: String(adj) }));
+      setMsInputTexts((prev) => ({ ...prev, bonus3: money(adj) }));
     }
   };
 
@@ -6530,7 +6531,7 @@ export default function CasinoGames() {
       return;
     }
     setMsBets({ ante, bonus3, street3: 0, street4: 0, street5: 0 });
-    setMsInputTexts({ ante: String(ante), bonus3: String(bonus3) });
+    setMsInputTexts({ ante: money(ante), bonus3: money(bonus3) });
     setMsError('');
   };
 
@@ -6926,7 +6927,7 @@ export default function CasinoGames() {
     const effectiveBets = { ante: normAnte, bonus3: normBonus3, street3: 0, street4: 0, street5: 0 };
     if (normAnte !== msBets.ante || normBonus3 !== msBets.bonus3) {
       setMsBets(effectiveBets);
-      setMsInputTexts({ ante: String(normAnte), bonus3: String(normBonus3) });
+      setMsInputTexts({ ante: money(normAnte), bonus3: money(normBonus3) });
     }
 
     if (normAnte <= 0) {
@@ -7160,7 +7161,7 @@ export default function CasinoGames() {
         return;
       }
       setLirBets((prev) => ({ ...prev, base: next }));
-      setLirInputTexts((prev) => ({ ...prev, base: String(next) }));
+      setLirInputTexts((prev) => ({ ...prev, base: money(next) }));
     } else if (spot === 'bonus3') {
       const current = lirBets.bonus3 || 0;
       const maxBankrollBonus = Math.max(0, bankroll - (lirBets.base || 0) * 3);
@@ -7175,7 +7176,7 @@ export default function CasinoGames() {
       });
       if (next <= 0) return;
       setLirBets((prev) => ({ ...prev, bonus3: next }));
-      setLirInputTexts((prev) => ({ ...prev, bonus3: String(next) }));
+      setLirInputTexts((prev) => ({ ...prev, bonus3: money(next) }));
     }
     setLirError('');
   };
@@ -7217,7 +7218,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollBase,
       });
       setLirBets((prev) => ({ ...prev, base: adj }));
-      setLirInputTexts((prev) => ({ ...prev, base: String(adj) }));
+      setLirInputTexts((prev) => ({ ...prev, base: money(adj) }));
     } else if (spot === 'bonus3') {
       const maxBankrollBonus = Math.max(0, bankroll - (lirBets.base || 0) * 3);
       const adj = adjustBetToConstraints(rawVal, {
@@ -7227,7 +7228,7 @@ export default function CasinoGames() {
         maxBankroll: maxBankrollBonus,
       });
       setLirBets((prev) => ({ ...prev, bonus3: adj }));
-      setLirInputTexts((prev) => ({ ...prev, bonus3: String(adj) }));
+      setLirInputTexts((prev) => ({ ...prev, bonus3: money(adj) }));
     }
   };
 
@@ -7258,7 +7259,7 @@ export default function CasinoGames() {
       return;
     }
     setLirBets({ base, bonus3 });
-    setLirInputTexts({ base: String(base), bonus3: String(bonus3) });
+    setLirInputTexts({ base: money(base), bonus3: money(bonus3) });
     setLirError('');
   };
 
@@ -7586,7 +7587,7 @@ export default function CasinoGames() {
     const effectiveBets = { base: normBase, bonus3: normBonus3 };
     if (normBase !== lirBets.base || normBonus3 !== lirBets.bonus3) {
       setLirBets(effectiveBets);
-      setLirInputTexts({ base: String(normBase), bonus3: String(normBonus3) });
+      setLirInputTexts({ base: money(normBase), bonus3: money(normBonus3) });
     }
 
     if (normBase <= 0) {
@@ -7640,20 +7641,22 @@ export default function CasinoGames() {
       if (isFirstMpPlayer) {
         const commHidden = lirCommunityCardsRef.current;
         scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }]), 150);
-        scheduleLir(() => setLirCommunityCards([commHidden[0]]), 280);
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]), 420);
+        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 300);
+        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]), 450);
+        scheduleLir(() => setLirCommunityCards([commHidden[0]]), 600);
         scheduleLir(() => {
           setLirCommunityCards(commHidden);
           setLirDealing(false);
           setLirStage('decision1');
-        }, 600);
+        }, 750);
       } else {
         scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }]), 150);
+        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 300);
         scheduleLir(() => {
           setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]);
           setLirDealing(false);
           setLirStage('decision1');
-        }, 340);
+        }, 450);
       }
       return;
     }
@@ -7677,13 +7680,14 @@ export default function CasinoGames() {
     setLirCommunityCards([]);
 
     scheduleLir(() => setLirPlayerCards([p1]), 150);
-    scheduleLir(() => setLirCommunityCards([c1]), 280);
-    scheduleLir(() => setLirPlayerCards([p1, p2, p3]), 420);
+    scheduleLir(() => setLirPlayerCards([p1, p2]), 300);
+    scheduleLir(() => setLirPlayerCards([p1, p2, p3]), 450);
+    scheduleLir(() => setLirCommunityCards([c1]), 600);
     scheduleLir(() => {
       setLirCommunityCards([c1, c2]);
       setLirDealing(false);
       setLirStage('decision1');
-    }, 600);
+    }, 750);
   };
 
   const handleShowLirCards = () => {
@@ -7890,7 +7894,7 @@ export default function CasinoGames() {
         }
         return [...prev, { key, type, nums, label, wager: targetMax }];
       });
-      setSicboInputTexts((prev) => ({ ...prev, [key]: String(targetMax) }));
+      setSicboInputTexts((prev) => ({ ...prev, [key]: money(targetMax) }));
       return;
     }
 
@@ -7913,7 +7917,7 @@ export default function CasinoGames() {
       }
       return [...prev, { key, type, nums, label, wager: nextWager }];
     });
-    setSicboInputTexts((prev) => ({ ...prev, [key]: String(nextWager) }));
+    setSicboInputTexts((prev) => ({ ...prev, [key]: money(nextWager) }));
   };
 
   const handleDirectSicboBetChange = (bet, text) => {
@@ -7956,7 +7960,7 @@ export default function CasinoGames() {
       }
       return [...prev, { ...bet, wager: adjusted }];
     });
-    setSicboInputTexts((prev) => ({ ...prev, [bet.key]: String(adjusted) }));
+    setSicboInputTexts((prev) => ({ ...prev, [bet.key]: money(adjusted) }));
   };
 
   const normalizeSicboBetsBeforeRoll = () => {
@@ -9417,7 +9421,7 @@ export default function CasinoGames() {
     const next = current + val;
     if (next > currentBjTier.maxBet) return;
     const totalCurrentBet = wagers.reduce((s, w) => s + w, 0) +
-      sideWagers.reduce((s, sw) => s + sw.pairs + sw.twentyOne + sw.sevens + sw.buster + sw.luckyLucky, 0);
+      sideWagers.reduce((s, sw) => s + getBjSideSum(sw), 0);
     if (totalCurrentBet + val > bankroll) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
     setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? money(next) : '0') : txt)));
@@ -9427,7 +9431,7 @@ export default function CasinoGames() {
   const handleMaxSlotWager = (slotIdx) => {
     if (gamePhase !== 'betting') return;
     const currentTotalBet = wagers.reduce((s, w) => s + w, 0) +
-      sideWagers.reduce((s, sw) => s + sw.pairs + sw.twentyOne + sw.sevens + sw.buster + sw.luckyLucky, 0);
+      sideWagers.reduce((s, sw) => s + getBjSideSum(sw), 0);
     const availableForSlot = Math.max(0, bankroll - (currentTotalBet - wagers[slotIdx]));
     const maxAllowed = adjustBetToConstraints(Math.min(currentBjTier.maxBet, availableForSlot), {
       minBet: currentBjTier.minBet,
@@ -9478,13 +9482,7 @@ export default function CasinoGames() {
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
-      {
-        pairs: sw0.pairs > 0 ? money(sw0.pairs) : '0',
-        twentyOne: sw0.twentyOne > 0 ? money(sw0.twentyOne) : '0',
-        sevens: sw0.sevens > 0 ? money(sw0.sevens) : '0',
-        buster: sw0.buster > 0 ? money(sw0.buster) : '0',
-        luckyLucky: sw0.luckyLucky > 0 ? money(sw0.luckyLucky) : '0',
-      },
+      Object.fromEntries(Object.keys(sw0).map((k) => [k, (sw0[k] || 0) > 0 ? money(sw0[k]) : '0'])),
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
     setDealError('');
@@ -9494,14 +9492,13 @@ export default function CasinoGames() {
     if (gamePhase !== 'betting') return;
     const doubled0 = Math.min(currentBjTier.maxBet, (wagers[0] || 0) * 2);
     const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
-    const doubledSide0 = {
-      pairs: Math.min(currentBjTier.maxBet, sw0.pairs * 2),
-      twentyOne: Math.min(currentBjTier.maxBet, sw0.twentyOne * 2),
-      sevens: Math.min(currentBjTier.maxBet, sw0.sevens * 2),
-      buster: Math.min(currentBjTier.maxBet, sw0.buster * 2),
-      luckyLucky: Math.min(currentBjTier.maxBet, sw0.luckyLucky * 2),
-    };
-    const total = doubled0 + doubledSide0.pairs + doubledSide0.twentyOne + doubledSide0.sevens + doubledSide0.buster + doubledSide0.luckyLucky;
+    const doubledSide0 = Object.fromEntries(
+      Object.keys(sw0).map((k) => [
+        k,
+        Math.min(k === 'matchDealer' ? doubled0 : currentBjTier.maxBet, (sw0[k] || 0) * 2),
+      ])
+    );
+    const total = doubled0 + getBjSideSum(doubledSide0);
     if (total > bankroll) return;
     setWagers([doubled0, 0]);
     setWagerInputTexts([doubled0 > 0 ? money(doubled0) : '0', '0']);
@@ -9510,13 +9507,7 @@ export default function CasinoGames() {
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
     ]);
     setBjSideInputTexts([
-      {
-        pairs: doubledSide0.pairs > 0 ? money(doubledSide0.pairs) : '0',
-        twentyOne: doubledSide0.twentyOne > 0 ? money(doubledSide0.twentyOne) : '0',
-        sevens: doubledSide0.sevens > 0 ? money(doubledSide0.sevens) : '0',
-        buster: doubledSide0.buster > 0 ? money(doubledSide0.buster) : '0',
-        luckyLucky: doubledSide0.luckyLucky > 0 ? money(doubledSide0.luckyLucky) : '0',
-      },
+      Object.fromEntries(Object.keys(doubledSide0).map((k) => [k, (doubledSide0[k] || 0) > 0 ? money(doubledSide0[k]) : '0'])),
       { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
     ]);
     setDealError('');
@@ -9636,10 +9627,15 @@ export default function CasinoGames() {
       normSide.potOfGold = 0;
       normSide.triLux = 0;
     }
+    if (isSpanish21) {
+      // Seed Match the Dealer into the normalized map so an existing wager is
+      // re-charged and carried into the next round instead of being dropped.
+      normSide.matchDealer = 0;
+    }
     Object.keys(normSide).forEach((k) => {
       const val = adjustBetToConstraints(sw0[k] || 0, {
         minBet: step,
-        maxBet: currentBjTier.maxBet,
+        maxBet: k === 'matchDealer' ? Math.max(0, normMain) : currentBjTier.maxBet,
         step,
         maxBankroll: remBankroll,
       });
@@ -10965,7 +10961,7 @@ export default function CasinoGames() {
         }
         return [...prev, { id: Math.random(), type, numbers: sortedNums, wager: targetMax, label }];
       });
-      setRouletteInputTexts((prev) => ({ ...prev, [key]: String(targetMax) }));
+      setRouletteInputTexts((prev) => ({ ...prev, [key]: money(targetMax) }));
       return;
     }
 
@@ -10988,7 +10984,7 @@ export default function CasinoGames() {
       }
       return [...prev, { id: Math.random(), type, numbers: sortedNums, wager: nextWager, label }];
     });
-    setRouletteInputTexts((prev) => ({ ...prev, [key]: String(nextWager) }));
+    setRouletteInputTexts((prev) => ({ ...prev, [key]: money(nextWager) }));
   };
 
   const handleDirectRouletteBetChange = (type, numbers, label, text) => {
@@ -11041,7 +11037,7 @@ export default function CasinoGames() {
       }
       return [...prev, { id: Math.random(), type, numbers: sortedNums, wager: adjusted, label }];
     });
-    setRouletteInputTexts((prev) => ({ ...prev, [key]: String(adjusted) }));
+    setRouletteInputTexts((prev) => ({ ...prev, [key]: money(adjusted) }));
   };
 
   const normalizeRouletteBetsBeforeSpin = () => {
@@ -11410,7 +11406,7 @@ export default function CasinoGames() {
       maxBankroll: Math.max(0, bankroll - totalOthers),
     });
     setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: adjusted }));
-    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(adjusted) }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: money(adjusted) }));
     setBaccaratError('');
   };
 
@@ -11425,7 +11421,7 @@ export default function CasinoGames() {
     const totalOthers = getTotalOtherBaccaratForSide(sideKey);
     if (totalOthers + next > bankroll) return;
     setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: next }));
-    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(next) }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: money(next) }));
     setBaccaratError('');
   };
 
@@ -11442,7 +11438,7 @@ export default function CasinoGames() {
       maxBankroll: available,
     });
     setBaccaratSideBets((prev) => ({ ...prev, [sideKey]: maxVal }));
-    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: String(maxVal) }));
+    setBaccaratInputTexts((prev) => ({ ...prev, [sideKey]: money(maxVal) }));
     setBaccaratError('');
   };
 

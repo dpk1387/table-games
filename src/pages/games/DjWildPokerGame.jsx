@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import {
   DJ_HAND_ROWS,
   evaluateDjWildHand,
@@ -83,7 +83,7 @@ export default function DjWildPokerGame({ ctx }) {
           type="text"
           disabled={djStage !== 'betting' || djDealing || locked}
           readOnly={!!locked}
-          value={locked ? (djBets[betType] ? String(djBets[betType]) : '0') : djInputTexts[betType] ?? '0'}
+          value={locked ? (djBets[betType] ? money(djBets[betType]) : '0') : djInputTexts[betType] ?? '0'}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => handleDjInputChange(betType, e.target.value)}
           onBlur={() => handleDjInputBlur(betType)}
@@ -121,11 +121,9 @@ export default function DjWildPokerGame({ ctx }) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            {djDealerCards.length > 0 ? (
-              djDealerCards.map((c, i) => <CardView key={`dj-d-${i}`} card={c} size="small" />)
-            ) : (
-              [0, 1, 2, 3, 4].map((i) => <CardView key={`dj-db-${i}`} card={{ hidden: true }} size="small" />)
-            )}
+{[0, 1, 2, 3, 4].map((i) => (
+              djDealerCards[i] ? <CardView key={`dj-d-${i}`} card={djDealerCards[i]} size="small" /> : <CardSlot key={`dj-d-slot-${i}`} size="small" />
+            ))}
           </div>
         </div>
 
@@ -224,11 +222,9 @@ export default function DjWildPokerGame({ ctx }) {
               )}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {djPlayerCards.length > 0 ? (
-                djPlayerCards.map((c, i) => <CardView key={`dj-p-${i}`} card={c} size="small" />)
-              ) : (
-                [0, 1, 2, 3, 4].map((i) => <CardView key={`dj-pb-${i}`} card={{ hidden: true }} size="small" />)
-              )}
+{[0, 1, 2, 3, 4].map((i) => (
+                djPlayerCards[i] ? <CardView key={`dj-p-${i}`} card={djPlayerCards[i]} size="small" /> : <CardSlot key={`dj-p-slot-${i}`} size="small" />
+              ))}
             </div>
           </div>
 
