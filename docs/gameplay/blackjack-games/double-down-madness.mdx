@@ -1,0 +1,111 @@
+---
+title: "Double Down Madness"
+description: "Start with one card, hit and double down as often as you like, and watch out for a dealer total of 22."
+---
+
+**Double Down Madness** is a blackjack variant that starts you with a **single face-up card** instead of two. Because there is only one starting card, there are no splits and no surrender — instead you may **hit and double down repeatedly**, compounding your wager until you stand or bust.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Your Wagers">
+    Click the **Main Bet** spot to set your wager, plus any side bets offered at this table. Two of the four side bets are picked at random for each table: **Push 22**, **Matchmaker Madness**, **War is Madness**, and **House Money**.
+  </Step>
+  <Step title="Deal">
+    Press `Enter` or click **Deal Cards**. You receive one face-up card; the dealer takes one upcard and one hole card.
+  </Step>
+  <Step title="Decide After Every Card">
+    After each card you may **Stand** (`S`), **Hit** (`H`), or **Double Down** (`D`), which adds your current total stake again. You may hit after doubling, and double again later in the same hand.
+  </Step>
+  <Step title="Ace Rule">
+    If your starting card is an **Ace**, you receive exactly **one** more card and the hand stands, whether you hit or doubled.
+  </Step>
+  <Step title="Dealer Turn & Dealer 22">
+    The dealer plays out to 16 and hits soft 17 (`H17`) — and always plays the hand out, even if you busted or have blackjack. A dealer total of **`22`** pushes your main wager and all doubles instead of paying as a bust.
+  </Step>
+</Steps>
+
+*Splitting and surrender are not offered.*
+
+## Main Game & Side Bet Paytables
+
+### Main Game
+
+| Outcome | Payout |
+| :--- | :--- |
+| **Suited Blackjack** *(two cards)* | `2:1` |
+| **Unsuited Blackjack** | `3:2` |
+| **Winning Hand** | `1:1` on the full stake, doubles included |
+| **Dealer `22`** | Main wager and doubles push |
+
+### Push 22
+
+Pays **`11:1`** whenever the dealer's final total is exactly `22`. **Max bet:** up to **25 times the table minimum**.
+
+### Matchmaker Madness
+
+Your card and the dealer's upcard form a two-card poker hand. **Max bet:** up to **25 times the table minimum**.
+
+| Two-Card Hand | Payout |
+| :--- | :--- |
+| **Suited Aces** | `50:1` |
+| **Suited Pair** *(non-aces)* | `10:1` |
+| **Unsuited Pair** | `3:1` |
+| **Two-Card Flush** *(same suit, different rank)* | `1:1` |
+
+### War is Madness
+
+Your card is compared with the dealer's upcard (Ace high, `2` low). A higher card pays **`1:1`**; a tie or a lower card loses. **Max bet:** up to **the table maximum**.
+
+### House Money
+
+Your card and the dealer's upcard form a two-card poker hand.
+
+| Two-Card Hand | Payout |
+| :--- | :--- |
+| **Ace-King Suited** | `9:1` |
+| **Straight Flush** *(excluding Ace-King)* | `4:1` |
+| **Pair** | `3:1` |
+| **Straight** | `1:1` |
+
+When House Money wins, choose **Collect** to pocket the winnings, or **Press** to add them to your main bet.
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal cards / Next hand |
+| `S` *(betting)* | Rebet previous wagers |
+| `H` | Hit |
+| `S` *(action)* | Stand |
+| `D` | Double Down |
+| `C` *(House Money)* | Collect the side bet win |
+| `P` *(House Money)* | Press the win onto the main bet |
+| `I` *(insurance)* | Take insurance against a dealer Ace |
+| `N` *(insurance)* | Decline insurance |
+
+## House Rule Modes
+
+### Advantage Mode
+
+- **4-Deck Shoe** and the dealer **stands on all 17s (`S17`)**.
+- **Live Running and True Count** (Hi-Lo) is shown in the game area.
+- **5-Card Charlie**: five cards without busting wins automatically.
+- **Push 22 Wins on `22` or `23`**, and a dealer `22` pushes only when every dealer card shares a suit.
+- **War is Madness** pays **`1:2`** on ties instead of losing.
+
+### Unfair Mode
+
+- **8-Deck Shoe** and a flat **`3:2`** blackjack payout.
+- **No double down on hard `9`**, and at most **two doubles** per hand.
+- **Push 22** pays `10:1`.
+- **Matchmaker Madness**: Suited Aces `40:1`, Suited Pair `9:1`.
+- **House Money**: Ace-King Suited `8:1`.
+
+### Rigged Mode
+
+- **8-Deck Shoe**, and the dealer pushes on **`22` and `23`**.
+- **One double** per hand, and unsuited blackjack pays **`6:5`**.
+- **Push 22** pays `9:1`.
+- **Matchmaker Madness**: Suited Aces `30:1`, Suited Pair `8:1`, Unsuited Pair `2:1`.
+- **War is Madness**: you must win by **two** ranks to be paid.
