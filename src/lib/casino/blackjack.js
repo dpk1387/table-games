@@ -1,4 +1,5 @@
 import { cardValue, calculateHandTotal } from './cards';
+import { sideBetCap } from './bets';
 
 function evaluatePerfectPairs(c1, c2) {
   if (!c1 || !c2) return { win: false, multiplier: 0, label: null };
@@ -151,14 +152,9 @@ function evaluateLuckyLucky(c1, c2, dCard) {
 }
 
 function getBjSideBetMax(type, tier) {
-  const tableMin = tier.minBet || 1;
-  if (type === 'pairs' || type === 'twentyOne' || type === 'triLux') {
-    return Math.min(tier.maxBet, tableMin * 50);
-  }
-  if (type === 'potOfGold') {
-    return Math.min(tier.maxBet, tableMin * 20);
-  }
-  return Math.min(tier.maxBet, tableMin * 25);
+  if (type === 'pairs' || type === 'twentyOne' || type === 'triLux') return sideBetCap(tier, 50);
+  if (type === 'potOfGold') return sideBetCap(tier, 20);
+  return sideBetCap(tier, 25);
 }
 
 

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
-import { parseBetInput, gcd, lcm, adjustBetToConstraints } from '@/lib/casino/bets';
+import { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
@@ -60,6 +60,7 @@ import {
   recordKenoTicket,
   recordCasinoWarHand,
   recordVideoPokerHand,
+  recordUthHand,
   recordCrapsPointRoll,
   recordCrapsComboRoll,
 } from '@/lib/casino/challenges';
@@ -99,7 +100,7 @@ const ADVANTAGE_RULES_BY_GAME = {
   freebet: [
     '4-deck shoe and the dealer busts at 22, so the free tokens carry no push risk.',
     'Free doubles on hard 9, 10 and 11, and free splits on 2s through 9s and Aces.',
-    'Pot of Gold is capped at 20x the table minimum, TriLux at 50x.',
+    'Pot of Gold is capped at 20% of the table maximum, TriLux at 50%.',
   ],
   spanish21: [
     '6 Spanish decks with all four 10♠ added back into the shoe.',
@@ -1389,9 +1390,9 @@ export default function CasinoGames() {
     if (['passLine', 'dontPass', 'come', 'dontCome'].includes(betKey)) return min * 100;
     if (['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].includes(betKey)) return min * 100;
     if (betKey === 'field') return min * 100;
-    if (['propSeven', 'propCraps', 'prop11or3', 'prop2or12', 'horn'].includes(betKey)) return min * 10;
-    if (['hard4', 'hard6', 'hard8', 'hard10'].includes(betKey)) return min * 10;
-    if (['allSmall', 'allTall', 'makeEmAll'].includes(betKey)) return min * 5;
+    if (['propSeven', 'propCraps', 'prop11or3', 'prop2or12', 'horn'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 10);
+    if (['hard4', 'hard6', 'hard8', 'hard10'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 10);
+    if (['allSmall', 'allTall', 'makeEmAll'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 5);
     if (betKey === 'takeOdds') {
       if (isRigged || !crapsPoint) return 0;
       if (crapsPoint === 2 || crapsPoint === 12) return Math.round(lineWager * 2.5);
@@ -3411,6 +3412,12 @@ export default function CasinoGames() {
     setUthDealerHandEval(ev.dHand);
     setUthDealerQualifies(ev.dealerQualifies);
 
+    // The starting-hand challenge only counts hands that actually beat the dealer.
+    recordChallenge(recordUthHand, {
+      cards: pCards,
+      won: !isFold && ev.pHand.score > ev.dHand.score,
+    });
+
     const startBal = uthStartBankrollRef.current ?? bankroll;
     const newBal = Math.max(0, Math.round(startBal + ev.netProfit));
     updateSessionStats(ev.netProfit, newBal, {
@@ -3469,9 +3476,8 @@ export default function CasinoGames() {
   // 3 CARD POKER HANDLERS
   // ==========================================
   const getTcpBetMax = (betType) => {
-    const min = currentTcpTier.minBet;
-    if (betType === 'pairPlus') return Math.min(currentTcpTier.maxBet, min * 15);
-    if (betType === 'sixCard') return Math.min(currentTcpTier.maxBet, min * 10);
+    if (betType === 'pairPlus') return sideBetCap(currentTcpTier, 15);
+    if (betType === 'sixCard') return sideBetCap(currentTcpTier, 10);
     return currentTcpTier.maxBet;
   };
 
@@ -4412,9 +4418,8 @@ export default function CasinoGames() {
   const [djResultBanner, setDjResultBanner] = useState(/** @type {any} */ (null));
   const [djError, setDjError] = useState('');
 
-  // Trips is capped at 50x the table minimum, the Two-Way Bad Beat at 25x.
-  const djSideMax = (betType) =>
-    Math.min(currentDjTier.maxBet, currentDjTier.minBet * (betType === 'trips' ? 50 : 25));
+  // Trips is capped at 50% of the table maximum, the Two-Way Bad Beat at 25%.
+  const djSideMax = (betType) => sideBetCap(currentDjTier, betType === 'trips' ? 50 : 25);
   const djTotalSide = () => (djBets.trips || 0) + (djBets.badBeat || 0);
   // Ante, Blind (equal to the Ante) and the 2x Play must all be covered.
   const getDjMaxAnte = () => Math.floor(Math.max(0, bankroll - djTotalSide()) / 4);
@@ -4691,7 +4696,7 @@ export default function CasinoGames() {
   const [c4Dealing, setC4Dealing] = useState(false);
   const [c4ResultBanner, setC4ResultBanner] = useState(/** @type {any} */ (null));
   const [c4Error, setC4Error] = useState('');
-  // Queens Up and DiamondZ are each capped at half the table maximum (50x table min).
+  // Queens Up and DiamondZ are each capped at half the table maximum.
   const c4QueensUpMax = Math.min(currentC4Tier.maxBet, Math.round(currentC4Tier.maxBet / 2));
   const c4DiamondzMax = c4QueensUpMax;
 
@@ -5030,10 +5035,10 @@ export default function CasinoGames() {
   const [hcfResultBanner, setHcfResultBanner] = useState(/** @type {any} */ (null));
   const [hcfError, setHcfError] = useState('');
 
-  // Flush Bonus is capped at 50x the table minimum, Straight Flush Bonus at 25x.
+  // Flush Bonus is capped at 50% of the table maximum, Straight Flush Bonus at 25%.
   const hcfSideBetMax = (betType) => {
-    if (betType === 'flushBonus') return Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 50);
-    if (betType === 'straightFlushBonus') return Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 25);
+    if (betType === 'flushBonus') return sideBetCap(currentHcfTier, 50);
+    if (betType === 'straightFlushBonus') return sideBetCap(currentHcfTier, 25);
     return currentHcfTier.maxBet;
   };
 
@@ -5811,10 +5816,10 @@ export default function CasinoGames() {
   // ==========================================
   // FACE UP PAI GOW POKER HANDLERS
   // ==========================================
-  // Ace-High is capped at 50x the table minimum, the Fortune Bonus at 25x.
+  // Ace-High is capped at 50% of the table maximum, the Fortune Bonus at 25%.
   const pgBetMax = (betType) => {
-    if (betType === 'aceHigh') return Math.min(currentPgTier.maxBet, currentPgTier.minBet * 50);
-    if (betType === 'fortune') return Math.min(currentPgTier.maxBet, currentPgTier.minBet * 25);
+    if (betType === 'aceHigh') return sideBetCap(currentPgTier, 50);
+    if (betType === 'fortune') return sideBetCap(currentPgTier, 25);
     return currentPgTier.maxBet;
   };
 
@@ -10900,7 +10905,7 @@ export default function CasinoGames() {
           : { win: false };
         const s21Bonus = s21BonusRaw.win && (!isRigged || s21BonusRaw.type === 'super') ? s21BonusRaw : { win: false };
         const s21SuperMultiplier = s21Bonus.type === 'super'
-          ? (h.bet >= 25 * (currentBjTier.minBet || 0) ? 50 : 10)
+          ? (h.bet >= sideBetCap(currentBjTier, 25) ? 50 : 10)
           : 0;
         const s21SuperPayout = Math.round(s21SuperMultiplier * (currentBjTier.maxBet || 0));
 
@@ -13903,7 +13908,7 @@ export default function CasinoGames() {
                       {!isRigged && <li><strong>Double Down Rescue:</strong> after doubling, rescue and forfeit only your original bet.</li>}
                       <li><strong>Late surrender</strong> on any initial two cards.</li>
                       <li><strong>21 bonuses (void if doubled{isRigged ? ', Super Bonus only in Rigged' : ''}):</strong> 5-card 3:2 · 6-card 2:1 · 7+ card 3:1 · 6-7-8 / 7-7-7 mixed 3:2, suited 2:1, spades 3:1.</li>
-                      <li><strong>Super Bonus:</strong> suited 7-7-7 against a dealer 7 pays 10× table max (50× when your bet is at least 25× the table minimum).</li>
+                      <li><strong>Super Bonus:</strong> suited 7-7-7 against a dealer 7 pays 10× table max (50× when your bet is at least 25% of the table maximum).</li>
                     </ul>
                   </div>
                 )}
@@ -14013,7 +14018,7 @@ export default function CasinoGames() {
 
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
                   <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}–{money(currentBjTier.maxBet)} per hand)</div>
-                  <div>Min Wager (×2): <span className="text-amber-400 font-bold">{money(currentBjTier.minBet * 2)}</span> · Side Bet Max: <span className="text-amber-400 font-bold">{money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 75))}</span></div>
+                  <div>Min Wager (×2): <span className="text-amber-400 font-bold">{money(currentBjTier.minBet * 2)}</span> · Side Bet Max: <span className="text-amber-400 font-bold">{money(sideBetCap(currentBjTier, 75))}</span></div>
                   <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair && !isAdvantage ? '8 Decks' : '6 Decks'}</span> · Dealer: <span className="text-amber-200/90">{isAdvantage ? 'S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces' : isRigged ? 'H17 · 1:1 BJ · Push 22 & 23 · No Splits · No DAS' : isUnfair ? 'H17 · 1:1 BJ · Double 9/10/11 · Natural Pushes Dealer BJ' : 'H17 · 1:1 BJ · Dealer 22 Pushes · DAS'}</span></div>
                 </div>
               </div>
@@ -14043,7 +14048,7 @@ export default function CasinoGames() {
                   <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
                   <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
                   <div>Shoe: <span className="text-slate-200 font-bold">{ddmTableRules.decks} Decks</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
-                  <div className="text-[10px] text-amber-200/80">Side caps: Push 22 / Matchmaker / House Money {money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 25))} · War {money(currentBjTier.maxBet)}</div>
+                  <div className="text-[10px] text-amber-200/80">Side caps: Push 22 / Matchmaker / House Money {money(sideBetCap(currentBjTier, 25))} · War {money(currentBjTier.maxBet)}</div>
                 </div>
               </div>
             ) : activeGame === 'roulette' ? (
@@ -14452,8 +14457,8 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 font-mono space-y-1">
                   <div className="text-blue-300 font-bold text-xs">{currentDjTier.name} ({money(currentDjTier.minBet)}-{money(currentDjTier.maxBet)})</div>
                   <div>Ante / Blind: <span className="text-amber-400 font-bold">{money(currentDjTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentDjTier.maxBet)}</span> · Play: 2x Ante</div>
-                  <div>Trips max: <span className="text-blue-300 font-bold">{money(djSideMax('trips'))}</span> (50x table min)</div>
-                  <div>Two-Way Bad Beat max: <span className="text-blue-300 font-bold">{money(djSideMax('badBeat'))}</span> (25x table min)</div>
+                  <div>Trips max: <span className="text-blue-300 font-bold">{money(djSideMax('trips'))}</span> (50% of table max)</div>
+                  <div>Two-Way Bad Beat max: <span className="text-blue-300 font-bold">{money(djSideMax('badBeat'))}</span> (25% of table max)</div>
                   <div>Deck: <span className="text-blue-300 font-bold">{isAdvantage ? '54 cards (2 jokers)' : isRigged ? '52 cards (no joker)' : '53 cards (joker)'}</span></div>
                 </div>
               </div>
@@ -14536,7 +14541,7 @@ export default function CasinoGames() {
                 <div className="bg-[#071f20] p-3 rounded-xl border border-sky-700/60 font-mono space-y-1">
                   <div className="text-sky-300 font-bold text-xs">{currentHcfTier.name} ({money(currentHcfTier.minBet)}–{money(currentHcfTier.maxBet)})</div>
                   <div>Ante: <span className="text-amber-400 font-bold">{money(currentHcfTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentHcfTier.maxBet)}</span></div>
-                  <div>Flush Bonus Max: <span className="text-amber-400 font-bold">{money(Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 50))}</span> · SF Bonus Max: <span className="text-amber-400 font-bold">{money(Math.min(currentHcfTier.maxBet, currentHcfTier.minBet * 25))}</span></div>
+                  <div>Flush Bonus Max: <span className="text-amber-400 font-bold">{money(sideBetCap(currentHcfTier, 50))}</span> · SF Bonus Max: <span className="text-amber-400 font-bold">{money(sideBetCap(currentHcfTier, 25))}</span></div>
                 </div>
               </div>
             ) : (
@@ -14658,7 +14663,7 @@ export default function CasinoGames() {
                 <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">2. Push 22 — {ddmTableRules.push22Pay}:1{isAdvantage ? ' (22 or 23)' : ''}</div>
                   <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li>Max bet {money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 25))} · dealer plays out even if you bust or have blackjack</li>
+                    <li>Max bet {money(sideBetCap(currentBjTier, 25))} · dealer plays out even if you bust or have blackjack</li>
                   </ul>
                 </div>
                 <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
@@ -15330,8 +15335,8 @@ export default function CasinoGames() {
                 <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">3. Super Bonus (Not Doubled)</div>
                   <ul className="text-emerald-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &lt; 25× Min):</strong> 10× Table Max ({money(currentBjTier.maxBet * 10)})</li>
-                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &ge; {money(currentBjTier.minBet * 25)}):</strong> 50× Table Max ({money(currentBjTier.maxBet * 50)})</li>
+                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &lt; 25% of Max):</strong> 10× Table Max ({money(currentBjTier.maxBet * 10)})</li>
+                    <li><strong>Suited 7-7-7 in Spades vs Dealer 7 (Bet &ge; {money(sideBetCap(currentBjTier, 25))}):</strong> 50× Table Max ({money(currentBjTier.maxBet * 50)})</li>
                   </ul>
                 </div>
 

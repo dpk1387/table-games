@@ -50,4 +50,13 @@ function adjustBetToConstraints(rawAmount, { minBet = 1, maxBet = Infinity, step
   return Math.max(0, rounded);
 }
 
-export { parseBetInput, gcd, lcm, adjustBetToConstraints };
+// Side-bet limits are a share of the table maximum (25 = 25% of max), so they
+// hold on any table shape — the challenge table is only 5x its minimum, not 100x.
+function sideBetCap(tier, pct) {
+  if (!tier) return 0;
+  const max = Math.round(((tier.maxBet || 0) * pct) / 100);
+  const floor = tier.minBet || 1;
+  return Math.max(floor, Math.min(tier.maxBet || max, max));
+}
+
+export { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap };

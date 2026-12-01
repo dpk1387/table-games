@@ -1,3 +1,4 @@
+import { sideBetCap } from './bets';
 function baccaratCardValue(rank) {
   if (['10', 'J', 'Q', 'K'].includes(rank)) return 0;
   if (rank === 'A') return 1;
@@ -38,7 +39,8 @@ const BACCARAT_SIDE_BET_LABELS = {
   coverAll: 'Cover All',
 };
 
-const BACCARAT_SIDE_BET_MAX_MIN_MULT = {
+// Side-bet caps as a percentage of the table maximum.
+const BACCARAT_SIDE_BET_MAX_PCT = {
   blazing7s: 25,
   fortune7: 25,
   panda8: 50,
@@ -54,9 +56,9 @@ const BACCARAT_SIDE_BET_MAX_MIN_MULT = {
 function getBaccaratSideBetMax(sideKey, tier) {
   if (!tier) return 0;
   if (sideKey === 'coverAll') return tier.maxBet;
-  const mult = BACCARAT_SIDE_BET_MAX_MIN_MULT[sideKey];
-  if (!mult) return tier.maxBet;
-  return Math.min(tier.maxBet, (tier.minBet || 1) * mult);
+  const pct = BACCARAT_SIDE_BET_MAX_PCT[sideKey];
+  if (!pct) return tier.maxBet;
+  return sideBetCap(tier, pct);
 }
 
 function createEmptyBaccaratSideBets() {

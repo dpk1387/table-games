@@ -15,6 +15,28 @@ const ROULETTE_NUMBERS = ['0', '00', '000', ...Array.from({ length: 36 }, (_, i)
 const CRAPS_POINTS = [4, 5, 6, 8, 9, 10];
 const BACCARAT_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SICBO_TOTALS = Array.from({ length: 14 }, (_, i) => i + 4);
+// Ultimate Texas Hold'em starting hands: 13 pairs, 78 suited and 78 offsuit = 169.
+const POKER_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+
+// 'AA', 'AKs' or 'AKo' for the player's two hole cards, higher rank first.
+export function startingHandKey(cards = []) {
+  const [a, b] = cards;
+  if (!a?.rank || !b?.rank) return null;
+  const ia = POKER_RANKS.indexOf(String(a.rank));
+  const ib = POKER_RANKS.indexOf(String(b.rank));
+  if (ia < 0 || ib < 0) return null;
+  const [hi, lo] = ia <= ib ? [a.rank, b.rank] : [b.rank, a.rank];
+  if (hi === lo) return `${hi}${lo}`;
+  return `${hi}${lo}${a.suit === b.suit ? 's' : 'o'}`;
+}
+
+const UTH_STARTING_HANDS = POKER_RANKS.flatMap((hi, i) =>
+  POKER_RANKS.map((lo, j) => {
+    if (i === j) return `${hi}${lo}`;
+    if (j > i) return `${hi}${lo}s`;
+    return `${lo}${hi}o`;
+  })
+);
 
 export function createEmptyChallengeState() {
   return {
@@ -27,6 +49,7 @@ export function createEmptyChallengeState() {
     videopoker: { played: 0, ranks: {} },
     crapsPoints: { played: 0, points: {}, sevens: 0, elevens: 0 },
     crapsCombos: { played: 0, combos: {} },
+    uth: { played: 0, wins: {} },
   };
 }
 
@@ -71,6 +94,7 @@ const GAME_BUCKETS = {
   casinowar: ['casinowar'],
   videopoker: ['videopoker'],
   craps: ['crapsPoints', 'crapsCombos'],
+  ultimateth: ['uth'],
 };
 
 export function resetChallengeGame(state, gameKey) {
@@ -170,6 +194,15 @@ export function recordVideoPokerHand(state, { quadRank = null } = {}) {
   return { ...state, videopoker: v };
 }
 
+/** cards: the player's two hole cards; won: true only when the hand beat the dealer. */
+export function recordUthHand(state, { cards = [], won = false } = {}) {
+  const u = cloneBucket(state.uth);
+  u.played += 1;
+  const key = startingHandKey(cards);
+  if (won && key) bump(u.wins, key);
+  return { ...state, uth: u };
+}
+
 /**
  * pointBefore: null on a come-out roll; madePoint: true when the established point was won.
  */
@@ -222,6 +255,7 @@ export function getChallengeGroups(state) {
   const warDone = countKeys(s.casinowar.ranks, WAR_RANKS);
   const vpDone = countKeys(s.videopoker.ranks, VP_RANKS);
   const pointsDone = CRAPS_POINTS.reduce((n, p) => n + Math.min(25, s.crapsPoints.points[p] || 0), 0);
+  const uthDone = UTH_STARTING_HANDS.filter((k) => s.uth.wins[k]).length;
   const comboDone = Array.from({ length: 6 }, (_, a) =>
     Array.from({ length: 6 }, (_, b) => `${a + 1}-${b + 1}`)
   ).flat().filter((k) => s.crapsCombos.combos[k]).length;
@@ -355,6 +389,23 @@ export function getChallengeGroups(state) {
           done: vpDone,
           total: 13,
           pct: pct(vpDone, 13),
+        },
+      ],
+    },
+    {
+      game: "Ultimate Texas Hold'em",
+      items: [
+        {
+          id: 'uth-starters',
+          gameKey: 'ultimateth',
+          bankrollUnits: 350,
+          name: 'Starting Hand Sweep',
+          detail: 'Win a hand with all 169 starting hands (pairs, suited and offsuit).',
+          unit: 'hands',
+          played: s.uth.played,
+          done: uthDone,
+          total: 169,
+          pct: pct(uthDone, 169),
         },
       ],
     },
