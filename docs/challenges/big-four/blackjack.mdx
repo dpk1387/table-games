@@ -1,0 +1,34 @@
+---
+title: "Blackjack Challenges"
+description: "Win with every hand total and beat every dealer upcard, on a 150 unit bankroll."
+---
+
+<Note>**Bankroll:** 150 units · **Bets:** 1-10 units · Standard blackjack rules, no side bets required.</Note>
+
+## Every Hand Wins
+
+Win one hand with every total on the checklist:
+
+| Type | Totals |
+| :--- | :--- |
+| Hard | `4` through `21` (18 hands) |
+| Soft | `12` through `21` (10 hands) |
+
+28 hands in total. A hand only counts once it has **won** — a push or a loss never fills a box. Doubled and split hands count, and a soft hand counts as soft when the ace is still counted as eleven at settlement.
+
+**Strategy notes**
+
+* Low hard totals (`4`, `5`, `6`) are the hard ones: you need to double down into them and win.
+* Soft totals come from aces, so hit soft hands until they harden only when you still need the soft box.
+* Splitting aces and doubling into ten-heavy hands is the fastest way to fill the high boxes.
+
+## Upcard Domination
+
+Beat every dealer upcard **ten times each**. `10`, `J`, `Q` and `K` are separate boxes, so the board holds 13 × 10 = 130 wins.
+
+Cards from split hands count individually, so a split with two winning hands gives two ticks. The dealer's upcard is read at the start of the round, before any dealer play.
+
+## Tips
+
+* Insurance wins do not count; you need the main hand to win.
+* If a total is close to impossible to hit again, stop chasing it in that run — the bankroll is the limit, not the checklist.

@@ -785,14 +785,14 @@ export default function CasinoGames() {
   const [statsChartPlayerId, setStatsChartPlayerId] = useState('all');
   const [expandedStatsSessionId, setExpandedStatsSessionId] = useState(/** @type {string | null} */ (null));
 
-  // Challenge runs use an isolated bankroll and a fixed table: 1-5 units, 1 unit = 1,000 chips.
+  // Challenge runs use an isolated bankroll counted in units: 1-10 units per wager.
   const CHALLENGE_TABLE = {
     id: 'high',
     name: 'Challenge Table',
     minBet: CHALLENGE_MIN_BET * CHALLENGE_UNIT,
     maxBet: CHALLENGE_MAX_BET * CHALLENGE_UNIT,
     unlock: 0,
-    chips: [CHALLENGE_UNIT, 2 * CHALLENGE_UNIT, 3 * CHALLENGE_UNIT, CHALLENGE_MAX_BET * CHALLENGE_UNIT],
+    chips: [1 * CHALLENGE_UNIT, 2 * CHALLENGE_UNIT, 5 * CHALLENGE_UNIT],
   };
   const challengeTableTier = (tier) => (challengeMode ? { ...CHALLENGE_TABLE } : tier);
   const challengeVpTier = (tier) => (challengeMode ? { ...tier, coinValue: CHALLENGE_UNIT } : tier);
@@ -11173,17 +11173,21 @@ export default function CasinoGames() {
   // ==========================================
   const getRouletteMaxBet = (type) => {
     const min = currentRouletteTier.minBet;
-    if (type === 'straight') return min * 5;
-    if (type === 'split') return min * 10;
-    if (type === 'street' || type === 'trio') return min * 15;
-    if (type === 'corner' || type === 'first4' || type === 'basket') return min * 20;
-    if (type === 'sixline') return min * 30;
-    if (type === 'dozen' || type === 'column') return min * 50;
-    if (type === 'evenmoney') return min * 100;
-    return min * 5;
+    const cap = (value) => Math.max(min, Math.min(currentRouletteTier.maxBet, value));
+    if (type === 'straight' || type === 'green') return cap(min * 5);
+    if (type === 'split') return cap(min * 10);
+    if (type === 'street' || type === 'trio') return cap(min * 15);
+    if (type === 'corner' || type === 'first4' || type === 'basket') return cap(min * 20);
+    if (type === 'sixline') return cap(min * 30);
+    if (type === 'dozen' || type === 'column') return cap(min * 50);
+    if (type === 'evenmoney') return cap(min * 100);
+    return cap(min * 5);
   };
 
   const getRouletteBetKey = (type, label) => `${type}:${label}`;
+
+  // Numbers whose straight-up already won in this challenge run; those spots lock out.
+  const challengeWonNumbers = challengeMode ? Object.keys(challengeStateRef.current.roulette.numbers || {}) : [];
 
   const syncRouletteInputsFromBets = (betsList) => {
     const nextMap = {};
@@ -11203,6 +11207,11 @@ export default function CasinoGames() {
     if (betVal === 'clear') {
       setRouletteBets((prev) => prev.filter((b) => !(b.type === type && (b.label === label || JSON.stringify(b.numbers) === JSON.stringify(sortedNums)))));
       setRouletteInputTexts((prev) => ({ ...prev, [key]: '0' }));
+      return;
+    }
+
+    if (challengeMode && type === 'straight' && sortedNums.length === 1 && challengeWonNumbers.includes(String(sortedNums[0]))) {
+      setRouletteError('This number already hit its straight-up in this challenge.');
       return;
     }
 
@@ -11440,6 +11449,7 @@ export default function CasinoGames() {
               if (b.numbers.map(String).includes(String(winningNum))) {
                 let multiplier = 0;
                 if (b.type === 'straight') multiplier = rouletteVariant === 'triple' ? 32 : 35;
+                else if (b.type === 'green') multiplier = 11;
                 else if (b.type === 'split') multiplier = 17;
                 else if (b.type === 'street' || b.type === 'trio') multiplier = 11;
                 else if (b.type === 'corner' || b.type === 'first4') multiplier = 8;
@@ -11515,6 +11525,7 @@ export default function CasinoGames() {
         if (b.numbers.map(String).includes(String(winningNum))) {
           let multiplier = 0;
           if (b.type === 'straight') multiplier = rouletteVariant === 'triple' ? 32 : 35;
+          else if (b.type === 'green') multiplier = 11;
           else if (b.type === 'split') multiplier = 17;
           else if (b.type === 'street' || b.type === 'trio') multiplier = 11;
           else if (b.type === 'corner' || b.type === 'first4') multiplier = 8;
@@ -16544,9 +16555,9 @@ export default function CasinoGames() {
             <Trophy size={14} className="text-amber-300" />
             <span>{challengeSession.name}</span>
             <span className="font-mono text-amber-300">
-              Bankroll: {money(challengeSession.bankroll ?? 0)} · {Math.floor((challengeSession.bankroll ?? 0) / CHALLENGE_UNIT)} units
+              Bankroll: {(challengeSession.bankroll ?? 0).toLocaleString()} units
             </span>
-            <span className="text-amber-200/70">Bets 1-{CHALLENGE_MAX_BET} units (1 unit = {money(CHALLENGE_UNIT)})</span>
+            <span className="text-amber-200/70">Bets 1-{CHALLENGE_MAX_BET} units</span>
           </div>
           <button
             type="button"
@@ -16569,7 +16580,7 @@ export default function CasinoGames() {
       ) : activeGame === 'doubledownmadness' ? (
         <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordDdmRound, payload) }} />
       ) : activeGame === 'roulette' ? (
-        <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
+        <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, challengeWonNumbers, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
         <BaccaratGame ctx={{ activeBettors, baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (

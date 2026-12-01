@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Trophy, RotateCcw, X, Play, BarChart3 } from 'lucide-react';
-import { CHALLENGE_UNIT, getChallengeGroups, loadChallengeState, resetChallengeState } from '@/lib/casino/challenges';
+import { getChallengeGroups, loadChallengeState, resetChallengeState } from '@/lib/casino/challenges';
 import { accentOf } from './challengeAccents';
 import ChallengeStats from './ChallengeStats';
 
 const UNIT_LABEL = { hands: 'Hands', rounds: 'Rounds', rolls: 'Rolls', spins: 'Spins', tickets: 'Tickets' };
 
 function formatUnits(units) {
-  return (units * CHALLENGE_UNIT).toLocaleString();
+  return `${units.toLocaleString()} units`;
 }
 
 function ChallengeRow({ item, bankroll, onPlay, onStats }) {
@@ -35,7 +35,7 @@ function ChallengeRow({ item, bankroll, onPlay, onStats }) {
         <div className={`text-[11px] font-black ${accent.text}`}>{item.done}/{item.total}</div>
         <div className={`text-[9px] ${accent.sub}`}>{item.played} {UNIT_LABEL[item.unit] || ''}</div>
         <div className={`text-[9px] ${accent.sub}`}>
-          Bank: {bankroll === null || bankroll === undefined ? formatUnits(item.bankrollUnits) : bankroll.toLocaleString()}
+          Bank: {bankroll === null || bankroll === undefined ? formatUnits(item.bankrollUnits) : `${bankroll.toLocaleString()} units`}
         </div>
       </div>
       <div className="shrink-0 flex flex-col gap-1">
@@ -89,7 +89,7 @@ export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {
           </button>
         </div>
         <p className="text-[11px] text-emerald-300/80">
-          Challenges only track when played from their own isolated bankroll. Bets run 1-5 units, where 1 unit = {CHALLENGE_UNIT.toLocaleString()} chips.
+          Challenges only track when played from their own isolated bankroll. Everything is counted in units and bets run 1-10 units.
           If the challenge bankroll reaches zero the run is over.
         </p>
         {groups.map((group) => {

@@ -4,7 +4,7 @@ import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULE
 import { Play } from 'lucide-react';
 
 export default function RouletteGame({ ctx }) {
-  const { activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber } = ctx;
+  const { activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, challengeWonNumbers, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber } = ctx;
 
   // A challenge run may switch wheels mid-session, so the felt, the paytable and the
   // wheel all follow the variant in play instead of the mode's own house rules.
@@ -19,6 +19,10 @@ export default function RouletteGame({ ctx }) {
     : 'single';
   const isRigged = isRiggedProp || wheelVariant === 'triple';
   const isUnfair = isUnfairProp || (!isRigged && wheelVariant === 'double');
+
+  // A challenge only counts a straight-up the first time it wins, so those spots lock out.
+  const lockedNumbers = new Set((challengeMode ? challengeWonNumbers || [] : []).map(String));
+  const isStraightLocked = (num) => lockedNumbers.has(String(num));
 
   return (
         /* ============================================================== */
@@ -291,7 +295,8 @@ export default function RouletteGame({ ctx }) {
                           <button
                             type="button"
                             onClick={() => handlePlaceRouletteBet('straight', ['000'], 'Triple Zero (000)')}
-                            className="flex-1 w-full h-full bg-emerald-800/90 hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-400/50"
+                            disabled={isStraightLocked('000')}
+                            className={`flex-1 w-full h-full bg-emerald-800/90 hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-400/50 ${isStraightLocked('000') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                           >
                             <span className="text-sm tracking-wider">000</span>
                             {(() => {
@@ -310,7 +315,8 @@ export default function RouletteGame({ ctx }) {
                           <button
                             type="button"
                             onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
-                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                            disabled={isStraightLocked('00')}
+                            className={`flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40 ${isStraightLocked('00') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                           >
                             <span>00</span>
                             {(() => {
@@ -326,7 +332,8 @@ export default function RouletteGame({ ctx }) {
                           <button
                             type="button"
                             onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                            className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                            disabled={isStraightLocked('0')}
+                            className={`flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40 ${isStraightLocked('0') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                           >
                             <span>0</span>
                             {(() => {
@@ -345,7 +352,8 @@ export default function RouletteGame({ ctx }) {
                         <button
                           type="button"
                           onClick={() => handlePlaceRouletteBet('straight', ['00'], 'Double Zero (00)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                          disabled={isStraightLocked('00')}
+                          className={`flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40 ${isStraightLocked('00') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                         >
                           <span>00</span>
                           {(() => {
@@ -361,7 +369,8 @@ export default function RouletteGame({ ctx }) {
                         <button
                           type="button"
                           onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                          className="flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                          disabled={isStraightLocked('0')}
+                          className={`flex-1 w-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40 ${isStraightLocked('0') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                         >
                           <span>0</span>
                           {(() => {
@@ -378,7 +387,8 @@ export default function RouletteGame({ ctx }) {
                       <button
                         type="button"
                         onClick={() => handlePlaceRouletteBet('straight', [0], 'Zero (0)')}
-                        className="flex-1 w-full h-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40"
+                        disabled={isStraightLocked('0')}
+                        className={`flex-1 w-full h-full hover:bg-emerald-700 text-white font-black flex items-center justify-center cursor-pointer relative rounded border border-emerald-500/40 ${isStraightLocked('0') ? 'opacity-40 grayscale cursor-not-allowed' : ''}`}
                       >
                         <span>0</span>
                         {(() => {
@@ -626,17 +636,30 @@ export default function RouletteGame({ ctx }) {
                   {/* BASKET / FIRST 4 ALIGNED WITH STREET ROW */}
                   <div className="pt-2 border-t border-emerald-700/40">
                     {isRigged ? (
-                      <button
-                        type="button"
-                        onClick={() => handlePlaceRouletteBet('basket', [0, '00', '000', 1, 2, 3], 'Basket (0-00-000-1-2-3)')}
-                        className="w-full py-1.5 text-[9px] bg-emerald-950 hover:bg-amber-400 hover:text-black border border-amber-400/60 text-amber-300 font-black rounded-lg cursor-pointer shadow relative"
-                        title="Basket Bet (0, 00, 000, 1, 2, 3) 6:1"
-                      >
-                        {(() => {
-                          const b = rouletteBets.find((bet) => bet.type === 'basket' && bet.label === 'Basket (0-00-000-1-2-3)');
-                          return b ? `Basket ${b.wager}` : 'Basket (6:1)';
-                        })()}
-                      </button>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => handlePlaceRouletteBet('basket', [0, '00', '000', 1, 2, 3], 'Basket (0-00-000-1-2-3)')}
+                          className="w-full py-1.5 text-[9px] bg-emerald-950 hover:bg-amber-400 hover:text-black border border-amber-400/60 text-amber-300 font-black rounded-lg cursor-pointer shadow relative"
+                          title="Basket Bet (0, 00, 000, 1, 2, 3) 6:1"
+                        >
+                          {(() => {
+                            const b = rouletteBets.find((bet) => bet.type === 'basket' && bet.label === 'Basket (0-00-000-1-2-3)');
+                            return b ? `Basket ${b.wager}` : 'Basket (6:1)';
+                          })()}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePlaceRouletteBet('green', [0, '00', '000'], 'Green (0-00-000)')}
+                          className="w-full py-1.5 text-[9px] bg-emerald-900 hover:bg-amber-400 hover:text-black border border-emerald-400/60 text-emerald-200 font-black rounded-lg cursor-pointer shadow relative"
+                          title="Green Bet: 0, 00 and 000 all win, 11:1"
+                        >
+                          {(() => {
+                            const b = rouletteBets.find((bet) => bet.type === 'green' && bet.label === 'Green (0-00-000)');
+                            return b ? `Green ${b.wager}` : 'Green (11:1)';
+                          })()}
+                        </button>
+                      </div>
                     ) : isAdvantage ? null : isUnfair ? (
                       <button
                         type="button"
@@ -675,6 +698,7 @@ export default function RouletteGame({ ctx }) {
                         const isRed = isRedNumber(num);
 
                         const straightBet = rouletteBets.find((b) => b.type === 'straight' && b.label === `Straight #${num}`);
+                        const straightLocked = isStraightLocked(num) && !straightBet;
                         const vertNums = rIndex < 3 ? getVertSplitNums(rIndex, cIndex) : null;
                         const vertBet = vertNums ? rouletteBets.find((b) => b.type === 'split' && b.label === `Split ${vertNums.join('-')}`) : null;
 
@@ -688,9 +712,15 @@ export default function RouletteGame({ ctx }) {
                           <div key={num} className="relative h-16">
                             <button
                               type="button"
+                              disabled={straightLocked}
+                              title={straightLocked ? 'Straight-up already won in this challenge' : `Straight ${num} (${rouletteVariant === 'triple' ? 32 : 35}:1)`}
                               onClick={() => handlePlaceRouletteBet('straight', [num], `Straight #${num}`)}
-                              className={`w-full h-full flex items-center justify-center transition-transform hover:scale-105 cursor-pointer font-black border border-purple-900/60 rounded-xl shadow relative ${
-                                isRed ? 'bg-red-700 hover:bg-red-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'
+                              className={`w-full h-full flex items-center justify-center transition-transform border border-purple-900/60 rounded-xl shadow relative font-black ${
+                                straightLocked
+                                  ? 'opacity-35 grayscale cursor-not-allowed bg-slate-900 text-white'
+                                  : isRed
+                                  ? 'bg-red-700 hover:bg-red-600 text-white hover:scale-105 cursor-pointer'
+                                  : 'bg-slate-900 hover:bg-slate-800 text-white hover:scale-105 cursor-pointer'
                               }`}
                             >
                               <span>{num}</span>

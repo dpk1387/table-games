@@ -54,7 +54,8 @@ function adjustBetToConstraints(rawAmount, { minBet = 1, maxBet = Infinity, step
 // hold on any table shape — the challenge table is only 5x its minimum, not 100x.
 function sideBetCap(tier, pct) {
   if (!tier) return 0;
-  const max = Math.round(((tier.maxBet || 0) * pct) / 100);
+  // Floor so a cap never exceeds the stated share of the table maximum.
+  const max = Math.floor(((tier.maxBet || 0) * pct) / 100);
   const floor = tier.minBet || 1;
   return Math.max(floor, Math.min(tier.maxBet || max, max));
 }
