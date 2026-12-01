@@ -2,6 +2,11 @@
 // progress survives session changes, and updated through the record* helpers below.
 
 export const CHALLENGE_STORAGE_KEY = 'casino_challenges_v1';
+// Challenge tables run on an isolated bankroll paid in 1,000-chip units, with
+// every wager capped between one and five units.
+export const CHALLENGE_UNIT = 1000;
+export const CHALLENGE_MIN_BET = 1;
+export const CHALLENGE_MAX_BET = 5;
 
 const UP_CARDS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const WAR_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
@@ -54,6 +59,25 @@ export function loadChallengeState() {
   } catch {
     return createEmptyChallengeState();
   }
+}
+
+// A bankroll that reaches zero ends the run, so that game's progress starts over.
+const GAME_BUCKETS = {
+  blackjack: ['blackjack'],
+  roulette: ['roulette'],
+  baccarat: ['baccarat'],
+  sicbo: ['sicbo'],
+  keno: ['keno'],
+  casinowar: ['casinowar'],
+  videopoker: ['videopoker'],
+  craps: ['crapsPoints', 'crapsCombos'],
+};
+
+export function resetChallengeGame(state, gameKey) {
+  const empty = createEmptyChallengeState();
+  const out = mergeState(state);
+  for (const bucket of GAME_BUCKETS[gameKey] || []) out[bucket] = empty[bucket];
+  return out;
 }
 
 export function saveChallengeState(state) {
@@ -161,10 +185,18 @@ export function recordCrapsPointRoll(state, { pointBefore = null, sum = 0, passL
 }
 
 /** wonLineOrPlace: a pass line, come or place bet won on this roll. */
-export function recordCrapsComboRoll(state, { d1 = 0, d2 = 0, wonLineOrPlace = false, placeBetCount = 0 } = {}) {
+export function recordCrapsComboRoll(
+  state,
+  { d1 = 0, d2 = 0, wonLineOrPlace = false, placeBetCount = 0, pointBefore = null } = {}
+) {
   const c = cloneBucket(state.crapsCombos);
   c.played += 1;
-  if (wonLineOrPlace && placeBetCount <= 1 && d1 >= 1 && d2 >= 1) bump(c.combos, `${d1}-${d2}`);
+  // 2, 3 and 12 only ever resolve on the come-out roll (craps or the bar-12 push),
+  // so those three combos are won by the come-out result instead of a line bet.
+  const comeOutCraps = pointBefore === null && [2, 3, 12].includes(d1 + d2);
+  if ((wonLineOrPlace && placeBetCount <= 1) || comeOutCraps) {
+    if (d1 >= 1 && d2 >= 1) bump(c.combos, `${d1}-${d2}`);
+  }
   return { ...state, crapsCombos: c };
 }
 
@@ -200,6 +232,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'bj-totals',
+          gameKey: 'blackjack',
+          bankrollUnits: 150,
           name: 'Every Hand Wins',
           detail: 'Win with every hard 4-21 and soft 12-21 hand.',
           unit: 'hands',
@@ -210,6 +244,8 @@ export function getChallengeGroups(state) {
         },
         {
           id: 'bj-upcards',
+          gameKey: 'blackjack',
+          bankrollUnits: 120,
           name: 'Upcard Domination',
           detail: 'Beat every dealer upcard ten times each (10, J, Q, K count separately).',
           unit: 'hands',
@@ -225,6 +261,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'roulette-straight',
+          gameKey: 'roulette',
+          bankrollUnits: 150,
           name: 'Straight Up Sweep',
           detail: 'Hit a straight-up bet on all 39 numbers (at most 2 straight-ups per spin).',
           unit: 'spins',
@@ -240,6 +278,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'baccarat-totals',
+          gameKey: 'baccarat',
+          bankrollUnits: 100,
           name: 'Total Control',
           detail: 'Win with every total 1-9, both as a two-card and a three-card hand.',
           unit: 'hands',
@@ -255,6 +295,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'sicbo-totals',
+          gameKey: 'sicbo',
+          bankrollUnits: 150,
           name: 'Total Recall',
           detail: 'Win every total bet from 4 to 17 (at most 2 bets on the roll).',
           unit: 'rolls',
@@ -270,6 +312,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'keno-catch',
+          gameKey: 'keno',
+          bankrollUnits: 250,
           name: 'Catch Them All',
           detail: 'Catch every number 1-80 on a winning ticket of 6 spots or more.',
           unit: 'tickets',
@@ -285,6 +329,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'war-ranks',
+          gameKey: 'casinowar',
+          bankrollUnits: 200,
           name: 'Rank Sweep',
           detail: 'Win a hand starting with every card from 3 to Ace.',
           unit: 'hands',
@@ -300,6 +346,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'vp-quads',
+          gameKey: 'videopoker',
+          bankrollUnits: 500,
           name: 'Quad Squad',
           detail: 'Make four of a kind with all thirteen ranks.',
           unit: 'hands',
@@ -315,6 +363,8 @@ export function getChallengeGroups(state) {
       items: [
         {
           id: 'craps-points',
+          gameKey: 'craps',
+          bankrollUnits: 200,
           name: 'Point Master',
           detail: 'Make each point (4, 5, 6, 8, 9, 10) twenty-five times on a pass line bet, plus 25 come-out 7s and 25 come-out 11s.',
           unit: 'rolls',
@@ -325,6 +375,8 @@ export function getChallengeGroups(state) {
         },
         {
           id: 'craps-combos',
+          gameKey: 'craps',
+          bankrollUnits: 200,
           name: 'Combo Sweep',
           detail: 'Win a pass line, come or place bet on all 36 dice combos (at most 1 place bet counts).',
           unit: 'rolls',
