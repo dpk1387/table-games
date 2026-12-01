@@ -4,7 +4,21 @@ import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULE
 import { Play } from 'lucide-react';
 
 export default function RouletteGame({ ctx }) {
-  const { activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, setRouletteWheel, challengeMode, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber } = ctx;
+  const { activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber } = ctx;
+
+  // A challenge run may switch wheels mid-session, so the felt, the paytable and the
+  // wheel all follow the variant in play instead of the mode's own house rules.
+  const wheelVariant = isAdvantage
+    ? 'single'
+    : rouletteVariant
+    ? rouletteVariant
+    : isRiggedProp
+    ? 'triple'
+    : isUnfairProp
+    ? 'double'
+    : 'single';
+  const isRigged = isRiggedProp || wheelVariant === 'triple';
+  const isUnfair = isUnfairProp || (!isRigged && wheelVariant === 'double');
 
   return (
         /* ============================================================== */
@@ -26,15 +40,9 @@ export default function RouletteGame({ ctx }) {
                   {(() => {
                     const activeWheelNumbers = isAdvantage
                       ? NO_ZERO_ROULETTE_NUMBERS
-                      : challengeMode
-                      ? rouletteWheel === 'triple'
-                        ? TRIPLE_ZERO_ROULETTE_NUMBERS
-                        : rouletteWheel === 'double'
-                        ? AMERICAN_ROULETTE_NUMBERS
-                        : ROULETTE_NUMBERS
-                      : isRigged
+                      : wheelVariant === 'triple'
                       ? TRIPLE_ZERO_ROULETTE_NUMBERS
-                      : isUnfair
+                      : wheelVariant === 'double'
                       ? AMERICAN_ROULETTE_NUMBERS
                       : ROULETTE_NUMBERS;
                     const pocketCount = activeWheelNumbers.length;
@@ -788,7 +796,8 @@ export default function RouletteGame({ ctx }) {
                   </div>
                 </div>
 
-                {/* COLUMN BETS */}
+                {/* COLUMN BETS (challenge runs are inside-bets only) */}
+              {!challengeMode && (<>
                 <div className="w-20 flex flex-col justify-between border-l-2 border-purple-400/80 bg-[#120824] p-1 space-y-1">
                   {[3, 2, 1].map((colRow) => {
                     const colNums = Array.from({ length: 12 }, (_, i) => i * 3 + colRow);
@@ -821,9 +830,11 @@ export default function RouletteGame({ ctx }) {
                     );
                   })}
                 </div>
+              </>)}
               </div>
 
-              {/* DOZENS */}
+              {/* DOZENS: outside bets are hidden in challenge runs */}
+              {!challengeMode && (<>
               <div className="grid grid-cols-3 gap-2 font-bold text-xs">
                 {[
                   { label: '1st 12', nums: Array.from({ length: 12 }, (_, i) => i + 1) },
@@ -859,7 +870,9 @@ export default function RouletteGame({ ctx }) {
                 })}
               </div>
 
-              {/* EVEN MONEY */}
+              </>)}
+              {/* EVEN MONEY: outside bets are hidden in challenge runs */}
+              {!challengeMode && (<>
               <div className={`grid grid-cols-3 ${isRigged ? 'sm:grid-cols-7' : 'sm:grid-cols-6'} gap-2 font-bold text-xs`}>
                 {[
                   { label: '1-18', type: 'evenmoney', nums: Array.from({ length: 18 }, (_, i) => i + 1) },
@@ -903,6 +916,7 @@ export default function RouletteGame({ ctx }) {
                 })}
               </div>
 
+              </>)}
               {/* EDITABLE PLACED BETS STRIP (SUPPORTS TYPING FOR EVERY STRAIGHT/SPLIT/STREET/CORNER/LINE BET) */}
               {rouletteBets.length > 0 && (
                 <div className="bg-[#120822] border border-purple-700/60 rounded-2xl p-2.5 space-y-1.5">
