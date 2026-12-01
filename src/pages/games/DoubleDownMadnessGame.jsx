@@ -475,8 +475,13 @@ export default function DoubleDownMadnessGame({ ctx }) {
         return;
       }
       if (phase === 'insurance') {
-        if (key === 'y') resolveInsurance(true);
+        if (key === 'i' || key === 'y') resolveInsurance(true);
         if (key === 'n') resolveInsurance(false);
+        return;
+      }
+      if (phase === 'housemoney') {
+        if (key === 'c') resolveHouseMoney('collect');
+        if (key === 'p') resolveHouseMoney('press');
         return;
       }
       if (phase === 'action') {
@@ -589,10 +594,10 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
           <div className="flex items-center justify-center gap-2">
             <button type="button" onClick={() => resolveHouseMoney('collect')} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-black text-xs cursor-pointer hover:brightness-110">
-              Collect {money(houseMoney.winAmount)}
+              Collect {money(houseMoney.winAmount)} <Key>C</Key>
             </button>
             <button type="button" onClick={() => resolveHouseMoney('press')} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs cursor-pointer hover:bg-emerald-500">
-              Press Onto Main Bet
+              Press Onto Main Bet <Key>P</Key>
             </button>
           </div>
         </div>
@@ -606,7 +611,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
           <div className="flex items-center justify-center gap-2">
             <button type="button" onClick={() => resolveInsurance(true)} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs cursor-pointer hover:bg-emerald-500">
-              Take <Key>Y</Key>
+              Take <Key>I</Key>
             </button>
             <button type="button" onClick={() => resolveInsurance(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-black text-xs cursor-pointer hover:bg-slate-700">
               Decline <Key>N</Key>
