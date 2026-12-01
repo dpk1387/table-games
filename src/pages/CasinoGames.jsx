@@ -36,7 +36,7 @@ import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, i
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
-import { Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp, Users, UserCheck, Crown, RotateCcw, UserPlus } from 'lucide-react';
+import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp, Users, UserCheck, Crown, RotateCcw, UserPlus } from 'lucide-react';
 
 
 // ==========================================
@@ -719,21 +719,36 @@ export default function CasinoGames() {
   const [statsChartPlayerId, setStatsChartPlayerId] = useState('all');
   const [expandedStatsSessionId, setExpandedStatsSessionId] = useState(/** @type {string | null} */ (null));
 
-  // STAKES TIERS
-  const [bjTierId, setBjTierId] = useState('micro');
-  const [rouletteTierId, setRouletteTierId] = useState('micro');
-  const [baccaratTierId, setBaccaratTierId] = useState('micro');
-  const [uthTierId, setUthTierId] = useState('micro');
-  const [tcpTierId, setTcpTierId] = useState('micro');
-  const [vpTierId, setVpTierId] = useState('micro');
-  const [pgTierId, setPgTierId] = useState('micro');
-  const [msTierId, setMsTierId] = useState('micro');
-  const [sicboTierId, setSicboTierId] = useState('micro');
-  const [kenoTierId, setKenoTierId] = useState('micro');
-  const [lirTierId, setLirTierId] = useState('micro');
+  // STAKES TIERS — one shared selection so switching games keeps your stakes
+  const [stakesTierId, setStakesTierIdState] = useState(() => {
+    try {
+      return localStorage.getItem('casino_stakes_tier') || 'micro';
+    } catch {
+      return 'micro';
+    }
+  });
+  const setStakesTierId = (id) => {
+    setStakesTierIdState(id);
+    try {
+      localStorage.setItem('casino_stakes_tier', id);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const [bjTierId, setBjTierId] = [stakesTierId, setStakesTierId];
+  const [rouletteTierId, setRouletteTierId] = [stakesTierId, setStakesTierId];
+  const [baccaratTierId, setBaccaratTierId] = [stakesTierId, setStakesTierId];
+  const [uthTierId, setUthTierId] = [stakesTierId, setStakesTierId];
+  const [tcpTierId, setTcpTierId] = [stakesTierId, setStakesTierId];
+  const [vpTierId, setVpTierId] = [stakesTierId, setStakesTierId];
+  const [pgTierId, setPgTierId] = [stakesTierId, setStakesTierId];
+  const [msTierId, setMsTierId] = [stakesTierId, setStakesTierId];
+  const [sicboTierId, setSicboTierId] = [stakesTierId, setStakesTierId];
+  const [kenoTierId, setKenoTierId] = [stakesTierId, setStakesTierId];
+  const [lirTierId, setLirTierId] = [stakesTierId, setStakesTierId];
 
   // CRAPS STATE
-  const [crapsTierId, setCrapsTierId] = useState('micro');
+  const [crapsTierId, setCrapsTierId] = [stakesTierId, setStakesTierId];
   const currentCrapsTier = CRAPS_TABLE_TIERS.find((t) => t.id === crapsTierId) || CRAPS_TABLE_TIERS[0];
   const [crapsSelectedChip, setCrapsSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentCrapsTier.chips[0]));
   const [crapsInputTexts, setCrapsInputTexts] = useState(/** @type {Record<string, string>} */ ({}));
@@ -4195,6 +4210,7 @@ export default function CasinoGames() {
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
       isAdvantageMode: isAdvantage,
+      format: money,
     });
     // Flip each hole card in turn (only the exposed cards start face up), then settle.
     const firstHidden = dCards.findIndex((c) => c.hidden);
@@ -4465,6 +4481,7 @@ export default function CasinoGames() {
       isFold,
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
+      format: money,
     });
     // Reveal the dealer one card at a time, then settle.
     const REVEAL_MS = 110;
@@ -4760,6 +4777,7 @@ export default function CasinoGames() {
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
       isAdvantageMode: isAdvantage,
+      format: money,
     });
     const newBal = Math.max(0, bankroll + res.netProfit);
     updateSessionStats(res.netProfit, newBal, {
@@ -5030,6 +5048,7 @@ export default function CasinoGames() {
       isAdvantage,
       isUnfair,
       isRigged,
+      format: money,
     });
     const newBal = Math.max(0, bankroll + res.netProfit);
     updateSessionStats(res.netProfit, newBal, {
@@ -5299,6 +5318,7 @@ export default function CasinoGames() {
       isAdvantage,
       isUnfair,
       isRigged,
+      format: money,
     });
     const newBal = Math.max(0, bankroll + res.netProfit);
     updateSessionStats(res.netProfit, newBal, {
@@ -12682,6 +12702,18 @@ export default function CasinoGames() {
             >
               <Home size={13} /> Exit to Home
             </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowTableGamesMenu(false);
+                setShowOtherGamesMenu(false);
+                setShowGameSelector(false);
+              }}
+              className="absolute top-3.5 left-1/2 -translate-x-1/2 text-[11px] font-bold text-white flex items-center gap-1 bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1.5 rounded-xl border border-emerald-400/60 shadow cursor-pointer transition-colors"
+            >
+              <ArrowLeft size={13} /> Resume Play
+            </button>
 
             <div className="space-y-1.5 pt-7 sm:pt-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/60 text-[11px] text-emerald-300 shadow">

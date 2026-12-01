@@ -288,6 +288,7 @@ export function evaluateDjWild({
   isFold = false,
   isUnfairMode = false,
   isRiggedMode = false,
+  format = (v) => String(v),
 }) {
   const pHand = evaluateDjWildHand(playerCards);
   const dHand = evaluateDjWildHand(dealerCards);
@@ -297,7 +298,7 @@ export function evaluateDjWild({
   const tripsMult = getDjWildTripsMultiplier(pHand);
   const tripsReturn = tripsMult > 0 ? trips * (tripsMult + 1) : 0;
   if (trips > 0) {
-    notes.push(tripsMult > 0 ? `Trips (${pHand.name}${pHand.isNatural ? ' natural' : ''}): +${trips * tripsMult}` : `Trips: -${trips}`);
+    notes.push(tripsMult > 0 ? `Trips (${pHand.name}${pHand.isNatural ? ' natural' : ''}): +${format(trips * tripsMult)}` : `Trips: -${format(trips)}`);
   }
 
   // Two-Way Bad Beat needs both hands at three of a kind or better; ties lose.
@@ -305,14 +306,14 @@ export function evaluateDjWild({
   if (badBeat > 0) {
     const bothQualify = pHand.category >= DJ.TRIPS && dHand.category >= DJ.TRIPS;
     if (!bothQualify) {
-      notes.push(`Bad Beat: -${badBeat}`);
+      notes.push(`Bad Beat: -${format(badBeat)}`);
     } else if (pHand.score === dHand.score) {
-      notes.push(`Bad Beat: -${badBeat} (tie)`);
+      notes.push(`Bad Beat: -${format(badBeat)} (tie)`);
     } else {
       const loser = pHand.score < dHand.score ? pHand : dHand;
       const bbMult = getDjWildBadBeatMultiplier(loser);
       badBeatReturn = bbMult > 0 ? badBeat * (bbMult + 1) : 0;
-      notes.push(bbMult > 0 ? `Bad Beat (${loser.name}): +${badBeat * bbMult}` : `Bad Beat: -${badBeat}`);
+      notes.push(bbMult > 0 ? `Bad Beat (${loser.name}): +${format(badBeat * bbMult)}` : `Bad Beat: -${format(badBeat)}`);
     }
   }
 
@@ -320,21 +321,21 @@ export function evaluateDjWild({
   let summaryText = '';
 
   if (isFold) {
-    notes.push(`Folded: Ante -${ante}, Blind -${blind}`);
+    notes.push(`Folded: Ante -${format(ante)}, Blind -${format(blind)}`);
     summaryText = 'FOLDED';
   } else if (pHand.score > dHand.score) {
     mainReturns += ante * 2 + play * 2;
     const blindResult = getDjWildBlindResult(pHand, { isUnfair: isUnfairMode, isRigged: isRiggedMode });
     if (blindResult === 'push') {
       mainReturns += blind;
-      notes.push(`Ante +${ante}`);
-      notes.push(`Play +${play}`);
+      notes.push(`Ante +${format(ante)}`);
+      notes.push(`Play +${format(play)}`);
       notes.push('Blind: Push (below a straight)');
     } else {
       mainReturns += blind * (blindResult + 1);
-      notes.push(`Ante +${ante}`);
-      notes.push(`Play +${play}`);
-      notes.push(`Blind (${labelFor(blindResult)}): +${blind * blindResult}`);
+      notes.push(`Ante +${format(ante)}`);
+      notes.push(`Play +${format(play)}`);
+      notes.push(`Blind (${labelFor(blindResult)}): +${format(blind * blindResult)}`);
     }
     summaryText = 'WIN';
   } else if (pHand.score === dHand.score && !isRiggedMode) {
@@ -342,7 +343,7 @@ export function evaluateDjWild({
     notes.push('Ante, Blind & Play: Push');
     summaryText = 'PUSH';
   } else {
-    notes.push(`Ante -${ante}, Blind -${blind}${play > 0 ? `, Play -${play}` : ''}`);
+    notes.push(`Ante -${format(ante)}, Blind -${format(blind)}${play > 0 ? `, Play -${format(play)}` : ''}`);
     summaryText = isRiggedMode && pHand.score === dHand.score ? 'LOSS (tie)' : 'LOSS';
   }
 

@@ -1,4 +1,5 @@
 import { Key } from '@/lib/shortcut';
+import { parseBetInput } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { create6DeckShoe, create8DeckShoe, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
@@ -66,7 +67,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const lowChip = currentBjTier.chips[0];
   const sideMax = Math.min(currentBjTier.maxBet, currentBjTier.minBet * 75);
 
-  const parseAmount = (txt) => parseInt(String(txt).replace(/[^0-9]/g, ''), 10) || 0;
+  const parseAmount = parseBetInput;
 
   const clampBet = (raw, max) => {
     const step = lowChip;
@@ -282,6 +283,7 @@ export default function BlackjackSwitchGame({ ctx }) {
         isAdvantage,
         isUnfair,
         isRigged,
+        format: money,
       })
     );
     const mainNet = results.reduce((sum, r) => sum + r.net, 0);

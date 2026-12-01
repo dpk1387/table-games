@@ -149,6 +149,7 @@ export function evaluateHighCardFlush({
   isAdvantage = false,
   isUnfair = false,
   isRigged = false,
+  format = (v) => String(v),
 }) {
   const pHand = evaluateFlushHand(playerCards);
   const dHand = evaluateFlushHand(dealerCards);
@@ -162,13 +163,13 @@ export function evaluateHighCardFlush({
   let flushReturn = 0;
   if (flushBonus > 0) {
     flushReturn = isFold || flushMult <= 0 ? 0 : flushBonus * (flushMult + 1);
-    notes.push(flushMult > 0 && !isFold ? `Flush Bonus (${pHand.length}-card): +${Math.round(flushBonus * flushMult)}` : `Flush Bonus: -${flushBonus}`);
+    notes.push(flushMult > 0 && !isFold ? `Flush Bonus (${pHand.length}-card): +${format(Math.round(flushBonus * flushMult))}` : `Flush Bonus: -${format(flushBonus)}`);
   }
 
   let sfReturn = 0;
   if (straightFlushBonus > 0) {
     sfReturn = isFold || sfMult <= 0 ? 0 : straightFlushBonus * (sfMult + 1);
-    notes.push(sfMult > 0 && !isFold ? `Straight Flush Bonus (${sf.length}-card): +${Math.round(straightFlushBonus * sfMult)}` : `Straight Flush Bonus: -${straightFlushBonus}`);
+    notes.push(sfMult > 0 && !isFold ? `Straight Flush Bonus (${sf.length}-card): +${format(Math.round(straightFlushBonus * sfMult))}` : `Straight Flush Bonus: -${format(straightFlushBonus)}`);
   }
 
   const cmp = compareFlushHands(pHand, dHand);
@@ -176,7 +177,7 @@ export function evaluateHighCardFlush({
   let summaryText = '';
 
   if (isFold) {
-    notes.push(`Folded: Ante -${ante}`);
+    notes.push(`Folded: Ante -${format(ante)}`);
     summaryText = 'FOLDED';
   } else if (!dealerQualifies) {
     if (isRigged) {
@@ -185,21 +186,21 @@ export function evaluateHighCardFlush({
         notes.push('Dealer No Qualify: Ante & Raise Push');
         summaryText = 'NO QUALIFY · PUSH';
       } else {
-        notes.push(`Ante -${ante}`);
+        notes.push(`Ante -${format(ante)}`);
         notes.push('Raise Push');
         mainReturns += raise;
         summaryText = 'LOSS';
       }
     } else {
       mainReturns += ante * 2 + raise;
-      notes.push(`Ante +${ante} (dealer no qualify)`);
+      notes.push(`Ante +${format(ante)} (dealer no qualify)`);
       notes.push('Raise Push');
       summaryText = 'DEALER NO QUALIFY · WIN';
     }
   } else if (cmp > 0) {
     mainReturns += ante * 2 + raise * 2;
-    notes.push(`Ante +${ante}`);
-    notes.push(`Raise +${raise}`);
+    notes.push(`Ante +${format(ante)}`);
+    notes.push(`Raise +${format(raise)}`);
     summaryText = 'WIN';
   } else if (cmp === 0) {
     if (isRigged) {
@@ -211,8 +212,8 @@ export function evaluateHighCardFlush({
       summaryText = 'PUSH';
     }
   } else {
-    notes.push(`Ante -${ante}`);
-    notes.push(`Raise -${raise}`);
+    notes.push(`Ante -${format(ante)}`);
+    notes.push(`Raise -${format(raise)}`);
     summaryText = 'LOSS';
   }
 

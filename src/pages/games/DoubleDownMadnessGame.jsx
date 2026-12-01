@@ -1,4 +1,5 @@
 import { Key } from '@/lib/shortcut';
+import { parseBetInput } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView, create4DeckShoe, create6DeckShoe, create8DeckShoe, calculateHandTotal, getHiLoCountValue } from '@/lib/casino/cards';
 import {
@@ -88,7 +89,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
   const lowChip = currentBjTier.chips[0];
   const sideCap = (key) => ddmSideBetMax(key, currentBjTier);
-  const parseAmount = (txt) => parseInt(String(txt).replace(/[^0-9]/g, ''), 10) || 0;
+  const parseAmount = parseBetInput;
 
   const clampBet = (raw, max) => {
     const step = lowChip;
@@ -503,13 +504,13 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const dealerShownTotal = dealerCards.length > 1 ? dealerInfo.total : 0;
 
   return (
-    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#33373b] via-[#2a2d31] to-[#171a1d] border-4 sm:border-8 border-[#565c63] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
+    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
       {/* FELT HEADER */}
       <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
-        <div className="text-slate-200 font-serif font-black tracking-wider sm:tracking-[0.2em] text-xs sm:text-base uppercase drop-shadow-md">
+        <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.2em] text-xs sm:text-base uppercase drop-shadow-md">
           Double Down Madness Pays {rules.bjSuited === 1.5 ? '3 to 2' : '2 to 1'} Suited · {rules.bjUnsuited === 1.5 ? '3 to 2' : '6 to 5'} Unsuited · Dealer {rules.pushTotals.join(' & ')} Pushes
         </div>
-        <div className="text-slate-300/80 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
+        <div className="text-slate-200 font-mono font-bold text-[10px] sm:text-xs tracking-wide sm:tracking-widest uppercase drop-shadow px-2">
           {rules.decks} Decks · One Card To Start · Hit &amp; Double As Often As You Like · No Splits
         </div>
         {isAdvantage && (
@@ -523,22 +524,23 @@ export default function DoubleDownMadnessGame({ ctx }) {
         )}
       </div>
 
-      <div className="hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed border-slate-400/25 rounded-t-full pointer-events-none" />
+      <div className="hidden sm:block absolute inset-x-8 top-16 h-72 border-t-2 border-dashed border-amber-400/30 rounded-t-full pointer-events-none" />
 
       {/* DEALER AREA */}
       <div className="text-center space-y-2 z-10 pt-3 sm:pt-6">
-        <div className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-slate-300/80">Dealer</div>
-        <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[80px]">
-          {dealerCards.map((c, i) => (
-            <CardView key={`d-${i}`} card={c} />
-          ))}
-        </div>
-        {dealerShownTotal > 0 && (
-          <div className="text-xs font-mono font-black text-slate-200">
-            Total: {dealerShownTotal}
-            {summary?.dealerPushes && <span className="ml-2 text-slate-400">· 22 push</span>}
+        <div className="space-y-1.5 animate-fade-in">
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[80px]">
+            {dealerCards.map((c, i) => (
+              <CardView key={`d-${i}`} card={c} />
+            ))}
           </div>
-        )}
+          {dealerShownTotal > 0 && (
+            <div className="text-xs font-mono font-black text-amber-300">
+              Total: {dealerShownTotal}
+              {summary?.dealerPushes && <span className="ml-2 text-slate-400">· 22 push</span>}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ERROR ALERT */}
@@ -617,11 +619,19 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
       {/* PLAYER AREA */}
       <div className="z-10 mt-2">
-        <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 border-2 bg-[#24272a]/90 border-slate-600/70 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-200 pb-1.5 border-b border-slate-600/60">
+        <div className={`rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 border-2 transition-all flex flex-col gap-2.5 sm:gap-3 ${
+            phase === 'betting' ? 'min-h-[220px] sm:min-h-[260px] justify-between' : ''
+          } ${
+            canActNow
+              ? 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+              : phase === 'betting'
+              ? 'border-emerald-700/50 bg-[#061d0e]/80'
+              : 'border-emerald-600/80 bg-[#092b16]'
+          }`}>
+          <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-emerald-800/60">
             <span className="truncate">Hand 1{startAce ? ' (Ace Start — one card only)' : ''}</span>
             {stake > 0 && (
-              <span className="font-mono text-slate-300 shrink-0">
+              <span className="font-mono text-emerald-300 shrink-0">
                 Main Bet: {money(stake)}
                 {doublesUsed > 0 ? ` · ${doublesUsed} double${doublesUsed > 1 ? 's' : ''}` : ''}
               </span>
@@ -635,15 +645,15 @@ export default function DoubleDownMadnessGame({ ctx }) {
                   <div key={key} className="flex items-center justify-center">
                     <div
                       onClick={() => handleClickSideSpot(key)}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 bg-[#2b2e32] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
-                        sideBets[key] > 0 ? 'border-slate-300 ring-2 ring-slate-300/30' : 'border-slate-500 hover:border-slate-300'
+                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 bg-[#0b2413] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
+                        sideBets[key] > 0 ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-amber-400/60 hover:border-amber-300'
                       }`}
                       title={`Click to apply ${selectedChip === 'clear' ? 'Clear' : selectedChip === 'max' ? 'MAX' : money(selectedChip)} to ${SIDE_LABELS[key]}`}
                     >
-                      <span className="text-[7px] sm:text-[8px] font-black text-slate-200 uppercase leading-[1.05] px-1 text-center">
+                      <span className="text-[7px] sm:text-[8px] font-black text-amber-300 uppercase leading-[1.05] px-1 text-center break-words">
                         {SIDE_LABELS[key]}
                       </span>
-                      <span className="text-[8px] text-slate-400 font-bold">{sidePayoutLabel(key)}</span>
+                      <span className="text-[8px] font-bold text-emerald-400">{sidePayoutLabel(key)}</span>
                       <input
                         type="text"
                         value={sideTexts[key]}
@@ -651,7 +661,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                         onChange={(e) => setSideTexts((prev) => ({ ...prev, [key]: e.target.value }))}
                         onBlur={() => applySideWager(key, parseAmount(sideTexts[key]))}
                         placeholder="0"
-                        className="w-11 sm:w-12 bg-black/40 rounded text-center font-mono font-bold text-slate-100 text-[11px] sm:text-xs focus:outline-none focus:ring-1 focus:ring-slate-300"
+                        className="w-10 sm:w-12 bg-black/40 rounded text-center font-mono font-bold text-amber-300 text-[11px] sm:text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
                       />
                     </div>
                   </div>
@@ -661,12 +671,12 @@ export default function DoubleDownMadnessGame({ ctx }) {
               <div className="flex flex-col items-center">
                 <div
                   onClick={handleClickMainSpot}
-                  className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#3a3e43] to-[#22252a] shadow-2xl flex flex-col items-center justify-center space-y-1 relative cursor-pointer transition-all hover:scale-105 ${
-                    wager > 0 ? 'border-slate-300 ring-4 ring-slate-300/25' : 'border-slate-500 hover:border-slate-300'
+                  className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#0d3b1f] to-[#072412] shadow-2xl flex flex-col items-center justify-center space-y-1 relative cursor-pointer transition-all hover:scale-105 ${
+                    wager > 0 ? 'border-amber-400 ring-4 ring-amber-400/30' : 'border-amber-400/70 hover:border-amber-300'
                   }`}
                   title={`Click to apply ${selectedChip === 'clear' ? 'Clear' : selectedChip === 'max' ? 'MAX' : money(selectedChip)} to Main Bet`}
                 >
-                  <span className="text-[9px] font-black text-slate-200 uppercase tracking-widest">Main Bet</span>
+                  <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Main Bet</span>
                   <input
                     type="text"
                     value={wagerText}
@@ -674,23 +684,23 @@ export default function DoubleDownMadnessGame({ ctx }) {
                     onChange={(e) => setWagerText(e.target.value)}
                     onBlur={() => applyMainWager(parseAmount(wagerText))}
                     placeholder="0"
-                    className="w-18 sm:w-20 bg-black/40 border border-slate-400/40 rounded-lg py-0.5 text-center font-mono font-black text-slate-100 text-sm sm:text-base focus:outline-none focus:border-slate-300"
+                    className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
                   />
-                  <span className="text-[8px] text-slate-400 font-bold">{renderChipHint()}</span>
+                  <span className="text-[8px] font-bold text-emerald-300/80">{renderChipHint()}</span>
                 </div>
               </div>
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch justify-between">
               <div className="flex-1 min-w-0">
-                <div className="p-2.5 sm:p-3 rounded-2xl border bg-[#2c3034] border-slate-500/60">
+                <div className="p-2.5 sm:p-3 rounded-2xl border bg-[#0e2c18] border-emerald-700/60">
                   <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[74px]">
                     {playerCards.map((c, i) => (
-                      <CardView key={`p-${i}`} card={c} size="small" />
+                      <CardView key={`p-${i}`} card={c} />
                     ))}
                   </div>
                   <div className="text-center mt-2 flex items-center justify-center gap-1.5 flex-wrap text-xs font-mono font-bold min-h-[22px]">
-                    <span className={info.isBust ? 'text-rose-400' : 'text-slate-100'}>
+                    <span className={info.isBust ? 'text-rose-400' : 'text-emerald-300'}>
                       {info.isBust ? `Bust (${info.total})` : `Total: ${info.total}`}
                     </span>
                     {doublesUsed > 0 && (
@@ -726,8 +736,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
               </div>
 
               {offeredSides.some((k) => (sideBets[k] || 0) > 0) && (
-                <div className="w-full sm:w-44 shrink-0 bg-[#1c1f22] border border-slate-500/40 rounded-2xl p-2.5 text-[11px] space-y-1.5">
-                  <div className="font-extrabold text-slate-200 uppercase tracking-wider text-[10px] pb-1 border-b border-slate-600/40">
+                <div className="w-full sm:w-40 shrink-0 bg-[#061e0e] border border-amber-500/30 rounded-2xl p-2.5 text-[11px] space-y-1.5">
+                  <div className="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] pb-1 border-b border-amber-500/20">
                     Side Bets
                   </div>
                   {offeredSides.map((key) => {
@@ -759,11 +769,11 @@ export default function DoubleDownMadnessGame({ ctx }) {
       </div>
 
       {/* BOTTOM ACTION BAR */}
-      <div className="z-20 mt-2 bg-[#232629] p-2.5 sm:p-4 rounded-2xl border border-slate-600/80 shadow-2xl">
+      <div className="z-20 mt-2 bg-[#091a0e] p-2.5 sm:p-4 rounded-2xl border border-emerald-700/80 shadow-2xl">
         {phase === 'betting' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-300 mr-0.5">Chip:</span>
+              <span className="text-xs font-bold text-emerald-300 mr-0.5">Chip:</span>
               {currentBjTier.chips.map((chip) => (
                 <button
                   key={chip}
@@ -772,7 +782,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                   className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
                     selectedChip === chip
                       ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+                      : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
                   }`}
                 >
                   {money(chip)}
@@ -810,13 +820,13 @@ export default function DoubleDownMadnessGame({ ctx }) {
                 type="button"
                 onClick={handleRebet}
                 disabled={lastBets.wager === 0}
-                className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
                 Same Bet
               </button>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-700">
+            <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-emerald-800/60">
               <div className="text-left sm:text-right">
                 <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                 <div className="text-sm sm:text-base font-black font-mono text-amber-300">{money(totalWager)}</div>
@@ -835,10 +845,10 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
         {phase === 'action' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="text-xs font-bold text-slate-200">
+            <div className="text-xs font-bold text-amber-300">
               Total: {info.total} · Stake {money(stake)}
               {rules.maxDoubles !== Infinity && (
-                <span className="text-slate-400">
+                <span className="text-emerald-300/80">
                   {' '}· {Math.max(0, rules.maxDoubles - doublesUsed)} double{Math.max(0, rules.maxDoubles - doublesUsed) === 1 ? '' : 's'} left
                 </span>
               )}
@@ -873,7 +883,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
         {(phase === 'dealer' || phase === 'settled') && (
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs text-slate-300 font-bold">{phase === 'dealer' ? 'Dealer Turn…' : 'Round Complete'}</div>
+            <div className="text-xs text-amber-300 font-bold">{phase === 'dealer' ? 'Dealer Turn…' : 'Round Complete'}</div>
             <button
               type="button"
               onClick={handleNext}
