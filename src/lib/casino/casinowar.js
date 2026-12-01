@@ -65,6 +65,7 @@ export function evaluateCasinoWar({
   isAdvantage = false,
   isUnfair = false,
   isRigged = false,
+  format = (v) => String(v),
 }) {
   const pRank = warRankValue(playerCard);
   const dRank = warRankValue(dealerCard);
@@ -81,23 +82,23 @@ export function evaluateCasinoWar({
 
   if (pRank > dRank) {
     mainReturns += mainBet * 2;
-    notes.push(`Your ${pName} beats the dealer's ${dName}: Main +${mainBet}`);
-    if (tieBet > 0) notes.push(`Tie Bet -${tieBet}`);
+    notes.push(`Your ${pName} beats the dealer's ${dName}: Main +${format(mainBet)}`);
+    if (tieBet > 0) notes.push(`Tie Bet -${format(tieBet)}`);
     summaryText = 'PLAYER WINS';
   } else if (dRank > pRank) {
-    notes.push(`Dealer's ${dName} beats your ${pName}: Main -${mainBet}`);
-    if (tieBet > 0) notes.push(`Tie Bet -${tieBet}`);
+    notes.push(`Dealer's ${dName} beats your ${pName}: Main -${format(mainBet)}`);
+    if (tieBet > 0) notes.push(`Tie Bet -${format(tieBet)}`);
     summaryText = 'DEALER WINS';
   } else {
     // Exact tie: the tie bet pays, then the main bet is surrendered or doubled into a war.
     const tieMult = getWarTieMultiplier({ isUnfair, isRigged });
     tieReturns += tieBet * (tieMult + 1);
-    if (tieBet > 0) notes.push(`Tie Bet pays ${tieMult}:1 (+${tieBet * tieMult})`);
+    if (tieBet > 0) notes.push(`Tie Bet pays ${tieMult}:1 (+${format(tieBet * tieMult)})`);
 
     if (surrendered) {
       const loss = getWarSurrenderLoss(mainBet, { isUnfair, isRigged }, chip) ?? Math.round(mainBet / 2);
       mainReturns += mainBet - loss;
-      notes.push(`Surrendered: Main -${loss} of ${mainBet}`);
+      notes.push(`Surrendered: Main -${format(loss)} of ${format(mainBet)}`);
       summaryText = 'SURRENDERED';
     } else {
       wentToWar = true;
@@ -121,10 +122,10 @@ export function evaluateCasinoWar({
         if (wdRank === wpRank) notes.push(`War tie: your ${wpName} matches the dealer's ${wdName}`);
         notes.push(
           isRigged
-            ? `War pays 1:2 on the raise (+${warProfit})`
-            : `War pays 1:1 on the raise (+${warProfit})`
+            ? `War pays 1:2 on the raise (+${format(warProfit)})`
+            : `War pays 1:1 on the raise (+${format(warProfit)})`
         );
-        if (bonus > 0) notes.push(`Second-tie bonus +${bonus}`);
+        if (bonus > 0) notes.push(`Second-tie bonus +${format(bonus)}`);
         summaryText = wdRank === wpRank ? 'WAR TIED · RAISE PAID' : 'WAR WON';
         warOutcome = 'win';
       }

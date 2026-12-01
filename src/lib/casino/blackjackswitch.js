@@ -49,6 +49,7 @@ export function settleSwitchHand({
   isAdvantage = false,
   isUnfair = false,
   isRigged = false,
+  format = (v) => String(v),
 }) {
   const stake = hand.bet || 0;
   const info = calculateHandTotal(hand.cards);
@@ -60,11 +61,11 @@ export function settleSwitchHand({
   const notes = [];
 
   if (hand.isSurrendered) {
-    notes.push(`Surrender: -${Math.round(stake / 2)}`);
+    notes.push(`Surrender: -${format(Math.round(stake / 2))}`);
     return { net: -Math.round(stake / 2), payout: Math.round(stake / 2), notes, outcome: 'SURRENDER' };
   }
   if (info.isBust) {
-    notes.push(`Bust: -${stake}`);
+    notes.push(`Bust: -${format(stake)}`);
     return { net: -stake, payout: 0, notes, outcome: 'BUST' };
   }
   if (natural) {
@@ -73,7 +74,7 @@ export function settleSwitchHand({
       return { net: 0, payout: stake, notes, outcome: 'PUSH' };
     }
     const payout = Math.round(stake * bjReturn);
-    notes.push(`Blackjack: +${payout - stake}`);
+    notes.push(`Blackjack: +${format(payout - stake)}`);
     return { net: payout - stake, payout, notes, outcome: 'BLACKJACK' };
   }
   if (pushTotals.includes(dealerInfo.total)) {
@@ -81,17 +82,17 @@ export function settleSwitchHand({
     return { net: 0, payout: stake, notes, outcome: 'PUSH' };
   }
   if (dealerInfo.isBust) {
-    notes.push(`Dealer bust (${dealerInfo.total}): +${stake}`);
+    notes.push(`Dealer bust (${dealerInfo.total}): +${format(stake)}`);
     return { net: stake, payout: stake * 2, notes, outcome: 'WIN' };
   }
   if (info.total > dealerInfo.total) {
-    notes.push(`Win ${info.total} vs ${dealerInfo.total}: +${stake}`);
+    notes.push(`Win ${info.total} vs ${dealerInfo.total}: +${format(stake)}`);
     return { net: stake, payout: stake * 2, notes, outcome: 'WIN' };
   }
   if (info.total === dealerInfo.total) {
     notes.push(`Push ${info.total}`);
     return { net: 0, payout: stake, notes, outcome: 'PUSH' };
   }
-  notes.push(`Loss ${info.total} vs ${dealerInfo.total}: -${stake}`);
+  notes.push(`Loss ${info.total} vs ${dealerInfo.total}: -${format(stake)}`);
   return { net: -stake, payout: 0, notes, outcome: 'LOSS' };
 }

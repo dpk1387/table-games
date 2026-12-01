@@ -57,6 +57,7 @@ export function evaluateCaribbeanStud({
   isUnfairMode = false,
   isRiggedMode = false,
   isAdvantageMode = false,
+  format = (v) => String(v),
 }) {
   const pHand = evaluate7CardPokerHand(playerCards);
   const dHand = evaluate7CardPokerHand(dealerCards);
@@ -70,14 +71,14 @@ export function evaluateCaribbeanStud({
   let summaryText = '';
 
   if (isFold) {
-    notes.push(`Folded: Ante -${ante}`);
+    notes.push(`Folded: Ante -${format(ante)}`);
     summaryText = 'FOLDED';
   } else if (!dealerQualifies) {
     if (isRiggedMode && pHand.category < 2) {
-      notes.push(`No Qualify · under Two Pair: Ante -${ante}`);
+      notes.push(`No Qualify · under Two Pair: Ante -${format(ante)}`);
     } else {
       mainReturns += ante * 2;
-      notes.push(`Dealer No Qualify: Ante +${ante}`);
+      notes.push(`Dealer No Qualify: Ante +${format(ante)}`);
     }
     mainReturns += raise;
     notes.push('Raise: Push');
@@ -87,16 +88,16 @@ export function evaluateCaribbeanStud({
     const mult = Math.max(1, paytable[pHand.category] || 1);
     mainReturns += ante * 2;
     mainReturns += raise + Math.round(raise * mult);
-    notes.push(`Ante +${ante}`);
-    notes.push(`Raise (${pHand.name}): +${Math.round(raise * mult)}`);
+    notes.push(`Ante +${format(ante)}`);
+    notes.push(`Raise (${pHand.name}): +${format(Math.round(raise * mult))}`);
     summaryText = 'WIN';
   } else if (pHand.score === dHand.score) {
     mainReturns += ante + raise;
     notes.push('Ante & Raise: Push');
     summaryText = 'PUSH';
   } else {
-    notes.push(`Ante -${ante}`);
-    notes.push(`Raise -${raise}`);
+    notes.push(`Ante -${format(ante)}`);
+    notes.push(`Raise -${format(raise)}`);
     summaryText = 'LOSS';
   }
 

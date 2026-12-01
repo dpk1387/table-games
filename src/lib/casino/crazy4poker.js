@@ -221,6 +221,7 @@ export function evaluateCrazy4({
   isUnfairMode = false,
   isRiggedMode = false,
   isAdvantageMode = false,
+  format = (v) => String(v),
 }) {
   const pBest = best4CardHand(playerCards);
   const dBest = best4CardHand(dealerCards);
@@ -234,7 +235,7 @@ export function evaluateCrazy4({
   const queensMult = getCrazy4QueensUpMultiplier(pHand, isUnfairMode);
   if (queensUp > 0) {
     queensReturn = queensMult > 0 ? queensUp * (queensMult + 1) : 0;
-    notes.push(queensMult > 0 ? `Queens Up (${pHand.name}): +${Math.round(queensUp * queensMult)}` : `Queens Up: -${queensUp}`);
+    notes.push(queensMult > 0 ? `Queens Up (${pHand.name}): +${format(Math.round(queensUp * queensMult))}` : `Queens Up: -${format(queensUp)}`);
   }
 
   // DiamondZ counts diamonds across all 10 dealt cards, independent of fold/main hand.
@@ -248,11 +249,11 @@ export function evaluateCrazy4({
     diamondzReturn = Math.round(diamondz * diamondzEval.returnMultiplier);
     if (diamondzEval.outcome === 'win') {
       const profit = Math.round(diamondzReturn - diamondz);
-      notes.push(`DiamondZ (${diamondzEval.count}♦): +${profit}`);
+      notes.push(`DiamondZ (${diamondzEval.count}♦): +${format(profit)}`);
     } else if (diamondzEval.outcome === 'push') {
       notes.push(`DiamondZ (${diamondzEval.count}♦ A/K): Push`);
     } else {
-      notes.push(`DiamondZ (${diamondzEval.count}♦): -${diamondz}`);
+      notes.push(`DiamondZ (${diamondzEval.count}♦): -${format(diamondz)}`);
     }
   }
 
@@ -262,12 +263,12 @@ export function evaluateCrazy4({
   const superMult = getCrazy4SuperBonusMultiplier(pHand, isUnfairMode);
   if (straightPlus && superMult > 0) {
     superReturn = superBonus * (superMult + 1);
-    notes.push(`Super Bonus (${pHand.isFourAces ? 'Four Aces' : pHand.name}): +${Math.round(superBonus * superMult)}`);
+    notes.push(`Super Bonus (${pHand.isFourAces ? 'Four Aces' : pHand.name}): +${format(Math.round(superBonus * superMult))}`);
   } else if (isFold) {
-    notes.push(`Super Bonus: -${superBonus}`);
+    notes.push(`Super Bonus: -${format(superBonus)}`);
   } else if (!dealerQualifies) {
     if (isRiggedMode) {
-      notes.push(`Super Bonus: -${superBonus}`);
+      notes.push(`Super Bonus: -${format(superBonus)}`);
     } else {
       superReturn = superBonus;
       notes.push('Super Bonus: Push');
@@ -276,33 +277,33 @@ export function evaluateCrazy4({
     superReturn = superBonus;
     notes.push('Super Bonus: Push');
   } else {
-    notes.push(`Super Bonus: -${superBonus}`);
+    notes.push(`Super Bonus: -${format(superBonus)}`);
   }
 
   let mainReturns = 0;
   let summaryText = '';
 
   if (isFold) {
-    notes.push(`Folded: Ante -${ante}`);
+    notes.push(`Folded: Ante -${format(ante)}`);
     summaryText = 'FOLDED';
   } else if (!dealerQualifies) {
     mainReturns += ante;
     mainReturns += play * 2;
     notes.push('Dealer No Qualify: Ante Push');
-    notes.push(`Play +${play}`);
+    notes.push(`Play +${format(play)}`);
     summaryText = 'WIN';
   } else if (pHand.score > dHand.score) {
     mainReturns += ante * 2 + play * 2;
-    notes.push(`Ante +${ante}`);
-    notes.push(`Play +${play}`);
+    notes.push(`Ante +${format(ante)}`);
+    notes.push(`Play +${format(play)}`);
     summaryText = 'WIN';
   } else if (pHand.score === dHand.score) {
     mainReturns += ante + play;
     notes.push('Ante & Play: Push');
     summaryText = 'PUSH';
   } else {
-    notes.push(`Ante -${ante}`);
-    notes.push(`Play -${play}`);
+    notes.push(`Ante -${format(ante)}`);
+    notes.push(`Play -${format(play)}`);
     summaryText = 'LOSS';
   }
 
