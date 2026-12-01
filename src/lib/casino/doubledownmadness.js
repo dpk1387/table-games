@@ -1,4 +1,5 @@
 import { calculateHandTotal } from './cards';
+import { sideBetCap } from './bets';
 
 // Double Down Madness: one starting card, unlimited hits and repeated doubles,
 // no splits or surrender. A dealer 22 pushes the main wager and its doubles.
@@ -48,8 +49,8 @@ export const pickDdmSideBets = (rng = Math.random) => {
 };
 
 export const ddmSideBetMax = (key, tier) => {
-  const twentyFive = Math.min(tier.maxBet, tier.minBet * 25);
-  return key === 'war' ? tier.maxBet : twentyFive;
+  if (!tier) return 0;
+  return key === 'war' ? tier.maxBet : sideBetCap(tier, 25);
 };
 
 export function evaluateDdmMatchmaker(playerCard, dealerCard, opts = {}) {

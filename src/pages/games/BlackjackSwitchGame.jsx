@@ -1,5 +1,5 @@
 import { Key } from '@/lib/shortcut';
-import { parseBetInput } from '@/lib/casino/bets';
+import { parseBetInput, sideBetCap } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { create6DeckShoe, create8DeckShoe, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
@@ -65,7 +65,7 @@ export default function BlackjackSwitchGame({ ctx }) {
 
   const totalStaked = hands.reduce((sum, h) => sum + (h.bet || 0), 0);
   const lowChip = currentBjTier.chips[0];
-  const sideMax = Math.min(currentBjTier.maxBet, currentBjTier.minBet * 75);
+  const sideMax = sideBetCap(currentBjTier, 75);
 
   const parseAmount = parseBetInput;
 
