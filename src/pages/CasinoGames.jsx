@@ -58,6 +58,8 @@ import HighCardFlushGame from './games/HighCardFlushGame';
 import CasinoWarGame from './games/CasinoWarGame';
 import DjWildPokerGame from './games/DjWildPokerGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
+import DoubleDownMadnessGame from './games/DoubleDownMadnessGame';
+import { ddmRules } from '@/lib/casino/doubledownmadness';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
 import MississippiStudGame from './games/MississippiStudGame';
@@ -183,6 +185,7 @@ const GAME_MENU_ACCENTS = {
   indigo: { active: 'border-indigo-400 bg-gradient-to-br from-[#161a42] to-[#0b0e26]', idle: 'border-indigo-900 bg-[#0b0d24] hover:border-indigo-400', name: 'group-hover:text-indigo-300', cta: 'text-indigo-300' },
   blue: { active: 'border-blue-400 bg-gradient-to-br from-[#12204f] to-[#070f2b]', idle: 'border-blue-800 bg-[#0a1330] hover:border-blue-400', name: 'group-hover:text-blue-300', cta: 'text-blue-300' },
   tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#08302a] to-[#04120f]', idle: 'border-teal-700 bg-[#05211d] hover:border-teal-400', name: 'group-hover:text-teal-200', cta: 'text-teal-200' },
+  slate: { active: 'border-slate-300 bg-gradient-to-br from-[#33373b] to-[#1b1e21]', idle: 'border-slate-700 bg-[#202326] hover:border-slate-300', name: 'group-hover:text-slate-200', cta: 'text-slate-300' },
 };
 GAME_MENU_ACCENTS.amberDark = GAME_MENU_ACCENTS.amber;
 
@@ -1113,6 +1116,8 @@ export default function CasinoGames() {
   const currentLirTier = LIR_TABLE_TIERS.find((t) => t.id === lirTierId) || LIR_TABLE_TIERS[0];
 
   const currentBjTier = BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0];
+  const ddmTableRules = ddmRules({ isUnfair, isRigged, isAdvantage });
+  const ddmRatio = (r) => (r === 1.5 ? '3:2' : r === 1.2 ? '6:5' : `${r}:1`);
   const currentRouletteTier = ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0];
   const currentBaccaratTier = BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0];
   const currentSicboTier = SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0];
@@ -1137,6 +1142,7 @@ export default function CasinoGames() {
     : activeGame === 'djwild' ? currentTcpTier
     : activeGame === 'casinowar' ? currentWarTier
     : activeGame === 'blackjackswitch' ? currentBjTier
+    : activeGame === 'doubledownmadness' ? currentBjTier
     : currentBjTier;
   const money = (v) => formatBetAmount(v, activeTier.id);
   // Advantage keno runs on 74 numbers; the 75-80 column is unavailable.
@@ -4715,6 +4721,17 @@ export default function CasinoGames() {
   };
 
   const [bjSwitchPhase, setBjSwitchPhase] = useState('betting');
+  const [ddmPhase, setDdmPhase] = useState('betting');
+  const recordDdmRound = (net, mainNet, sideNet) => {
+    const newBal = Math.max(0, bankroll + net);
+    updateSessionStats(net, newBal, {
+      checkBust: true,
+      incrementRound: true,
+      mainNetDelta: mainNet,
+      sideNetDelta: sideNet,
+      gameKey: 'doubledownmadness',
+    });
+  };
   const recordBjSwitchRound = (net, mainNet, sideNet) => {
     const newBal = Math.max(0, bankroll + net);
     updateSessionStats(net, newBal, {
@@ -12953,6 +12970,19 @@ export default function CasinoGames() {
                       ? 'S17 · Switched BJ Counts · Early Surrender · Hit/Resplit Aces · Super Match + Push 22.'
                       : 'Switch top cards once · Dealer 22 pushes · BJ pays 1:1 · Super Match + Push 22.',
                   },
+                  {
+                    key: 'doubledownmadness',
+                    name: 'Double Down Madness',
+                    accent: 'slate',
+                    badge: isAdvantage ? 'S17' : isUnfair ? '8-Deck' : '6-Deck',
+                    blurb: isRigged
+                      ? 'One Card Start · Double Once · Dealer 22 & 23 Push · 6:5 Unsuited BJ · 2 Random Side Bets.'
+                      : isUnfair
+                      ? 'One Card Start · Double Twice · No Double on Hard 9 · 2 Random Side Bets.'
+                      : isAdvantage
+                      ? 'S17 · 4 Decks · Count · Charlie · Tie Pays 1:2 · Suited Push 22 Only.'
+                      : 'One Card Start · Hit & Double Repeatedly · Dealer 22 Pushes · Suited BJ 2:1 · 2 Random Side Bets.',
+                  },
                 ],
               },
               {
@@ -13792,6 +13822,35 @@ export default function CasinoGames() {
                   <div>Shoe: <span className="text-emerald-300 font-bold">{isUnfair && !isAdvantage ? '8 Decks' : '6 Decks'}</span> · Dealer: <span className="text-amber-200/90">{isAdvantage ? 'S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces' : isRigged ? 'H17 · 1:1 BJ · Push 22 & 23 · No Splits · No DAS' : isUnfair ? 'H17 · 1:1 BJ · Double 9/10/11 · Natural Pushes Dealer BJ' : 'H17 · 1:1 BJ · Dealer 22 Pushes · DAS'}</span></div>
                 </div>
               </div>
+            ) : activeGame === 'doubledownmadness' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#101215] p-3.5 rounded-xl border border-slate-600/70 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-slate-100/90 leading-relaxed font-sans">
+                    <li><strong>Bet:</strong> Place the main wager plus the two side bets offered at this table, and insurance whenever the dealer shows an Ace.</li>
+                    <li><strong>Deal:</strong> You get a single face-up card; the dealer takes one upcard and one hole card.</li>
+                    <li><strong>Every Card Is a Decision:</strong> Stand, Hit, or Double Down, which adds the current total stake again. You may hit after doubling and double again ({ddmTableRules.maxDoubles === Infinity ? 'no limit' : `up to ${ddmTableRules.maxDoubles}x`} per hand).</li>
+                    <li><strong>Ace Rule:</strong> If your starting card is an Ace you receive exactly one more card, then the hand stands.</li>
+                    <li><strong>Dealer {ddmTableRules.pushTotals.join(' & ')}:</strong> Main wagers and doubles push instead of winning. The dealer always plays the hand out.</li>
+                    <li><strong>No Splits, No Surrender.</strong> Blackjack pays {ddmRatio(ddmTableRules.bjSuited)} suited and {ddmRatio(ddmTableRules.bjUnsuited)} unsuited.</li>
+                  </ol>
+                </div>
+                <div className="bg-[#101215] p-3.5 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. What Each Spot Does</div>
+                  <ul className="text-slate-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Main Bet:</strong> Paid 1:1; a suited natural pays 2:1.</li>
+                    <li><strong className="text-amber-300">Doubles:</strong> Grow the stake, and the whole stake pays 1:1 when the hand wins.</li>
+                    <li><strong className="text-amber-300">Side Bets:</strong> Push 22, Matchmaker Madness, War is Madness and House Money; two of the four are offered at each table.</li>
+                    <li><strong className="text-amber-300">House Money:</strong> Collect the win or press it onto the main bet.</li>
+                  </ul>
+                </div>
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 font-mono space-y-1">
+                  <div className="text-amber-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
+                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
+                  <div>Shoe: <span className="text-slate-200 font-bold">{ddmTableRules.decks} Decks</span> · Chips: {currentBjTier.chips.map((c) => money(c)).join(', ')}</div>
+                  <div className="text-[10px] text-amber-200/80">Side caps: Push 22 / Matchmaker / House Money {money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 25))} · War {money(currentBjTier.maxBet)}</div>
+                </div>
+              </div>
             ) : activeGame === 'roulette' ? (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
@@ -14385,6 +14444,54 @@ export default function CasinoGames() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            ) : activeGame === 'doubledownmadness' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Main Game</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Suited Blackjack:</strong> {ddmRatio(ddmTableRules.bjSuited)}</li>
+                    <li><strong className="text-amber-300">Unsuited Blackjack:</strong> {ddmRatio(ddmTableRules.bjUnsuited)}</li>
+                    <li><strong className="text-amber-300">Winning Hand:</strong> 1:1 on the full stake, doubles included</li>
+                    <li><strong className="text-amber-300">Dealer {ddmTableRules.pushTotals.join(' & ')}:</strong> Main wager and doubles push{isAdvantage ? ' (22 only when the dealer hand is suited)' : ''}</li>
+                    <li><strong className="text-amber-300">Doubles Per Hand:</strong> {ddmTableRules.maxDoubles === Infinity ? 'Unlimited' : ddmTableRules.maxDoubles}</li>
+                    {ddmTableRules.noDoubleHard9 && <li><strong className="text-amber-300">Hard 9:</strong> No double down</li>}
+                    {ddmTableRules.charlie && <li><strong className="text-amber-300">5-Card Charlie:</strong> Automatic win</li>}
+                  </ul>
+                </div>
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. Push 22 — {ddmTableRules.push22Pay}:1{isAdvantage ? ' (22 or 23)' : ''}</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li>Max bet {money(Math.min(currentBjTier.maxBet, currentBjTier.minBet * 25))} · dealer plays out even if you bust or have blackjack</li>
+                  </ul>
+                </div>
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">3. Matchmaker Madness (Your Card + Dealer Upcard)</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Suited Aces:</strong> {isRigged && !isAdvantage ? '30' : isUnfair && !isAdvantage ? '40' : '50'}:1</li>
+                    <li><strong>Suited Pair:</strong> {isRigged && !isAdvantage ? '8' : isUnfair && !isAdvantage ? '9' : '10'}:1</li>
+                    <li><strong>Unsuited Pair:</strong> {isRigged && !isAdvantage ? '2' : '3'}:1</li>
+                    <li><strong>2-Card Flush:</strong> 1:1</li>
+                  </ul>
+                </div>
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">4. War is Madness</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>Higher Card:</strong> 1:1{isRigged && !isAdvantage ? ' (must win by 2)' : ''}</li>
+                    <li><strong>Tie:</strong> {isAdvantage ? 'Pays 1:2' : 'Loses'}</li>
+                    <li>{isUnfair && !isAdvantage ? 'Aces are low' : 'Aces high, 2s low'} · max {money(currentBjTier.maxBet)}</li>
+                  </ul>
+                </div>
+                <div className="bg-[#101215] p-3 rounded-xl border border-slate-600/70 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">5. House Money</div>
+                  <ul className="text-slate-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong>AK Suited:</strong> {isUnfair && !isAdvantage ? '8' : '9'}:1</li>
+                    <li><strong>Straight Flush (not A-K):</strong> 4:1</li>
+                    <li><strong>Pair:</strong> 3:1</li>
+                    <li><strong>Straight:</strong> 1:1</li>
+                    <li>Collect the win or press it onto the main bet.</li>
+                  </ul>
                 </div>
               </div>
             ) : activeGame === 'roulette' ? (
@@ -15707,6 +15814,8 @@ export default function CasinoGames() {
                 <span>Crazy 4 Poker</span>
               ) : activeGame === 'blackjackswitch' ? (
                 <span>Blackjack Switch</span>
+              ) : activeGame === 'doubledownmadness' ? (
+                <span>Double Down Madness</span>
               ) : activeGame === 'videopoker' ? (
                 <span>Video Poker</span>
               ) : activeGame === 'paigow' ? (
@@ -15754,6 +15863,14 @@ export default function CasinoGames() {
                     : isAdvantage
                     ? '6-Deck · S17 · 3:2 BJ · Early Surrender · Hit/Resplit Aces · Switched BJ Counts · Super Match · Push 22'
                     : '6-Deck · H17 · 1:1 BJ · Switch Once · DAS · Split to 4 · Dealer 22 Pushes · Super Match · Push 22')
+                : activeGame === 'doubledownmadness'
+                ? (isRigged
+                    ? '6-Deck · H17 · 6:5 Unsuited BJ · Dealer 22 & 23 Push · One Double · Push 22 9:1'
+                    : isUnfair
+                    ? '8-Deck · H17 · 3:2 BJ · Dealer 22 Pushes · Two Doubles · No Double on Hard 9'
+                    : isAdvantage
+                    ? '4-Deck · S17 · Suited BJ 2:1 · Live Count · 5-Card Charlie · One Card Start · Push 22 22 or 23'
+                    : '6-Deck · H17 · 1 Card Start · Hit & Double Repeatedly · Dealer 22 Pushes · Suited BJ 2:1 · Two Random Side Bets')
                 : activeGame === 'blackjack'
                 ? (isAdvantage ? '4-Deck · No Cut Card · Live Hi-Lo Count · 5-Card Charlie · S17 · 3:2 BJ · DAS · Multi-Side Bets' : isRigged
                     ? 'H17 · 6:5 BJ · No Resplit Aces · No DAS · Double 10/11 · Push on 22 · Multi-Side Bets'
@@ -15878,9 +15995,9 @@ export default function CasinoGames() {
           <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
             <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
             <select
-              value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
+              value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
               onChange={(e) => {
-                if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch') setBjTierId(e.target.value);
+                if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness') setBjTierId(e.target.value);
                 else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
                 else if (activeGame === 'craps') setCrapsTierId(e.target.value);
                 else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
@@ -15896,6 +16013,7 @@ export default function CasinoGames() {
               disabled={
                 ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
                 (activeGame === 'blackjackswitch' && bjSwitchPhase !== 'betting') ||
+                (activeGame === 'doubledownmadness' && ddmPhase !== 'betting') ||
                 (activeGame === 'roulette' && rouletteSpinning) ||
                 (activeGame === 'baccarat' && baccaratDealing) ||
                 (activeGame === 'craps' && crapsRolling) ||
@@ -15915,7 +16033,7 @@ export default function CasinoGames() {
               }
               className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
             >
-              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
+              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
                 const isUnlocked = bankroll >= tier.unlock;
                 return (
                   <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
@@ -16097,6 +16215,8 @@ export default function CasinoGames() {
         <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       ) : activeGame === 'blackjackswitch' ? (
         <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound }} />
+      ) : activeGame === 'doubledownmadness' ? (
+        <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound }} />
       ) : activeGame === 'roulette' ? (
         <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (

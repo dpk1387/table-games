@@ -8,6 +8,8 @@ const GAME_LABELS = {
   blackjack: 'Blackjack',
   freebet: 'Free Bet Blackjack',
   spanish21: 'Spanish 21',
+  blackjackswitch: 'Blackjack Switch',
+  doubledownmadness: 'Double Down Madness',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   craps: 'Craps',
