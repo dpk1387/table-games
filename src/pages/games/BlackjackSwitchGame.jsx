@@ -30,6 +30,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const [dealerCards, setDealerCards] = useState([]);
   const [activeHand, setActiveHand] = useState(0);
   const [hasSwitched, setHasSwitched] = useState(false);
+  const switchedRef = useRef(false);
   const [superResult, setSuperResult] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
@@ -255,6 +256,7 @@ export default function BlackjackSwitchGame({ ctx }) {
     setSuperResult(superVal > 0 ? evaluateSuperMatch([...h1, ...h2], { isUnfair, isRigged }) : null);
     setSummary(null);
     setHasSwitched(false);
+    switchedRef.current = false;
     setActiveHand(0);
     setPhase('switch');
   };
@@ -262,6 +264,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const handleSwitch = () => {
     if (phase !== 'switch' || hasSwitched) return;
     setHasSwitched(true);
+    switchedRef.current = true;
     setHands((prev) => {
       const [a, b] = prev;
       if (a.cards.length < 2 || b.cards.length < 2) return prev;
@@ -295,9 +298,17 @@ export default function BlackjackSwitchGame({ ctx }) {
     trackChallenge?.({
       hands: finalHands.map((h, i) => {
         const info = calculateHandTotal(h.cards);
-        return { total: info.total, isSoft: info.isSoft, won: !h.isSurrendered && (results[i]?.net || 0) > 0 };
+        const outcome = results[i]?.outcome;
+        return {
+          total: info.total,
+          isSoft: info.isSoft,
+          won: outcome === 'WIN' || outcome === 'BLACKJACK',
+          push: outcome === 'PUSH',
+          doubled: Boolean(h.isDoubled),
+        };
       }),
-      dealerUpcard: finalDealer[0]?.rank || null,
+      dealerTotal: calculateHandTotal(finalDealer).total,
+      hasSwitched: switchedRef.current,
     });
     setSummary({
       results,

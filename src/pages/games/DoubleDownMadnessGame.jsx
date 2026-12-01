@@ -39,6 +39,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [dealerCards, setDealerCards] = useState([]);
   const [stake, setStake] = useState(0);
   const [doublesUsed, setDoublesUsed] = useState(0);
+  const ddAfterHitRef = useRef(false);
+  const ddInRangeRef = useRef(false);
   const [startAce, setStartAce] = useState(false);
   const [sideResults, setSideResults] = useState([]);
   const [houseMoney, setHouseMoney] = useState(/** @type {any} */ (null));
@@ -190,8 +192,10 @@ export default function DoubleDownMadnessGame({ ctx }) {
     {
       const info = calculateHandTotal(handCards);
       trackChallenge?.({
-        hands: [{ total: info.total, isSoft: info.isSoft, won: mainNet > 0 }],
-        dealerUpcard: finalDealerCards[0]?.rank || null,
+        won: mainNet > 0,
+        doublesUsed,
+        doubledAfterHit: ddAfterHitRef.current,
+        doubledInRange: ddInRangeRef.current,
       });
     }
     setSummary({
@@ -288,6 +292,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setLastBets({ wager: base, sides: { ...sides } });
     setStake(base);
     setDoublesUsed(0);
+    ddAfterHitRef.current = false;
+    ddInRangeRef.current = false;
     setPressed(0);
     setSummary(null);
     setInsuranceTaken(null);
@@ -420,6 +426,11 @@ export default function DoubleDownMadnessGame({ ctx }) {
       setStake(nextStake);
       stateRef.current.stake = nextStake;
       setDoublesUsed(doublesUsed + 1);
+      if (playerCards.length > 1) ddAfterHitRef.current = true;
+      // "Sweet Spot" counts a double taken on hard 9-11 or soft 12-18.
+      if ((!info.isSoft && info.total >= 9 && info.total <= 11) || (info.isSoft && info.total >= 12 && info.total <= 18)) {
+        ddInRangeRef.current = true;
+      }
       setPlayerCards(next);
       stateRef.current.playerCards = next;
       const nextInfo = calculateHandTotal(next);

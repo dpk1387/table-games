@@ -1,53 +1,83 @@
-import { Trophy, RotateCcw, X, Play } from 'lucide-react';
+import { useState } from 'react';
+import { Trophy, RotateCcw, X, Play, BarChart3 } from 'lucide-react';
 import { CHALLENGE_UNIT, getChallengeGroups, loadChallengeState, resetChallengeState } from '@/lib/casino/challenges';
+import { accentOf } from './challengeAccents';
+import ChallengeStats from './ChallengeStats';
 
-const UNIT_LABEL = { hands: 'Hands', rolls: 'Rolls', spins: 'Spins', tickets: 'Tickets' };
+const UNIT_LABEL = { hands: 'Hands', rounds: 'Rounds', rolls: 'Rolls', spins: 'Spins', tickets: 'Tickets' };
 
 function formatUnits(units) {
   return (units * CHALLENGE_UNIT).toLocaleString();
 }
 
-function ChallengeRow({ item, bankroll, onPlay }) {
+function ChallengeRow({ item, bankroll, onPlay, onStats }) {
   const complete = item.done >= item.total;
+  const accent = accentOf(item.accent);
   return (
-    <div className="w-full rounded-xl border border-emerald-700/70 bg-[#081a0e] px-3 py-2 flex items-center gap-3">
+    <div className={`w-full rounded-xl border ${accent.border} ${accent.bg} px-3 py-2 flex items-center gap-3`}>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-black text-emerald-100 truncate">{item.name}</span>
+          <span className={`text-xs font-black truncate ${accent.text}`}>{item.name}</span>
           {complete && (
             <span className="text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-400 text-black">Complete</span>
           )}
         </div>
-        <p className="text-[10px] text-emerald-300/70 leading-tight">{item.detail}</p>
-        <div className="mt-1 h-1 w-full rounded-full bg-emerald-950 overflow-hidden">
+        <p className={`text-[10px] leading-tight ${accent.sub}`}>{item.detail}</p>
+        <div className="mt-1 h-1 w-full rounded-full bg-black/40 overflow-hidden">
           <div
-            className={`h-full rounded-full ${complete ? 'bg-amber-400' : 'bg-emerald-500'}`}
+            className={`h-full rounded-full ${complete ? 'bg-amber-400' : accent.bar}`}
             style={{ width: `${Math.round(item.pct * 100)}%` }}
           />
         </div>
+        <div className={`mt-1 text-[9px] ${accent.sub}`}>Best: {item.best.text}</div>
       </div>
       <div className="w-24 shrink-0 text-right">
-        <div className="text-[11px] font-black text-emerald-200">{item.done}/{item.total}</div>
-        <div className="text-[9px] text-emerald-400/70">{item.played} {UNIT_LABEL[item.unit] || ''}</div>
-        <div className="text-[9px] text-emerald-300/60">
+        <div className={`text-[11px] font-black ${accent.text}`}>{item.done}/{item.total}</div>
+        <div className={`text-[9px] ${accent.sub}`}>{item.played} {UNIT_LABEL[item.unit] || ''}</div>
+        <div className={`text-[9px] ${accent.sub}`}>
           Bank: {bankroll === null || bankroll === undefined ? formatUnits(item.bankrollUnits) : bankroll.toLocaleString()}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={() => onPlay(item)}
-        className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 text-black text-[11px] font-black hover:bg-emerald-400 cursor-pointer"
-      >
-        <Play size={12} /> Play
-      </button>
+      <div className="shrink-0 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => onPlay(item)}
+          className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 text-black text-[11px] font-black hover:bg-emerald-400 cursor-pointer"
+        >
+          <Play size={12} /> Play
+        </button>
+        <button
+          type="button"
+          onClick={() => onStats(item)}
+          className="flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg border border-white/20 text-[10px] font-bold text-white/80 hover:bg-white/10 cursor-pointer"
+        >
+          <BarChart3 size={11} /> Stats
+        </button>
+      </div>
     </div>
   );
 }
 
 export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {} }) {
+  const [version, setVersion] = useState(0);
+  const [statsItem, setStatsItem] = useState(null);
   const groups = getChallengeGroups(loadChallengeState());
+
+  if (statsItem) {
+    return (
+      <ChallengeStats
+        item={statsItem}
+        bankroll={challengeSessions[statsItem.id]}
+        onClose={() => {
+          setStatsItem(null);
+          setVersion((v) => v + 1);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" key={version}>
       <div className="bg-[#0c2214] border-2 border-emerald-500/80 rounded-3xl w-full max-w-3xl p-5 shadow-2xl relative max-h-[88vh] overflow-y-auto space-y-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2 text-amber-300 font-black text-xl">
@@ -62,19 +92,23 @@ export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {
           Challenges only track when played from their own isolated bankroll. Bets run 1-5 units, where 1 unit = {CHALLENGE_UNIT.toLocaleString()} chips.
           If the challenge bankroll reaches zero the run is over.
         </p>
-        {groups.map((group) => (
-          <div key={group.game} className="space-y-1.5">
-            <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider block">{group.game}</span>
-            {group.items.map((item) => (
-              <ChallengeRow
-                key={item.id}
-                item={item}
-                bankroll={challengeSessions[item.id]}
-                onPlay={onPlay}
-              />
-            ))}
-          </div>
-        ))}
+        {groups.map((group) => {
+          const accent = accentOf(group.items[0]?.accent);
+          return (
+            <div key={group.game} className="space-y-1.5">
+              <span className={`text-[11px] font-black uppercase tracking-wider block ${accent.text}`}>{group.game}</span>
+              {group.items.map((item) => (
+                <ChallengeRow
+                  key={item.id}
+                  item={item}
+                  bankroll={challengeSessions[item.id]}
+                  onPlay={onPlay}
+                  onStats={setStatsItem}
+                />
+              ))}
+            </div>
+          );
+        })}
         <button
           type="button"
           onClick={() => {
