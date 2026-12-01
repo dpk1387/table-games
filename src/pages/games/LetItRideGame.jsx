@@ -404,7 +404,7 @@ export default function LetItRideGame({ ctx }) {
                           disabled={lirDealing || (prevLastBets.base || 0) <= 0}
                           className="px-2.5 py-1.5 rounded-lg bg-lime-900 hover:bg-lime-800 disabled:opacity-40 text-lime-200 text-[11px] font-bold cursor-pointer"
                         >
-                          Same Bet <Key>S</Key>
+                          Same Bet
                         </button>
                         <button
                           type="button"

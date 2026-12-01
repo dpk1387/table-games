@@ -447,7 +447,7 @@ export default function HighCardFlushGame({ ctx }) {
                   disabled={hcfDealing || (hcfLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-sky-900 hover:bg-sky-800 disabled:opacity-40 text-sky-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet <Key>S</Key>
+                  Same Bet
                 </button>
                 <button
                   type="button"

@@ -47,6 +47,8 @@ import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as 
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 import BustedSessionModal from '@/components/casino/BustedSessionModal';
 import BlackjackGame from './games/BlackjackGame';
+import FreeBetBlackjackGame from './games/FreeBetBlackjackGame';
+import Spanish21Game from './games/Spanish21Game';
 import RouletteGame from './games/RouletteGame';
 import BaccaratGame from './games/BaccaratGame';
 import CrapsGame from './games/CrapsGame';
@@ -12314,11 +12316,6 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && gamePhase === 'betting') {
-        e.preventDefault();
-        handleRebet();
-        return;
-      }
       if (key === 'i' && gamePhase === 'insurance') {
         e.preventDefault();
         const bjOffer = Boolean(slots[0]?.hands?.[0] && calculateHandTotal(slots[0].hands[0].cards, false).isBlackjack);
@@ -12360,25 +12357,16 @@ export default function CasinoGames() {
       if (key === 'enter') {
         e.preventDefault();
         handleSpinRoulette();
-      } else if (key === 's' && !rouletteSpinning && (!isMultiplayer || mpStage === 'wager')) {
-        e.preventDefault();
-        handleRebetRoulette();
       }
     } else if (activeGame === 'baccarat') {
       if (key === 'enter') {
         e.preventDefault();
         handleDealBaccarat();
-      } else if (key === 's' && !baccaratDealing && (!isMultiplayer || mpStage === 'wager')) {
-        e.preventDefault();
-        handleRebetBaccarat();
       }
     } else if (activeGame === 'craps') {
       if (key === 'enter') {
         e.preventDefault();
         handleRollCraps();
-      } else if (key === 's' && !crapsRolling && (!isMultiplayer || (mpStage === 'wager' && mpCrapsBettingMode === 'editing_player'))) {
-        e.preventDefault();
-        handleRebetCraps();
       }
     } else if (activeGame === 'ultimateth') {
       if (key === 'enter') {
@@ -12391,10 +12379,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && uthStage === 'betting' && !uthDealing) {
-        e.preventDefault();
-        handleRebetUth();
-      } else if (key === 'b' && !uthDealing && (!isMultiplayer || uthCardsRevealed)) {
+      if (key === 'b' && !uthDealing && (!isMultiplayer || uthCardsRevealed)) {
         if (uthStage === 'preflop') {
           e.preventDefault();
           handleUthPreflopPlay(4);
@@ -12434,10 +12419,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && cspStage === 'betting' && !cspDealing) {
-        e.preventDefault();
-        handleRebetCsp();
-      } else if ((key === 'r' || key === 'b') && cspStage === 'decision' && !cspDealing) {
+      if ((key === 'r' || key === 'b') && cspStage === 'decision' && !cspDealing) {
         e.preventDefault();
         handleCspRaise();
       } else if (key === 'f' && cspStage === 'decision' && !cspDealing) {
@@ -12455,10 +12437,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && c4Stage === 'betting' && !c4Dealing) {
-        e.preventDefault();
-        handleRebetC4();
-      } else if (key === '1' && c4Stage === 'decision' && !c4Dealing) {
+      if (key === '1' && c4Stage === 'decision' && !c4Dealing) {
         e.preventDefault();
         handleC4Play(1);
       } else if (key === '2' && c4Stage === 'decision' && !c4Dealing) {
@@ -12485,10 +12464,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && djStage === 'betting' && !djDealing) {
-        e.preventDefault();
-        handleRebetDj();
-      } else if ((key === 'p' || key === 'b') && djStage === 'decision' && !djDealing) {
+      if ((key === 'p' || key === 'b') && djStage === 'decision' && !djDealing) {
         e.preventDefault();
         handleDjPlay();
       } else if (key === 'f' && djStage === 'decision' && !djDealing) {
@@ -12506,10 +12482,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && hcfStage === 'betting' && !hcfDealing) {
-        e.preventDefault();
-        handleRebetHcf();
-      } else if (key === '1' && hcfStage === 'decision' && !hcfDealing) {
+      if (key === '1' && hcfStage === 'decision' && !hcfDealing) {
         e.preventDefault();
         handleHcfRaise(1);
       } else if (key === '2' && hcfStage === 'decision' && !hcfDealing) {
@@ -12539,10 +12512,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && warStage === 'betting' && !warDealing) {
-        e.preventDefault();
-        handleRebetWar();
-      } else if (key === 's' && warStage === 'tie' && !warDealing) {
+      if (key === 's' && warStage === 'tie' && !warDealing) {
         e.preventDefault();
         handleWarSurrender();
       } else if (key === 'w' && warStage === 'tie' && !warDealing) {
@@ -12560,10 +12530,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && tcpStage === 'betting' && !tcpDealing) {
-        e.preventDefault();
-        handleRebetTcp();
-      } else if ((key === 'b' || key === 'p') && tcpStage === 'decision' && !tcpDealing && (!isMultiplayer || tcpCardsRevealed) && tcpBets.ante > 0) {
+      if ((key === 'b' || key === 'p') && tcpStage === 'decision' && !tcpDealing && (!isMultiplayer || tcpCardsRevealed) && tcpBets.ante > 0) {
         e.preventDefault();
         handleTcpPlay();
       } else if (key === 'f' && tcpStage === 'decision' && !tcpDealing && (!isMultiplayer || tcpCardsRevealed) && tcpBets.ante > 0) {
@@ -12611,10 +12578,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && pgStage === 'betting' && !pgDealing) {
-        e.preventDefault();
-        handleRebetPg();
-      } else if (key === 'h' && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && (!isMultiplayer || pgCardsRevealed)) {
+      if (key === 'h' && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && (!isMultiplayer || pgCardsRevealed)) {
         e.preventDefault();
         handleApplyPgHouseWay();
       } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key) && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && (!isMultiplayer || pgCardsRevealed)) {
@@ -12632,10 +12596,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && msStage === 'betting' && !msDealing) {
-        e.preventDefault();
-        handleRebetMs();
-      } else if (['street3', 'street4', 'street5'].includes(msStage) && !msDealing && (!isMultiplayer || msCardsRevealed)) {
+      if (['street3', 'street4', 'street5'].includes(msStage) && !msDealing && (!isMultiplayer || msCardsRevealed)) {
         if (key === '1' || key === '2' || key === '3') {
           e.preventDefault();
           handleMsStreetBet(Number(key));
@@ -12648,17 +12609,11 @@ export default function CasinoGames() {
       if (key === 'enter') {
         e.preventDefault();
         handleRollSicbo();
-      } else if (key === 's' && !sicboRolling && (!isMultiplayer || mpStage === 'wager')) {
-        e.preventDefault();
-        handleRebetSicbo();
       }
     } else if (activeGame === 'keno') {
       if (key === 'enter' && !kenoDrawing && kenoAutoplayMode === 'none') {
         e.preventDefault();
         handleStartKenoDraw();
-      } else if (key === 's' && !kenoDrawing && kenoAutoplayMode === 'none' && !isMultiplayer) {
-        e.preventDefault();
-        handleRebetKeno();
       } else if (key === 'q' && !kenoDrawing && kenoAutoplayMode === 'none' && (!isMultiplayer || mpStage === 'wager')) {
         e.preventDefault();
         handleQuickPickKeno(10);
@@ -12677,10 +12632,7 @@ export default function CasinoGames() {
         }
         return;
       }
-      if (key === 's' && lirStage === 'betting' && !lirDealing) {
-        e.preventDefault();
-        handleRebetLir();
-      } else if (key === 'p' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (!isMultiplayer || lirCardsRevealed)) {
+      if (key === 'p' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (!isMultiplayer || lirCardsRevealed)) {
         e.preventDefault();
         handleLirPullBack();
       } else if (key === 'l' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (!isMultiplayer || lirCardsRevealed)) {
@@ -16211,9 +16163,10 @@ export default function CasinoGames() {
       {/* ============================================================== */}
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
-      {activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21 ? (
-        <BlackjackGame ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
-      ) : activeGame === 'blackjackswitch' ? (
+      {(activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21) ? (() => {
+        const BjView = activeGame === 'freebet' ? FreeBetBlackjackGame : isSpanish21 ? Spanish21Game : BlackjackGame;
+        return <BjView ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
+      })() : activeGame === 'blackjackswitch' ? (
         <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound }} />
       ) : activeGame === 'doubledownmadness' ? (
         <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound }} />

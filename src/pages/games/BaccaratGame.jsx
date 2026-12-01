@@ -874,7 +874,7 @@ export default function BaccaratGame({ ctx }) {
             disabled={lastRebetTotal === 0 || baccaratDealing}
             className="px-3 py-1.5 rounded-xl bg-[#0b4223] hover:bg-[#11572f] text-amber-100 border border-emerald-500/40 text-xs font-bold disabled:opacity-40 cursor-pointer"
           >
-            Same Bet <Key>S</Key>
+            Same Bet
           </button>
         </div>
 

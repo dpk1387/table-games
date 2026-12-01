@@ -306,7 +306,7 @@ export default function DjWildPokerGame({ ctx }) {
                   disabled={djDealing || (djLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 disabled:opacity-40 text-blue-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet <Key>S</Key>
+                  Same Bet
                 </button>
                 <button
                   type="button"

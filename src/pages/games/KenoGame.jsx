@@ -551,7 +551,7 @@ export default function KenoGame({ ctx }) {
                       onClick={handleRebetKeno}
                       className="px-3 py-1.5 rounded-xl bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
                     >
-                      Same Bet <Key>S</Key>
+                      Same Bet
                     </button>
                   )}
                 </div>

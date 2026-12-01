@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CardView, CardSlot, create4DeckShoe, create6DeckShoe, create8DeckShoe, calculateHandTotal, getHiLoCountValue } from '@/lib/casino/cards';
+import { CardView, create4DeckShoe, create6DeckShoe, create8DeckShoe, calculateHandTotal, getHiLoCountValue } from '@/lib/casino/cards';
 import {
   DDM_SIDE_BETS,
   ddmDealerShouldHit,
@@ -469,11 +469,6 @@ export default function DoubleDownMadnessGame({ ctx }) {
         e.preventDefault();
         return;
       }
-      if (phase === 'betting' && key === 's') {
-        e.preventDefault();
-        handleRebet();
-        return;
-      }
       if (phase === 'insurance') {
         if (key === 'i' || key === 'y') resolveInsurance(true);
         if (key === 'n') resolveInsurance(false);
@@ -534,9 +529,9 @@ export default function DoubleDownMadnessGame({ ctx }) {
       <div className="text-center space-y-2 z-10 pt-3 sm:pt-6">
         <div className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-slate-300/80">Dealer</div>
         <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[80px]">
-          {[0, 1, 2, 3, 4].map((i) =>
-            dealerCards[i] ? <CardView key={`d-${i}`} card={dealerCards[i]} /> : <CardSlot key={`d-${i}`} />
-          )}
+          {dealerCards.map((c, i) => (
+            <CardView key={`d-${i}`} card={c} />
+          ))}
         </div>
         {dealerShownTotal > 0 && (
           <div className="text-xs font-mono font-black text-slate-200">
@@ -624,10 +619,10 @@ export default function DoubleDownMadnessGame({ ctx }) {
       <div className="z-10 mt-2">
         <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 border-2 bg-[#24272a]/90 border-slate-600/70 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-200 pb-1.5 border-b border-slate-600/60">
-            <span className="truncate">Your Hand{startAce ? ' (Ace Start — one card only)' : ''}</span>
+            <span className="truncate">Hand 1{startAce ? ' (Ace Start — one card only)' : ''}</span>
             {stake > 0 && (
               <span className="font-mono text-slate-300 shrink-0">
-                Stake: {money(stake)}
+                Main Bet: {money(stake)}
                 {doublesUsed > 0 ? ` · ${doublesUsed} double${doublesUsed > 1 ? 's' : ''}` : ''}
               </span>
             )}
@@ -686,28 +681,79 @@ export default function DoubleDownMadnessGame({ ctx }) {
               </div>
             </div>
           ) : (
-            <>
-              <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[74px] my-3">
-                {[0, 1, 2, 3, 4, 5, 6].map((i) =>
-                  playerCards[i] ? <CardView key={`p-${i}`} card={playerCards[i]} size="small" /> : <CardSlot key={`p-${i}`} />
-                )}
+            <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="p-2.5 sm:p-3 rounded-2xl border bg-[#2c3034] border-slate-500/60">
+                  <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[74px]">
+                    {playerCards.map((c, i) => (
+                      <CardView key={`p-${i}`} card={c} size="small" />
+                    ))}
+                  </div>
+                  <div className="text-center mt-2 flex items-center justify-center gap-1.5 flex-wrap text-xs font-mono font-bold min-h-[22px]">
+                    <span className={info.isBust ? 'text-rose-400' : 'text-slate-100'}>
+                      {info.isBust ? `Bust (${info.total})` : `Total: ${info.total}`}
+                    </span>
+                    {doublesUsed > 0 && (
+                      <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">
+                        {doublesUsed} double{doublesUsed > 1 ? 's' : ''}
+                      </span>
+                    )}
+                    {insuranceBet > 0 && (
+                      <span className="text-slate-300 text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-500/40">
+                        Insurance {money(insuranceBet)}
+                      </span>
+                    )}
+                    {pressed > 0 && (
+                      <span className="text-emerald-300 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40">
+                        Pressed {money(pressed)}
+                      </span>
+                    )}
+                    {summary?.main?.outcome && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-extrabold ${
+                          summary.main.outcome === 'Win' || summary.main.outcome === 'Blackjack'
+                            ? 'bg-emerald-950 border border-emerald-500/40 text-emerald-300'
+                            : summary.main.outcome === 'Push'
+                            ? 'bg-slate-800 border border-slate-600 text-slate-200'
+                            : 'bg-rose-950 border border-rose-500/40 text-rose-300'
+                        }`}
+                      >
+                        {summary.main.outcome}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="text-center flex items-center justify-center gap-1.5 flex-wrap text-xs font-mono font-bold min-h-[22px]">
-                <span className={info.isBust ? 'text-rose-400' : 'text-slate-100'}>
-                  {info.isBust ? `Bust (${info.total})` : `Total: ${info.total}`}
-                </span>
-                {insuranceBet > 0 && (
-                  <span className="text-slate-300 text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-500/40">
-                    Insurance {money(insuranceBet)}
-                  </span>
-                )}
-                {pressed > 0 && (
-                  <span className="text-emerald-300 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40">
-                    Pressed {money(pressed)}
-                  </span>
-                )}
-              </div>
-            </>
+
+              {offeredSides.some((k) => (sideBets[k] || 0) > 0) && (
+                <div className="w-full sm:w-44 shrink-0 bg-[#1c1f22] border border-slate-500/40 rounded-2xl p-2.5 text-[11px] space-y-1.5">
+                  <div className="font-extrabold text-slate-200 uppercase tracking-wider text-[10px] pb-1 border-b border-slate-600/40">
+                    Side Bets
+                  </div>
+                  {offeredSides.map((key) => {
+                    const bet = sideBets[key] || 0;
+                    if (bet <= 0) return null;
+                    const res = sideResults.find((r) => r.key === key);
+                    return (
+                      <div key={key} className="flex justify-between items-center gap-2 text-slate-300">
+                        <span className="truncate">{SIDE_LABELS[key]}:</span>
+                        {!res ? (
+                          <span className="font-mono">{money(bet)}</span>
+                        ) : res.pending ? (
+                          <span className="text-emerald-300 font-black">+{money(res.winAmount)}</span>
+                        ) : res.deferred ? (
+                          <span className="text-slate-400 font-mono">open</span>
+                        ) : res.win ? (
+                          <span className="text-amber-300 font-black">+{money(Math.round(bet * res.multiplier))}</span>
+                        ) : (
+                          <span className="text-rose-400 font-bold">-{money(bet)}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -766,7 +812,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                 disabled={lastBets.wager === 0}
                 className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet <Key>S</Key>
+                Same Bet
               </button>
             </div>
 

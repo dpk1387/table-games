@@ -544,7 +544,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                   }
                   className="px-2.5 py-1.5 rounded-lg bg-purple-900 hover:bg-purple-800 disabled:opacity-40 text-purple-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet <Key>S</Key>
+                  Same Bet
                 </button>
                 <button
                   type="button"

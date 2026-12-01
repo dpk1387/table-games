@@ -965,7 +965,7 @@ export default function RouletteGame({ ctx }) {
                 disabled={lastRouletteBets.length === 0 || rouletteSpinning}
                 className="px-3 py-1.5 rounded-xl bg-purple-900 hover:bg-purple-800 text-purple-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet <Key>S</Key>
+                Same Bet
               </button>
             </div>
 

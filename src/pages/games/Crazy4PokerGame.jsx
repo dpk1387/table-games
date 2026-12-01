@@ -391,7 +391,7 @@ export default function Crazy4PokerGame({ ctx }) {
                   disabled={c4Dealing || (c4LastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-pink-900 hover:bg-pink-800 disabled:opacity-40 text-pink-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet <Key>S</Key>
+                  Same Bet
                 </button>
                 <button
                   type="button"
