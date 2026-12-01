@@ -23,7 +23,7 @@ const SIDE_LABELS = {
 };
 
 export default function DoubleDownMadnessGame({ ctx }) {
-  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange } = ctx;
+  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
 
   const opts = { isUnfair, isRigged, isAdvantage };
   const rules = ddmRules(opts);
@@ -187,6 +187,13 @@ export default function DoubleDownMadnessGame({ ctx }) {
     const net = mainNet + sideNet;
 
     recordRound(net, mainNet, sideNet);
+    {
+      const info = calculateHandTotal(handCards);
+      trackChallenge?.({
+        hands: [{ total: info.total, isSoft: info.isSoft, won: mainNet > 0 }],
+        dealerUpcard: finalDealerCards[0]?.rank || null,
+      });
+    }
     setSummary({
       main,
       dealerTotal: calculateHandTotal(finalDealerCards).total,
