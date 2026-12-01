@@ -45,6 +45,20 @@ import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, La
 import { formatBetAmount, formatStakeRange } from '@/lib/money';
 import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
+import ChallengesPanel from '@/components/casino/ChallengesPanel';
+import {
+  loadChallengeState,
+  saveChallengeState,
+  recordBlackjackRound,
+  recordRouletteSpin,
+  recordBaccaratRound,
+  recordSicBoRoll,
+  recordKenoTicket,
+  recordCasinoWarHand,
+  recordVideoPokerHand,
+  recordCrapsPointRoll,
+  recordCrapsComboRoll,
+} from '@/lib/casino/challenges';
 import BustedSessionModal from '@/components/casino/BustedSessionModal';
 import BlackjackGame from './games/BlackjackGame';
 import FreeBetBlackjackGame from './games/FreeBetBlackjackGame';
@@ -716,6 +730,12 @@ export default function CasinoGames() {
   const [showBettingLimitsModal, setShowBettingLimitsModal] = useState(false);
   const [showSideBetRulesModal, setShowSideBetRulesModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
+  const [showChallengesPanel, setShowChallengesPanel] = useState(false);
+  const challengeStateRef = useRef(loadChallengeState());
+  const recordChallenge = (recorder, payload) => {
+    challengeStateRef.current = recorder(challengeStateRef.current, payload);
+    saveChallengeState(challengeStateRef.current);
+  };
   const [statsChartPlayerId, setStatsChartPlayerId] = useState('all');
   const [expandedStatsSessionId, setExpandedStatsSessionId] = useState(/** @type {string | null} */ (null));
 
@@ -2200,6 +2220,17 @@ export default function CasinoGames() {
         const nextPersistentSum = Object.values(res.nextBets).reduce((s, v) => s + v, 0);
         const survivingBets = nextPersistentSum <= newBal ? res.nextBets : {};
         const survivingBetSum = Object.values(survivingBets).reduce((s, v) => s + v, 0);
+        // CHALLENGES: point cycles, come-out 7/11 and the ordered dice combo
+        {
+          const passLineActive = (activeSoloBets.passLine || 0) > 0;
+          const madePoint = crapsPoint !== null && sum === crapsPoint;
+          const placeBetCount = Object.keys(activeSoloBets).filter((k) => k.startsWith('place') && activeSoloBets[k] > 0).length;
+          const wonLineOrPlace = (res.outcomeNotes || []).some(
+            (n) => n.includes('Pass Line Win') || n.includes('Come Win') || (n.includes('Place ') && n.includes('Hit!')),
+          );
+          recordChallenge(recordCrapsPointRoll, { pointBefore: crapsPoint, sum, passLineActive, madePoint });
+          recordChallenge(recordCrapsComboRoll, { d1, d2, wonLineOrPlace, placeBetCount });
+        }
         updateSessionStats(netProfit, newBal, {
           checkBust: survivingBetSum === 0,
           incrementRound: true,
@@ -5321,6 +5352,10 @@ export default function CasinoGames() {
       format: money,
     });
     const newBal = Math.max(0, bankroll + res.netProfit);
+    recordChallenge(recordCasinoWarHand, {
+      rank: playerCard?.rank ?? null,
+      won: (res.mainNet || 0) > 0,
+    });
     updateSessionStats(res.netProfit, newBal, {
       checkBust: true,
       incrementRound: true,
@@ -5651,6 +5686,21 @@ export default function CasinoGames() {
         winningCardIds: handEval.winningCardIds || [],
         type: netProfit > 0 ? 'win' : netProfit === 0 && payoutCoins > 0 ? 'push' : 'loss',
       });
+
+      // CHALLENGES: which rank made four of a kind (the joker takes the majority rank)
+      {
+        let quadRank = null;
+        if (handEval.key === 'fourKind') {
+          const counts = {};
+          finalHand.forEach((c) => {
+            if (!c || c.isJoker || c.rank === 'JOKER') return;
+            counts[c.rank] = (counts[c.rank] || 0) + 1;
+          });
+          const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+          if (best) quadRank = best[0];
+        }
+        recordChallenge(recordVideoPokerHand, { quadRank });
+      }
 
       if (isMultiplayer && currentMpBettor) {
         const entry = {
@@ -8231,6 +8281,12 @@ export default function CasinoGames() {
 
       const netWin = Math.round(totalPayout - totalWager);
       const newBal = Math.round(bankroll + netWin);
+      recordChallenge(recordSicBoRoll, {
+        betCount: normalizedBets.length,
+        wonTotals: normalizedBets
+          .filter((b) => b.type === 'total' && evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged, isAdvantage).win)
+          .map((b) => b.nums[0]),
+      });
       updateSessionStats(netWin, newBal, {
         checkBust: true,
         incrementRound: true,
@@ -8513,6 +8569,11 @@ export default function CasinoGames() {
         kenoBankrollRef.current = newBal;
 
         setKenoDrawing(false);
+        recordChallenge(recordKenoTicket, {
+          caught: sortedSpots.filter((n) => drawn20.includes(n)),
+          isWin: outcome.isWin,
+          spots: sortedSpots.length,
+        });
         updateSessionStats(outcome.netProfit, newBal, {
           checkBust: true,
           incrementRound: true,
@@ -10899,6 +10960,28 @@ export default function CasinoGames() {
 
     setSlots(settledSlots);
 
+    // CHALLENGES: per-hand totals/softness and the dealer upcard
+    try {
+      const challengeHands = [];
+      settledSlots.forEach((slot) => {
+        (slot.hands || []).forEach((h) => {
+          if (!h.cards || h.cards.length === 0) return;
+          const info = calculateHandTotal(h.cards);
+          challengeHands.push({
+            total: info.total,
+            isSoft: info.isSoft,
+            won: ['win', 'bj', 'charlie'].includes(h.outcome),
+          });
+        });
+      });
+      const upcard = (dealerCards || [])[0];
+      const upRank = upcard ? (upcard.rank === 'A' ? 'A' : upcard.rank === '10' ? '10' : upcard.rank) : null;
+      const upKey = upRank === 'J' || upRank === 'Q' || upRank === 'K' ? upRank : upRank;
+      recordChallenge(recordBlackjackRound, { hands: challengeHands, dealerUpcard: upKey });
+    } catch {
+      /* challenge tracking must never break a hand */
+    }
+
     const totalReturns = Math.round(mainReturns + sideReturns);
     const totalWagersPlacedInRound = Math.round(mainPlaced + sidePlaced);
     const mainNetDelta = Math.round(mainReturns - mainPlaced);
@@ -11296,6 +11379,10 @@ export default function CasinoGames() {
 
       const netWin = Math.round(totalPayout - totalWager);
       const newBal = Math.round(bankroll + netWin);
+      recordChallenge(recordRouletteSpin, {
+        number: winningNum,
+        straightBets: normalizedBets.filter((b) => b.type === 'straight').flatMap((b) => b.numbers),
+      });
       updateSessionStats(netWin, newBal, {
         checkBust: true,
         incrementRound: true,
@@ -11783,6 +11870,14 @@ export default function CasinoGames() {
       });
 
       setBaccaratSideResults(sideResults);
+
+      // CHALLENGES: winning main-bet totals and how many cards made them
+      {
+        const winners = [];
+        if (winner === 'player' && (normMain.player || 0) > 0) winners.push({ total: pFinal, cards: finalPCards.length });
+        if (winner === 'banker' && (normMain.banker || 0) > 0) winners.push({ total: bFinal, cards: finalBCards.length });
+        recordChallenge(recordBaccaratRound, { winners });
+      }
 
       // Roadmap update
       setBaccaratRoadmap((prev) => [
@@ -15256,6 +15351,10 @@ export default function CasinoGames() {
       )}
 
       {/* SESSION STATS MODAL */}
+      {showChallengesPanel && (
+        <ChallengesPanel onClose={() => setShowChallengesPanel(false)} />
+      )}
+
       {showStatsModal && currentSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in">
           <div className="bg-[#0c2214] border-2 border-emerald-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto">
@@ -16031,6 +16130,15 @@ export default function CasinoGames() {
             </select>
           </div>
 
+          {/* Challenges */}
+          <button
+            type="button"
+            onClick={() => setShowChallengesPanel(true)}
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
+          >
+            <Trophy size={14} /> Challenges
+          </button>
+
           {/* Session Stats */}
           <button
             type="button"
@@ -16199,9 +16307,9 @@ export default function CasinoGames() {
         const BjView = activeGame === 'freebet' ? FreeBetBlackjackGame : isSpanish21 ? Spanish21Game : BlackjackGame;
         return <BjView ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       })() : activeGame === 'blackjackswitch' ? (
-        <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound }} />
+        <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound, trackChallenge: (payload) => recordChallenge(recordBlackjackRound, payload) }} />
       ) : activeGame === 'doubledownmadness' ? (
-        <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound }} />
+        <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordBlackjackRound, payload) }} />
       ) : activeGame === 'roulette' ? (
         <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (

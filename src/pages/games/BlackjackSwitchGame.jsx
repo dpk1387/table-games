@@ -16,7 +16,7 @@ const DEALER_CARD_MS = 500;
 const EMPTY_HAND = () => ({ cards: [], bet: 0, isDoubled: false, isSplit: false, isNatural: false, fromSplitAces: false });
 
 export default function BlackjackSwitchGame({ ctx }) {
-  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange } = ctx;
+  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
 
   const [phase, setPhase] = useState('betting');
   const [wager, setWager] = useState(0);
@@ -292,6 +292,13 @@ export default function BlackjackSwitchGame({ ctx }) {
     const pushNet = push22Bet > 0 ? (push.win ? push22Bet * push.multiplier : -push22Bet) : 0;
     const net = mainNet + superNet + pushNet;
     recordRound(net, mainNet, superNet + pushNet);
+    trackChallenge?.({
+      hands: finalHands.map((h, i) => {
+        const info = calculateHandTotal(h.cards);
+        return { total: info.total, isSoft: info.isSoft, won: !h.isSurrendered && (results[i]?.net || 0) > 0 };
+      }),
+      dealerUpcard: finalDealer[0]?.rank || null,
+    });
     setSummary({
       results,
       mainNet,
