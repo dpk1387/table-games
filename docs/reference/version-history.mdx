@@ -1,0 +1,49 @@
+---
+title: "Version History"
+description: "Every release of Live Casino, newest first."
+---
+
+# Version History
+
+## 1.5.0 — 2026-11-30 — Double Down Madness, side-bet polish and a real game-file split
+
+* **Double Down Madness** blackjack variant: grey felt, one face-up starting card, unlimited hit/double cycles, Ace one-card rule, dealer 22 push, suited 2:1 and unsuited 3:2 blackjack, plus Push 22, Matchmaker Madness, War Is Madness and House Money side bets (two of four offered at random per table).
+* Double Down Madness shortcuts (`H`/`S`/`D`, `C`/`P`, `I`/`N`) and a docs page, with its table rebuilt to match the standard blackjack layout.
+* Free Bet Blackjack and Spanish 21 now live in their own view files on top of a shared blackjack table instead of inside `BlackjackGame`.
+* Side bets carry over between rounds in every game, and bet amounts from high stakes up use K/M (up to 1/2/3 decimals by tier).
+* Cards deal one at a time with fixed slots, and Caribbean Stud / Let It Ride deal step by step.
+* Shortcut hints hidden on phones, `S` no longer rebets (bets persist automatically), and card-limit caps fixed on every side bet.
+* Baccarat gained scaled side-bet limits, more side bets and natural-9 advantage rules; Crazy 4 added the Diamondz side bet; blackjack 777 side bet fixed.
+
+## 1.4.1 — 2026-11-29 — Six new games, autoplay and grouped menu
+
+* New games: **Spanish 21**, **Caribbean Stud Poker**, **Crazy 4 Poker**, **Blackjack Switch**, **High Card Flush**, **Casino War** and **DJ Wild Poker**, each with fair, unfair, rigged and advantage rules.
+* Game selection reorganized into Blackjack, Roulette, Baccarat, Craps, Poker Games, Blackjack Games and Luck Games.
+* Autoplay (`A`) for roulette, craps, sic bo, baccarat, 3 Card Poker, Face Up Pai Gow and Casino War.
+* Per-game colour themes, faster staggered dealer reveals, Buster Blackjack dealer turn, true-count badge, per-game profit charts and a two-page session-result screen.
+* Keno results table and N-spot autoplay, craps tracker reset, Dash 777 and free-bet split tokens fixed.
+
+## 1.4.0 — 2026-11-18 — Free Bet Blackjack
+
+* Added **Free Bet Blackjack**: 6 decks, H17, free doubles on hard 9/10/11, free splits on 2s–9s and Aces (resplit to 4 hands), dealer 22 push, Pot of Gold and TriLux side bets, no surrender.
+* Per-game profit graph and a two-page bankroll-busted screen.
+* Advantage rules modal corrected for every game, 5-card Charlie fix, keno paytable view.
+
+## 1.3.0 — 2026-11-18 — Advantage mode rules and per-game files
+
+* Advantage-mode rules for every game (roulette without zero, baccarat natural 9, UTH flop 2x/3x, pai gow wins copies, keno 74, blackjack no-cut shoe with live Hi-Lo count).
+* Bet formatting by stake tier; bankroll left unformatted.
+* Casino logic moved to `src/lib/casino/*` and every game view to its own file in `src/pages/games/*`; unused files and Firebase removed.
+
+## 1.2.0 — 2026-11-18 — Advantage mode
+
+* Added the advantage house-rules mode alongside fair play.
+* Consolidated money/bankroll formatting into one helper and fixed bet labels across all games.
+
+## 1.1.0 — 2026-11-17 — Rigged mode
+
+* Added rigged mode as a third set of house rules, with deliberately unfair paytables and dealer behaviour in every game.
+
+## 1.0.0 — 2026-11-16 — Live Casino launch
+
+* First release: blackjack, roulette, baccarat and craps with a shared bankroll, saved sessions, starting stake tiers and a session statistics screen.
