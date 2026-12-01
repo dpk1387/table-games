@@ -10,6 +10,7 @@ import {
   Eye,
   Sparkles,
   BookOpen,
+  Trophy,
 } from 'lucide-react';
 import {
   getCasinoSessions,
@@ -111,7 +112,7 @@ export default function StartScreen() {
         </div>
 
         {/* Primary Action Buttons: Split Casino Games into Play Solo and Play with Friends */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3.5">
           <button
             type="button"
             onClick={() => {
@@ -165,7 +166,27 @@ export default function StartScreen() {
           </button>
         </div>
 
-        {/* Saved Sessions Section with Tabs */}
+        {/* Challenges entry: opens the challenge list without creating a normal session */}
+        <button
+          type="button"
+          onClick={() => navigate('/casino?challenges=1')}
+          className="group w-full mb-6 rounded-2xl bg-gradient-to-br from-[#2b1636] via-[#221129] to-[#180c1e] hover:from-[#3a1d48] hover:to-[#241129] border-2 border-purple-500/70 hover:border-purple-400 p-4 flex items-center gap-3 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform shadow shrink-0">
+            <Trophy size={20} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-base font-bold text-white block group-hover:text-purple-200 transition-colors">
+              Challenges
+            </span>
+            <span className="text-xs text-purple-200/70 block mt-0.5">
+              Beat each game's goal on its own bankroll · 1–5 units per bet
+            </span>
+          </div>
+          <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-purple-300 shrink-0">
+            No session needed
+          </span>
+        </button>
         <div className="rounded-xl border border-[#2a2f37] bg-[#1a1d22] p-4 shadow-xl">
           {/* Segmented Control Tabs */}
           <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#2a2f37]">

@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
@@ -746,6 +746,20 @@ export default function CasinoGames() {
   const [showSideBetRulesModal, setShowSideBetRulesModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [showChallengesPanel, setShowChallengesPanel] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Deep link from the start screen: /casino?challenges=1 opens the challenge list.
+  const openChallengesPanel = () => {
+    setShowSessionModal(false);
+    setShowGameSelector(false);
+    setShowTableGamesMenu(false);
+    setShowOtherGamesMenu(false);
+    setShowChallengesPanel(true);
+  };
+  useEffect(() => {
+    if (searchParams.get('challenges') !== '1') return;
+    openChallengesPanel();
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
   const challengeStateRef = useRef(loadChallengeState());
   // Challenges only advance while a challenge session is the active session.
   const challengeSession = currentSession?.challengeId ? currentSession : null;
@@ -15959,6 +15973,13 @@ export default function CasinoGames() {
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
             >
               Create Session
+            </button>
+            <button
+              type="button"
+              onClick={openChallengesPanel}
+              className="px-4 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 inline-flex items-center gap-1.5"
+            >
+              <Trophy size={13} /> Challenges
             </button>
             <Link to="/" className="block text-[11px] font-bold text-emerald-300 hover:text-white">← Exit to Home</Link>
           </div>
