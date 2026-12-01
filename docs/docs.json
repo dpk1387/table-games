@@ -68,6 +68,17 @@
             ]
           }
         ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/version-history"
+            ]
+          }
+        ]
       }
     ]
   },
