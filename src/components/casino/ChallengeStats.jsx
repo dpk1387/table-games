@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import {
-  CHALLENGE_UNIT,
   clearChallengeGameProgress,
   loadChallengeState,
   saveChallengeState,
@@ -88,7 +87,7 @@ export default function ChallengeStats({ item, bankroll, onClose }) {
           <StatCard label="Finished" value={`${current.done} / ${current.total}`} hint={`${pctLabel} of the challenge`} className={accent.text} />
           <StatCard label={UNIT_LABEL[item.unit] || 'Played'} value={current.played} />
           <StatCard label="Best result" value={item.best.won ? `${item.best.value} ${item.unit}` : current.best.text} hint={item.best.won ? 'Fastest completed run' : 'Best busted run'} className={item.best.won ? 'text-amber-300' : 'text-white/80'} />
-          <StatCard label="Remaining" value={Math.max(0, current.total - current.done)} hint={`Bankroll ${(typeof bankroll === 'number' ? bankroll : item.bankrollUnits * CHALLENGE_UNIT).toLocaleString()}`} className="text-amber-300" />
+          <StatCard label="Remaining" value={Math.max(0, current.total - current.done)} hint={`Bankroll ${(typeof bankroll === 'number' ? bankroll : item.bankrollUnits).toLocaleString()} units`} className="text-amber-300" />
         </div>
 
         <div className="h-2 w-full rounded-full bg-black/50 overflow-hidden">

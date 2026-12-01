@@ -2,11 +2,11 @@
 // progress survives session changes, and updated through the record* helpers below.
 
 export const CHALLENGE_STORAGE_KEY = 'casino_challenges_v1';
-// Challenge tables run on an isolated bankroll paid in 1,000-chip units, with
-// every wager capped between one and five units.
-export const CHALLENGE_UNIT = 1000;
+// Challenge tables run on an isolated bankroll counted in units: one unit is one
+// chip on screen, and every wager is capped between one and ten units.
+export const CHALLENGE_UNIT = 1;
 export const CHALLENGE_MIN_BET = 1;
-export const CHALLENGE_MAX_BET = 5;
+export const CHALLENGE_MAX_BET = 10;
 
 const UP_CARDS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const WAR_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
@@ -460,7 +460,7 @@ export function getChallengeGroups(state) {
           id: 's21-dd-after-hit',
           gameKey: 'spanish21',
           accent: 'orange',
-          bankrollUnits: 150,
+          bankrollUnits: 175,
           name: 'Double After Hit',
           detail: 'Win 10 Spanish 21 hands where you hit first and then doubled down.',
           unit: 'hands',
@@ -473,7 +473,7 @@ export function getChallengeGroups(state) {
           id: 's21-rescue',
           gameKey: 'spanish21',
           accent: 'orange',
-          bankrollUnits: 150,
+          bankrollUnits: 175,
           name: 'Rescue Mission',
           detail: 'Use Double Down Rescue and still win the hand 10 times.',
           unit: 'hands',
@@ -486,7 +486,7 @@ export function getChallengeGroups(state) {
           id: 's21-five-card-21',
           gameKey: 'spanish21',
           accent: 'orange',
-          bankrollUnits: 150,
+          bankrollUnits: 175,
           name: 'Five-Card 21',
           detail: 'Win 10 hands holding a 21 made of five or more cards.',
           unit: 'hands',
@@ -608,7 +608,7 @@ export function getChallengeGroups(state) {
           id: 'roulette-straight',
           gameKey: 'roulette',
           accent: 'purple',
-          bankrollUnits: 150,
+          bankrollUnits: 350,
           name: 'Straight Up Sweep',
           detail: 'Hit a straight-up bet on all 39 numbers (at most 2 straight-ups per spin).',
           unit: 'spins',

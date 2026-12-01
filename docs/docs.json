@@ -70,6 +70,50 @@
         ]
       },
       {
+        "tab": "Challenges",
+        "groups": [
+          {
+            "group": "Challenges",
+            "pages": [
+              "challenges/overview"
+            ]
+          },
+          {
+            "group": "The Big Four",
+            "pages": [
+              "challenges/big-four/blackjack",
+              "challenges/big-four/roulette",
+              "challenges/big-four/baccarat",
+              "challenges/big-four/craps"
+            ]
+          },
+          {
+            "group": "Poker Games",
+            "pages": [
+              "challenges/poker-games/ultimate-texas-holdem",
+              "challenges/poker-games/video-poker"
+            ]
+          },
+          {
+            "group": "Blackjack Games",
+            "pages": [
+              "challenges/blackjack-games/free-bet-blackjack",
+              "challenges/blackjack-games/spanish-21",
+              "challenges/blackjack-games/blackjack-switch",
+              "challenges/blackjack-games/double-down-madness"
+            ]
+          },
+          {
+            "group": "Luck Games",
+            "pages": [
+              "challenges/luck-games/sic-bo",
+              "challenges/luck-games/casino-war",
+              "challenges/luck-games/keno"
+            ]
+          }
+        ]
+      },
+      {
         "tab": "Reference",
         "groups": [
           {
