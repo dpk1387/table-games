@@ -727,7 +727,7 @@ export default function SicBoGame({ ctx }) {
                     disabled={sicboLastBets.length === 0 || sicboRolling || (isMultiplayer && mpStage !== 'wager')}
                     className="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Same Bet <Key>S</Key>
+                    Same Bet
                   </button>
                 </div>
 

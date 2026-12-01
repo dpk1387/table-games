@@ -764,7 +764,7 @@ export default function BlackjackSwitchGame({ ctx }) {
                 disabled={lastBets.wager === 0}
                 className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-teal-900 hover:bg-teal-800 text-teal-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
-                Same Bet <Key>S</Key>
+                Same Bet
               </button>
               <button
                 type="button"

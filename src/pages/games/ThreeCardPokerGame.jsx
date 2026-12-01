@@ -410,7 +410,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       }
                       className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
                     >
-                      Same Bet <Key>S</Key>
+                      Same Bet
                     </button>
                     <button
                       type="button"

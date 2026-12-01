@@ -292,7 +292,7 @@ export default function CaribbeanStudGame({ ctx }) {
                   disabled={cspDealing || (cspLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-fuchsia-900 hover:bg-fuchsia-800 disabled:opacity-40 text-fuchsia-200 text-[11px] font-bold cursor-pointer"
                 >
-                  Same Bet <Key>S</Key>
+                  Same Bet
                 </button>
                 <button
                   type="button"

@@ -546,7 +546,7 @@ export default function BlackjackGame({ ctx }) {
                         : 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200'
                     }`}
                   >
-                    Same Bet <Key>S</Key>
+                    Same Bet
                   </button>
                   <button
                     type="button"
