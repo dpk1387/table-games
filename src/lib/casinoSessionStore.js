@@ -1,3 +1,5 @@
+import { ACTIVE_CHALLENGE_RUN_KEY } from './casino/challenges';
+
 export const CASINO_SESSIONS_STORAGE_KEY = 'casino_sessions_list_v3';
 export const CASINO_ACTIVE_SESSION_KEY = 'casino_active_session_id_v3';
 export const DEFAULT_STARTING_BANKROLL = 1000;
@@ -9,6 +11,14 @@ function toSafeInt(val, fallback, min = 0) {
 }
 
 export { formatCurrency, formatBankroll } from './money';
+
+// A session and a challenge run are separate tables. Starting a session ends any
+// live challenge run so the table cannot reopen inside a challenge.
+export function clearActiveChallengeRun() {
+  try {
+    localStorage.removeItem(ACTIVE_CHALLENGE_RUN_KEY);
+  } catch (_) {}
+}
 
 export function parseBankrollInput(str) {
   if (typeof str === 'number') return Math.max(0, Math.round(str));
@@ -231,7 +241,7 @@ export function getCasinoSessions() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         const migrated = parsed
-          .filter((s) => s && !s.challengeId && s.mode !== 'friends')
+          .filter((s) => s && !s.challengeId && s.mode !== 'challenge' && s.mode !== 'friends')
           .map((s) => {
             if (s.initialBankroll === 200 && (s.roundsPlayed === 0 || !s.roundsPlayed) && s.bankroll === 200) {
               return {
@@ -264,6 +274,7 @@ export function getActiveCasinoSessionId() {
 
 export function setActiveCasinoSessionId(id) {
   try {
+    if (id) clearActiveChallengeRun();
     localStorage.setItem(CASINO_ACTIVE_SESSION_KEY, id);
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));
   } catch (_) {}
@@ -309,6 +320,7 @@ export function createCasinoSession({
   const existingSessions = isPristineDefault ? [] : sessions.filter((s) => s.id !== newSession.id);
   const updated = [newSession, ...existingSessions];
   try {
+    clearActiveChallengeRun();
     localStorage.setItem(CASINO_SESSIONS_STORAGE_KEY, JSON.stringify(updated));
     localStorage.setItem(CASINO_ACTIVE_SESSION_KEY, newSession.id);
     window.dispatchEvent(new CustomEvent('casino_sessions_updated'));

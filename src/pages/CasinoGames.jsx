@@ -6,7 +6,7 @@ import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBE
 import { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
-import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
+import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4QueensUpMultiplier, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
 import { getSuperMatchPays } from '@/lib/casino/blackjackswitch';
 import { evaluateHighCardFlush, evaluateFlushHand, getHcfMaxRaise, HCF_FLUSH_BONUS_ROWS, HCF_STRAIGHT_FLUSH_ROWS, getHcfQualifyLabel } from '@/lib/casino/highcardflush';
 import { evaluateCasinoWar, warRankValue } from '@/lib/casino/casinowar';
@@ -74,6 +74,8 @@ import {
   recordSwitchRound,
   recordDdmRound,
   recordHcfRound,
+  recordCaribbeanStudHand,
+  recordCrazy4Hand,
   noteChallengeStart,
   syncChallengeMeta,
 } from '@/lib/casino/challenges';
@@ -231,6 +233,16 @@ const CHALLENGE_RULES_BY_ID = {
     'Goal: Win 5 main hands with each 3, 4, 5, and 6+ card flush across all 4 suits (16 flush categories × 5 wins = 80), win Flush Bonus 15 times, and win Straight Flush Bonus 5 times (100 total completions).',
     'Folds and dealer showdown losses do not count toward main hand flush wins.',
     'Starting bankroll: 250 units.',
+  ],
+  'caribbeanstud-ranks': [
+    'Goal: Beat a qualifying dealer (Ace-King high or better) with every poker rank from High Card to Full House (7), beat a non-qualifying dealer 25 times, and beat a qualifying dealer 25 times total (57 completions).',
+    'Only main-hand wins count. A qualifying-dealer win counts for its rank and for the 25-win tally at the same time.',
+    'Starting bankroll: 300 units.',
+  ],
+  'crazy4-ranks': [
+    'Goal: Win 20 hands on a full 3x Play raise (Pair of Aces or better), win a hand with every 4-card rank from High Card to Four of a Kind (7), win 15 Queens Up side bets, and trigger the Super Bonus payout (Straight or better) 5 times (47 completions).',
+    'A straight flush counts as a flush for the rank sweep; every winning hand advances one of the seven rank targets.',
+    'Starting bankroll: 275 units.',
   ],
   'vp-quads': [
     'Goal: Make Four of a Kind with every rank from 2 through Ace (13 ranks).',
@@ -3415,6 +3427,11 @@ export default function CasinoGames() {
         qualifyNote: res.qualifyNote,
         notes: res.notes,
       });
+      recordChallenge(recordCaribbeanStudHand, {
+        handCategory: res.pHand.category,
+        won: !isFold && res.mainNet > 0,
+        dealerQualifies: res.dealerQualifies,
+      });
       setCspStage('showdown');
       setCspDealing(false);
     }, elapsed + REVEAL_MS);
@@ -3969,6 +3986,13 @@ export default function CasinoGames() {
       diamondCount: res.diamondCount,
       qualifyNote: res.qualifyNote,
       notes: res.notes,
+    });
+    recordChallenge(recordCrazy4Hand, {
+      handCategory: res.pHand.category,
+      won: res.summaryText === 'WIN',
+      playMultiplier: bets.ante > 0 ? bets.play / bets.ante : 0,
+      queensUpWin: bets.queensUp > 0 && getCrazy4QueensUpMultiplier(res.pHand, isUnfair) > 0,
+      superBonusWin: bets.superBonus > 0 && res.pHand.category >= 4,
     });
     setC4Stage('showdown');
     setC4Dealing(false);
