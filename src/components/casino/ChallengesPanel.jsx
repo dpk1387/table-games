@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Trophy, RotateCcw, X, Play, BarChart3 } from 'lucide-react';
-import { getChallengeGroups, loadChallengeState, resetChallengeState } from '@/lib/casino/challenges';
+import { Trophy, RotateCcw, X, Play, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getChallengeCategories, loadChallengeState, resetChallengeState } from '@/lib/casino/challenges';
 import { accentOf } from './challengeAccents';
 import ChallengeStats from './ChallengeStats';
 
@@ -58,10 +58,41 @@ function ChallengeRow({ item, bankroll, onPlay, onStats }) {
   );
 }
 
+function CategoryCard({ category, onOpen }) {
+  const accent = accentOf(category.accent);
+  const complete = category.total > 0 && category.complete >= category.total;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(category.id)}
+      className={`w-full text-left rounded-xl border ${accent.border} ${accent.bg} px-3 py-3 hover:brightness-125 transition cursor-pointer`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className={`text-sm font-black ${accent.text}`}>{category.name}</span>
+        <ChevronRight size={16} className={accent.text} />
+      </div>
+      <p className={`mt-1 text-[10px] leading-tight ${accent.sub}`}>{category.detail}</p>
+      <div className="mt-2 flex items-center justify-between text-[10px] font-bold">
+        <span className={accent.sub}>{category.total} challenge{category.total === 1 ? '' : 's'}</span>
+        <span className={complete ? 'text-amber-300' : accent.sub}>{category.complete}/{category.total} complete</span>
+      </div>
+      <div className="mt-1 h-1 w-full rounded-full bg-black/40 overflow-hidden">
+        <div
+          className={`h-full rounded-full ${complete ? 'bg-amber-400' : accent.bar}`}
+          style={{ width: `${category.total ? Math.round((category.complete / category.total) * 100) : 0}%` }}
+        />
+      </div>
+    </button>
+  );
+}
+
 export default function ChallengesPanel({ onClose, onPlay, onResetGame, onResetAll, challengeSessions = {} }) {
   const [version, setVersion] = useState(0);
   const [statsItem, setStatsItem] = useState(null);
-  const groups = getChallengeGroups(loadChallengeState());
+  const [categoryId, setCategoryId] = useState(/** @type {string | null} */ (null));
+  const categories = getChallengeCategories(loadChallengeState());
+  const category = categories.find((c) => c.id === categoryId) || null;
+  const groups = category ? category.groups : [];
 
   if (statsItem) {
     return (
@@ -93,6 +124,27 @@ export default function ChallengesPanel({ onClose, onPlay, onResetGame, onResetA
           Challenges only track when played from their own isolated bankroll. Everything is counted in units and bets run 1-5 units.
           If the challenge bankroll reaches zero the run is over.
         </p>
+        {category ? (
+          <button
+            type="button"
+            onClick={() => setCategoryId(null)}
+            className="flex items-center gap-1 text-[11px] font-bold text-white/70 hover:text-white cursor-pointer"
+          >
+            <ChevronLeft size={14} /> All categories
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {categories.map((cat) => (
+              <CategoryCard key={cat.id} category={cat} onOpen={setCategoryId} />
+            ))}
+          </div>
+        )}
+        {category && (
+          <div className="flex items-center gap-2">
+            <span className={`text-sm font-black uppercase tracking-wider ${accentOf(category.accent).text}`}>{category.name}</span>
+            <span className="text-[10px] text-white/50">{category.complete}/{category.total} complete</span>
+          </div>
+        )}
         {groups.map((group) => {
           const accent = accentOf(group.items[0]?.accent);
           return (

@@ -92,6 +92,8 @@
             "pages": [
               "challenges/poker-games/ultimate-texas-holdem",
               "challenges/poker-games/high-card-flush",
+              "challenges/poker-games/caribbean-stud",
+              "challenges/poker-games/crazy-4-poker",
               "challenges/poker-games/video-poker"
             ]
           },

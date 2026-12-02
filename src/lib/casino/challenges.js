@@ -76,6 +76,67 @@ export const HCF_FLUSH_KEYS = [3, 4, 5, 6].flatMap((len) =>
   }))
 );
 
+// Caribbean Stud uses standard 5-card ranks 0-9; the sweep stops at Full House.
+export const CARIBBEAN_RANK_KEYS = [
+  ['high', 'High Card'],
+  ['pair', 'One Pair'],
+  ['twopair', 'Two Pair'],
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['fullhouse', 'Full House'],
+];
+
+// Crazy 4 categories 0-7. A straight flush (6) counts as a flush for the sweep,
+// so every winning hand still advances one of the seven targets.
+const CRAZY4_CATEGORY_KEY = {
+  0: 'high',
+  1: 'pair',
+  2: 'twopair',
+  3: 'trips',
+  4: 'straight',
+  5: 'flush',
+  6: 'flush',
+  7: 'quads',
+};
+
+export const CRAZY4_RANK_KEYS = [
+  ['high', 'High Card'],
+  ['pair', 'One Pair'],
+  ['twopair', 'Two Pair'],
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['quads', 'Four of a Kind'],
+];
+
+// Challenge menu categories. Groups are assigned by their game key below.
+export const CHALLENGE_CATEGORIES = [
+  { id: 'big-four', name: 'The Big Four', accent: 'emerald', detail: 'Blackjack, roulette, baccarat and craps.' },
+  { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, video poker, high card flush, Caribbean Stud and Crazy 4." },
+  { id: 'blackjack-games', name: 'Blackjack Games', accent: 'slate', detail: 'Free Bet Blackjack, Spanish 21, Blackjack Switch and Double Down Madness.' },
+  { id: 'luck-games', name: 'Luck Games', accent: 'amber', detail: 'Sic Bo, Casino War and Keno.' },
+];
+
+const GAME_CATEGORY = {
+  blackjack: 'big-four',
+  roulette: 'big-four',
+  baccarat: 'big-four',
+  craps: 'big-four',
+  ultimateth: 'poker-games',
+  videopoker: 'poker-games',
+  highcardflush: 'poker-games',
+  caribbeanstud: 'poker-games',
+  crazy4poker: 'poker-games',
+  freebet: 'blackjack-games',
+  spanish21: 'blackjack-games',
+  blackjackswitch: 'blackjack-games',
+  doubledownmadness: 'blackjack-games',
+  sicbo: 'luck-games',
+  casinowar: 'luck-games',
+  keno: 'luck-games',
+};
+
 export function createEmptyChallengeState() {
   return {
     bjTotals: { played: 0, hard: {}, hardAt: {}, soft: {}, softAt: {} },
@@ -98,6 +159,8 @@ export function createEmptyChallengeState() {
     warCards: { played: 0, cards: {}, cardsAt: {} },
     warWars: { played: 0, ranks: {}, ranksAt: {} },
     keno: { played: 0, caught: {}, caughtAt: {} },
+    caribbeanstud: { played: 0, ranks: {}, ranksAt: {}, qualifyWins: 0, noQualifyWins: 0 },
+    crazy4: { played: 0, ranks: {}, ranksAt: {}, threeXWins: 0, queensUpWins: 0, superBonusWins: 0 },
     // Per-challenge bookkeeping: start date, best result, and finished run history.
     meta: {},
   };
@@ -279,6 +342,8 @@ const CHALLENGE_BUCKET_BY_ID = {
   'war-cards': 'warCards',
   'war-wars': 'warWars',
   'keno-catch': 'keno',
+  'caribbeanstud-ranks': 'caribbeanstud',
+  'crazy4-ranks': 'crazy4',
 };
 
 const GAME_BUCKETS = {
@@ -296,6 +361,8 @@ const GAME_BUCKETS = {
   spanish21: ['spanish21Doubles', 'spanish21_21s'],
   blackjackswitch: ['switchBoth', 'switchDouble'],
   doubledownmadness: ['doubledownmadness', 'ddmSides'],
+  caribbeanstud: ['caribbeanstud'],
+  crazy4poker: ['crazy4'],
 };
 
 export function resetChallengeById(state, challengeId) {
@@ -664,6 +731,63 @@ export function recordHcfRound(
 }
 
 /**
+ * Caribbean Stud: a main-hand win against a qualifying dealer counts once per
+ * rank (High Card .. Full House). No-qualify wins and qualifying wins are also
+ * tallied on their own.
+ */
+export function recordCaribbeanStudHand(
+  state,
+  { handCategory = null, won = false, dealerQualifies = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'caribbeanstud-ranks') return state;
+  const c = cloneBucket(state.caribbeanstud);
+  c.played += 1;
+  if (won && dealerQualifies) {
+    c.qualifyWins += 1;
+    const entry = CARIBBEAN_RANK_KEYS[Number(handCategory)];
+    if (entry) {
+      const key = entry[0];
+      if (c.ranksAt[key] == null) c.ranksAt[key] = c.played;
+      c.ranks[key] = 1;
+    }
+  } else if (won) {
+    c.noQualifyWins += 1;
+  }
+  return { ...state, caribbeanstud: c };
+}
+
+/**
+ * Crazy 4: winning 3x Play hands, one win per 4-card rank, plus Queens Up and
+ * Super Bonus side-bet triggers.
+ */
+export function recordCrazy4Hand(
+  state,
+  {
+    handCategory = null,
+    won = false,
+    playMultiplier = 0,
+    queensUpWin = false,
+    superBonusWin = false,
+    challengeId = null,
+  } = {}
+) {
+  if (challengeId && challengeId !== 'crazy4-ranks') return state;
+  const c = cloneBucket(state.crazy4);
+  c.played += 1;
+  if (won && Number(playMultiplier) >= 3) c.threeXWins += 1;
+  if (won) {
+    const key = CRAZY4_CATEGORY_KEY[Number(handCategory)];
+    if (key) {
+      if (c.ranksAt[key] == null) c.ranksAt[key] = c.played;
+      c.ranks[key] = 1;
+    }
+  }
+  if (queensUpWin) c.queensUpWins += 1;
+  if (superBonusWin) c.superBonusWins += 1;
+  return { ...state, crazy4: c };
+}
+
+/**
  * pointBefore: null on a come-out roll; madePoint: true when the established point was won.
  */
 export function recordCrapsPointRoll(
@@ -793,6 +917,17 @@ export function getChallengeGroups(state) {
   const hcfFlushBonusDone = Math.min(15, s.hcf.flushBonusWins || 0);
   const hcfSfBonusDone = Math.min(5, s.hcf.sfBonusWins || 0);
   const hcfDone = hcfFlushDone + hcfFlushBonusDone + hcfSfBonusDone;
+
+  const cspRanksDone = CARIBBEAN_RANK_KEYS.filter(([k]) => s.caribbeanstud.ranks[k]).length;
+  const cspNoQualify = Math.min(25, s.caribbeanstud.noQualifyWins || 0);
+  const cspQualify = Math.min(25, s.caribbeanstud.qualifyWins || 0);
+  const cspDone = cspRanksDone + cspNoQualify + cspQualify;
+
+  const c4RanksDone = CRAZY4_RANK_KEYS.filter(([k]) => s.crazy4.ranks[k]).length;
+  const c4ThreeX = Math.min(20, s.crazy4.threeXWins || 0);
+  const c4QueensUp = Math.min(15, s.crazy4.queensUpWins || 0);
+  const c4Super = Math.min(5, s.crazy4.superBonusWins || 0);
+  const c4Done = c4RanksDone + c4ThreeX + c4QueensUp + c4Super;
 
   const crapsTotal = pointsDone
     + Math.min(25, s.crapsPoints.sevens)
@@ -956,6 +1091,51 @@ export function getChallengeGroups(state) {
             ...HCF_FLUSH_KEYS.map((c) => [c.key, c.label, Math.min(5, s.hcf.flushes[c.key] || 0), 5, s.hcf.flushesAt?.[c.key] ?? null]),
             ['flush-bonus', 'Flush Bonus Win', hcfFlushBonusDone, 15],
             ['sf-bonus', 'Straight Flush Bonus Win', hcfSfBonusDone, 5],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Caribbean Stud',
+      items: [
+        item({
+          id: 'caribbeanstud-ranks',
+          gameKey: 'caribbeanstud',
+          accent: 'blue',
+          bankrollUnits: 300,
+          name: 'Qualify Conqueror',
+          detail: 'Beat a qualifying dealer with every rank High Card to Full House, beat a no-qualify dealer 25 times, and beat a qualifying dealer 25 times.',
+          unit: 'hands',
+          played: s.caribbeanstud.played,
+          done: cspDone,
+          total: 57,
+          keys: keyList([
+            ...CARIBBEAN_RANK_KEYS.map(([k, label]) => [k, label, s.caribbeanstud.ranks[k] ? 1 : 0, 1, s.caribbeanstud.ranksAt?.[k] ?? null]),
+            ['no-qualify', 'Beat No-Qualify Dealer', cspNoQualify, 25],
+            ['qualify', 'Beat Qualifying Dealer', cspQualify, 25],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Crazy 4 Poker',
+      items: [
+        item({
+          id: 'crazy4-ranks',
+          gameKey: 'crazy4poker',
+          accent: 'orange',
+          bankrollUnits: 275,
+          name: 'Raise & Rank Sweep',
+          detail: 'Win 20 hands on a full 3x Play raise, win with every 4-card rank High Card to Four of a Kind, win 15 Queens Up bets, and trigger Super Bonus 5 times.',
+          unit: 'hands',
+          played: s.crazy4.played,
+          done: c4Done,
+          total: 47,
+          keys: keyList([
+            ['three-x', 'Full 3x Play Win', c4ThreeX, 20],
+            ...CRAZY4_RANK_KEYS.map(([k, label]) => [k, label, s.crazy4.ranks[k] ? 1 : 0, 1, s.crazy4.ranksAt?.[k] ?? null]),
+            ['queens-up', 'Queens Up Win', c4QueensUp, 15],
+            ['super-bonus', 'Super Bonus Paid', c4Super, 5],
           ]),
         }),
       ],
@@ -1188,7 +1368,23 @@ export function getChallengeGroups(state) {
         }),
       ],
     },
-  ];
+  ].map((group) => ({ ...group, category: GAME_CATEGORY[group.items[0]?.gameKey] || 'luck-games' }));
+}
+
+// Categories for the challenges menu: each one holds its own list of groups.
+export function getChallengeCategories(state) {
+  const groups = getChallengeGroups(state);
+  return CHALLENGE_CATEGORIES.map((category) => {
+    const categoryGroups = groups.filter((g) => g.category === category.id);
+    const items = categoryGroups.flatMap((g) => g.items);
+    return {
+      ...category,
+      groups: categoryGroups,
+      items,
+      total: items.length,
+      complete: items.filter((i) => i.done >= i.total).length,
+    };
+  });
 }
 
 export function getChallengeById(state, challengeId) {
