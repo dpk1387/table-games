@@ -1,10 +1,24 @@
 import React, { useId, useState } from 'react';
-import { GAME_KEYS, normalizeGameHistory, normalizeGameStats, formatBankroll } from '@/lib/casinoSessionStore';
+import {
+  GAME_KEYS,
+  normalizeGameHistory,
+  normalizeGameStats,
+  formatBankroll,
+  formatCurrency,
+  computeNiceYAxis,
+} from '@/lib/casinoSessionStore';
 import { GAME_DISPLAY_NAMES } from '@/lib/casino/tiers';
 
 function formatSigned(val) {
   if (val === 0) return formatBankroll(0);
   return val > 0 ? `+${formatBankroll(val)}` : `-${formatBankroll(Math.abs(val))}`;
+}
+
+function formatAxisSigned(val) {
+  if (val === 0) return '0';
+  return Math.abs(val) >= 100000
+    ? (val > 0 ? `+${formatCurrency(val)}` : `-${formatCurrency(Math.abs(val))}`)
+    : formatSigned(val);
 }
 
 export default function GameProfitChart({ gameHistory, gameStats, compact = false, theme = 'slate' }) {
@@ -27,15 +41,11 @@ export default function GameProfitChart({ gameHistory, gameStats, compact = fals
 
   const minRaw = Math.min(0, ...values);
   const maxRaw = Math.max(0, ...values);
-  const span = Math.max(1, maxRaw - minRaw);
-  const padVal = Math.max(Math.round(span * 0.14), 10);
-  const minY = minRaw - padVal;
-  const maxY = maxRaw + padVal;
-  const yRange = Math.max(1, maxY - minY);
+  const { minY, yRange, ticks: niceTicks } = computeNiceYAxis(minRaw, maxRaw, { clampZero: false });
 
   const width = 520;
   const height = compact ? 150 : 195;
-  const padLeft = 54;
+  const padLeft = 58;
   const padRight = 16;
   const padTop = 16;
   const padBottom = 26;
@@ -58,10 +68,7 @@ export default function GameProfitChart({ gameHistory, gameStats, compact = fals
   const strokeColor = total >= 0 ? '#34d399' : '#fb7185';
   const gradId = `gameProfitGrad-${safeUid}-${total >= 0 ? 'up' : 'dn'}`;
 
-  const yTicks = [0, 0.5, 1].map((t) => {
-    const val = Math.round(minY + t * yRange);
-    return { val, y: getY(val) };
-  });
+  const yTicks = niceTicks.map((val) => ({ val, y: getY(val) }));
 
   const xTickIndices =
     values.length <= 1
@@ -173,7 +180,7 @@ export default function GameProfitChart({ gameHistory, gameStats, compact = fals
                     fontFamily="'Inter', system-ui, sans-serif"
                     className="tabular-nums"
                   >
-                    {tick.val === 0 ? '0' : formatSigned(tick.val)}
+                    {formatAxisSigned(tick.val)}
                   </text>
                 </g>
               ))}

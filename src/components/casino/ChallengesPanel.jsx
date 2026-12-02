@@ -58,7 +58,7 @@ function ChallengeRow({ item, bankroll, onPlay, onStats }) {
   );
 }
 
-export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {} }) {
+export default function ChallengesPanel({ onClose, onPlay, onResetGame, onResetAll, challengeSessions = {} }) {
   const [version, setVersion] = useState(0);
   const [statsItem, setStatsItem] = useState(null);
   const groups = getChallengeGroups(loadChallengeState());
@@ -68,6 +68,7 @@ export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {
       <ChallengeStats
         item={statsItem}
         bankroll={challengeSessions[statsItem.id]}
+        onResetGame={onResetGame}
         onClose={() => {
           setStatsItem(null);
           setVersion((v) => v + 1);
@@ -89,7 +90,7 @@ export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {
           </button>
         </div>
         <p className="text-[11px] text-emerald-300/80">
-          Challenges only track when played from their own isolated bankroll. Everything is counted in units and bets run 1-10 units.
+          Challenges only track when played from their own isolated bankroll. Everything is counted in units and bets run 1-5 units.
           If the challenge bankroll reaches zero the run is over.
         </p>
         {groups.map((group) => {
@@ -113,7 +114,8 @@ export default function ChallengesPanel({ onClose, onPlay, challengeSessions = {
           type="button"
           onClick={() => {
             resetChallengeState();
-            onClose();
+            onResetAll?.();
+            setVersion((v) => v + 1);
           }}
           className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-red-500/60 text-red-300 text-xs font-bold hover:bg-red-500/10 cursor-pointer"
         >

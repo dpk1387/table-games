@@ -5,7 +5,7 @@ import { evaluateVideoPokerHand, getVpPaytableRows } from '@/lib/casino/poker';
 import { Play } from 'lucide-react';
 
 export default function VideoPokerGame({ ctx }) {
-  const { activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage } = ctx;
+  const { bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage } = ctx;
 
   return (
         /* ============================================================== */
@@ -276,17 +276,6 @@ export default function VideoPokerGame({ ctx }) {
                         <span>{vpDealing ? 'Drawing...' : <>Draw<Key>Enter</Key></>}</span>
                       </button>
                     </>
-                  ) : vpStage === 'settled' && isMultiplayer ? (
-                    <button
-                      type="button"
-                      onClick={handleAdvanceVpMp}
-                      disabled={vpDealing}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition-all active:scale-95"
-                    >
-                      {mpCurrentBetIndex + 1 < activeBettors.length
-                        ? `Next Player: ${activeBettors[mpCurrentBetIndex + 1]?.name} →`
-                        : 'View Leaderboard →'}
-                    </button>
                   ) : (
                     <button
                       type="button"

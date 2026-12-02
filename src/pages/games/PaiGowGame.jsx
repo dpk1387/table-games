@@ -5,7 +5,7 @@ import { evaluatePaiGow2CardHand, evaluatePaiGow5CardHand, evaluatePaiGow7CardBe
 import { Play, X } from 'lucide-react';
 
 export default function PaiGowGame({ ctx }) {
-  const { currentMpBettor, currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleShowPgCards, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isMultiplayer, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgLastBetsByPlayer, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setMpStage, setPgSelectedChip } = ctx;
+  const { currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isRigged, isUnfair, money, pgBets, pgCardLocations, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setPgSelectedChip } = ctx;
 
   return (
         /* ============================================================== */
@@ -550,12 +550,7 @@ export default function PaiGowGame({ ctx }) {
                         onClick={handleRebetPg}
                         disabled={
                           pgDealing ||
-                          ((() => {
-                            const prevB = isMultiplayer && currentMpBettor
-                              ? (pgLastBetsByPlayer[currentMpBettor.id] || {})
-                              : pgLastBets;
-                            return (prevB.main || 0) + (prevB.aceHigh || 0) + (prevB.fortune || 0) <= 0;
-                          })())
+                          (pgLastBets.main || 0) + (pgLastBets.aceHigh || 0) + (pgLastBets.fortune || 0) <= 0
                         }
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 disabled:opacity-40 text-emerald-200 text-[11px] font-bold cursor-pointer"
                       >
@@ -581,31 +576,19 @@ export default function PaiGowGame({ ctx }) {
                     <span className="text-xs font-mono font-black text-amber-300">
                       Total Wagered: {money(totalPgBet)}
                     </span>
-                    {isMultiplayer ? (
-                      <button
-                        type="button"
-                        onClick={() => setMpStage('results')}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                      >
-                        View Leaderboard →
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleNextPgHand}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                      >
-                        Start Next Hand <Key>Enter</Key> →
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleNextPgHand}
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                    >
+                      Start Next Hand <Key>Enter</Key> →
+                    </button>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between w-full text-xs font-mono text-emerald-200">
                     <span>
                       {pgDealing
                         ? 'Dealing cards...'
-                        : isMultiplayer && !pgCardsRevealed
-                        ? `Pass to ${currentMpBettor?.name || 'player'} & Show Cards`
                         : pgDealerAutoPush
                         ? 'Dealer Ace-High · Automatic Push on Main Bet'
                         : 'Tap 2 cards to move to Low Hand (L), or click House Way'}

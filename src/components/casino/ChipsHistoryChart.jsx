@@ -1,8 +1,14 @@
 import React, { useId, useState } from 'react';
-import { DEFAULT_STARTING_BANKROLL, normalizeChipHistory, formatBankroll } from '@/lib/casinoSessionStore';
+import {
+  DEFAULT_STARTING_BANKROLL,
+  normalizeChipHistory,
+  formatBankroll,
+  formatCurrency,
+  computeNiceYAxis,
+} from '@/lib/casinoSessionStore';
 
 function formatAxisChipLabel(val) {
-  return formatBankroll(val);
+  return Math.abs(val) >= 100000 ? formatCurrency(val) : formatBankroll(val);
 }
 
 export default function ChipsHistoryChart({
@@ -17,22 +23,18 @@ export default function ChipsHistoryChart({
   const rawUid = useId();
   const safeUid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
 
-  const points = normalizeChipHistory(history, initialBankroll, currentBankroll, 400);
+  const points = normalizeChipHistory(history, initialBankroll, currentBankroll, 1000);
   const startVal = points[0] ?? initialBankroll;
   const endVal = points[points.length - 1] ?? currentBankroll;
   const startRound = Math.max(0, (roundsPlayed || 0) - (points.length - 1));
 
   const minRaw = Math.min(...points, initialBankroll);
   const maxRaw = Math.max(...points, initialBankroll);
-  const span = Math.max(1, maxRaw - minRaw);
-  const padVal = Math.max(Math.round(span * 0.14), Math.round(Math.max(10, maxRaw * 0.04)));
-  const minY = Math.max(0, minRaw - padVal);
-  const maxY = maxRaw + padVal;
-  const yRange = Math.max(1, maxY - minY);
+  const { minY, yRange, ticks: niceTicks } = computeNiceYAxis(minRaw, maxRaw, { clampZero: true });
 
   const width = 520;
   const height = compact ? 135 : 185;
-  const padLeft = 54;
+  const padLeft = 58;
   const padRight = 16;
   const padTop = 16;
   const padBottom = 26;
@@ -65,10 +67,7 @@ export default function ChipsHistoryChart({
   const strokeColor = isPositive ? '#34d399' : '#fb7185';
   const gradId = `chipGrad-${safeUid}-${isPositive ? 'up' : 'dn'}`;
 
-  const yTicks = [0, 0.5, 1].map((t) => {
-    const val = Math.round(minY + t * yRange);
-    return { val, y: getY(val) };
-  });
+  const yTicks = niceTicks.map((val) => ({ val, y: getY(val) }));
 
   const xTickIndices =
     points.length <= 1

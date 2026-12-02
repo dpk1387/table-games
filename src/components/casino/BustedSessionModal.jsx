@@ -13,6 +13,7 @@ export default function BustedSessionModal({ stats, onNewSession, onGoHome }) {
   const [page, setPage] = useState(1);
   if (!stats) return null;
 
+  const isChallenge = Boolean(stats.challengeGame || stats.challengeId);
   const summary = summarizeGameStats(stats.gameStats);
 
   return (
@@ -23,13 +24,19 @@ export default function BustedSessionModal({ stats, onNewSession, onGoHome }) {
         </div>
 
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-rose-300">Session Ended: Bankroll Busted</h2>
-          <p className="text-xs text-slate-400 mt-1">Your balance reached 0. This session has been moved to Completed Sessions.</p>
+          <h2 className="text-xl sm:text-2xl font-black text-rose-300">
+            {isChallenge ? 'Challenge Ended: Bankroll Busted' : 'Session Ended: Bankroll Busted'}
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            {isChallenge
+              ? 'Your challenge balance reached 0 and challenge progress was reset.'
+              : 'Your balance reached 0. This session has been moved to Completed Sessions.'}
+          </p>
         </div>
 
         <div className="bg-[#0e0404] p-3 rounded-2xl border border-rose-900/60 grid grid-cols-2 gap-2.5 text-left font-mono text-xs">
           <div>
-            <span className="text-[10px] text-slate-400 uppercase block font-sans">Session Name</span>
+            <span className="text-[10px] text-slate-400 uppercase block font-sans">{isChallenge ? 'Challenge' : 'Session Name'}</span>
             <span className="font-bold text-white">{stats.name}</span>
           </div>
           <div>
@@ -132,7 +139,7 @@ export default function BustedSessionModal({ stats, onNewSession, onGoHome }) {
             onClick={onNewSession}
             className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 text-black font-black text-sm shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
           >
-            <Plus size={16} /> New Session
+            <Plus size={16} /> {isChallenge ? 'Restart Challenge' : 'New Session'}
           </button>
           <button
             type="button"

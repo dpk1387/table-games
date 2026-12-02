@@ -1,10 +1,9 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
-  const { activeBettors, crapsBonusBetLive = false, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets } = ctx;
+  const { crapsBonusBetLive = false, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, isAdvantage, isRigged, isUnfair, money, setCrapsSelectedChip } = ctx;
 
   const isCraplessCraps = isUnfair && !isRigged;
 
@@ -59,15 +58,12 @@ export default function CrapsGame({ ctx }) {
           {/* TABLE HEADER: SHOOTER BADGE, POINT PUCK & DICE HISTORY */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-800/60 pb-3 mb-3 z-10">
             <div className="flex items-center gap-3 flex-wrap">
-              {/* SHOOTER BADGE (DEALER IS SHOOTER IN MULTIPLAYER) */}
+              {/* SHOOTER BADGE */}
               <div className="flex items-center gap-2 bg-[#041624] border border-cyan-500/60 px-3.5 py-1.5 rounded-2xl shadow">
                 <span className="text-base">🎲</span>
                 <div>
-                  <div className="text-[9px] text-cyan-400 font-black uppercase tracking-wider">Shooter (Dealer)</div>
-                  <div className="text-xs font-black text-amber-300">
-                    {isMultiplayer ? (currentSession?.assignedDealer || 'House Dealer') : 'Shooter'}
-                    {isMultiplayer && <span className="text-[9px] text-slate-400 ml-1 font-normal">(Does Not Bet)</span>}
-                  </div>
+                  <div className="text-[9px] text-cyan-400 font-black uppercase tracking-wider">Table Role</div>
+                  <div className="text-xs font-black text-amber-300">Shooter</div>
                 </div>
               </div>
 
@@ -103,33 +99,15 @@ export default function CrapsGame({ ctx }) {
               <button
                 type="button"
                 onClick={handleRollCraps}
-                disabled={
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
-                }
+                disabled={crapsRolling || Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0}
                 className={`px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
+                  crapsRolling || Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0
                     ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
                     : 'bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 shadow-[0_0_15px_rgba(20,184,166,0.5)] active:scale-95'
                 }`}
               >
                 <span>🎲</span>
-                <span>
-                  {isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? (mpCrapsBettingMode === 'editing_player' ? 'Done Adjusting Bets ✓' : 'Select Player Below')
-                        : 'Shooter Roll Dice 🎲')
-                    : 'Roll Dice 🎲'}
-                </span>
+                <span>{crapsRolling ? 'Rolling...' : 'Roll Dice 🎲'}</span>
               </button>
             </div>
 
@@ -143,167 +121,6 @@ export default function CrapsGame({ ctx }) {
               ))}
             </div>
           </div>
-
-          {/* ALL PLAYERS CRAPS BETS DISPLAY IN MULTIPLAYER REVEAL STAGE */}
-          {isMultiplayer && mpStage === 'reveal' && (
-            <div className="my-2 z-10 bg-[#061726] p-3.5 rounded-2xl border border-cyan-500/60 shadow-xl space-y-2">
-              <div className="flex items-center justify-between gap-2 border-b border-cyan-900/40 pb-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMpStage('wager');
-                    setMpCrapsBettingMode('select_player');
-                  }}
-                  disabled={crapsRolling}
-                  className="px-3 py-1 rounded-lg bg-cyan-950 hover:bg-cyan-900 border border-cyan-700/60 text-cyan-300 text-[11px] font-bold cursor-pointer disabled:opacity-40"
-                >
-                  ← Change Bets
-                </button>
-                <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center">
-                  All Players Placed Bets — Ready for Shooter Roll!
-                </div>
-                <div className="w-20 hidden sm:block" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                {activeBettors.map((p) => {
-                  const pBetsObj = mpWagersPerPlayer[p.id] || {};
-                  const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
-                  const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${money(v)}`);
-                  return (
-                    <div key={p.id} className="bg-[#092235] p-2.5 rounded-xl border border-cyan-800/60 flex flex-col gap-1">
-                      <div className="flex justify-between font-bold text-white border-b border-cyan-900/40 pb-0.5">
-                        <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{money(playerTotal)}</span>
-                      </div>
-                      <div className="text-[11px] text-cyan-200/90 leading-tight">
-                        {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* MULTIPLAYER CRAPS PLAYER SELECTION SCREEN & ACTIVE EDITING BANNER */}
-          {isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode === 'select_player' ? (
-            <div className="z-30 bg-[#061826]/95 backdrop-blur-md p-6 rounded-3xl border-2 border-cyan-500/80 shadow-2xl flex flex-col gap-5 my-4 animate-fade-in">
-              <div className="text-center space-y-1">
-                <div className="text-xs font-black text-cyan-400 uppercase tracking-widest">
-                  🎲 Play With Friends — Craps Betting Phase
-                </div>
-                <h3 className="text-xl font-black text-amber-300 font-serif">
-                  Select a Player to Change or Place Bets
-                </h3>
-                <p className="text-xs text-slate-300">
-                  Each player can click their name below to adjust wagers on the felt, then press Done.
-                </p>
-              </div>
-
-              {crapsResultBanner && (
-                <div className="bg-[#092235] border border-cyan-700/80 rounded-2xl p-3 text-xs font-mono text-center space-y-1">
-                  <div className="font-black text-amber-300">
-                    Last Roll: {crapsResultBanner.d1} + {crapsResultBanner.d2} = {crapsResultBanner.sum} ·{' '}
-                    <span className={crapsResultBanner.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      Table Net: {crapsResultBanner.netProfit >= 0 ? `+${money(crapsResultBanner.netProfit)}` : `-${money(Math.abs(crapsResultBanner.netProfit))}`}
-                    </span>
-                  </div>
-                  {crapsResultBanner.notes?.length > 0 && (
-                    <div className="text-[11px] text-cyan-200/90">{crapsResultBanner.notes.join(' · ')}</div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {activeBettors.map((p, idx) => {
-                  const pBetsObj = mpWagersPerPlayer[p.id] || {};
-                  const betEntries = Object.entries(pBetsObj).filter(([_, v]) => v > 0);
-                  const playerTotal = betEntries.reduce((s, [_, v]) => s + v, 0);
-                  const betItems = betEntries.map(([k, v]) => `${CRAPS_BET_NAMES[k] || k}: ${money(v)}`);
-
-                  return (
-                    <div
-                      key={p.id}
-                      className="bg-[#0a2336] p-4 rounded-2xl border border-cyan-700/80 hover:border-amber-400 transition-all flex flex-col justify-between gap-3 shadow-lg"
-                    >
-                      <div>
-                        <div className="flex justify-between items-center border-b border-cyan-900/60 pb-2 mb-2">
-                          <span className="font-extrabold text-white text-sm flex items-center gap-2">
-                            <span>👤</span> {p.name}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-cyan-300 bg-[#04111c] px-2 py-0.5 rounded-lg border border-cyan-800">
-                            {p.bankroll?.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="text-xs font-mono space-y-1">
-                          <div className="text-slate-400 text-[11px]">Active Wagers:</div>
-                          <div className="text-amber-300 font-bold min-h-[32px] text-[11px] leading-tight">
-                            {betItems.length > 0 ? betItems.join(' · ') : 'No bets placed yet'}
-                          </div>
-                          <div className="text-cyan-400 font-black text-xs pt-1 border-t border-cyan-950">
-                            Total Wager: {money(playerTotal)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCrapsError('');
-                          setMpCrapsEditingPlayerId(p.id);
-                          setMpCurrentBetIndex(idx);
-                          const existingBets = { ...(mpWagersPerPlayer[p.id] || {}) };
-                          setCrapsBets(existingBets);
-                          syncCrapsInputTextsFromBets(existingBets);
-                          setMpCrapsBettingMode('editing_player');
-                        }}
-                        className="w-full py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-                      >
-                        <span>🎲</span> Change / Place Bets
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const totalAll = activeBettors.reduce(
-                      (sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0),
-                      0
-                    );
-                    if (totalAll < currentCrapsTier.minBet) {
-                      setCrapsError(`At least ${money(currentCrapsTier.minBet)} in total bets must be placed before rolling.`);
-                      return;
-                    }
-                    setCrapsError('');
-                    setMpStage('reveal');
-                    setMpCrapsBettingMode('ready_to_roll');
-                  }}
-                  className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
-                >
-                  <span>🎲</span> All Players Done — Return to Table &amp; Roll →
-                </button>
-              </div>
-            </div>
-          ) : isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode === 'editing_player' ? (
-            <div className="my-1.5 z-10 bg-gradient-to-r from-cyan-900 via-[#0a273c] to-cyan-900 p-3 rounded-2xl border-2 border-amber-400/80 text-center flex items-center justify-between gap-3 flex-wrap shadow-xl">
-              <div className="text-xs font-black text-amber-300 flex items-center gap-2">
-                <span className="text-base">👤</span>
-                <span>Currently Editing Bets For: <strong className="text-white text-sm uppercase tracking-wide">{currentMpBettor?.name || 'Player'}</strong></span>
-              </div>
-              <button
-                type="button"
-                onClick={handleSaveCurrentCrapsPlayerBets}
-                className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 flex items-center gap-1.5"
-              >
-                <span>✓</span> Done Adjusting Bets
-              </button>
-            </div>
-          ) : null}
 
           {/* TRENDS PANEL: SHOOTER STREAK, GLOWING ALL TALL/SMALL GRID & PASS vs DON'T PASS RATIO */}
           <div className="my-2 z-10 bg-[#061726] p-3 rounded-2xl border border-cyan-800/80 shadow-xl space-y-3">
@@ -1022,8 +839,7 @@ export default function CrapsGame({ ctx }) {
                 onClick={handleRebetCraps}
                 disabled={
                   crapsRolling ||
-                  Object.values(crapsLastBets).reduce((s, v) => s + v, 0) === 0 ||
-                  (isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode !== 'editing_player')
+                  Object.values(crapsLastBets).reduce((s, v) => s + v, 0) === 0
                 }
                 className="px-3 py-1.5 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-700/60 text-cyan-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
@@ -1042,32 +858,11 @@ export default function CrapsGame({ ctx }) {
               <button
                 type="button"
                 onClick={handleRollCraps}
-                disabled={
-                  crapsRolling ||
-                  (isMultiplayer
-                    ? (mpStage === 'wager'
-                        ? mpCrapsBettingMode !== 'editing_player'
-                        : activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0) <= 0)
-                    : Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0)
-                }
+                disabled={crapsRolling || Object.values(crapsBets).reduce((s, v) => s + v, 0) <= 0}
                 className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
               >
                 <Play size={18} />
-                {crapsRolling ? (
-                  'Shooter Rolling...'
-                ) : isMultiplayer ? (
-                  mpStage === 'wager' ? (
-                    mpCrapsBettingMode === 'editing_player' ? (
-                      <>Done Adjusting Bets ✓</>
-                    ) : (
-                      <>Select Player Above</>
-                    )
-                  ) : (
-                    <>Shooter Roll Dice 🎲</>
-                  )
-                ) : (
-                  'Roll Dice 🎲'
-                )}
+                {crapsRolling ? 'Shooter Rolling...' : 'Roll Dice 🎲'}
               </button>
             </div>
 

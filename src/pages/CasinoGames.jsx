@@ -36,7 +36,7 @@ import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, i
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
-import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp, Users, UserCheck, Crown, RotateCcw, UserPlus } from 'lucide-react';
+import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
 
 
 // ==========================================
@@ -50,8 +50,14 @@ import {
   CHALLENGE_MAX_BET,
   CHALLENGE_MIN_BET,
   CHALLENGE_UNIT,
+  getChallengeById,
+  loadActiveChallengeId,
+  loadChallengeRuns,
   loadChallengeState,
-  resetChallengeGame,
+  recordChallengeRunResult,
+  resetChallengeById,
+  saveActiveChallengeId,
+  saveChallengeRuns,
   saveChallengeState,
   recordBlackjackRound,
   recordRouletteSpin,
@@ -67,10 +73,13 @@ import {
   recordSpanish21Round,
   recordSwitchRound,
   recordDdmRound,
+  recordHcfRound,
   noteChallengeStart,
   syncChallengeMeta,
 } from '@/lib/casino/challenges';
 import BustedSessionModal from '@/components/casino/BustedSessionModal';
+import CompletedChallengeModal from '@/components/casino/CompletedChallengeModal';
+import ChallengeStats from '@/components/casino/ChallengeStats';
 import BlackjackGame from './games/BlackjackGame';
 import FreeBetBlackjackGame from './games/FreeBetBlackjackGame';
 import Spanish21Game from './games/Spanish21Game';
@@ -173,19 +182,113 @@ const ADVANTAGE_RULES_BY_GAME = {
     'One dealer card is exposed before you decide.',
     'The dealer always qualifies and the Blind bet keeps its standard paytable.',
   ],
-  caribbeanstud: [
-    "Two of the dealer's five cards are exposed before you decide.",
-    'Dealer qualifies with any Ace-high or better instead of Ace-King.',
-  ],
-  crazy4poker: [
-    'DiamondZ: a 3-diamond pool containing the Ace or King of Diamonds pushes instead of losing.',
-  ],
   highcardflush: [
     'Dealer qualifies with a 3-card 7-high flush (7-3-2) instead of 9-high.',
     'Maximum Raise scales up to 2x on a 4-card flush, 3x on a 5-card flush, and 4x on 6 or 7 cards.',
   ],
   casinowar: [
     'On a second tie during War, your Raise wins with a 25% bonus and your Main Bet pushes.',
+  ],
+};
+
+const CHALLENGE_RULES_BY_ID = {
+  'bj-totals': [
+    'Goal: Win a hand with every Hard total 4–21 (18) and Soft total 12–21 (10) for 28 distinct totals.',
+    'Losses and pushes do not count; each split hand resolves and counts individually.',
+    'Starting bankroll: 150 units.',
+  ],
+  'bj-upcards': [
+    'Goal: Beat every dealer upcard rank (A, 2–10, J, Q, K) 10 times each (130 winning hands total).',
+    '10, Jack, Queen, and King are tracked separately rather than grouped as 10-value cards.',
+    'Starting bankroll: 120 units.',
+  ],
+  'roulette-straight': [
+    'Goal: Hit a straight-up wager on all 39 pockets (0, 00, 000, and 1–36).',
+    'Bet Limit: At most 2 straight-up numbers may be wagered per spin; pockets already won lock out.',
+    'Switch between Single-Zero, Double-Zero (for 00), and Triple-Zero (for 000) wheels freely. Starting bankroll: 350 units.',
+  ],
+  'baccarat-totals': [
+    'Goal: Win on Player or Banker with every final hand total 1–9, both as a 2-card hand and as a 3-card hand (18 targets).',
+    'You must hold a winning wager on the side (Player or Banker) whose total hit; Ties do not count.',
+    'Starting bankroll: 100 units.',
+  ],
+  'craps-points': [
+    'Goal: Make each point (4, 5, 6, 8, 9, 10) 25 times, roll 25 come-out 7s, and roll 25 come-out 11s (200 total).',
+    'Requires an active Pass Line bet on the roll.',
+    'Starting bankroll: 200 units.',
+  ],
+  'craps-combos': [
+    'Goal: Hit all 36 ordered dice combinations (1-1 through 6-6) on winning line or place rolls.',
+    'Bet Limit: At most 1 Place bet may be active on the roll. Come-out 2, 3, and 12 count automatically without a winning line bet.',
+    'Starting bankroll: 200 units.',
+  ],
+  'uth-starters': [
+    'Goal: Beat the dealer with all 169 starting two-card combinations (13 pairs, 78 suited, 78 offsuit).',
+    'Folds, losses, and ties/pushes do not count toward completion.',
+    'Starting bankroll: 350 units.',
+  ],
+  'hcf-flushes': [
+    'Goal: Win 5 main hands with each 3, 4, 5, and 6+ card flush across all 4 suits (16 flush categories × 5 wins = 80), win Flush Bonus 15 times, and win Straight Flush Bonus 5 times (100 total completions).',
+    'Folds and dealer showdown losses do not count toward main hand flush wins.',
+    'Starting bankroll: 250 units.',
+  ],
+  'vp-quads': [
+    'Goal: Make Four of a Kind with every rank from 2 through Ace (13 ranks).',
+    'Winning hands are counted regardless of 1–5 coin bet size (Fair 9/6 Jacks or Better).',
+    'Starting bankroll: 500 units.',
+  ],
+  'freebet-gold': [
+    'Goal: Reach every Pot of Gold tier (1 through 5 free bet tokens in one hand) AND win 15 hands holding at least 2 free bet tokens.',
+    'Pot of Gold only fills the exact tier reached in that hand (e.g., 5 tokens fills tier 5, not tiers 1–4).',
+    'Starting bankroll: 200 units.',
+  ],
+  'spanish21-doubles': [
+    'Goal: Win 15 hands after hitting at least once and then doubling (without rescuing), AND use Double Down Rescue on 15 doubled hands.',
+    'Rescuing forfeits your original bet and resolves the hand as rescued.',
+    'Starting bankroll: 225 units.',
+  ],
+  'spanish21-21s': [
+    'Goal: Win 15 hands holding a 5(+)-card 21 AND win 10 hands holding 6-7-8 or 7-7-7.',
+    'Note that doubling voids the bonus payout on 21s, and a dealer Blackjack beats a non-natural 21.',
+    'Starting bankroll: 175 units.',
+  ],
+  'switch-both': [
+    'Goal: Win both hands in the same round 50 times AND survive a dealer 22 push (at least one push against 22 and zero losses) 10 times.',
+    'Starting bankroll: 150 units.',
+  ],
+  'switch-double': [
+    'Goal: Switch your top cards and win both hands 25 times, AND switch, double at least one hand, and win both hands 20 times.',
+    'If you switch and double at least one hand while winning both, it advances both counters.',
+    'Starting bankroll: 175 units.',
+  ],
+  'ddm-mastery': [
+    'Goal: Win 10 hands doubling after a hit, 10 hands doubling twice, 10 hands doubling on hard 9–11 or soft 12–18, and 2 hands doubling three times.',
+    'Starting bankroll: 250 units.',
+  ],
+  'ddm-sides': [
+    'Goal: Win House Money 15 times, win Push 22 10 times, make 15 blackjacks or 21s, and win 25 hands where the dealer busts (65 completions total).',
+    'Table Constraint: Only House Money and Push 22 side bets are offered during this challenge.',
+    'Starting bankroll: 200 units.',
+  ],
+  'sicbo-totals': [
+    'Goal: Win every Total bet from 4 through 17 (14 totals).',
+    'Bet Limit: Place at most 2 total wagers on the layout per roll.',
+    'Starting bankroll: 150 units.',
+  ],
+  'war-cards': [
+    'Goal: Win a hand starting with every distinct card (rank & suit) from 3 to Ace across all 4 suits (48 cards).',
+    'Winning either outright or by going to war and winning counts for your starting card.',
+    'Starting bankroll: 200 units.',
+  ],
+  'war-wars': [
+    'Goal: Tie the dealer and win the resulting War with every starting rank from 2 through Ace (13 ranks).',
+    'Surrendering on a tie does not count; you must go to war and win.',
+    'Starting bankroll: 250 units.',
+  ],
+  'keno-catch': [
+    'Goal: Catch every number 1–80 on a qualifying winning ticket of 6 or more spots.',
+    'Exclusion: Tickets that pay 1 for 1 (push return) do NOT count their catches toward progress.',
+    'Starting bankroll: 275 units.',
   ],
 };
 
@@ -238,7 +341,7 @@ export default function CasinoGames() {
   }, [showGameSelector]);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
   const [showOtherGamesMenu, setShowOtherGamesMenu] = useState(false);
-  const [showSessionModal, setShowSessionModal] = useState(() => loadSavedSessions().length === 0);
+  const [showSessionModal, setShowSessionModal] = useState(() => !loadActiveChallengeId() && loadSavedSessions().length === 0);
 
   // SESSIONS STATE
   const [sessions, setSessions] = useState(() => loadSavedSessions());
@@ -247,10 +350,20 @@ export default function CasinoGames() {
     return saved || (sessions[0]?.id || '');
   });
 
+  // ISOLATED CHALLENGES STATE (kept completely separate from casino sessions)
+  const [challengeRuns, setChallengeRuns] = useState(() => loadChallengeRuns());
+  const [activeChallengeId, setActiveChallengeId] = useState(() => loadActiveChallengeId());
+  const activeChallengeRun = activeChallengeId && challengeRuns[activeChallengeId] && challengeRuns[activeChallengeId].status !== 'completed' && challengeRuns[activeChallengeId].bankroll > 0
+    ? challengeRuns[activeChallengeId]
+    : null;
+  const challengeSession = activeChallengeRun;
+  const challengeMode = Boolean(activeChallengeRun);
+
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const hasSession = sessions.length > 0;
-  const isMultiplayer = currentSession?.mode === 'friends';
-  const houseRulesMode = currentSession?.houseRulesMode || 'fair';
+  const hasTable = hasSession || challengeMode;
+  const activeStatsEntity = challengeMode ? activeChallengeRun : currentSession;
+  const houseRulesMode = challengeMode ? 'fair' : (currentSession?.houseRulesMode || 'fair');
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
   const isUnfair = houseRulesMode === 'unfair' || isRigged;
@@ -262,18 +375,33 @@ export default function CasinoGames() {
   const isSpanish21 = activeGame === 'spanish21';
 
   useEffect(() => {
+    if (challengeMode) return;
     if (currentSession?.lastGame) {
       setActiveGame(currentSession.lastGame);
       setShowGameSelector(false);
     } else if (currentSession) {
       setShowGameSelector(true);
     }
-  }, [activeSessionId, currentSession?.lastGame, sessions.length]);
+  }, [challengeMode, activeSessionId, currentSession?.lastGame, sessions.length]);
 
   useEffect(() => {
     const list = loadSavedSessions();
+    const runs = loadChallengeRuns();
+    const savedChallengeId = loadActiveChallengeId();
+    const liveChallenge = Boolean(
+      savedChallengeId &&
+      runs[savedChallengeId] &&
+      runs[savedChallengeId].status !== 'completed' &&
+      runs[savedChallengeId].bankroll > 0 &&
+      getChallengeById(loadChallengeState(), runs[savedChallengeId].challengeId)
+    );
     setSessions(list);
-    if (list.length === 0) {
+    setChallengeRuns(runs);
+    setActiveChallengeId(liveChallenge ? savedChallengeId : null);
+    if (!liveChallenge && savedChallengeId) {
+      saveActiveChallengeId(null);
+    }
+    if (list.length === 0 && !liveChallenge) {
       setShowSessionModal(true);
       return;
     }
@@ -291,291 +419,101 @@ export default function CasinoGames() {
   const [editingSessionId, setEditingSessionId] = useState(/** @type {string | null} */ (null));
   const [editingSessionName, setEditingSessionName] = useState('');
 
-  // SESSION CREATION & MULTIPLAYER STATE
-  const [sessionCreateTab, setSessionCreateTab] = useState('single'); // 'single' | 'friends'
-  const [friendsStartingBankroll, setFriendsStartingBankroll] = useState('1000');
-  const [friendsDealerChoice, setFriendsDealerChoice] = useState('system'); // 'system' | 'random' | playerName
-  const [friendsDealerIsHouse, setFriendsDealerIsHouse] = useState(true); // default ON
-  const [friendNamesList, setFriendNamesList] = useState(['Player 1', 'Player 2']);
-
-  const [mpStage, setMpStage] = useState('wager'); // 'wager' | 'action' | 'reveal' | 'results'
-  const [mpCurrentBetIndex, setMpCurrentBetIndex] = useState(0);
-  const [mpCurrentActionIndex, setMpCurrentActionIndex] = useState(0);
-  const [mpWagersPerPlayer, setMpWagersPerPlayer] = useState(/** @type {Record<string, any>} */ ({}));
-  const [mpPlayerHands, setMpPlayerHands] = useState(/** @type {Record<string, any>} */ ({}));
-  const [mpRoundResults, setMpRoundResults] = useState(/** @type {any[]} */ ([]));
-  const [mpRoundSummaryHeader, setMpRoundSummaryHeader] = useState('');
   const [uthStage, setUthStage] = useState('betting'); // 'betting' | 'preflop' | 'flop' | 'turn' | 'river' | 'showdown'
-  const [uthMpQueue, setUthMpQueue] = useState(/** @type {string[]} */ ([]));
-  const [uthMpQueueIdx, setUthMpQueueIdx] = useState(0);
   const [msStage, setMsStage] = useState('betting'); // 'betting' | 'street3' | 'street4' | 'street5' | 'showdown'
-  const [msMpQueue, setMsMpQueue] = useState(/** @type {string[]} */ ([]));
-  const [msMpQueueIdx, setMsMpQueueIdx] = useState(0);
   const [lirStage, setLirStage] = useState('betting'); // 'betting' | 'decision1' | 'decision2' | 'showdown'
-  const [lirMpQueue, setLirMpQueue] = useState(/** @type {string[]} */ ([]));
-  const [lirMpQueueIdx, setLirMpQueueIdx] = useState(0);
 
-  const isDealerHouseOn = currentSession?.dealerIsHouse !== false; // default true
-
-  const activeBettors = isMultiplayer
-    ? (currentSession?.players || []).filter((p) => p.status !== 'completed' && p.name !== currentSession?.assignedDealer)
-    : [];
-  const currentMpBettor = isMultiplayer
-    ? (activeGame === 'ultimateth' && (uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && uthMpQueue[uthMpQueueIdx]
-        ? activeBettors.find((p) => p.id === uthMpQueue[uthMpQueueIdx]) || activeBettors[0]
-        : activeGame === 'mississippistud' && (msStage === 'street4' || msStage === 'street5') && msMpQueue[msMpQueueIdx]
-        ? activeBettors.find((p) => p.id === msMpQueue[msMpQueueIdx]) || activeBettors[0]
-        : activeGame === 'letitride' && lirStage === 'decision2' && lirMpQueue[lirMpQueueIdx]
-        ? activeBettors.find((p) => p.id === lirMpQueue[lirMpQueueIdx]) || activeBettors[0]
-        : (mpStage === 'action' ? activeBettors[mpCurrentActionIndex] : activeBettors[mpCurrentBetIndex]) || activeBettors[0])
-    : null;
-
-  const bankroll = isMultiplayer
-    ? (currentMpBettor ? currentMpBettor.bankroll : 1000)
+  const bankroll = challengeMode
+    ? (activeChallengeRun?.bankroll ?? 0)
     : (currentSession ? currentSession.bankroll : DEFAULT_STARTING_BANKROLL);
 
-  // Switch Dealer during active session
-  const handleSwitchSessionDealer = (newDealerName) => {
-    clearUthTimeouts();
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId) {
-          const isHouse = newDealerName.toLowerCase() === 'system' || newDealerName.toLowerCase() === 'house';
-          return {
-            ...s,
-            assignedDealer: isHouse ? 'House' : newDealerName,
-            dealerChoice: isHouse ? 'system' : newDealerName,
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-    setMpCurrentBetIndex(0);
-    setMpCurrentActionIndex(0);
-    setMpStage('wager');
-    clearTcpTimeouts();
-    setUthBets({ ante: 0, blind: 0, trips: 0, play: 0 });
-    setUthInputTexts({ ante: '0', blind: '0', trips: '0' });
-    setUthStage('betting');
-    setUthPlayerCards([]);
-    setUthDealerCards([]);
-    setUthCommunityCards([]);
-    setUthDeck([]);
-    uthDeckRef.current = [];
-    uthDealerCardsRef.current = [];
-    uthCommunityCardsRef.current = [];
-    uthMpPlayersRef.current = {};
-    setUthMpPlayers({});
-    setUthMpQueue([]);
-    setUthMpQueueIdx(0);
-    setUthCardsRevealed(true);
-    setUthPlayerHandEval(null);
-    setUthDealerHandEval(null);
-    setUthDealerQualifies(false);
-    setUthResultBanner(null);
-    setUthDealing(false);
-    tcpDeckRef.current = [];
-    tcpDealerCardsRef.current = [];
-    tcpMpPlayersRef.current = {};
-    setTcpBets({ ante: 0, pairPlus: 0, sixCard: 0, play: 0 });
-    setTcpInputTexts({ ante: '0', pairPlus: '0', sixCard: '0' });
-    setTcpStage('betting');
-    setTcpPlayerCards([]);
-    setTcpDealerCards([]);
-    setTcpCardsRevealed(true);
-    setTcpResultBanner(null);
-    setTcpError('');
-    setTcpDealing(false);
-    setTcpMpPlayers({});
-    clearVpTimeouts();
-    vpDeckRef.current = [];
-    vpDealtKeysRef.current = new Set();
-    vpMpResultsRef.current = [];
-    setVpStage('betting');
-    setVpHand([]);
-    setVpHeld([false, false, false, false, false]);
-    setVpDealing(false);
-    setVpResultBanner(null);
-    setVpError('');
-    clearPgTimeouts();
-    pgDeckRef.current = [];
-    pgDealerCardsRef.current = [];
-    pgMpPlayersRef.current = {};
-    setPgBets({ main: 0, aceHigh: 0, fortune: 0 });
-    setPgInputTexts({ main: '0', aceHigh: '0', fortune: '0' });
-    setPgStage('betting');
-    setPgPlayerCards([]);
-    setPgCardLocations(['hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'hi']);
-    setPgDealerCards([]);
-    setPgDealerHigh([]);
-    setPgDealerLow([]);
-    setPgDealerSplitShown(false);
-    setPgDealerAutoPush(false);
-    setPgCardsRevealed(true);
-    setPgResultBanner(null);
-    setPgError('');
-    setPgDealing(false);
-    setPgMpPlayers({});
-    clearMsTimeouts();
-    msDeckRef.current = [];
-    msCommunityCardsRef.current = [];
-    msMpPlayersRef.current = {};
-    setMsBets({ ante: 0, bonus3: 0, street3: 0, street4: 0, street5: 0 });
-    setMsInputTexts({ ante: '0', bonus3: '0' });
-    setMsStage('betting');
-    setMsPlayerCards([]);
-    setMsCommunityCards([]);
-    setMsMpPlayers({});
-    setMsMpQueue([]);
-    setMsMpQueueIdx(0);
-    setMsCardsRevealed(true);
-    setMsResultBanner(null);
-    setMsError('');
-    setMsDealing(false);
-    clearSicboTimeouts();
-    setSicboBets([]);
-    setSicboInputTexts({});
-    setSicboRolling(false);
-    setSicboResultBanner(null);
-    setSicboError('');
-    clearKenoTimers();
-    setKenoAutoplayMode('none');
-    setKenoAutoplayRemaining(0);
-    setKenoAutoplayTotal(0);
-    setKenoAutoplaySummary(null);
-    setKenoDrawing(false);
-    setKenoDrawnNumbers([]);
-    setKenoRevealedCount(0);
-    setKenoResultBanner(null);
-    setMpPendingKenoResults(null);
-    setKenoError('');
-    clearLirTimeouts();
-    lirDeckRef.current = [];
-    lirCommunityCardsRef.current = [];
-    lirMpPlayersRef.current = {};
-    setLirBets({ base: 0, bonus3: 0 });
-    setLirInputTexts({ base: '0', bonus3: '0' });
-    setLirStage('betting');
-    setLirPlayerCards([]);
-    setLirCommunityCards([]);
-    setLirSpot1Active(true);
-    setLirSpot2Active(true);
-    setLirMpPlayers({});
-    setLirMpQueue([]);
-    setLirMpQueueIdx(0);
-    setLirCardsRevealed(true);
-    setLirResultBanner(null);
-    setLirError('');
-    setLirDealing(false);
-  };
-
-  // Toggle Dealer Is House setting
-  const handleToggleDealerIsHouse = () => {
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId) {
-          const currentVal = s.dealerIsHouse !== undefined ? s.dealerIsHouse : true;
-          return {
-            ...s,
-            dealerIsHouse: !currentVal,
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-  };
-
-  // Multiplayer Round Settlement Helper
-  const updateMpRoundSettlement = (roundResults) => {
-    const sessionMainDelta = roundResults.reduce((sum, r) => sum + Math.round(r.mainNet || 0), 0);
-    const sessionSideDelta = roundResults.reduce((sum, r) => sum + Math.round(r.sideNet || 0), 0);
-
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId && s.mode === 'friends') {
-          let dealerNetHouseChange = 0;
-          const updatedPlayers = (s.players || []).map((p) => {
-            const res = roundResults.find((r) => r.playerId === p.id);
-            if (res) {
-              // p.bankroll had wagers deducted at bet time, so add totalPayout to reach bankrollBeforeBet + netProfit
-              const roundedPayout = Math.round(res.totalPayout || 0);
-              const roundedProfit = Math.round(res.netProfit || 0);
-              const newBal = Math.max(0, Math.round(p.bankroll + roundedPayout));
-              const isBust = newBal <= 0;
-              dealerNetHouseChange -= roundedProfit;
-              const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-              return {
-                ...p,
-                bankroll: newBal,
-                roundsPlayed: (p.roundsPlayed || 0) + 1,
-                biggestWin: Math.max(p.biggestWin || 0, roundedProfit > 0 ? roundedProfit : 0),
-                biggestLoss: Math.max(p.biggestLoss || 0, roundedProfit < 0 ? Math.abs(roundedProfit) : 0),
-                peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                gameStats: addGameStatDelta(p.gameStats, activeGame, res.mainNet || 0, res.sideNet || 0, 1),
-                gameHistory: appendGameHistory(p.gameHistory, activeGame, [roundedProfit]),
-                chipHistory: [...pHist, newBal].slice(-200),
-                status: isBust ? 'completed' : p.status || 'active',
-              };
-            }
-            return p;
-          });
-
-          let finalPlayers = updatedPlayers;
-          if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-            finalPlayers = updatedPlayers.map((p) => {
-              if (p.name === s.assignedDealer) {
-                const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? Math.round(dealerNetHouseChange) : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.round(Math.abs(dealerNetHouseChange)) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, activeGame, -sessionMainDelta, -sessionSideDelta, 1),
-                  gameHistory: appendGameHistory(p.gameHistory, activeGame, [Math.round(dealerNetHouseChange)]),
-                  chipHistory: [...dHist, newBal].slice(-200),
-                };
-              }
-              return p;
-            });
-          }
-
-          const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-          const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-          return {
-            ...s,
-            players: finalPlayers,
-            roundsPlayed: (s.roundsPlayed || 0) + 1,
-            gameStats: addGameStatDelta(s.gameStats, activeGame, sessionMainDelta, sessionSideDelta, 1),
-            gameHistory: appendGameHistory(s.gameHistory, activeGame, [Math.round(sessionMainDelta + sessionSideDelta)]),
-            chipHistory: [...sessHist, totalGroupChips].slice(-400),
-            lastPlayed: Date.now(),
-          };
-        }
-        return s;
-      });
-
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-
-    setMpRoundResults(roundResults);
-    setMpStage('results');
-  };
-
-  // Session updater that tracks stats and handles busts only after all bets resolve
+  // Session & Challenge updater that tracks stats and handles busts only after all bets resolve
   const updateSessionStats = (
     netProfit,
     newBankroll,
     { checkBust = false, incrementRound = true, mainNetDelta = /** @type {number | null} */ (null), sideNetDelta = 0, gameKey = activeGame } = {}
   ) => {
+    if (challengeMode && activeChallengeId) {
+      setChallengeRuns((prev) => {
+        const run = prev[activeChallengeId];
+        if (!run) return prev;
+        const roundedNet = Math.round(netProfit || 0);
+        const roundedBankroll = Math.max(0, Math.round(newBankroll || 0));
+        const rounds = incrementRound ? (run.roundsPlayed || 0) + 1 : (run.roundsPlayed || 0);
+        const bigWin = incrementRound
+          ? Math.max(run.biggestWin || 0, roundedNet > 0 ? roundedNet : 0)
+          : (run.biggestWin || 0);
+        const bigLoss = incrementRound
+          ? Math.max(run.biggestLoss || 0, roundedNet < 0 ? Math.abs(roundedNet) : 0)
+          : (run.biggestLoss || 0);
+        const peak = Math.max(run.peakBankroll || run.initialBankroll || CHALLENGE_UNIT, roundedBankroll);
+        const sDelta = Math.round(sideNetDelta || 0);
+        const mDelta = mainNetDelta !== null ? Math.round(mainNetDelta) : roundedNet - sDelta;
+        const nextGameStats = incrementRound
+          ? addGameStatDelta(run.gameStats, gameKey, mDelta, sDelta, 1)
+          : normalizeGameStats(run.gameStats);
+        const prevHist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, run.bankroll ?? CHALLENGE_UNIT, 1000);
+        const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-1000) : prevHist;
+        const nextGameHistory = incrementRound
+          ? appendGameHistory(run.gameHistory, gameKey, [roundedNet])
+          : run.gameHistory;
+
+        const willBust = checkBust && roundedBankroll <= 0 && pendingChallengeCompleteRef.current?.runId !== activeChallengeId;
+        const updatedRun = {
+          ...run,
+          bankroll: roundedBankroll,
+          roundsPlayed: rounds,
+          biggestWin: bigWin,
+          biggestLoss: bigLoss,
+          peakBankroll: peak,
+          gameStats: nextGameStats,
+          gameHistory: nextGameHistory,
+          chipHistory: nextChipHistory,
+          status: willBust ? 'completed' : run.status || 'active',
+          completedAt: willBust ? Date.now() : run.completedAt,
+          lastPlayed: Date.now(),
+          lastGame: activeGame,
+        };
+        const nextRuns = { ...prev, [activeChallengeId]: updatedRun };
+        saveChallengeRuns(nextRuns);
+
+        if (willBust) {
+          challengeStateRef.current = recordChallengeRunResult(challengeStateRef.current, updatedRun, { won: false });
+          challengeStateRef.current = resetChallengeById(challengeStateRef.current, run.challengeId);
+          saveChallengeState(challengeStateRef.current);
+          saveActiveChallengeId(null);
+          queueMicrotask(() => {
+            setAutoplayGame(null);
+            setActiveChallengeId(null);
+            setInGameProgressItem(null);
+            setBustedSessionStats({
+              name: run.name,
+              roundsPlayed: rounds,
+              initialBankroll: run.initialBankroll || CHALLENGE_UNIT,
+              peakBankroll: peak,
+              biggestWin: bigWin,
+              biggestLoss: bigLoss,
+              gameStats: nextGameStats,
+              gameHistory: nextGameHistory,
+              chipHistory: nextChipHistory,
+              challengeId: run.challengeId,
+              challengeGame: run.gameKey,
+              challengeItem: {
+                id: run.challengeId,
+                gameKey: run.gameKey,
+                name: run.challengeName || run.name,
+                bankrollUnits: run.bankrollUnits || Math.round((run.initialBankroll || CHALLENGE_UNIT) / CHALLENGE_UNIT),
+              },
+            });
+            setShowBustedModal(true);
+          });
+        }
+
+        return nextRuns;
+      });
+      return;
+    }
+
     setSessions((prev) => {
       let isBusted = false;
       let finishedStats = /** @type {any} */ (null);
@@ -597,8 +535,8 @@ export default function CasinoGames() {
           const nextGameStats = incrementRound
             ? addGameStatDelta(s.gameStats, gameKey, mDelta, sDelta, 1)
             : normalizeGameStats(s.gameStats);
-          const prevHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, s.bankroll ?? DEFAULT_STARTING_BANKROLL, 400);
-          const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-400) : prevHist;
+          const prevHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, s.bankroll ?? DEFAULT_STARTING_BANKROLL, 1000);
+          const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-1000) : prevHist;
           const nextGameHistory = incrementRound
             ? appendGameHistory(s.gameHistory, gameKey, [roundedNet])
             : s.gameHistory;
@@ -616,7 +554,7 @@ export default function CasinoGames() {
               gameStats: nextGameStats,
               gameHistory: nextGameHistory,
               chipHistory: nextChipHistory,
-              challengeGame: s.challengeGame || null,
+              challengeGame: null,
             };
           }
 
@@ -642,12 +580,10 @@ export default function CasinoGames() {
       persistCasinoSessions(updated, activeSessionId);
 
       if (isBusted && finishedStats) {
-        if (finishedStats.challengeGame) {
-          challengeStateRef.current = resetChallengeGame(challengeStateRef.current, finishedStats.challengeGame);
-          saveChallengeState(challengeStateRef.current);
-        }
-        setBustedSessionStats(finishedStats);
-        setShowBustedModal(true);
+        queueMicrotask(() => {
+          setBustedSessionStats(finishedStats);
+          setShowBustedModal(true);
+        });
       }
 
       return updated;
@@ -656,6 +592,89 @@ export default function CasinoGames() {
 
   const recordBatchKenoRounds = (roundSummaries) => {
     if (!Array.isArray(roundSummaries) || roundSummaries.length === 0) return;
+    if (challengeMode && activeChallengeId) {
+      setChallengeRuns((prev) => {
+        const run = prev[activeChallengeId];
+        if (!run) return prev;
+        let rounds = run.roundsPlayed || 0;
+        let bigWin = run.biggestWin || 0;
+        let bigLoss = run.biggestLoss || 0;
+        let peak = run.peakBankroll || run.initialBankroll || CHALLENGE_UNIT;
+        let totalNet = 0;
+        let finalBal = run.bankroll ?? CHALLENGE_UNIT;
+        let hist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, finalBal, 1000);
+        let gameHist = run.gameHistory;
+
+        roundSummaries.forEach((r) => {
+          const net = Math.round(r.netProfit || 0);
+          const bal = Math.max(0, Math.round(r.newBankroll || 0));
+          rounds += 1;
+          if (net > 0) bigWin = Math.max(bigWin, net);
+          if (net < 0) bigLoss = Math.max(bigLoss, Math.abs(net));
+          peak = Math.max(peak, bal);
+          totalNet += net;
+          finalBal = bal;
+          hist = [...hist, bal].slice(-1000);
+          gameHist = appendGameHistory(gameHist, 'keno', [net]);
+        });
+
+        const nextGameStats = addGameStatDelta(run.gameStats, 'keno', totalNet, 0, roundSummaries.length);
+        const willBust = finalBal <= 0 && pendingChallengeCompleteRef.current?.runId !== activeChallengeId;
+        const updatedRun = {
+          ...run,
+          bankroll: finalBal,
+          roundsPlayed: rounds,
+          biggestWin: bigWin,
+          biggestLoss: bigLoss,
+          peakBankroll: peak,
+          gameStats: nextGameStats,
+          gameHistory: gameHist,
+          chipHistory: hist,
+          status: willBust ? 'completed' : run.status || 'active',
+          completedAt: willBust ? Date.now() : run.completedAt,
+          lastPlayed: Date.now(),
+          lastGame: 'keno',
+        };
+        const nextRuns = { ...prev, [activeChallengeId]: updatedRun };
+        saveChallengeRuns(nextRuns);
+
+        if (willBust) {
+          challengeStateRef.current = recordChallengeRunResult(challengeStateRef.current, updatedRun, { won: false });
+          challengeStateRef.current = resetChallengeById(challengeStateRef.current, run.challengeId);
+          saveChallengeState(challengeStateRef.current);
+          saveActiveChallengeId(null);
+          queueMicrotask(() => {
+            setAutoplayGame(null);
+            setActiveChallengeId(null);
+            setInGameProgressItem(null);
+            setBustedSessionStats({
+              name: run.name,
+              roundsPlayed: rounds,
+              initialBankroll: run.initialBankroll || CHALLENGE_UNIT,
+              peakBankroll: peak,
+              biggestWin: bigWin,
+              biggestLoss: bigLoss,
+              gameStats: nextGameStats,
+              gameHistory: gameHist,
+              chipHistory: hist,
+              challengeId: run.challengeId,
+              challengeGame: run.gameKey,
+              challengeItem: {
+                id: run.challengeId,
+                gameKey: run.gameKey,
+                name: run.challengeName || run.name,
+                bankrollUnits: run.bankrollUnits || Math.round((run.initialBankroll || CHALLENGE_UNIT) / CHALLENGE_UNIT),
+              },
+            });
+            setShowBustedModal(true);
+          });
+        }
+
+        return nextRuns;
+      });
+      return;
+    }
+
     setSessions((prev) => {
       let isBusted = false;
       let finishedStats = /** @type {any} */ (null);
@@ -668,7 +687,7 @@ export default function CasinoGames() {
           let peak = s.peakBankroll || s.initialBankroll || DEFAULT_STARTING_BANKROLL;
           let totalNet = 0;
           let finalBal = s.bankroll ?? DEFAULT_STARTING_BANKROLL;
-          let hist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, finalBal, 400);
+          let hist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, finalBal, 1000);
           let gameHist = s.gameHistory;
 
           roundSummaries.forEach((r) => {
@@ -680,7 +699,7 @@ export default function CasinoGames() {
             peak = Math.max(peak, bal);
             totalNet += net;
             finalBal = bal;
-            hist = [...hist, bal].slice(-400);
+            hist = [...hist, bal].slice(-1000);
             gameHist = appendGameHistory(gameHist, 'keno', [net]);
           });
 
@@ -698,7 +717,7 @@ export default function CasinoGames() {
               gameStats: nextGameStats,
               gameHistory: gameHist,
               chipHistory: hist,
-              challengeGame: s.challengeGame || null,
+              challengeGame: null,
             };
           }
 
@@ -724,12 +743,10 @@ export default function CasinoGames() {
       persistCasinoSessions(updated, activeSessionId);
 
       if (isBusted && finishedStats) {
-        if (finishedStats.challengeGame) {
-          challengeStateRef.current = resetChallengeGame(challengeStateRef.current, finishedStats.challengeGame);
-          saveChallengeState(challengeStateRef.current);
-        }
-        setBustedSessionStats(finishedStats);
-        setShowBustedModal(true);
+        queueMicrotask(() => {
+          setBustedSessionStats(finishedStats);
+          setShowBustedModal(true);
+        });
       }
 
       return updated;
@@ -752,6 +769,11 @@ export default function CasinoGames() {
   const [showSideBetRulesModal, setShowSideBetRulesModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [showChallengesPanel, setShowChallengesPanel] = useState(false);
+  const [inGameProgressItem, setInGameProgressItem] = useState(/** @type {any} */ (null));
+  const [completedChallengeStats, setCompletedChallengeStats] = useState(/** @type {any} */ (null));
+  const [challengeCompletionTick, setChallengeCompletionTick] = useState(0);
+  const pendingChallengeCompleteRef = useRef(/** @type {any} */ (null));
+  const autoplayGameRef = useRef(/** @type {string | null} */ (null));
   const [challengeNotice, setChallengeNotice] = useState('');
   const challengeNoticeTimer = useRef(/** @type {any} */ (null));
   const flashChallengeNotice = (msg) => {
@@ -774,18 +796,80 @@ export default function CasinoGames() {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
   const challengeStateRef = useRef(loadChallengeState());
-  // Challenges only advance while a challenge session is the active session.
-  const challengeSession = currentSession?.challengeId ? currentSession : null;
-  const challengeMode = Boolean(challengeSession);
   const recordChallenge = (recorder, payload) => {
-    if (!challengeMode) return;
-    challengeStateRef.current = syncChallengeMeta(recorder(challengeStateRef.current, payload));
-    saveChallengeState(challengeStateRef.current);
+    if (!challengeMode || !activeChallengeRun) return false;
+    const challengeId = activeChallengeRun.challengeId;
+    const prevItem = getChallengeById(challengeStateRef.current, challengeId);
+    const wasDone = Boolean(prevItem && prevItem.done >= prevItem.total);
+    const nextState = syncChallengeMeta(recorder(challengeStateRef.current, { ...payload, challengeId }));
+    challengeStateRef.current = nextState;
+    saveChallengeState(nextState);
+    const nextItem = getChallengeById(nextState, challengeId);
+    if (!wasDone && nextItem && nextItem.done >= nextItem.total) {
+      setAutoplayGame(null);
+      if (kenoAutoplayModeRef.current !== 'none') {
+        clearKenoTimers();
+        kenoAutoplayModeRef.current = 'none';
+        kenoAutoplayRemainingRef.current = 0;
+        setKenoAutoplayMode('none');
+        setKenoAutoplayRemaining(0);
+        setKenoDrawing(false);
+      }
+      pendingChallengeCompleteRef.current = {
+        runId: activeChallengeRun.id,
+        challengeId,
+        item: nextItem,
+      };
+      setChallengeCompletionTick((t) => t + 1);
+      return true;
+    }
+    return false;
   };
-  const [statsChartPlayerId, setStatsChartPlayerId] = useState('all');
+
+  useEffect(() => {
+    const pending = pendingChallengeCompleteRef.current;
+    if (!pending) return;
+    const run = challengeRuns[pending.runId];
+    if (!run) return;
+    pendingChallengeCompleteRef.current = null;
+
+    const finishedRun = {
+      ...run,
+      status: 'completed',
+      completedAt: Date.now(),
+    };
+    challengeStateRef.current = recordChallengeRunResult(challengeStateRef.current, finishedRun, {
+      won: true,
+      item: pending.item,
+    });
+    saveChallengeState(challengeStateRef.current);
+
+    const nextRuns = { ...challengeRuns, [run.id]: finishedRun };
+    saveChallengeRuns(nextRuns);
+    saveActiveChallengeId(null);
+    setChallengeRuns(nextRuns);
+    setActiveChallengeId(null);
+    setInGameProgressItem(null);
+    setCompletedChallengeStats({
+      name: run.name,
+      challengeName: run.challengeName || pending.item.name,
+      challengeId: run.challengeId,
+      plays: pending.item.played,
+      unit: pending.item.unit,
+      roundsPlayed: finishedRun.roundsPlayed || pending.item.played || 0,
+      initialBankroll: finishedRun.initialBankroll || CHALLENGE_UNIT,
+      bankroll: finishedRun.bankroll ?? 0,
+      peakBankroll: finishedRun.peakBankroll || finishedRun.initialBankroll || CHALLENGE_UNIT,
+      biggestWin: finishedRun.biggestWin || 0,
+      biggestLoss: finishedRun.biggestLoss || 0,
+      gameStats: finishedRun.gameStats,
+      gameHistory: finishedRun.gameHistory,
+      chipHistory: finishedRun.chipHistory,
+    });
+  }, [challengeCompletionTick, challengeRuns]);
   const [expandedStatsSessionId, setExpandedStatsSessionId] = useState(/** @type {string | null} */ (null));
 
-  // Challenge runs use an isolated bankroll counted in units: 1-10 units per wager.
+  // Challenge runs use an isolated bankroll counted in units: 1-5 units per wager.
   const CHALLENGE_TABLE = {
     id: 'high',
     name: 'Challenge Table',
@@ -890,10 +974,6 @@ export default function CasinoGames() {
     });
   }, [isCraplessCraps, isRigged]);
 
-  // CRAPS MULTIPLAYER BET SELECTION MODE
-  const [mpCrapsBettingMode, setMpCrapsBettingMode] = useState('select_player'); // 'select_player' | 'editing_player'
-  const [mpCrapsEditingPlayerId, setMpCrapsEditingPlayerId] = useState(/** @type {string | null} */ (null));
-
   // ULTIMATE TEXAS HOLD 'EM STATE
   const currentUthTier = challengeTableTier(UTH_TABLE_TIERS.find((t) => t.id === uthTierId) || UTH_TABLE_TIERS[0]);
   const [uthSelectedChip, setUthSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentUthTier.chips[0]));
@@ -904,7 +984,6 @@ export default function CasinoGames() {
 
   const [uthBets, setUthBets] = useState({ ante: 0, blind: 0, trips: 0, play: 0 });
   const [uthLastBets, setUthLastBets] = useState({ ante: 0, blind: 0, trips: 0, play: 0 });
-  const [uthLastBetsByPlayer, setUthLastBetsByPlayer] = useState(/** @type {Record<string, any>} */ ({}));
   const [uthInputTexts, setUthInputTexts] = useState({ ante: '0', blind: '0', trips: '0' });
   const [uthPlayerCards, setUthPlayerCards] = useState(/** @type {any[]} */ ([]));
   const [uthDealerCards, setUthDealerCards] = useState(/** @type {any[]} */ ([]));
@@ -917,13 +996,11 @@ export default function CasinoGames() {
   const [uthDealerQualifies, setUthDealerQualifies] = useState(false);
   const [uthResultBanner, setUthResultBanner] = useState(/** @type {any} */ (null));
   const [uthError, setUthError] = useState('');
-  const [uthMpPlayers, setUthMpPlayers] = useState(/** @type {Record<string, any>} */ ({}));
   const uthStartBankrollRef = useRef(0);
   const uthTimeoutsRef = useRef(/** @type {any[]} */ ([]));
   const uthDeckRef = useRef(/** @type {any[]} */ ([]));
   const uthDealerCardsRef = useRef(/** @type {any[]} */ ([]));
   const uthCommunityCardsRef = useRef(/** @type {any[]} */ ([]));
-  const uthMpPlayersRef = useRef(/** @type {Record<string, any>} */ ({}));
 
   const drawUniqueUthCard = (deckArr, extraCards = []) => {
     const usedKeys = new Set();
@@ -932,9 +1009,6 @@ export default function CasinoGames() {
     };
     uthDealerCardsRef.current.forEach(register);
     uthCommunityCardsRef.current.forEach(register);
-    Object.values(uthMpPlayersRef.current).forEach((entry) => {
-      (entry?.cards || []).forEach(register);
-    });
     (extraCards || []).forEach(register);
 
     while (deckArr.length > 0) {
@@ -978,7 +1052,6 @@ export default function CasinoGames() {
 
   const [tcpBets, setTcpBets] = useState({ ante: 0, pairPlus: 0, sixCard: 0, play: 0 });
   const [tcpLastBets, setTcpLastBets] = useState({ ante: 0, pairPlus: 0, sixCard: 0, play: 0 });
-  const [tcpLastBetsByPlayer, setTcpLastBetsByPlayer] = useState(/** @type {Record<string, any>} */ ({}));
   const [tcpInputTexts, setTcpInputTexts] = useState({ ante: '0', pairPlus: '0', sixCard: '0' });
   const [tcpStage, setTcpStage] = useState('betting'); // 'betting' | 'decision' | 'showdown'
   const [tcpPlayerCards, setTcpPlayerCards] = useState(/** @type {any[]} */ ([]));
@@ -987,12 +1060,10 @@ export default function CasinoGames() {
   const [tcpCardsRevealed, setTcpCardsRevealed] = useState(true);
   const [tcpResultBanner, setTcpResultBanner] = useState(/** @type {any} */ (null));
   const [tcpError, setTcpError] = useState('');
-  const [tcpMpPlayers, setTcpMpPlayers] = useState(/** @type {Record<string, any>} */ ({}));
   const tcpStartBankrollRef = useRef(0);
   const tcpTimeoutsRef = useRef(/** @type {any[]} */ ([]));
   const tcpDeckRef = useRef(/** @type {any[]} */ ([]));
   const tcpDealerCardsRef = useRef(/** @type {any[]} */ ([]));
-  const tcpMpPlayersRef = useRef(/** @type {Record<string, any>} */ ({}));
 
   const clearTcpTimeouts = () => {
     tcpTimeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -1024,7 +1095,6 @@ export default function CasinoGames() {
   const vpDeckRef = useRef(/** @type {any[]} */ ([]));
   const vpDealtKeysRef = useRef(/** @type {Set<string>} */ (new Set()));
   const vpTimeoutsRef = useRef(/** @type {any[]} */ ([]));
-  const vpMpResultsRef = useRef(/** @type {any[]} */ ([]));
 
   const clearVpTimeouts = () => {
     vpTimeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -1072,7 +1142,6 @@ export default function CasinoGames() {
 
   const [pgBets, setPgBets] = useState({ main: 0, aceHigh: 0, fortune: 0 });
   const [pgLastBets, setPgLastBets] = useState({ main: 0, aceHigh: 0, fortune: 0 });
-  const [pgLastBetsByPlayer, setPgLastBetsByPlayer] = useState(/** @type {Record<string, any>} */ ({}));
   const [pgInputTexts, setPgInputTexts] = useState({ main: '0', aceHigh: '0', fortune: '0' });
   const [pgStage, setPgStage] = useState('betting'); // 'betting' | 'setting' | 'showdown'
   const [pgPlayerCards, setPgPlayerCards] = useState(/** @type {any[]} */ ([]));
@@ -1086,12 +1155,10 @@ export default function CasinoGames() {
   const [pgCardsRevealed, setPgCardsRevealed] = useState(true);
   const [pgResultBanner, setPgResultBanner] = useState(/** @type {any} */ (null));
   const [pgError, setPgError] = useState('');
-  const [pgMpPlayers, setPgMpPlayers] = useState(/** @type {Record<string, any>} */ ({}));
   const pgStartBankrollRef = useRef(0);
   const pgTimeoutsRef = useRef(/** @type {any[]} */ ([]));
   const pgDeckRef = useRef(/** @type {any[]} */ ([]));
   const pgDealerCardsRef = useRef(/** @type {any[]} */ ([]));
-  const pgMpPlayersRef = useRef(/** @type {Record<string, any>} */ ({}));
 
   const clearPgTimeouts = () => {
     pgTimeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -1141,7 +1208,6 @@ export default function CasinoGames() {
 
   const [msBets, setMsBets] = useState({ ante: 0, bonus3: 0, street3: 0, street4: 0, street5: 0 });
   const [msLastBets, setMsLastBets] = useState({ ante: 0, bonus3: 0 });
-  const [msLastBetsByPlayer, setMsLastBetsByPlayer] = useState(/** @type {Record<string, any>} */ ({}));
   const [msInputTexts, setMsInputTexts] = useState({ ante: '0', bonus3: '0' });
   const [msPlayerCards, setMsPlayerCards] = useState(/** @type {any[]} */ ([]));
   const [msCommunityCards, setMsCommunityCards] = useState(/** @type {any[]} */ ([]));
@@ -1149,12 +1215,10 @@ export default function CasinoGames() {
   const [msCardsRevealed, setMsCardsRevealed] = useState(true);
   const [msResultBanner, setMsResultBanner] = useState(/** @type {any} */ (null));
   const [msError, setMsError] = useState('');
-  const [msMpPlayers, setMsMpPlayers] = useState(/** @type {Record<string, any>} */ ({}));
   const msStartBankrollRef = useRef(0);
   const msTimeoutsRef = useRef(/** @type {any[]} */ ([]));
   const msDeckRef = useRef(/** @type {any[]} */ ([]));
   const msCommunityCardsRef = useRef(/** @type {any[]} */ ([]));
-  const msMpPlayersRef = useRef(/** @type {Record<string, any>} */ ({}));
 
   const clearMsTimeouts = () => {
     msTimeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -1179,9 +1243,6 @@ export default function CasinoGames() {
       if (c && c.rank && c.suit) usedKeys.add(`${c.rank}-${c.suit}`);
     };
     msCommunityCardsRef.current.forEach(register);
-    Object.values(msMpPlayersRef.current).forEach((entry) => {
-      (entry?.cards || []).forEach(register);
-    });
     (extraCards || []).forEach(register);
 
     while (deckArr.length > 0) {
@@ -1257,7 +1318,6 @@ export default function CasinoGames() {
 
   const [lirBets, setLirBets] = useState({ base: 0, bonus3: 0 });
   const [lirLastBets, setLirLastBets] = useState({ base: 0, bonus3: 0 });
-  const [lirLastBetsByPlayer, setLirLastBetsByPlayer] = useState(/** @type {Record<string, any>} */ ({}));
   const [lirInputTexts, setLirInputTexts] = useState({ base: '0', bonus3: '0' });
   const [lirPlayerCards, setLirPlayerCards] = useState(/** @type {any[]} */ ([]));
   const [lirCommunityCards, setLirCommunityCards] = useState(/** @type {any[]} */ ([]));
@@ -1267,12 +1327,10 @@ export default function CasinoGames() {
   const [lirCardsRevealed, setLirCardsRevealed] = useState(true);
   const [lirResultBanner, setLirResultBanner] = useState(/** @type {any} */ (null));
   const [lirError, setLirError] = useState('');
-  const [lirMpPlayers, setLirMpPlayers] = useState(/** @type {Record<string, any>} */ ({}));
   const lirStartBankrollRef = useRef(0);
   const lirTimeoutsRef = useRef(/** @type {any[]} */ ([]));
   const lirDeckRef = useRef(/** @type {any[]} */ ([]));
   const lirCommunityCardsRef = useRef(/** @type {any[]} */ ([]));
-  const lirMpPlayersRef = useRef(/** @type {Record<string, any>} */ ({}));
 
   const clearLirTimeouts = () => {
     lirTimeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -1297,9 +1355,6 @@ export default function CasinoGames() {
       if (c && c.rank && c.suit) usedKeys.add(`${c.rank}-${c.suit}`);
     };
     lirCommunityCardsRef.current.forEach(register);
-    Object.values(lirMpPlayersRef.current).forEach((entry) => {
-      (entry?.cards || []).forEach(register);
-    });
     (extraCards || []).forEach(register);
 
     while (deckArr.length > 0) {
@@ -1338,9 +1393,6 @@ export default function CasinoGames() {
       if (c && c.rank && c.suit) usedKeys.add(`${c.rank}-${c.suit}`);
     };
     tcpDealerCardsRef.current.forEach(register);
-    Object.values(tcpMpPlayersRef.current).forEach((entry) => {
-      (entry?.cards || []).forEach(register);
-    });
     (extraCards || []).forEach(register);
 
     while (deckArr.length > 0) {
@@ -1588,7 +1640,6 @@ export default function CasinoGames() {
 
   const handleRebetCraps = () => {
     if (crapsRolling) return;
-    if (isMultiplayer && mpStage === 'wager' && mpCrapsBettingMode !== 'editing_player') return;
     const entries = Object.entries(crapsLastBets || {}).filter(([, v]) => v > 0);
     if (entries.length === 0) return;
     const totalLast = entries.reduce((s, [, v]) => s + v, 0);
@@ -2021,51 +2072,25 @@ export default function CasinoGames() {
     return { returns, nextBets, outcomeNotes, mainNet, sideNet, netProfit, bonusTrackerComplete };
   };
 
-  const handleSaveCurrentCrapsPlayerBets = () => {
-    if (crapsRolling) return;
-    if (isMultiplayer && currentMpBettor) {
-      const normalized = normalizeCrapsBetsMap(crapsBets, currentMpBettor.bankroll);
-      setCrapsBets(normalized);
-      syncCrapsInputTextsFromBets(normalized);
-      setMpWagersPerPlayer((prev) => ({
-        ...prev,
-        [currentMpBettor.id]: normalized,
-      }));
-      setMpCrapsBettingMode('select_player');
-    }
-  };
-
   const handleRollCraps = () => {
     if (crapsRolling) return;
 
-    if (isMultiplayer && mpStage === 'wager') {
-      if (mpCrapsBettingMode !== 'editing_player') return;
-      handleSaveCurrentCrapsPlayerBets();
-      return;
-    }
+    const activeSoloBets = normalizeCrapsBetsMap(crapsBets, bankroll);
+    setCrapsBets(activeSoloBets);
+    syncCrapsInputTextsFromBets(activeSoloBets);
 
-    const activeSoloBets = isMultiplayer ? crapsBets : normalizeCrapsBetsMap(crapsBets, bankroll);
-    if (!isMultiplayer) {
-      setCrapsBets(activeSoloBets);
-      syncCrapsInputTextsFromBets(activeSoloBets);
-    }
-
-    const overallTotalBets = isMultiplayer
-      ? activeBettors.reduce((sum, p) => sum + Object.values(mpWagersPerPlayer[p.id] || {}).reduce((s, v) => s + v, 0), 0)
-      : Object.values(activeSoloBets).reduce((s, v) => s + v, 0);
+    const overallTotalBets = Object.values(activeSoloBets).reduce((s, v) => s + v, 0);
 
     if (overallTotalBets < currentCrapsTier.minBet) {
       setCrapsError(`Minimum table wager is ${money(currentCrapsTier.minBet)}`);
       return;
     }
-    if (!isMultiplayer && overallTotalBets > bankroll) {
+    if (overallTotalBets > bankroll) {
       setCrapsError('Total wagers exceed bankroll.');
       return;
     }
 
-    if (!isMultiplayer) {
-      setCrapsLastBets({ ...activeSoloBets });
-    }
+    setCrapsLastBets({ ...activeSoloBets });
     setCrapsError('');
     setCrapsRolling(true);
     setCrapsResultBanner(null);
@@ -2143,178 +2168,53 @@ export default function CasinoGames() {
         }
       }
 
-      if (isMultiplayer) {
-        let totalPlayersNet = 0;
-        let totalPlayersMainNet = 0;
-        let totalPlayersSideNet = 0;
-        const nextMpWagers = {};
-        const combinedNotes = [...tableNotes];
-        const playerProfitsById = {};
-        let bonusTrackerComplete = false;
-
-        activeBettors.forEach((p) => {
-          const pBetsObj = mpWagersPerPlayer[p.id] || {};
-          const pTotal = Object.values(pBetsObj).reduce((s, v) => s + v, 0);
-          if (pTotal <= 0) {
-            nextMpWagers[p.id] = {};
-            playerProfitsById[p.id] = { netProfit: 0, mainNet: 0, sideNet: 0 };
-            return;
-          }
-          const res = evaluateCrapsPlayerBets(pBetsObj, {
-            sum,
-            isHard,
-            pointBeforeRoll: crapsPoint,
-            isUnfairMode: isUnfair,
-            isRiggedMode: isRigged,
-            isAdvantageMode: isAdvantage,
-            nextHitsTracker,
-          });
-          totalPlayersNet += res.netProfit;
-          totalPlayersMainNet += res.mainNet;
-          totalPlayersSideNet += res.sideNet;
-          if (res.bonusTrackerComplete) bonusTrackerComplete = true;
-          playerProfitsById[p.id] = { netProfit: res.netProfit, mainNet: res.mainNet, sideNet: res.sideNet };
-
-          // Ensure surviving persistent bets don't exceed player's new bankroll
-          const newBalEst = Math.max(0, p.bankroll + res.netProfit);
-          const nextPersistentSum = Object.values(res.nextBets).reduce((s, v) => s + v, 0);
-          nextMpWagers[p.id] = nextPersistentSum <= newBalEst ? res.nextBets : {};
-
-          if (res.outcomeNotes.length > 0) {
-            combinedNotes.push(`${p.name}: ${res.outcomeNotes.join(', ')}`);
-          } else {
-            combinedNotes.push(`${p.name}: Bets stay working`);
-          }
-        });
-
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId && s.mode === 'friends') {
-              let dealerChange = 0;
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (Object.prototype.hasOwnProperty.call(playerProfitsById, p.id)) {
-                  const { netProfit: netP, mainNet: mNet, sideNet: sNet } = playerProfitsById[p.id];
-                  const newBal = Math.max(0, p.bankroll + netP);
-                  dealerChange -= netP;
-                  const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                  return {
-                    ...p,
-                    bankroll: newBal,
-                    roundsPlayed: (p.roundsPlayed || 0) + 1,
-                    biggestWin: Math.max(p.biggestWin || 0, netP > 0 ? netP : 0),
-                    biggestLoss: Math.max(p.biggestLoss || 0, netP < 0 ? Math.abs(netP) : 0),
-                    peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                    gameStats: addGameStatDelta(p.gameStats, 'craps', mNet, sNet, 1),
-                    chipHistory: [...pHist, newBal].slice(-200),
-                    status: newBal <= 0 ? 'completed' : p.status || 'active',
-                  };
-                }
-                return p;
-              });
-
-              let finalPlayers = updatedPlayers;
-              if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-                finalPlayers = updatedPlayers.map((p) => {
-                  if (p.name === s.assignedDealer) {
-                    const newBal = Math.max(0, p.bankroll + dealerChange);
-                    const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                    return {
-                      ...p,
-                      bankroll: newBal,
-                      roundsPlayed: (p.roundsPlayed || 0) + 1,
-                      biggestWin: Math.max(p.biggestWin || 0, dealerChange > 0 ? dealerChange : 0),
-                      biggestLoss: Math.max(p.biggestLoss || 0, dealerChange < 0 ? Math.abs(dealerChange) : 0),
-                      peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                      gameStats: addGameStatDelta(p.gameStats, 'craps', -totalPlayersMainNet, -totalPlayersSideNet, 1),
-                      chipHistory: [...dHist, newBal].slice(-200),
-                    };
-                  }
-                  return p;
-                });
-              }
-
-              const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-              const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-              return {
-                ...s,
-                players: finalPlayers,
-                roundsPlayed: (s.roundsPlayed || 0) + 1,
-                gameStats: addGameStatDelta(s.gameStats, 'craps', totalPlayersMainNet, totalPlayersSideNet, 1),
-                chipHistory: [...sessHist, totalGroupChips].slice(-400),
-                lastPlayed: Date.now(),
-              };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-
-        if (bonusTrackerComplete) {
-          nextHitsTracker.clear();
-          setCrapsHitsTracker(new Set());
-        }
-        setMpWagersPerPlayer(nextMpWagers);
-        setCrapsPoint(newPoint);
-        setCrapsBets({});
-        setCrapsInputTexts({});
-        setCrapsResultBanner({ sum, d1, d2, netProfit: totalPlayersNet, notes: combinedNotes });
-
-        // Pause briefly so players can see the landed dice and result banner on the table before switching to bet selection
-        setTimeout(() => {
-          setMpStage('wager');
-          setMpCrapsBettingMode('select_player');
-        }, 2200);
-      } else {
-        const res = evaluateCrapsPlayerBets(activeSoloBets, {
-          sum,
-          isHard,
-          pointBeforeRoll: crapsPoint,
-          isUnfairMode: isUnfair,
-          isRiggedMode: isRigged,
-          isAdvantageMode: isAdvantage,
-          nextHitsTracker,
-        });
-        const netProfit = res.netProfit;
-        if (res.bonusTrackerComplete) {
-          nextHitsTracker.clear();
-          setCrapsHitsTracker(new Set());
-        }
-        const newBal = Math.max(0, bankroll + netProfit);
-        const nextPersistentSum = Object.values(res.nextBets).reduce((s, v) => s + v, 0);
-        const survivingBets = nextPersistentSum <= newBal ? res.nextBets : {};
-        const survivingBetSum = Object.values(survivingBets).reduce((s, v) => s + v, 0);
-        // CHALLENGES: point cycles, come-out 7/11 and the ordered dice combo
-        {
-          const passLineActive = (activeSoloBets.passLine || 0) > 0;
-          const madePoint = crapsPoint !== null && sum === crapsPoint;
-          const placeBetCount = Object.keys(activeSoloBets).filter((k) => k.startsWith('place') && activeSoloBets[k] > 0).length;
-          const wonLineOrPlace = (res.outcomeNotes || []).some(
-            (n) => n.includes('Pass Line Win') || n.includes('Come Win') || (n.includes('Place ') && n.includes('Hit!')),
-          );
-          recordChallenge(recordCrapsPointRoll, { pointBefore: crapsPoint, sum, passLineActive, madePoint });
-          recordChallenge(recordCrapsComboRoll, { d1, d2, wonLineOrPlace, placeBetCount, pointBefore: crapsPoint });
-        }
-        updateSessionStats(netProfit, newBal, {
-          checkBust: survivingBetSum === 0,
-          incrementRound: true,
-          mainNetDelta: res.mainNet,
-          sideNetDelta: res.sideNet,
-          gameKey: 'craps',
-        });
-
-        setCrapsPoint(newPoint);
-        setCrapsBets(survivingBets);
-        syncCrapsInputTextsFromBets(survivingBets);
-        setCrapsResultBanner({
-          sum,
-          d1,
-          d2,
-          netProfit,
-          notes: [...tableNotes, ...res.outcomeNotes],
-        });
+      const res = evaluateCrapsPlayerBets(activeSoloBets, {
+        sum,
+        isHard,
+        pointBeforeRoll: crapsPoint,
+        isUnfairMode: isUnfair,
+        isRiggedMode: isRigged,
+        isAdvantageMode: isAdvantage,
+        nextHitsTracker,
+      });
+      const netProfit = res.netProfit;
+      if (res.bonusTrackerComplete) {
+        nextHitsTracker.clear();
+        setCrapsHitsTracker(new Set());
       }
+      const newBal = Math.max(0, bankroll + netProfit);
+      const nextPersistentSum = Object.values(res.nextBets).reduce((s, v) => s + v, 0);
+      const survivingBets = nextPersistentSum <= newBal ? res.nextBets : {};
+      const survivingBetSum = Object.values(survivingBets).reduce((s, v) => s + v, 0);
+      // CHALLENGES: point cycles, come-out 7/11 and the ordered dice combo
+      {
+        const passLineActive = (activeSoloBets.passLine || 0) > 0;
+        const madePoint = crapsPoint !== null && sum === crapsPoint;
+        const placeBetCount = Object.keys(activeSoloBets).filter((k) => k.startsWith('place') && activeSoloBets[k] > 0).length;
+        const wonLineOrPlace = (res.outcomeNotes || []).some(
+          (n) => n.includes('Pass Line Win') || n.includes('Come Win') || (n.includes('Place ') && n.includes('Hit!')),
+        );
+        recordChallenge(recordCrapsPointRoll, { pointBefore: crapsPoint, sum, passLineActive, madePoint });
+        recordChallenge(recordCrapsComboRoll, { d1, d2, wonLineOrPlace, placeBetCount, pointBefore: crapsPoint });
+      }
+      updateSessionStats(netProfit, newBal, {
+        checkBust: survivingBetSum === 0,
+        incrementRound: true,
+        mainNetDelta: res.mainNet,
+        sideNetDelta: res.sideNet,
+        gameKey: 'craps',
+      });
+
+      setCrapsPoint(newPoint);
+      setCrapsBets(survivingBets);
+      syncCrapsInputTextsFromBets(survivingBets);
+      setCrapsResultBanner({
+        sum,
+        d1,
+        d2,
+        netProfit,
+        notes: [...tableNotes, ...res.outcomeNotes],
+      });
     }, 900);
   };
 
@@ -2593,9 +2493,7 @@ export default function CasinoGames() {
 
   const handleRebetUth = () => {
     if (uthStage !== 'betting' || uthDealing) return;
-    const prevPlayerBets = isMultiplayer && currentMpBettor
-      ? (uthLastBetsByPlayer[currentMpBettor.id] || uthLastBets)
-      : uthLastBets;
+    const prevPlayerBets = uthLastBets;
     const totalReq = (prevPlayerBets.ante || 0) + (prevPlayerBets.blind || 0) + (prevPlayerBets.trips || 0);
     if (totalReq <= 0) return;
     if (totalReq > bankroll) {
@@ -2609,149 +2507,6 @@ export default function CasinoGames() {
       trips: (prevPlayerBets.trips || 0) > 0 ? money(prevPlayerBets.trips) : '0',
     });
     setUthError('');
-  };
-
-  const finishUthMpRound = (finalPlayersMap, dCardsRaw, finalCommCards) => {
-    setUthDealing(true);
-    revealDealerCardsSequentially(dCardsRaw, (dRevealed) => {
-      const dHand = evaluate7CardPokerHand([...dRevealed, ...finalCommCards]);
-      const dealerQualifies = isRigged
-        ? (dHand.category >= 2 || (dHand.category === 1 && (dHand.tie?.[0] || 0) >= 4))
-        : dHand.category >= 1;
-      setUthDealerHandEval(dHand);
-      setUthDealerQualifies(dealerQualifies);
-
-      const roundResultsList = activeBettors.map((p) => {
-        const pData = finalPlayersMap[p.id];
-        if (!pData) {
-          return {
-            playerId: p.id,
-            playerName: p.name,
-            totalBet: 0,
-            totalPayout: 0,
-            mainPlaced: 0,
-            mainReturns: 0,
-            mainNet: 0,
-            sidePlaced: 0,
-            sideReturns: 0,
-            sideNet: 0,
-            netProfit: 0,
-            summaryText: '0',
-          };
-        }
-        const ev = evaluateUthHandOutcome({
-          pCards: pData.cards,
-          dCards: dRevealed,
-          commCards: finalCommCards,
-          bets: pData.bets,
-          isFold: !!pData.folded,
-          isUnfairMode: isUnfair,
-          isRiggedMode: isRigged,
-        });
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: ev.totalInvested,
-          totalPayout: ev.returns,
-          mainPlaced: (pData.bets.ante || 0) + (pData.bets.blind || 0) + (pData.bets.play || 0),
-          mainReturns: ev.mainNet + (pData.bets.ante || 0) + (pData.bets.blind || 0) + (pData.bets.play || 0),
-          mainNet: ev.mainNet,
-          sidePlaced: pData.bets.trips || 0,
-          sideReturns: ev.sideNet + (pData.bets.trips || 0),
-          sideNet: ev.sideNet,
-          netProfit: ev.netProfit,
-          summaryText: ev.summaryText,
-        };
-      });
-
-      const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
-      const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
-      const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-      const playerBreakdownNotes = roundResultsList.map((r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`);
-
-      // Update player bankrolls directly (since UTH wagers were not pre-deducted from bankroll)
-      setSessions((prev) => {
-        const updated = prev.map((s) => {
-          if (s.id === activeSessionId && s.mode === 'friends') {
-            let dealerNetHouseChange = 0;
-            const updatedPlayers = (s.players || []).map((p) => {
-              const res = roundResultsList.find((r) => r.playerId === p.id);
-              if (res) {
-                const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-                dealerNetHouseChange -= res.netProfit;
-                const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'ultimateth', res.mainNet || 0, res.sideNet || 0, 1),
-                  chipHistory: [...pHist, newBal].slice(-200),
-                  status: newBal <= 0 ? 'completed' : p.status || 'active',
-                };
-              }
-              return p;
-            });
-
-            let finalPlayers = updatedPlayers;
-            if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-              finalPlayers = updatedPlayers.map((p) => {
-                if (p.name === s.assignedDealer) {
-                  const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                  const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                  return {
-                    ...p,
-                    bankroll: newBal,
-                    roundsPlayed: (p.roundsPlayed || 0) + 1,
-                    biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                    biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                    peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                    gameStats: addGameStatDelta(p.gameStats, 'ultimateth', -tableMainNet, -tableSideNet, 1),
-                    chipHistory: [...dHist, newBal].slice(-200),
-                  };
-                }
-                return p;
-              });
-            }
-
-            const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-            const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-            return {
-              ...s,
-              players: finalPlayers,
-              roundsPlayed: (s.roundsPlayed || 0) + 1,
-              gameStats: addGameStatDelta(s.gameStats, 'ultimateth', tableMainNet, tableSideNet, 1),
-              chipHistory: [...sessHist, totalGroupChips].slice(-400),
-              lastPlayed: Date.now(),
-            };
-          }
-          return s;
-        });
-        persistCasinoSessions(updated, activeSessionId);
-        return updated;
-      });
-
-      setUthResultBanner({
-        type: tableNet > 0 ? 'win' : tableNet < 0 ? 'loss' : 'push',
-        netProfit: tableNet,
-        totalNet: tableNet,
-        text: 'Table Showdown',
-        playerHandName: '',
-        dealerHandName: dHand.name,
-        qualifyNote: `Dealer: ${dHand.name}${dealerQualifies ? '' : ' (No Qualify)'}`,
-        notes: playerBreakdownNotes,
-      });
-
-      setUthDealing(false);
-      setUthStage('showdown');
-      scheduleUth(() => {
-        setMpRoundResults(roundResultsList);
-        setMpStage('results');
-      }, 1100);
-    });
   };
 
   const handleDealUth = () => {
@@ -2804,80 +2559,12 @@ export default function CasinoGames() {
     setUthDealerQualifies(false);
     uthStartBankrollRef.current = bankroll;
 
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      setUthLastBetsByPlayer((prev) => ({ ...prev, [pid]: { ...effectiveBets } }));
-
-      const isFirstMpPlayer = Object.keys(uthMpPlayersRef.current).length === 0;
-      if (isFirstMpPlayer) {
-        uthDealerCardsRef.current = [];
-        uthCommunityCardsRef.current = [];
-        uthMpPlayersRef.current = {};
-        uthDeckRef.current = create1DeckShoe();
-      }
-      const roundDeck = uthDeckRef.current.length >= 10 ? [...uthDeckRef.current] : create1DeckShoe();
-      const roundDealerCards = (!isFirstMpPlayer && uthDealerCardsRef.current.length === 2)
-        ? uthDealerCardsRef.current
-        : [
-            { ...drawUniqueUthCard(roundDeck), hidden: true },
-            { ...drawUniqueUthCard(roundDeck), hidden: true },
-          ];
-      if (isFirstMpPlayer || uthDealerCardsRef.current.length !== 2) {
-        roundDealerCards.forEach((c) => { c.hidden = true; });
-        uthDealerCardsRef.current = roundDealerCards;
-      }
-
-      const p1 = drawUniqueUthCard(roundDeck, roundDealerCards);
-      const p2 = drawUniqueUthCard(roundDeck, [...roundDealerCards, p1]);
-      const playerEntry = {
-        bets: { ...effectiveBets, play: 0 },
-        cards: [p1, p2],
-        preflopAction: null,
-        flopAction: null,
-        riverAction: null,
-        folded: false,
-      };
-
-      const nextMpPlayers = { ...uthMpPlayersRef.current, [pid]: playerEntry };
-      uthMpPlayersRef.current = nextMpPlayers;
-      uthDeckRef.current = roundDeck;
-      setUthMpPlayers(nextMpPlayers);
-      setUthDeck(roundDeck);
-      if (isFirstMpPlayer) {
-        setUthDealerCards([]);
-        setUthCommunityCards([]);
-      }
-      setUthPlayerCards([]);
-      setUthCardsRevealed(false);
-
-      // Deal cards one at a time with slight delay
-      if (isFirstMpPlayer) {
-        scheduleUth(() => setUthPlayerCards([{ ...p1, hidden: true }]), 180);
-        scheduleUth(() => setUthDealerCards([roundDealerCards[0]]), 360);
-        scheduleUth(() => setUthPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 540);
-        scheduleUth(() => {
-          setUthDealerCards(roundDealerCards);
-          setUthDealing(false);
-          setUthStage('preflop');
-        }, 720);
-      } else {
-        scheduleUth(() => setUthPlayerCards([{ ...p1, hidden: true }]), 200);
-        scheduleUth(() => {
-          setUthPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]);
-          setUthDealing(false);
-          setUthStage('preflop');
-        }, 420);
-      }
-      return;
-    }
-
     // SOLO DEAL (one card at a time)
     setUthLastBets({ ...effectiveBets });
     setUthCardsRevealed(true);
 
     uthDealerCardsRef.current = [];
     uthCommunityCardsRef.current = [];
-    uthMpPlayersRef.current = {};
 
     const deck = create1DeckShoe();
     const p1 = drawUniqueUthCard(deck);
@@ -2903,71 +2590,9 @@ export default function CasinoGames() {
     }, 720);
   };
 
-  const advanceMpAfterPreflop = (updatedPlayersMap) => {
-    if (mpCurrentBetIndex + 1 < activeBettors.length) {
-      const nextIdx = mpCurrentBetIndex + 1;
-      const nextPlayer = activeBettors[nextIdx];
-      const restored = nextPlayer
-        ? getRestorableUthBets(uthLastBetsByPlayer[nextPlayer.id], nextPlayer.bankroll)
-        : { bets: { ante: 0, blind: 0, trips: 0, play: 0 }, texts: { ante: '0', blind: '0', trips: '0' } };
-      setMpCurrentBetIndex(nextIdx);
-      setUthBets(restored.bets);
-      setUthInputTexts(restored.texts);
-      setUthPlayerCards([]);
-      setUthCardsRevealed(false);
-      setUthStage('betting');
-      return;
-    }
-
-    // All players placed bets & acted preflop -> deal Flop 1 card at a time!
-    setMpStage('action');
-    setUthDealing(true);
-    setUthPlayerCards([]);
-    setUthCardsRevealed(false);
-
-    const deck = [...uthDeckRef.current];
-    const c1 = drawUniqueUthCard(deck);
-    const c2 = drawUniqueUthCard(deck, [c1]);
-    const c3 = drawUniqueUthCard(deck, [c1, c2]);
-    uthDeckRef.current = deck;
-    setUthDeck(deck);
-
-    const flopQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.preflopAction === 'check').map((p) => p.id);
-
-    dealBoardSequentially([], [c1, c2, c3], (flopCards) => {
-      if (flopQueue.length > 0) {
-        const firstId = flopQueue[0];
-        const firstData = updatedPlayersMap[firstId];
-        setUthMpQueue(flopQueue);
-        setUthMpQueueIdx(0);
-        setUthBets({ ...firstData.bets });
-        setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
-        });
-        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-        setUthCardsRevealed(false);
-        setUthDealing(false);
-        setUthStage('flop');
-      } else {
-        // Everyone played 3x/4x preflop -> deal Turn & River one at a time, then dealer reveal
-        const nextDeck = [...uthDeckRef.current];
-        const c4 = drawUniqueUthCard(nextDeck, flopCards);
-        const c5 = drawUniqueUthCard(nextDeck, [...flopCards, c4]);
-        uthDeckRef.current = nextDeck;
-        setUthDeck(nextDeck);
-        dealBoardSequentially(flopCards, [c4, c5], (fullComm) => {
-          finishUthMpRound(updatedPlayersMap, uthDealerCardsRef.current, fullComm);
-        });
-      }
-    });
-  };
-
   // Preflop Actions (Check or Play 3x/4x)
   const handleUthPreflopPlay = (multiplier) => {
     if (uthDealing || uthStage !== 'preflop') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     const playWager = uthBets.ante * multiplier;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
@@ -2975,23 +2600,6 @@ export default function CasinoGames() {
       return;
     }
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
-          preflopAction: `play${multiplier}`,
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      setUthBets((prev) => ({ ...prev, play: playWager }));
-      advanceMpAfterPreflop(updatedMap);
-      return;
-    }
 
     setUthBets((prev) => ({ ...prev, play: playWager }));
     setUthDealing(true);
@@ -3012,23 +2620,7 @@ export default function CasinoGames() {
 
   const handleUthPreflopCheck = () => {
     if (uthDealing || uthStage !== 'preflop') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          preflopAction: 'check',
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      advanceMpAfterPreflop(updatedMap);
-      return;
-    }
 
     setUthDealing(true);
     const deck = [...uthDeckRef.current];
@@ -3045,85 +2637,9 @@ export default function CasinoGames() {
     });
   };
 
-  const advanceMpAfterFlop = (updatedPlayersMap) => {
-    if (uthMpQueueIdx + 1 < uthMpQueue.length) {
-      const nextIdx = uthMpQueueIdx + 1;
-      const nextId = uthMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setUthMpQueueIdx(nextIdx);
-      setUthBets({ ...nextData.bets });
-      setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
-      });
-      setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setUthCardsRevealed(false);
-      return;
-    }
-
-    setUthDealing(true);
-    setUthPlayerCards([]);
-    setUthCardsRevealed(false);
-    const deck = [...uthDeckRef.current];
-    const existingBoard = [...uthCommunityCardsRef.current];
-    const nextQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.flopAction === 'check').map((p) => p.id);
-
-    if (isAdvantage && nextQueue.length > 0) {
-      const c4 = drawUniqueUthCard(deck, existingBoard);
-      uthDeckRef.current = deck;
-      setUthDeck(deck);
-      dealBoardSequentially(existingBoard, [c4], () => {
-        const firstId = nextQueue[0];
-        const firstData = updatedPlayersMap[firstId];
-        setUthMpQueue(nextQueue);
-        setUthMpQueueIdx(0);
-        setUthBets({ ...firstData.bets });
-        setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
-        });
-        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-        setUthCardsRevealed(false);
-        setUthDealing(false);
-        setUthStage('turn');
-      });
-      return;
-    }
-
-    const c4 = drawUniqueUthCard(deck, existingBoard);
-    const c5 = drawUniqueUthCard(deck, [...existingBoard, c4]);
-    const turnRiver = [c4, c5];
-    uthDeckRef.current = deck;
-    setUthDeck(deck);
-
-    dealBoardSequentially(existingBoard, turnRiver, (fullBoard) => {
-      if (nextQueue.length > 0) {
-        const firstId = nextQueue[0];
-        const firstData = updatedPlayersMap[firstId];
-        setUthMpQueue(nextQueue);
-        setUthMpQueueIdx(0);
-        setUthBets({ ...firstData.bets });
-        setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
-        });
-        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-        setUthCardsRevealed(false);
-        setUthDealing(false);
-        setUthStage('river');
-      } else {
-        finishUthMpRound(updatedPlayersMap, uthDealerCardsRef.current, fullBoard);
-      }
-    });
-  };
-
   // Flop Actions (Check or Play 2x; plus 3x in Advantage Mode)
   const handleUthFlopPlay = (multiplier = 2) => {
     if (uthDealing || uthStage !== 'flop') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     const safeMult = multiplier === 3 && isAdvantage ? 3 : 2;
     const playWager = uthBets.ante * safeMult;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
@@ -3132,23 +2648,6 @@ export default function CasinoGames() {
       return;
     }
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
-          flopAction: `play${safeMult}`,
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      setUthBets((prev) => ({ ...prev, play: playWager }));
-      advanceMpAfterFlop(updatedMap);
-      return;
-    }
 
     setUthBets((prev) => ({ ...prev, play: playWager }));
     setUthDealing(true);
@@ -3169,23 +2668,7 @@ export default function CasinoGames() {
 
   const handleUthFlopCheck = () => {
     if (uthDealing || uthStage !== 'flop') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          flopAction: 'check',
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      advanceMpAfterFlop(updatedMap);
-      return;
-    }
 
     setUthDealing(true);
     const deck = [...uthDeckRef.current];
@@ -3211,60 +2694,9 @@ export default function CasinoGames() {
     });
   };
 
-  const advanceMpAfterTurn = (updatedPlayersMap) => {
-    if (uthMpQueueIdx + 1 < uthMpQueue.length) {
-      const nextIdx = uthMpQueueIdx + 1;
-      const nextId = uthMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setUthMpQueueIdx(nextIdx);
-      setUthBets({ ...nextData.bets });
-      setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
-      });
-      setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setUthCardsRevealed(false);
-      return;
-    }
-
-    setUthDealing(true);
-    setUthPlayerCards([]);
-    setUthCardsRevealed(false);
-    const deck = [...uthDeckRef.current];
-    const existingBoard = [...uthCommunityCardsRef.current];
-    const c5 = drawUniqueUthCard(deck, existingBoard);
-    uthDeckRef.current = deck;
-    setUthDeck(deck);
-
-    const riverQueue = activeBettors.filter((p) => updatedPlayersMap[p.id]?.turnAction === 'check').map((p) => p.id);
-
-    dealBoardSequentially(existingBoard, [c5], (fullBoard) => {
-      if (riverQueue.length > 0) {
-        const firstId = riverQueue[0];
-        const firstData = updatedPlayersMap[firstId];
-        setUthMpQueue(riverQueue);
-        setUthMpQueueIdx(0);
-        setUthBets({ ...firstData.bets });
-        setUthInputTexts({
-          ante: (firstData.bets.ante || 0) > 0 ? money(firstData.bets.ante) : '0',
-          blind: (firstData.bets.blind || 0) > 0 ? money(firstData.bets.blind) : '0',
-          trips: (firstData.bets.trips || 0) > 0 ? money(firstData.bets.trips) : '0',
-        });
-        setUthPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-        setUthCardsRevealed(false);
-        setUthDealing(false);
-        setUthStage('river');
-      } else {
-        finishUthMpRound(updatedPlayersMap, uthDealerCardsRef.current, fullBoard);
-      }
-    });
-  };
-
   // Advantage Mode Turn Actions (Check or Play 2x)
   const handleUthTurnPlay = () => {
     if (uthDealing || uthStage !== 'turn') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     const playWager = uthBets.ante * 2;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
@@ -3272,23 +2704,6 @@ export default function CasinoGames() {
       return;
     }
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
-          turnAction: 'play2',
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      setUthBets((prev) => ({ ...prev, play: playWager }));
-      advanceMpAfterTurn(updatedMap);
-      return;
-    }
 
     setUthBets((prev) => ({ ...prev, play: playWager }));
     setUthDealing(true);
@@ -3307,23 +2722,7 @@ export default function CasinoGames() {
 
   const handleUthTurnCheck = () => {
     if (uthDealing || uthStage !== 'turn') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          turnAction: 'check',
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      advanceMpAfterTurn(updatedMap);
-      return;
-    }
 
     setUthDealing(true);
     const deck = [...uthDeckRef.current];
@@ -3338,31 +2737,9 @@ export default function CasinoGames() {
     });
   };
 
-  const advanceMpAfterRiver = (updatedPlayersMap) => {
-    if (uthMpQueueIdx + 1 < uthMpQueue.length) {
-      const nextIdx = uthMpQueueIdx + 1;
-      const nextId = uthMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setUthMpQueueIdx(nextIdx);
-      setUthBets({ ...nextData.bets });
-      setUthInputTexts({
-        ante: (nextData.bets.ante || 0) > 0 ? money(nextData.bets.ante) : '0',
-        blind: (nextData.bets.blind || 0) > 0 ? money(nextData.bets.blind) : '0',
-        trips: (nextData.bets.trips || 0) > 0 ? money(nextData.bets.trips) : '0',
-      });
-      setUthPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setUthCardsRevealed(false);
-      return;
-    }
-    setUthPlayerCards([]);
-    setUthCardsRevealed(false);
-    finishUthMpRound(updatedPlayersMap, uthDealerCardsRef.current, uthCommunityCardsRef.current);
-  };
-
   // River Actions (Play 1x or Fold)
   const handleUthRiverPlay = () => {
     if (uthDealing || uthStage !== 'river') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     const playWager = uthBets.ante * 1;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
@@ -3370,23 +2747,6 @@ export default function CasinoGames() {
       return;
     }
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          bets: { ...uthMpPlayersRef.current[pid].bets, play: playWager },
-          riverAction: 'play1',
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      setUthBets((prev) => ({ ...prev, play: playWager }));
-      advanceMpAfterRiver(updatedMap);
-      return;
-    }
 
     setUthBets((prev) => ({ ...prev, play: playWager }));
     setUthDealing(true);
@@ -3397,24 +2757,7 @@ export default function CasinoGames() {
 
   const handleUthRiverFold = () => {
     if (uthDealing || uthStage !== 'river') return;
-    if (isMultiplayer && !uthCardsRevealed) return;
     setUthError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...uthMpPlayersRef.current,
-        [pid]: {
-          ...uthMpPlayersRef.current[pid],
-          riverAction: 'fold',
-          folded: true,
-        },
-      };
-      uthMpPlayersRef.current = updatedMap;
-      setUthMpPlayers(updatedMap);
-      advanceMpAfterRiver(updatedMap);
-      return;
-    }
 
     setUthDealing(true);
     revealDealerCardsSequentially(uthDealerCardsRef.current, (dRevealed) => {
@@ -3470,21 +2813,12 @@ export default function CasinoGames() {
     setUthStage('showdown');
   };
 
-  const handleShowUthCards = () => {
-    if (!isMultiplayer || uthDealing) return;
-    const pid = currentMpBettor?.id;
-    const storedCards = pid && uthMpPlayersRef.current[pid]?.cards ? uthMpPlayersRef.current[pid].cards : uthPlayerCards;
-    setUthPlayerCards(storedCards.map((c) => ({ ...c, hidden: false })));
-    setUthCardsRevealed(true);
-  };
-
   const handleNextUthHand = () => {
     if (uthDealing) return;
     clearUthTimeouts();
     uthDeckRef.current = [];
     uthDealerCardsRef.current = [];
     uthCommunityCardsRef.current = [];
-    uthMpPlayersRef.current = {};
     setUthDeck([]);
     setUthStage('betting');
     setUthResultBanner(null);
@@ -3622,9 +2956,7 @@ export default function CasinoGames() {
 
   const handleRebetTcp = () => {
     if (tcpStage !== 'betting' || tcpDealing) return;
-    const prevPlayerBets = isMultiplayer && currentMpBettor
-      ? (tcpLastBetsByPlayer[currentMpBettor.id] || tcpLastBets)
-      : tcpLastBets;
+    const prevPlayerBets = tcpLastBets;
     const ante = Math.max(0, Math.round(prevPlayerBets?.ante || 0));
     const pairPlus = Math.max(0, Math.round(prevPlayerBets?.pairPlus || 0));
     const sixCard = Math.max(0, Math.round(prevPlayerBets?.sixCard || 0));
@@ -3807,165 +3139,6 @@ export default function CasinoGames() {
     setTcpStage('showdown');
   };
 
-  const finishTcpMpRound = (finalPlayersMap, dCardsRaw) => {
-    setTcpDealing(true);
-    revealTcpDealerCardsSequentially(dCardsRaw, (dRevealed) => {
-      const dHand = evaluate3CardPokerHand(dRevealed);
-      const dealerQualifies = isDealerQualifies3CP(dHand, isRigged);
-
-      const roundResultsList = activeBettors.map((p) => {
-        const pData = finalPlayersMap[p.id];
-        if (!pData) {
-          return {
-            playerId: p.id,
-            playerName: p.name,
-            totalBet: 0,
-            totalPayout: 0,
-            mainPlaced: 0,
-            mainReturns: 0,
-            mainNet: 0,
-            sidePlaced: 0,
-            sideReturns: 0,
-            sideNet: 0,
-            netProfit: 0,
-            summaryText: '0',
-          };
-        }
-        const ev = evaluateTcpHandOutcome({
-          pCards: pData.cards,
-          dCards: dRevealed,
-          bets: pData.bets,
-          isFold: !!pData.folded,
-          isUnfairMode: isUnfair,
-          isRiggedMode: isRigged,
-        });
-        const mainPlaced = (pData.bets.ante || 0) + (pData.bets.play || 0);
-        const sidePlaced = (pData.bets.pairPlus || 0) + (pData.bets.sixCard || 0);
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: ev.totalInvested,
-          totalPayout: ev.returns,
-          mainPlaced,
-          mainReturns: ev.mainNet + mainPlaced,
-          mainNet: ev.mainNet,
-          sidePlaced,
-          sideReturns: ev.sideNet + sidePlaced,
-          sideNet: ev.sideNet,
-          netProfit: ev.netProfit,
-          summaryText: ev.summaryText,
-        };
-      });
-
-      const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
-      const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
-      const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-      const playerBreakdownNotes = roundResultsList.map(
-        (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
-      );
-
-      setSessions((prev) => {
-        const updated = prev.map((s) => {
-          if (s.id === activeSessionId && s.mode === 'friends') {
-            let dealerNetHouseChange = 0;
-            const updatedPlayers = (s.players || []).map((p) => {
-              const res = roundResultsList.find((r) => r.playerId === p.id);
-              if (res) {
-                const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-                dealerNetHouseChange -= res.netProfit;
-                const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'threecard', res.mainNet || 0, res.sideNet || 0, 1),
-                  chipHistory: [...pHist, newBal].slice(-200),
-                  status: newBal <= 0 ? 'completed' : p.status || 'active',
-                };
-              }
-              return p;
-            });
-
-            let finalPlayers = updatedPlayers;
-            if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-              finalPlayers = updatedPlayers.map((p) => {
-                if (p.name === s.assignedDealer) {
-                  const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                  const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                  return {
-                    ...p,
-                    bankroll: newBal,
-                    roundsPlayed: (p.roundsPlayed || 0) + 1,
-                    biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                    biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                    peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                    gameStats: addGameStatDelta(p.gameStats, 'threecard', -tableMainNet, -tableSideNet, 1),
-                    chipHistory: [...dHist, newBal].slice(-200),
-                  };
-                }
-                return p;
-              });
-            }
-
-            const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-            const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-            return {
-              ...s,
-              players: finalPlayers,
-              roundsPlayed: (s.roundsPlayed || 0) + 1,
-              gameStats: addGameStatDelta(s.gameStats, 'threecard', tableMainNet, tableSideNet, 1),
-              chipHistory: [...sessHist, totalGroupChips].slice(-400),
-              lastPlayed: Date.now(),
-            };
-          }
-          return s;
-        });
-        persistCasinoSessions(updated, activeSessionId);
-        return updated;
-      });
-
-      setTcpResultBanner({
-        type: tableNet > 0 ? 'win' : tableNet < 0 ? 'loss' : 'push',
-        netProfit: tableNet,
-        text: 'Table Showdown',
-        playerHandName: '',
-        dealerHandName: dHand.name,
-        qualifyNote: `Dealer: ${dHand.name}${dealerQualifies ? '' : ' (No Qualify)'}`,
-        notes: playerBreakdownNotes,
-      });
-      setTcpDealing(false);
-      setTcpStage('showdown');
-      scheduleTcp(() => {
-        setMpRoundResults(roundResultsList);
-        setMpStage('results');
-      }, 1100);
-    });
-  };
-
-  const advanceTcpMpTurn = (updatedMap) => {
-    if (mpCurrentBetIndex + 1 < activeBettors.length) {
-      const nextIdx = mpCurrentBetIndex + 1;
-      const nextPlayer = activeBettors[nextIdx];
-      const restored = nextPlayer
-        ? getRestorableTcpBets(tcpLastBetsByPlayer[nextPlayer.id], nextPlayer.bankroll)
-        : { bets: { ante: 0, pairPlus: 0, sixCard: 0, play: 0 }, texts: { ante: '0', pairPlus: '0', sixCard: '0' } };
-      setMpCurrentBetIndex(nextIdx);
-      setTcpBets(restored.bets);
-      setTcpInputTexts(restored.texts);
-      setTcpPlayerCards([]);
-      setTcpCardsRevealed(false);
-      setTcpStage('betting');
-      return;
-    }
-    setTcpPlayerCards([]);
-    setTcpCardsRevealed(false);
-    finishTcpMpRound(updatedMap, tcpDealerCardsRef.current);
-  };
-
   const handleDealTcp = () => {
     if (tcpDealing || tcpStage !== 'betting') return;
     const lowChip = currentTcpTier.chips[0];
@@ -4024,58 +3197,10 @@ export default function CasinoGames() {
     setTcpError('');
     tcpStartBankrollRef.current = bankroll;
 
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      setTcpLastBetsByPlayer((prev) => ({ ...prev, [pid]: { ...effectiveBets } }));
-      const isFirst = Object.keys(tcpMpPlayersRef.current).length === 0;
-      if (isFirst) {
-        tcpDealerCardsRef.current = [];
-        tcpMpPlayersRef.current = {};
-        tcpDeckRef.current = create1DeckShoe();
-      }
-      const roundDeck = tcpDeckRef.current.length >= 8 ? [...tcpDeckRef.current] : create1DeckShoe();
-      const dCards = (!isFirst && tcpDealerCardsRef.current.length === 3)
-        ? tcpDealerCardsRef.current
-        : [
-            { ...drawUniqueTcpCard(roundDeck), hidden: !isAdvantage },
-            { ...drawUniqueTcpCard(roundDeck), hidden: true },
-            { ...drawUniqueTcpCard(roundDeck), hidden: true },
-          ];
-      if (isFirst || tcpDealerCardsRef.current.length !== 3) {
-        dCards.forEach((c, idx) => { c.hidden = idx === 0 ? !isAdvantage : true; });
-        tcpDealerCardsRef.current = dCards;
-      }
-
-      const p1 = drawUniqueTcpCard(roundDeck, dCards);
-      const p2 = drawUniqueTcpCard(roundDeck, [...dCards, p1]);
-      const p3 = drawUniqueTcpCard(roundDeck, [...dCards, p1, p2]);
-      const entry = { bets: { ...effectiveBets }, cards: [p1, p2, p3], folded: false };
-      const nextMap = { ...tcpMpPlayersRef.current, [pid]: entry };
-      tcpMpPlayersRef.current = nextMap;
-      tcpDeckRef.current = roundDeck;
-      setTcpMpPlayers(nextMap);
-      if (isFirst) setTcpDealerCards([]);
-      setTcpPlayerCards([]);
-      setTcpCardsRevealed(false);
-
-      scheduleTcp(() => setTcpPlayerCards([{ ...p1, hidden: true }]), 150);
-      if (isFirst) scheduleTcp(() => setTcpDealerCards([dCards[0]]), 280);
-      scheduleTcp(() => setTcpPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 410);
-      if (isFirst) scheduleTcp(() => setTcpDealerCards([dCards[0], dCards[1]]), 540);
-      if (isFirst) scheduleTcp(() => setTcpDealerCards(dCards), 670);
-      scheduleTcp(() => {
-        setTcpPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]);
-        setTcpDealing(false);
-        setTcpStage('decision');
-      }, isFirst ? 800 : 670);
-      return;
-    }
-
     // SOLO DEAL
     setTcpLastBets({ ...effectiveBets });
     setTcpCardsRevealed(true);
     tcpDealerCardsRef.current = [];
-    tcpMpPlayersRef.current = {};
 
     const deck = create1DeckShoe();
     const p1 = drawUniqueTcpCard(deck);
@@ -4109,17 +3234,8 @@ export default function CasinoGames() {
     }, 740);
   };
 
-  const handleShowTcpCards = () => {
-    if (!isMultiplayer || tcpDealing) return;
-    const pid = currentMpBettor?.id;
-    const stored = pid && tcpMpPlayersRef.current[pid]?.cards ? tcpMpPlayersRef.current[pid].cards : tcpPlayerCards;
-    setTcpPlayerCards(stored.map((c) => ({ ...c, hidden: false })));
-    setTcpCardsRevealed(true);
-  };
-
   const handleTcpPlay = () => {
     if (tcpDealing || tcpStage !== 'decision') return;
-    if (isMultiplayer && !tcpCardsRevealed) return;
     const playWager = tcpBets.ante;
     if (playWager <= 0) return;
     if ((tcpBets.ante || 0) + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) + playWager > bankroll) {
@@ -4127,23 +3243,6 @@ export default function CasinoGames() {
       return;
     }
     setTcpError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...tcpMpPlayersRef.current,
-        [pid]: {
-          ...tcpMpPlayersRef.current[pid],
-          bets: { ...tcpMpPlayersRef.current[pid].bets, play: playWager },
-          folded: false,
-        },
-      };
-      tcpMpPlayersRef.current = updatedMap;
-      setTcpMpPlayers(updatedMap);
-      setTcpBets((prev) => ({ ...prev, play: playWager }));
-      advanceTcpMpTurn(updatedMap);
-      return;
-    }
 
     const updatedBets = { ...tcpBets, play: playWager };
     setTcpBets(updatedBets);
@@ -4155,24 +3254,7 @@ export default function CasinoGames() {
 
   const handleTcpFold = () => {
     if (tcpDealing || tcpStage !== 'decision') return;
-    if (isMultiplayer && !tcpCardsRevealed) return;
     setTcpError('');
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...tcpMpPlayersRef.current,
-        [pid]: {
-          ...tcpMpPlayersRef.current[pid],
-          bets: { ...tcpMpPlayersRef.current[pid].bets, play: 0 },
-          folded: true,
-        },
-      };
-      tcpMpPlayersRef.current = updatedMap;
-      setTcpMpPlayers(updatedMap);
-      advanceTcpMpTurn(updatedMap);
-      return;
-    }
 
     const updatedBets = { ...tcpBets, play: 0 };
     setTcpBets(updatedBets);
@@ -4182,17 +3264,11 @@ export default function CasinoGames() {
     });
   };
 
-  const handleTcpPassNext = () => {
-    if (tcpDealing || tcpStage !== 'decision' || !isMultiplayer || !tcpCardsRevealed) return;
-    advanceTcpMpTurn(tcpMpPlayersRef.current);
-  };
-
   const handleNextTcpHand = () => {
     if (tcpDealing) return;
     clearTcpTimeouts();
     tcpDeckRef.current = [];
     tcpDealerCardsRef.current = [];
-    tcpMpPlayersRef.current = {};
     setTcpStage('betting');
     setTcpResultBanner(null);
     setTcpPlayerCards([]);
@@ -4724,7 +3800,7 @@ export default function CasinoGames() {
   const [c4ResultBanner, setC4ResultBanner] = useState(/** @type {any} */ (null));
   const [c4Error, setC4Error] = useState('');
   // Queens Up and DiamondZ are each capped at half the table maximum.
-  const c4QueensUpMax = Math.min(currentC4Tier.maxBet, Math.round(currentC4Tier.maxBet / 2));
+  const c4QueensUpMax = sideBetCap(currentC4Tier, 50);
   const c4DiamondzMax = c4QueensUpMax;
 
   // Super Bonus is mandatory and always matches the Ante, so both move together.
@@ -5164,6 +4240,13 @@ export default function CasinoGames() {
       qualifyNote: res.qualifyNote,
       notes: res.notes,
     });
+    recordChallenge(recordHcfRound, {
+      mainWon: !isFold && res.mainNet > 0,
+      flushLength: res.pHand?.length || 0,
+      flushSuit: res.pHand?.suit || null,
+      flushBonusWon: !isFold && bets.flushBonus > 0 && res.flushMultiplier > 0,
+      straightFlushBonusWon: !isFold && bets.straightFlushBonus > 0 && res.straightFlushMultiplier > 0,
+    });
     setHcfStage('showdown');
     setHcfDealing(false);
     };
@@ -5423,7 +4506,10 @@ export default function CasinoGames() {
     const newBal = Math.max(0, bankroll + res.netProfit);
     recordChallenge(recordCasinoWarHand, {
       rank: playerCard?.rank ?? null,
+      suit: playerCard?.suit ?? null,
       won: (res.mainNet || 0) > 0,
+      wentToWar: res.wentToWar,
+      warWon: res.warOutcome === 'win',
     });
     updateSessionStats(res.netProfit, newBal, {
       checkBust: true,
@@ -5497,6 +4583,7 @@ export default function CasinoGames() {
     const pCard = drawWarShoeCard();
     const dCard = drawWarShoeCard();
 
+    const warRevealDelay = autoplayGameRef.current === 'casinowar' ? 450 : 500;
     setTimeout(() => {
       setWarPlayerCard({ ...pCard, hidden: false });
       setWarDealerCard({ ...dCard, hidden: false });
@@ -5508,7 +4595,7 @@ export default function CasinoGames() {
       } else {
         settleWarRound({ playerCard: pCard, dealerCard: dCard, bets: { main, tie, war: 0 } });
       }
-    }, 500);
+    }, warRevealDelay);
   };
 
   const handleWarSurrender = () => {
@@ -5525,7 +4612,7 @@ export default function CasinoGames() {
         bets: { ...warBets, war: 0 },
         surrendered: true,
       });
-    }, 350);
+    }, autoplayGameRef.current === 'casinowar' ? 400 : 350);
   };
 
   const handleWarGoToWar = () => {
@@ -5555,7 +4642,7 @@ export default function CasinoGames() {
         warDealer: dWar,
         bets: { ...warBets, war: main },
       });
-    }, 650);
+    }, autoplayGameRef.current === 'casinowar' ? 550 : 650);
   };
 
   const handleNextWarHand = () => {
@@ -5620,10 +4707,6 @@ export default function CasinoGames() {
     setVpDealing(true);
     vpStartBankrollRef.current = bankroll;
 
-    if (isMultiplayer && mpCurrentBetIndex === 0 && vpStage === 'betting') {
-      vpMpResultsRef.current = [];
-    }
-
     // Standard 52-card deck (53 cards w/ Joker in Advantage Mode): remove dealt cards so discards cannot reappear
     const fullDeck = create1DeckShoe(isAdvantage);
     const dealt = fullDeck.slice(0, 5);
@@ -5642,76 +4725,6 @@ export default function CasinoGames() {
         }
       }, 95 * (idx + 1));
     });
-  };
-
-  const finishVpMpRound = (resultsList) => {
-    const tableMainNet = Math.round(resultsList.reduce((s, r) => s + r.netProfit, 0));
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId && s.mode === 'friends') {
-          let dealerNetHouseChange = 0;
-          const updatedPlayers = (s.players || []).map((p) => {
-            const res = resultsList.find((r) => r.playerId === p.id);
-            if (res) {
-              const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-              dealerNetHouseChange -= res.netProfit;
-              const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-              return {
-                ...p,
-                bankroll: newBal,
-                roundsPlayed: (p.roundsPlayed || 0) + 1,
-                biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                gameStats: addGameStatDelta(p.gameStats, 'videopoker', res.netProfit, 0, 1),
-                chipHistory: [...pHist, newBal].slice(-200),
-                status: newBal <= 0 ? 'completed' : p.status || 'active',
-              };
-            }
-            return p;
-          });
-
-          let finalPlayers = updatedPlayers;
-          if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-            finalPlayers = updatedPlayers.map((p) => {
-              if (p.name === s.assignedDealer) {
-                const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'videopoker', -tableMainNet, 0, 1),
-                  chipHistory: [...dHist, newBal].slice(-200),
-                };
-              }
-              return p;
-            });
-          }
-
-          const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-          const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-          return {
-            ...s,
-            players: finalPlayers,
-            roundsPlayed: (s.roundsPlayed || 0) + 1,
-            gameStats: addGameStatDelta(s.gameStats, 'videopoker', tableMainNet, 0, 1),
-            chipHistory: [...sessHist, totalGroupChips].slice(-400),
-            lastPlayed: Date.now(),
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-
-    setMpRoundResults(resultsList);
-    setMpStage('results');
   };
 
   const handleDrawVp = () => {
@@ -5771,34 +4784,15 @@ export default function CasinoGames() {
         recordChallenge(recordVideoPokerHand, { quadRank });
       }
 
-      if (isMultiplayer && currentMpBettor) {
-        const entry = {
-          playerId: currentMpBettor.id,
-          playerName: currentMpBettor.name,
-          totalBet: wager,
-          totalPayout: totalReturn,
-          mainPlaced: wager,
-          mainReturns: totalReturn,
-          mainNet: netProfit,
-          sidePlaced: 0,
-          sideReturns: 0,
-          sideNet: 0,
-          netProfit,
-          summaryText: payoutCoins > 0 ? handEval.name : 'No Win',
-        };
-        const nextResults = [...vpMpResultsRef.current.filter((r) => r.playerId !== currentMpBettor.id), entry];
-        vpMpResultsRef.current = nextResults;
-      } else {
-        const startBal = vpStartBankrollRef.current ?? bankroll;
-        const newBal = Math.max(0, Math.round(startBal + netProfit));
-        updateSessionStats(netProfit, newBal, {
-          checkBust: true,
-          incrementRound: true,
-          mainNetDelta: netProfit,
-          sideNetDelta: 0,
-          gameKey: 'videopoker',
-        });
-      }
+      const startBal = vpStartBankrollRef.current ?? bankroll;
+      const newBal = Math.max(0, Math.round(startBal + netProfit));
+      updateSessionStats(netProfit, newBal, {
+        checkBust: true,
+        incrementRound: true,
+        mainNetDelta: netProfit,
+        sideNetDelta: 0,
+        gameKey: 'videopoker',
+      });
     };
 
     if (replacedIndices.length === 0) {
@@ -5819,25 +4813,6 @@ export default function CasinoGames() {
         }
       }, 150 + stepOrder * stepMs);
     });
-  };
-
-  const handleAdvanceVpMp = () => {
-    if (!isMultiplayer || vpDealing || vpStage !== 'settled') return;
-    if (mpCurrentBetIndex + 1 < activeBettors.length) {
-      const nextIdx = mpCurrentBetIndex + 1;
-      const nextPlayer = activeBettors[nextIdx];
-      const nextBal = nextPlayer?.bankroll || 0;
-      const maxAffordableCoins = Math.min(5, Math.max(1, Math.floor(nextBal / currentVpTier.coinValue)));
-      setMpCurrentBetIndex(nextIdx);
-      setVpCoins((prev) => Math.min(prev, maxAffordableCoins));
-      setVpStage('betting');
-      setVpHand([]);
-      setVpHeld([false, false, false, false, false]);
-      setVpResultBanner(null);
-      setVpError('');
-      return;
-    }
-    finishVpMpRound(vpMpResultsRef.current);
   };
 
   // ==========================================
@@ -5935,9 +4910,7 @@ export default function CasinoGames() {
 
   const handleRebetPg = () => {
     if (pgStage !== 'betting' || pgDealing) return;
-    const prevPlayerBets = isMultiplayer && currentMpBettor
-      ? (pgLastBetsByPlayer[currentMpBettor.id] || pgLastBets)
-      : pgLastBets;
+    const prevPlayerBets = pgLastBets;
     const main = Math.max(0, Math.round(prevPlayerBets?.main || 0));
     const aceHigh = Math.max(0, Math.round(prevPlayerBets?.aceHigh || 0));
     const fortune = Math.max(0, Math.round(prevPlayerBets?.fortune || 0));
@@ -6054,146 +5027,6 @@ export default function CasinoGames() {
     });
   };
 
-  const finishPgMpRound = (finalPlayersMap) => {
-    const dCards = pgDealerCardsRef.current;
-    const dHouseWay = computePaiGowHouseWay(dCards, isUnfair, isRigged);
-    const autoPushLabel = dHouseWay.autoPushRank === 12 ? 'Queen-High' : dHouseWay.autoPushRank === 13 ? 'King-High' : 'Ace-High';
-    setPgDealerHigh(dHouseWay.highCards);
-    setPgDealerLow(dHouseWay.lowCards);
-    setPgDealerSplitShown(!dHouseWay.isAceHighAutoPush);
-
-    const roundResultsList = activeBettors.map((p) => {
-      const pData = finalPlayersMap[p.id];
-      if (!pData) {
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: 0,
-          totalPayout: 0,
-          mainPlaced: 0,
-          mainReturns: 0,
-          mainNet: 0,
-          sidePlaced: 0,
-          sideReturns: 0,
-          sideNet: 0,
-          netProfit: 0,
-          summaryText: '0',
-        };
-      }
-      const ev = evaluatePgHandOutcome({
-        pCards: pData.cards,
-        pHighCards: pData.highCards,
-        pLowCards: pData.lowCards,
-        dCards,
-        dHighCards: dHouseWay.highCards,
-        dLowCards: dHouseWay.lowCards,
-        bets: pData.bets,
-        isAutoPush: dHouseWay.isAceHighAutoPush,
-        autoPushLabel,
-      });
-      const mainPlaced = pData.bets.main || 0;
-      const sidePlaced = (pData.bets.aceHigh || 0) + (pData.bets.fortune || 0);
-      return {
-        playerId: p.id,
-        playerName: p.name,
-        totalBet: ev.totalInvested,
-        totalPayout: ev.returns,
-        mainPlaced,
-        mainReturns: ev.mainNet + mainPlaced,
-        mainNet: ev.mainNet,
-        sidePlaced,
-        sideReturns: ev.sideNet + sidePlaced,
-        sideNet: ev.sideNet,
-        netProfit: ev.netProfit,
-        summaryText: ev.summaryText,
-      };
-    });
-
-    const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
-    const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
-    const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-    const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
-    );
-
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId && s.mode === 'friends') {
-          let dealerNetHouseChange = 0;
-          const updatedPlayers = (s.players || []).map((p) => {
-            const res = roundResultsList.find((r) => r.playerId === p.id);
-            if (res) {
-              const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-              dealerNetHouseChange -= res.netProfit;
-              const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-              return {
-                ...p,
-                bankroll: newBal,
-                roundsPlayed: (p.roundsPlayed || 0) + 1,
-                biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                gameStats: addGameStatDelta(p.gameStats, 'paigow', res.mainNet || 0, res.sideNet || 0, 1),
-                chipHistory: [...pHist, newBal].slice(-200),
-                status: newBal <= 0 ? 'completed' : p.status || 'active',
-              };
-            }
-            return p;
-          });
-
-          let finalPlayers = updatedPlayers;
-          if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-            finalPlayers = updatedPlayers.map((p) => {
-              if (p.name === s.assignedDealer) {
-                const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'paigow', -tableMainNet, -tableSideNet, 1),
-                  chipHistory: [...dHist, newBal].slice(-200),
-                };
-              }
-              return p;
-            });
-          }
-
-          const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-          const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-          return {
-            ...s,
-            players: finalPlayers,
-            roundsPlayed: (s.roundsPlayed || 0) + 1,
-            gameStats: addGameStatDelta(s.gameStats, 'paigow', tableMainNet, tableSideNet, 1),
-            chipHistory: [...sessHist, totalGroupChips].slice(-400),
-            lastPlayed: Date.now(),
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-
-    setPgResultBanner({
-      type: tableNet > 0 ? 'win' : tableNet < 0 ? 'loss' : 'push',
-      netProfit: tableNet,
-      text: dHouseWay.isAceHighAutoPush ? `AUTO PUSH (Dealer ${autoPushLabel})` : 'Table Showdown',
-      notes: playerBreakdownNotes,
-    });
-    setPgDealing(false);
-    setPgStage('showdown');
-    schedulePg(() => {
-      setMpRoundResults(roundResultsList);
-      setMpStage('results');
-    }, 1000);
-  };
-
   const handleDealPaiGow = () => {
     if (pgDealing || pgStage !== 'betting') return;
     const lowChip = currentPgTier.chips[0];
@@ -6247,67 +5080,6 @@ export default function CasinoGames() {
     setPgError('');
     pgStartBankrollRef.current = bankroll;
 
-    const draw7Cards = (deckArr, excludedIds = new Set()) => {
-      if (deckArr.length < 7) {
-        const fresh = createPaiGowDeck().filter((c) => !excludedIds.has(`${c.rank}-${c.suit}`));
-        deckArr.splice(0, deckArr.length, ...fresh);
-      }
-      return deckArr.splice(0, 7);
-    };
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      setPgLastBetsByPlayer((prev) => ({ ...prev, [pid]: { ...effectiveBets } }));
-      const isFirst = Object.keys(pgMpPlayersRef.current).length === 0;
-      if (isFirst) {
-        pgDeckRef.current = createPaiGowDeck();
-        pgDealerCardsRef.current = pgDeckRef.current.splice(0, 7);
-        pgMpPlayersRef.current = {};
-        setPgDealerSplitShown(false);
-        setPgDealerAutoPush(false);
-        setPgDealerHigh([]);
-        setPgDealerLow([]);
-      }
-      const dCards = pgDealerCardsRef.current;
-      const dKeySet = new Set(dCards.map((c) => `${c.rank}-${c.suit}`));
-      const pCards = draw7Cards(pgDeckRef.current, dKeySet);
-      const dHouseWay = computePaiGowHouseWay(dCards, isUnfair, isRigged);
-
-      setPgDealerCards(dCards);
-      setPgDealerAutoPush(dHouseWay.isAceHighAutoPush);
-      setPgPlayerCards(pCards);
-      setPgCardLocations(['hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'hi']);
-      setPgCardsRevealed(false);
-
-      const nextMap = {
-        ...pgMpPlayersRef.current,
-        [pid]: { bets: { ...effectiveBets }, cards: pCards, highCards: [], lowCards: [] },
-      };
-      pgMpPlayersRef.current = nextMap;
-      setPgMpPlayers(nextMap);
-
-      if (isFirst) {
-        schedulePg(() => {
-          if (!dHouseWay.isAceHighAutoPush) {
-            setPgDealerHigh(dHouseWay.highCards);
-            setPgDealerLow(dHouseWay.lowCards);
-            setPgDealerSplitShown(true);
-          }
-          setPgDealing(false);
-          setPgStage('setting');
-        }, 650);
-      } else {
-        if (!dHouseWay.isAceHighAutoPush) {
-          setPgDealerHigh(dHouseWay.highCards);
-          setPgDealerLow(dHouseWay.lowCards);
-          setPgDealerSplitShown(true);
-        }
-        setPgDealing(false);
-        setPgStage('setting');
-      }
-      return;
-    }
-
     setPgDealerSplitShown(false);
     setPgDealerAutoPush(false);
     setPgDealerHigh([]);
@@ -6321,7 +5093,6 @@ export default function CasinoGames() {
     const pCards = deck.splice(0, 7);
     pgDeckRef.current = deck;
     pgDealerCardsRef.current = dCards;
-    pgMpPlayersRef.current = {};
 
     const dHouseWay = computePaiGowHouseWay(dCards, isUnfair, isRigged);
     const autoPushLabel = dHouseWay.autoPushRank === 12 ? 'Queen-High' : dHouseWay.autoPushRank === 13 ? 'King-High' : 'Ace-High';
@@ -6415,14 +5186,8 @@ export default function CasinoGames() {
     }, 650);
   };
 
-  const handleShowPgCards = () => {
-    if (!isMultiplayer || pgDealing) return;
-    setPgCardsRevealed(true);
-  };
-
   const handleTogglePgCard = (idx) => {
     if (pgStage !== 'setting' || pgDealing || pgDealerAutoPush) return;
-    if (isMultiplayer && !pgCardsRevealed) return;
     setPgCardLocations((prev) => {
       if (prev[idx] === 'lo') {
         return prev.map((loc, i) => (i === idx ? 'hi' : loc));
@@ -6436,7 +5201,6 @@ export default function CasinoGames() {
 
   const handleApplyPgHouseWay = () => {
     if (pgStage !== 'setting' || pgDealing || pgDealerAutoPush || pgPlayerCards.length !== 7) return;
-    if (isMultiplayer && !pgCardsRevealed) return;
     const hw = computePaiGowHouseWay(pgPlayerCards, isUnfair, isRigged);
     const lowIds = new Set(hw.lowCards.map((c) => c.id));
     setPgCardLocations(pgPlayerCards.map((c) => (lowIds.has(c.id) ? 'lo' : 'hi')));
@@ -6445,48 +5209,12 @@ export default function CasinoGames() {
 
   const handleSubmitPgHand = () => {
     if (pgStage !== 'setting' || pgDealing) return;
-    if (isMultiplayer && !pgCardsRevealed) return;
 
     const pHighCards = pgPlayerCards.filter((_, i) => pgCardLocations[i] === 'hi');
     const pLowCards = pgPlayerCards.filter((_, i) => pgCardLocations[i] === 'lo');
 
     if (!pgDealerAutoPush && (pHighCards.length !== 5 || pLowCards.length !== 2)) {
       setPgError('Place exactly 5 cards in Hi (Back) and 2 cards in Lo (Front).');
-      return;
-    }
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...pgMpPlayersRef.current,
-        [pid]: {
-          ...pgMpPlayersRef.current[pid],
-          highCards: pgDealerAutoPush ? pgPlayerCards.slice(0, 5) : pHighCards,
-          lowCards: pgDealerAutoPush ? pgPlayerCards.slice(5, 7) : pLowCards,
-        },
-      };
-      pgMpPlayersRef.current = updatedMap;
-      setPgMpPlayers(updatedMap);
-
-      if (mpCurrentBetIndex + 1 < activeBettors.length) {
-        const nextIdx = mpCurrentBetIndex + 1;
-        const nextPlayer = activeBettors[nextIdx];
-        const restored = nextPlayer
-          ? getRestorablePgBets(pgLastBetsByPlayer[nextPlayer.id], nextPlayer.bankroll)
-          : { bets: { main: 0, aceHigh: 0, fortune: 0 }, texts: { main: '0', aceHigh: '0', fortune: '0' } };
-        setMpCurrentBetIndex(nextIdx);
-        setPgBets(restored.bets);
-        setPgInputTexts(restored.texts);
-        setPgPlayerCards([]);
-        setPgCardLocations(['hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'hi']);
-        setPgCardsRevealed(false);
-        setPgError('');
-        setPgStage('betting');
-        return;
-      }
-      setPgPlayerCards([]);
-      setPgCardsRevealed(false);
-      finishPgMpRound(updatedMap);
       return;
     }
 
@@ -6528,7 +5256,6 @@ export default function CasinoGames() {
     clearPgTimeouts();
     pgDeckRef.current = [];
     pgDealerCardsRef.current = [];
-    pgMpPlayersRef.current = {};
     setPgStage('betting');
     setPgResultBanner(null);
     setPgPlayerCards([]);
@@ -6678,9 +5405,7 @@ export default function CasinoGames() {
 
   const handleRebetMs = () => {
     if (msStage !== 'betting' || msDealing) return;
-    const prevPlayerBets = isMultiplayer && currentMpBettor
-      ? (msLastBetsByPlayer[currentMpBettor.id] || msLastBets)
-      : msLastBets;
+    const prevPlayerBets = msLastBets;
     const ante = Math.max(0, Math.round(prevPlayerBets?.ante || 0));
     const bonus3 = Math.max(0, Math.round(prevPlayerBets?.bonus3 || 0));
     if (ante + bonus3 <= 0) return;
@@ -6816,249 +5541,6 @@ export default function CasinoGames() {
     setMsStage('showdown');
   };
 
-  const finishMsMpRound = (finalPlayersMap, commCardsRevealed) => {
-    const roundResultsList = activeBettors.map((p) => {
-      const pData = finalPlayersMap[p.id];
-      if (!pData) {
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: 0,
-          totalPayout: 0,
-          mainPlaced: 0,
-          mainReturns: 0,
-          mainNet: 0,
-          sidePlaced: 0,
-          sideReturns: 0,
-          sideNet: 0,
-          netProfit: 0,
-          summaryText: '0',
-        };
-      }
-      const ev = evaluateMsHandOutcome({
-        pCards: pData.cards,
-        commCards: commCardsRevealed,
-        bets: pData.bets,
-        foldedStreet: pData.foldedStreet || null,
-        isUnfairMode: isUnfair,
-        isRiggedMode: isRigged,
-      });
-      return {
-        playerId: p.id,
-        playerName: p.name,
-        totalBet: ev.totalInvested,
-        totalPayout: ev.returns,
-        mainPlaced: ev.mainInvested,
-        mainReturns: ev.mainNet + ev.mainInvested,
-        mainNet: ev.mainNet,
-        sidePlaced: ev.sideInvested,
-        sideReturns: ev.sideNet + ev.sideInvested,
-        sideNet: ev.sideNet,
-        netProfit: ev.netProfit,
-        summaryText: ev.summaryText,
-      };
-    });
-
-    const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
-    const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
-    const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-    const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
-    );
-
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId && s.mode === 'friends') {
-          let dealerNetHouseChange = 0;
-          const updatedPlayers = (s.players || []).map((p) => {
-            const res = roundResultsList.find((r) => r.playerId === p.id);
-            if (res) {
-              const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-              dealerNetHouseChange -= res.netProfit;
-              const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-              return {
-                ...p,
-                bankroll: newBal,
-                roundsPlayed: (p.roundsPlayed || 0) + 1,
-                biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                gameStats: addGameStatDelta(p.gameStats, 'mississippistud', res.mainNet || 0, res.sideNet || 0, 1),
-                chipHistory: [...pHist, newBal].slice(-200),
-                status: newBal <= 0 ? 'completed' : p.status || 'active',
-              };
-            }
-            return p;
-          });
-
-          let finalPlayers = updatedPlayers;
-          if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-            finalPlayers = updatedPlayers.map((p) => {
-              if (p.name === s.assignedDealer) {
-                const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'mississippistud', -tableMainNet, -tableSideNet, 1),
-                  chipHistory: [...dHist, newBal].slice(-200),
-                };
-              }
-              return p;
-            });
-          }
-
-          const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-          const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-          return {
-            ...s,
-            players: finalPlayers,
-            roundsPlayed: (s.roundsPlayed || 0) + 1,
-            gameStats: addGameStatDelta(s.gameStats, 'mississippistud', tableMainNet, tableSideNet, 1),
-            chipHistory: [...sessHist, totalGroupChips].slice(-400),
-            lastPlayed: Date.now(),
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-
-    const bonusEval = evaluateMsThreeCardBonus(commCardsRevealed, isUnfair, isRigged);
-    setMsResultBanner({
-      type: tableNet > 0 ? 'win' : tableNet < 0 ? 'loss' : 'push',
-      netProfit: tableNet,
-      text: 'Table Showdown',
-      bonusName: bonusEval.win ? `${bonusEval.name} (${bonusEval.mult}:1)` : bonusEval.name,
-      notes: playerBreakdownNotes,
-    });
-    setMsDealing(false);
-    setMsStage('showdown');
-    scheduleMs(() => {
-      setMpRoundResults(roundResultsList);
-      setMpStage('results');
-    }, 1000);
-  };
-
-  const advanceMsMpAfterStreet3 = (updatedPlayersMap) => {
-    if (mpCurrentBetIndex + 1 < activeBettors.length) {
-      const nextIdx = mpCurrentBetIndex + 1;
-      const nextPlayer = activeBettors[nextIdx];
-      const restored = nextPlayer
-        ? getRestorableMsBets(msLastBetsByPlayer[nextPlayer.id], nextPlayer.bankroll)
-        : { bets: { ante: 0, bonus3: 0, street3: 0, street4: 0, street5: 0 }, texts: { ante: '0', bonus3: '0' } };
-      setMpCurrentBetIndex(nextIdx);
-      setMsBets(restored.bets);
-      setMsInputTexts(restored.texts);
-      setMsPlayerCards([]);
-      setMsCardsRevealed(false);
-      setMsError('');
-      setMsStage('betting');
-      return;
-    }
-
-    setMpStage('action');
-    setMsPlayerCards([]);
-    setMsCardsRevealed(false);
-    const street4Queue = activeBettors.filter((p) => !updatedPlayersMap[p.id]?.foldedStreet).map((p) => p.id);
-
-    if (street4Queue.length === 0) {
-      revealMsCommunityIndicesSequentially([0, 1, 2], (revealedBoard) => {
-        finishMsMpRound(updatedPlayersMap, revealedBoard);
-      });
-      return;
-    }
-
-    revealMsCommunityIndicesSequentially([0], () => {
-      const firstId = street4Queue[0];
-      const firstData = updatedPlayersMap[firstId];
-      setMsMpQueue(street4Queue);
-      setMsMpQueueIdx(0);
-      setMsBets({ ...firstData.bets });
-      setMsInputTexts({
-        ante: String(firstData.bets.ante || 0),
-        bonus3: String(firstData.bets.bonus3 || 0),
-      });
-      setMsPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-      setMsCardsRevealed(false);
-      setMsDealing(false);
-      setMsStage('street4');
-    });
-  };
-
-  const advanceMsMpAfterStreet4 = (updatedPlayersMap) => {
-    if (msMpQueueIdx + 1 < msMpQueue.length) {
-      const nextIdx = msMpQueueIdx + 1;
-      const nextId = msMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setMsMpQueueIdx(nextIdx);
-      setMsBets({ ...nextData.bets });
-      setMsInputTexts({
-        ante: String(nextData.bets.ante || 0),
-        bonus3: String(nextData.bets.bonus3 || 0),
-      });
-      setMsPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setMsCardsRevealed(false);
-      return;
-    }
-
-    setMsPlayerCards([]);
-    setMsCardsRevealed(false);
-    const street5Queue = activeBettors.filter((p) => !updatedPlayersMap[p.id]?.foldedStreet).map((p) => p.id);
-
-    if (street5Queue.length === 0) {
-      revealMsCommunityIndicesSequentially([1, 2], (revealedBoard) => {
-        finishMsMpRound(updatedPlayersMap, revealedBoard);
-      });
-      return;
-    }
-
-    revealMsCommunityIndicesSequentially([1], () => {
-      const firstId = street5Queue[0];
-      const firstData = updatedPlayersMap[firstId];
-      setMsMpQueue(street5Queue);
-      setMsMpQueueIdx(0);
-      setMsBets({ ...firstData.bets });
-      setMsInputTexts({
-        ante: String(firstData.bets.ante || 0),
-        bonus3: String(firstData.bets.bonus3 || 0),
-      });
-      setMsPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-      setMsCardsRevealed(false);
-      setMsDealing(false);
-      setMsStage('street5');
-    });
-  };
-
-  const advanceMsMpAfterStreet5 = (updatedPlayersMap) => {
-    if (msMpQueueIdx + 1 < msMpQueue.length) {
-      const nextIdx = msMpQueueIdx + 1;
-      const nextId = msMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setMsMpQueueIdx(nextIdx);
-      setMsBets({ ...nextData.bets });
-      setMsInputTexts({
-        ante: String(nextData.bets.ante || 0),
-        bonus3: String(nextData.bets.bonus3 || 0),
-      });
-      setMsPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setMsCardsRevealed(false);
-      return;
-    }
-
-    setMsPlayerCards([]);
-    setMsCardsRevealed(false);
-    revealMsCommunityIndicesSequentially([2], (revealedBoard) => {
-      finishMsMpRound(updatedPlayersMap, revealedBoard);
-    });
-  };
-
   const handleDealMs = () => {
     if (msDealing || msStage !== 'betting') return;
     const lowChip = currentMsTier.chips[0];
@@ -7103,61 +5585,9 @@ export default function CasinoGames() {
     setMsError('');
     msStartBankrollRef.current = bankroll;
 
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      setMsLastBetsByPlayer((prev) => ({ ...prev, [pid]: { ante: normAnte, bonus3: normBonus3 } }));
-      const isFirstMpPlayer = Object.keys(msMpPlayersRef.current).length === 0;
-      if (isFirstMpPlayer) {
-        msDeckRef.current = create1DeckShoe();
-        msMpPlayersRef.current = {};
-        const c1 = { ...drawUniqueMsCard(msDeckRef.current), hidden: true };
-        const c2 = { ...drawUniqueMsCard(msDeckRef.current, [c1]), hidden: true };
-        const c3 = { ...drawUniqueMsCard(msDeckRef.current, [c1, c2]), hidden: true };
-        msCommunityCardsRef.current = [c1, c2, c3];
-        setMsCommunityCards([]);
-      }
-
-      const roundDeck = msDeckRef.current.length >= 6 ? [...msDeckRef.current] : create1DeckShoe();
-      const p1 = drawUniqueMsCard(roundDeck);
-      const p2 = drawUniqueMsCard(roundDeck, [p1]);
-      msDeckRef.current = roundDeck;
-
-      const playerEntry = {
-        bets: { ...effectiveBets },
-        cards: [p1, p2],
-        foldedStreet: null,
-      };
-      const nextMap = { ...msMpPlayersRef.current, [pid]: playerEntry };
-      msMpPlayersRef.current = nextMap;
-      setMsMpPlayers(nextMap);
-      setMsPlayerCards([]);
-      setMsCardsRevealed(false);
-
-      if (isFirstMpPlayer) {
-        const commHidden = msCommunityCardsRef.current;
-        scheduleMs(() => setMsPlayerCards([{ ...p1, hidden: true }]), 160);
-        scheduleMs(() => setMsCommunityCards([commHidden[0]]), 300);
-        scheduleMs(() => setMsPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 440);
-        scheduleMs(() => {
-          setMsCommunityCards(commHidden);
-          setMsDealing(false);
-          setMsStage('street3');
-        }, 620);
-      } else {
-        scheduleMs(() => setMsPlayerCards([{ ...p1, hidden: true }]), 160);
-        scheduleMs(() => {
-          setMsPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]);
-          setMsDealing(false);
-          setMsStage('street3');
-        }, 360);
-      }
-      return;
-    }
-
     // SOLO DEAL
     setMsLastBets({ ante: normAnte, bonus3: normBonus3 });
     setMsCardsRevealed(true);
-    msMpPlayersRef.current = {};
     msCommunityCardsRef.current = [];
 
     const deck = create1DeckShoe();
@@ -7182,19 +5612,8 @@ export default function CasinoGames() {
     }, 620);
   };
 
-  const handleShowMsCards = () => {
-    if (!isMultiplayer || msDealing) return;
-    const pid = currentMpBettor?.id;
-    const playerCards = pid && msMpPlayersRef.current[pid]?.cards
-      ? msMpPlayersRef.current[pid].cards
-      : msPlayerCards.map((c) => ({ ...c, hidden: false }));
-    setMsPlayerCards(playerCards.map((c) => ({ ...c, hidden: false })));
-    setMsCardsRevealed(true);
-  };
-
   const handleMsStreetBet = (multiplier) => {
     if (msDealing || !['street3', 'street4', 'street5'].includes(msStage)) return;
-    if (isMultiplayer && !msCardsRevealed) return;
     const streetWager = (msBets.ante || 0) * multiplier;
     const committed = (msBets.ante || 0) + (msBets.bonus3 || 0) + (msBets.street3 || 0) + (msBets.street4 || 0) + (msBets.street5 || 0);
     if (committed + streetWager > bankroll) {
@@ -7204,23 +5623,6 @@ export default function CasinoGames() {
     setMsError('');
     const nextBets = { ...msBets, [msStage]: streetWager };
     setMsBets(nextBets);
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...msMpPlayersRef.current,
-        [pid]: {
-          ...msMpPlayersRef.current[pid],
-          bets: nextBets,
-        },
-      };
-      msMpPlayersRef.current = updatedMap;
-      setMsMpPlayers(updatedMap);
-      if (msStage === 'street3') advanceMsMpAfterStreet3(updatedMap);
-      else if (msStage === 'street4') advanceMsMpAfterStreet4(updatedMap);
-      else advanceMsMpAfterStreet5(updatedMap);
-      return;
-    }
 
     // SOLO STREET PROGRESSION
     if (msStage === 'street3') {
@@ -7242,26 +5644,8 @@ export default function CasinoGames() {
 
   const handleMsFold = () => {
     if (msDealing || !['street3', 'street4', 'street5'].includes(msStage)) return;
-    if (isMultiplayer && !msCardsRevealed) return;
     setMsError('');
     const streetLabel = msStage === 'street3' ? '3rd Street' : msStage === 'street4' ? '4th Street' : '5th Street';
-
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      const updatedMap = {
-        ...msMpPlayersRef.current,
-        [pid]: {
-          ...msMpPlayersRef.current[pid],
-          foldedStreet: streetLabel,
-        },
-      };
-      msMpPlayersRef.current = updatedMap;
-      setMsMpPlayers(updatedMap);
-      if (msStage === 'street3') advanceMsMpAfterStreet3(updatedMap);
-      else if (msStage === 'street4') advanceMsMpAfterStreet4(updatedMap);
-      else advanceMsMpAfterStreet5(updatedMap);
-      return;
-    }
 
     const toReveal = msStage === 'street3' ? [0, 1, 2] : msStage === 'street4' ? [1, 2] : [2];
     revealMsCommunityIndicesSequentially(toReveal, (revealedBoard) => {
@@ -7274,14 +5658,10 @@ export default function CasinoGames() {
     clearMsTimeouts();
     msDeckRef.current = [];
     msCommunityCardsRef.current = [];
-    msMpPlayersRef.current = {};
     setMsStage('betting');
     setMsResultBanner(null);
     setMsPlayerCards([]);
     setMsCommunityCards([]);
-    setMsMpPlayers({});
-    setMsMpQueue([]);
-    setMsMpQueueIdx(0);
     setMsCardsRevealed(true);
     setMsError('');
     const restored = getRestorableMsBets(msLastBets, bankroll);
@@ -7406,9 +5786,7 @@ export default function CasinoGames() {
 
   const handleRebetLir = () => {
     if (lirStage !== 'betting' || lirDealing) return;
-    const prevPlayerBets = isMultiplayer && currentMpBettor
-      ? (lirLastBetsByPlayer[currentMpBettor.id] || lirLastBets)
-      : lirLastBets;
+    const prevPlayerBets = lirLastBets;
     const base = Math.max(0, Math.round(prevPlayerBets?.base || 0));
     const bonus3 = Math.max(0, Math.round(prevPlayerBets?.bonus3 || 0));
     if (base + bonus3 <= 0) return;
@@ -7520,205 +5898,6 @@ export default function CasinoGames() {
     setLirStage('showdown');
   };
 
-  const finishLirMpRound = (finalPlayersMap, commCardsRevealed) => {
-    const roundResultsList = activeBettors.map((p) => {
-      const pData = finalPlayersMap[p.id];
-      if (!pData) {
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: 0,
-          totalPayout: 0,
-          mainPlaced: 0,
-          mainReturns: 0,
-          mainNet: 0,
-          sidePlaced: 0,
-          sideReturns: 0,
-          sideNet: 0,
-          netProfit: 0,
-          summaryText: '0',
-        };
-      }
-      const ev = evaluateLirHandOutcome({
-        pCards: pData.cards,
-        commCards: commCardsRevealed,
-        baseBet: pData.bets.base || 0,
-        bonus3Bet: pData.bets.bonus3 || 0,
-        spot1Active: pData.spot1Active,
-        spot2Active: pData.spot2Active,
-        isUnfairMode: isUnfair,
-        isRiggedMode: isRigged,
-      });
-      return {
-        playerId: p.id,
-        playerName: p.name,
-        totalBet: ev.totalInvested,
-        totalPayout: ev.returns,
-        mainPlaced: ev.mainInvested,
-        mainReturns: ev.mainNet + ev.mainInvested,
-        mainNet: ev.mainNet,
-        sidePlaced: ev.sideInvested,
-        sideReturns: ev.sideNet + ev.sideInvested,
-        sideNet: ev.sideNet,
-        netProfit: ev.netProfit,
-        summaryText: ev.summaryText,
-      };
-    });
-
-    const tableNet = Math.round(roundResultsList.reduce((s, r) => s + r.netProfit, 0));
-    const tableMainNet = Math.round(roundResultsList.reduce((s, r) => s + (r.mainNet || 0), 0));
-    const tableSideNet = Math.round(roundResultsList.reduce((s, r) => s + (r.sideNet || 0), 0));
-    const playerBreakdownNotes = roundResultsList.map(
-      (r) => `${r.playerName}: ${r.summaryText} (${r.netProfit >= 0 ? `+${money(r.netProfit)}` : `-${money(Math.abs(r.netProfit))}`})`
-    );
-
-    setSessions((prev) => {
-      const updated = prev.map((s) => {
-        if (s.id === activeSessionId && s.mode === 'friends') {
-          let dealerNetHouseChange = 0;
-          const updatedPlayers = (s.players || []).map((p) => {
-            const res = roundResultsList.find((r) => r.playerId === p.id);
-            if (res) {
-              const newBal = Math.max(0, Math.round(p.bankroll + res.netProfit));
-              dealerNetHouseChange -= res.netProfit;
-              const pHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-              return {
-                ...p,
-                bankroll: newBal,
-                roundsPlayed: (p.roundsPlayed || 0) + 1,
-                biggestWin: Math.max(p.biggestWin || 0, res.netProfit > 0 ? res.netProfit : 0),
-                biggestLoss: Math.max(p.biggestLoss || 0, res.netProfit < 0 ? Math.abs(res.netProfit) : 0),
-                peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                gameStats: addGameStatDelta(p.gameStats, 'letitride', res.mainNet || 0, res.sideNet || 0, 1),
-                chipHistory: [...pHist, newBal].slice(-200),
-                status: newBal <= 0 ? 'completed' : p.status || 'active',
-              };
-            }
-            return p;
-          });
-
-          let finalPlayers = updatedPlayers;
-          if (s.dealerIsHouse !== false && s.assignedDealer && s.assignedDealer.toLowerCase() !== 'system' && s.assignedDealer.toLowerCase() !== 'house') {
-            finalPlayers = updatedPlayers.map((p) => {
-              if (p.name === s.assignedDealer) {
-                const newBal = Math.max(0, Math.round(p.bankroll + dealerNetHouseChange));
-                const dHist = normalizeChipHistory(p.chipHistory, p.initialBankroll || 1000, p.bankroll, 200);
-                return {
-                  ...p,
-                  bankroll: newBal,
-                  roundsPlayed: (p.roundsPlayed || 0) + 1,
-                  biggestWin: Math.max(p.biggestWin || 0, dealerNetHouseChange > 0 ? dealerNetHouseChange : 0),
-                  biggestLoss: Math.max(p.biggestLoss || 0, dealerNetHouseChange < 0 ? Math.abs(dealerNetHouseChange) : 0),
-                  peakBankroll: Math.max(p.peakBankroll || p.initialBankroll || 1000, newBal),
-                  gameStats: addGameStatDelta(p.gameStats, 'letitride', -tableMainNet, -tableSideNet, 1),
-                  chipHistory: [...dHist, newBal].slice(-200),
-                };
-              }
-              return p;
-            });
-          }
-
-          const totalGroupChips = finalPlayers.reduce((sum, p) => sum + (p.bankroll || 0), 0);
-          const sessHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || totalGroupChips, s.bankroll || totalGroupChips, 400);
-
-          return {
-            ...s,
-            players: finalPlayers,
-            roundsPlayed: (s.roundsPlayed || 0) + 1,
-            gameStats: addGameStatDelta(s.gameStats, 'letitride', tableMainNet, tableSideNet, 1),
-            chipHistory: [...sessHist, totalGroupChips].slice(-400),
-            lastPlayed: Date.now(),
-          };
-        }
-        return s;
-      });
-      persistCasinoSessions(updated, activeSessionId);
-      return updated;
-    });
-
-    setLirResultBanner({
-      type: tableNet > 0 ? 'win' : tableNet < 0 ? 'loss' : 'push',
-      netProfit: tableNet,
-      text: 'Table Showdown',
-      handName: '',
-      notes: playerBreakdownNotes,
-    });
-    setLirDealing(false);
-    setLirStage('showdown');
-    scheduleLir(() => {
-      setMpRoundResults(roundResultsList);
-      setMpStage('results');
-    }, 1000);
-  };
-
-  const advanceLirMpAfterDecision1 = (updatedPlayersMap) => {
-    if (mpCurrentBetIndex + 1 < activeBettors.length) {
-      const nextIdx = mpCurrentBetIndex + 1;
-      const nextPlayer = activeBettors[nextIdx];
-      const restored = nextPlayer
-        ? getRestorableLirBets(lirLastBetsByPlayer[nextPlayer.id], nextPlayer.bankroll)
-        : { bets: { base: 0, bonus3: 0 }, texts: { base: '0', bonus3: '0' } };
-      setMpCurrentBetIndex(nextIdx);
-      setLirBets(restored.bets);
-      setLirInputTexts(restored.texts);
-      setLirSpot1Active(true);
-      setLirSpot2Active(true);
-      setLirPlayerCards([]);
-      setLirCardsRevealed(false);
-      setLirError('');
-      setLirStage('betting');
-      return;
-    }
-
-    setMpStage('action');
-    setLirPlayerCards([]);
-    setLirCardsRevealed(false);
-    const decision2Queue = activeBettors.map((p) => p.id);
-
-    revealLirCommunityIndex(0, () => {
-      const firstId = decision2Queue[0];
-      const firstData = updatedPlayersMap[firstId];
-      setLirMpQueue(decision2Queue);
-      setLirMpQueueIdx(0);
-      setLirBets({ ...firstData.bets });
-      setLirInputTexts({
-        base: String(firstData.bets.base || 0),
-        bonus3: String(firstData.bets.bonus3 || 0),
-      });
-      setLirSpot1Active(firstData.spot1Active);
-      setLirSpot2Active(true);
-      setLirPlayerCards(firstData.cards.map((c) => ({ ...c, hidden: true })));
-      setLirCardsRevealed(false);
-      setLirDealing(false);
-      setLirStage('decision2');
-    });
-  };
-
-  const advanceLirMpAfterDecision2 = (updatedPlayersMap) => {
-    if (lirMpQueueIdx + 1 < lirMpQueue.length) {
-      const nextIdx = lirMpQueueIdx + 1;
-      const nextId = lirMpQueue[nextIdx];
-      const nextData = updatedPlayersMap[nextId];
-      setLirMpQueueIdx(nextIdx);
-      setLirBets({ ...nextData.bets });
-      setLirInputTexts({
-        base: String(nextData.bets.base || 0),
-        bonus3: String(nextData.bets.bonus3 || 0),
-      });
-      setLirSpot1Active(nextData.spot1Active);
-      setLirSpot2Active(true);
-      setLirPlayerCards(nextData.cards.map((c) => ({ ...c, hidden: true })));
-      setLirCardsRevealed(false);
-      return;
-    }
-
-    setLirPlayerCards([]);
-    setLirCardsRevealed(false);
-    revealLirCommunityIndex(1, (revealedBoard) => {
-      finishLirMpRound(updatedPlayersMap, revealedBoard);
-    });
-  };
-
   const handleDealLir = () => {
     if (lirDealing || lirStage !== 'betting') return;
     const lowChip = currentLirTier.chips[0];
@@ -7765,64 +5944,9 @@ export default function CasinoGames() {
     setLirSpot2Active(true);
     lirStartBankrollRef.current = bankroll;
 
-    if (isMultiplayer && currentMpBettor) {
-      const pid = currentMpBettor.id;
-      setLirLastBetsByPlayer((prev) => ({ ...prev, [pid]: { ...effectiveBets } }));
-      const isFirstMpPlayer = Object.keys(lirMpPlayersRef.current).length === 0;
-      if (isFirstMpPlayer) {
-        lirDeckRef.current = create1DeckShoe();
-        lirMpPlayersRef.current = {};
-        const c1 = { ...drawUniqueLirCard(lirDeckRef.current), hidden: true };
-        const c2 = { ...drawUniqueLirCard(lirDeckRef.current, [c1]), hidden: true };
-        lirCommunityCardsRef.current = [c1, c2];
-        setLirCommunityCards([]);
-      }
-
-      const roundDeck = lirDeckRef.current.length >= 6 ? [...lirDeckRef.current] : create1DeckShoe();
-      const p1 = drawUniqueLirCard(roundDeck);
-      const p2 = drawUniqueLirCard(roundDeck, [p1]);
-      const p3 = drawUniqueLirCard(roundDeck, [p1, p2]);
-      lirDeckRef.current = roundDeck;
-
-      const playerEntry = {
-        bets: { ...effectiveBets },
-        cards: [p1, p2, p3],
-        spot1Active: true,
-        spot2Active: true,
-      };
-      const nextMap = { ...lirMpPlayersRef.current, [pid]: playerEntry };
-      lirMpPlayersRef.current = nextMap;
-      setLirMpPlayers(nextMap);
-      setLirPlayerCards([]);
-      setLirCardsRevealed(false);
-
-      if (isFirstMpPlayer) {
-        const commHidden = lirCommunityCardsRef.current;
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }]), 150);
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 300);
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]), 450);
-        scheduleLir(() => setLirCommunityCards([commHidden[0]]), 600);
-        scheduleLir(() => {
-          setLirCommunityCards(commHidden);
-          setLirDealing(false);
-          setLirStage('decision1');
-        }, 750);
-      } else {
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }]), 150);
-        scheduleLir(() => setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }]), 300);
-        scheduleLir(() => {
-          setLirPlayerCards([{ ...p1, hidden: true }, { ...p2, hidden: true }, { ...p3, hidden: true }]);
-          setLirDealing(false);
-          setLirStage('decision1');
-        }, 450);
-      }
-      return;
-    }
-
     // SOLO DEAL
     setLirLastBets({ ...effectiveBets });
     setLirCardsRevealed(true);
-    lirMpPlayersRef.current = {};
     lirCommunityCardsRef.current = [];
 
     const deck = create1DeckShoe();
@@ -7848,57 +5972,18 @@ export default function CasinoGames() {
     }, 750);
   };
 
-  const handleShowLirCards = () => {
-    if (!isMultiplayer || lirDealing) return;
-    const pid = currentMpBettor?.id;
-    const playerCards = pid && lirMpPlayersRef.current[pid]?.cards
-      ? lirMpPlayersRef.current[pid].cards
-      : lirPlayerCards.map((c) => ({ ...c, hidden: false }));
-    setLirPlayerCards(playerCards.map((c) => ({ ...c, hidden: false })));
-    setLirCardsRevealed(true);
-  };
-
   const handleLirPullBack = () => {
     if (lirDealing || (lirStage !== 'decision1' && lirStage !== 'decision2')) return;
-    if (isMultiplayer && !lirCardsRevealed) return;
     setLirError('');
 
     if (lirStage === 'decision1') {
       setLirSpot1Active(false);
-      if (isMultiplayer && currentMpBettor) {
-        const pid = currentMpBettor.id;
-        const updatedMap = {
-          ...lirMpPlayersRef.current,
-          [pid]: {
-            ...lirMpPlayersRef.current[pid],
-            spot1Active: false,
-          },
-        };
-        lirMpPlayersRef.current = updatedMap;
-        setLirMpPlayers(updatedMap);
-        advanceLirMpAfterDecision1(updatedMap);
-        return;
-      }
       revealLirCommunityIndex(0, () => {
         setLirDealing(false);
         setLirStage('decision2');
       });
     } else {
       setLirSpot2Active(false);
-      if (isMultiplayer && currentMpBettor) {
-        const pid = currentMpBettor.id;
-        const updatedMap = {
-          ...lirMpPlayersRef.current,
-          [pid]: {
-            ...lirMpPlayersRef.current[pid],
-            spot2Active: false,
-          },
-        };
-        lirMpPlayersRef.current = updatedMap;
-        setLirMpPlayers(updatedMap);
-        advanceLirMpAfterDecision2(updatedMap);
-        return;
-      }
       revealLirCommunityIndex(1, (revealedBoard) => {
         resolveLirSoloShowdown(lirPlayerCards, revealedBoard, lirBets.base, lirBets.bonus3, lirSpot1Active, false);
       });
@@ -7907,43 +5992,14 @@ export default function CasinoGames() {
 
   const handleLirLetItRide = () => {
     if (lirDealing || (lirStage !== 'decision1' && lirStage !== 'decision2')) return;
-    if (isMultiplayer && !lirCardsRevealed) return;
     setLirError('');
 
     if (lirStage === 'decision1') {
-      if (isMultiplayer && currentMpBettor) {
-        const pid = currentMpBettor.id;
-        const updatedMap = {
-          ...lirMpPlayersRef.current,
-          [pid]: {
-            ...lirMpPlayersRef.current[pid],
-            spot1Active: true,
-          },
-        };
-        lirMpPlayersRef.current = updatedMap;
-        setLirMpPlayers(updatedMap);
-        advanceLirMpAfterDecision1(updatedMap);
-        return;
-      }
       revealLirCommunityIndex(0, () => {
         setLirDealing(false);
         setLirStage('decision2');
       });
     } else {
-      if (isMultiplayer && currentMpBettor) {
-        const pid = currentMpBettor.id;
-        const updatedMap = {
-          ...lirMpPlayersRef.current,
-          [pid]: {
-            ...lirMpPlayersRef.current[pid],
-            spot2Active: true,
-          },
-        };
-        lirMpPlayersRef.current = updatedMap;
-        setLirMpPlayers(updatedMap);
-        advanceLirMpAfterDecision2(updatedMap);
-        return;
-      }
       revealLirCommunityIndex(1, (revealedBoard) => {
         resolveLirSoloShowdown(lirPlayerCards, revealedBoard, lirBets.base, lirBets.bonus3, lirSpot1Active, lirSpot2Active);
       });
@@ -7955,16 +6011,12 @@ export default function CasinoGames() {
     clearLirTimeouts();
     lirDeckRef.current = [];
     lirCommunityCardsRef.current = [];
-    lirMpPlayersRef.current = {};
     setLirStage('betting');
     setLirResultBanner(null);
     setLirPlayerCards([]);
     setLirCommunityCards([]);
     setLirSpot1Active(true);
     setLirSpot2Active(true);
-    setLirMpPlayers({});
-    setLirMpQueue([]);
-    setLirMpQueueIdx(0);
     setLirCardsRevealed(true);
     setLirError('');
     const restored = getRestorableLirBets(lirLastBets, bankroll);
@@ -7984,7 +6036,6 @@ export default function CasinoGames() {
   const [sicboSettledDice, setSicboSettledDice] = useState(/** @type {[number, number, number] | null} */ (null));
   const [sicboHistory, setSicboHistory] = useState(/** @type {any[]} */ ([]));
   const [sicboResultBanner, setSicboResultBanner] = useState(/** @type {any} */ (null));
-  const [mpPendingSicboResults, setMpPendingSicboResults] = useState(/** @type {any} */ (null));
   const [sicboError, setSicboError] = useState('');
   const sicboTimeoutsRef = useRef(/** @type {number[]} */ ([]));
   const sicboIntervalRef = useRef(/** @type {number | null} */ (null));
@@ -8169,130 +6220,6 @@ export default function CasinoGames() {
     if (sicboRolling) return;
     setSicboError('');
 
-    if (isMultiplayer) {
-      if (mpStage === 'wager') {
-        const normalizedBets = normalizeSicboBetsBeforeRoll();
-        const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
-        if (totalWager < currentSicboTier.minBet) {
-          setSicboError(`Minimum total wager for this table tier is ${money(currentSicboTier.minBet)}.`);
-          return;
-        }
-        if (totalWager > bankroll) {
-          setSicboError('Total wagers exceed bankroll.');
-          return;
-        }
-
-        const currentBettor = currentMpBettor;
-        setMpWagersPerPlayer((prev) => ({
-          ...prev,
-          [currentBettor.id]: [...normalizedBets],
-        }));
-
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) =>
-                p.id === currentBettor.id ? { ...p, bankroll: Math.round(p.bankroll - totalWager) } : p
-              );
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-
-        if (mpCurrentBetIndex < activeBettors.length - 1) {
-          setMpCurrentBetIndex((prev) => prev + 1);
-          setSicboBets([]);
-          setSicboInputTexts({});
-          return;
-        }
-
-        setMpStage('reveal');
-        setSicboBets([]);
-        setSicboInputTexts({});
-        return;
-      }
-
-      if (mpStage === 'reveal') {
-        clearSicboTimeouts();
-        setSicboRolling(true);
-        setSicboSettledDice(null);
-        setSicboResultBanner(null);
-        setMpPendingSicboResults(null);
-
-        const finalDice = /** @type {[number, number, number]} */ ([
-          Math.floor(Math.random() * 6) + 1,
-          Math.floor(Math.random() * 6) + 1,
-          Math.floor(Math.random() * 6) + 1,
-        ]);
-
-        sicboIntervalRef.current = window.setInterval(() => {
-          setSicboDice([
-            Math.floor(Math.random() * 6) + 1,
-            Math.floor(Math.random() * 6) + 1,
-            Math.floor(Math.random() * 6) + 1,
-          ]);
-        }, 60);
-
-        const tId = window.setTimeout(() => {
-          if (sicboIntervalRef.current !== null) {
-            window.clearInterval(sicboIntervalRef.current);
-            sicboIntervalRef.current = null;
-          }
-          setSicboDice(finalDice);
-          setSicboSettledDice(finalDice);
-          setSicboRolling(false);
-          const sum = finalDice[0] + finalDice[1] + finalDice[2];
-          const isTriple = finalDice[0] === finalDice[1] && finalDice[1] === finalDice[2];
-          setSicboHistory((prev) => [{ dice: finalDice, sum, isTriple }, ...prev].slice(0, 18));
-
-          const roundResultsList = activeBettors.map((p) => {
-            const pBets = mpWagersPerPlayer[p.id] || [];
-            const playerWagerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-            let totalPayout = 0;
-            pBets.forEach((b) => {
-              totalPayout += evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged, isAdvantage).payoutReturn;
-            });
-            const netWin = Math.round(totalPayout - playerWagerTotal);
-            return {
-              playerId: p.id,
-              playerName: p.name,
-              totalBet: playerWagerTotal,
-              totalPayout,
-              mainPlaced: playerWagerTotal,
-              mainReturns: totalPayout,
-              mainNet: netWin,
-              sidePlaced: 0,
-              sideReturns: 0,
-              sideNet: 0,
-              netProfit: netWin,
-              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
-            };
-          });
-
-          const totalTableNet = roundResultsList.reduce((s, r) => s + r.netProfit, 0);
-          const isDbl = finalDice[0] === finalDice[1] || finalDice[1] === finalDice[2] || finalDice[0] === finalDice[2];
-          const outcomeTag = isTriple
-            ? `TRIPLE ${finalDice[0]}s!`
-            : isRigged && isDbl
-            ? `DOUBLE (Big/Small/Odd/Even Lose)`
-            : sum <= 10
-            ? 'SMALL'
-            : 'BIG';
-          setSicboResultBanner({
-            type: totalTableNet > 0 ? 'win' : totalTableNet < 0 ? 'loss' : 'push',
-            text: `Roll: ${finalDice.join('-')} (Total ${sum} · ${outcomeTag})`,
-          });
-          setMpPendingSicboResults(roundResultsList);
-        }, 800);
-        sicboTimeoutsRef.current.push(tId);
-        return;
-      }
-      return;
-    }
-
     const normalizedBets = normalizeSicboBetsBeforeRoll();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
     if (totalWager < currentSicboTier.minBet) {
@@ -8408,7 +6335,6 @@ export default function CasinoGames() {
   // Session tally of keno outcomes, keyed "<spots>-<catches>", for the results table.
   const [kenoOutcomeTally, setKenoOutcomeTally] = useState(/** @type {Record<string, number>} */ ({}));
   const [kenoError, setKenoError] = useState('');
-  const [mpPendingKenoResults, setMpPendingKenoResults] = useState(/** @type {any} */ (null));
 
   const [kenoRandomCountInput, setKenoRandomCountInput] = useState('10');
   const [kenoAutoplayMode, setKenoAutoplayMode] = useState(/** @type {'none' | 'fixed' | 'endless'} */ ('none'));
@@ -8641,6 +6567,7 @@ export default function CasinoGames() {
         recordChallenge(recordKenoTicket, {
           caught: sortedSpots.filter((n) => drawn20.includes(n)),
           isWin: outcome.isWin,
+          mult: outcome.mult,
           spots: sortedSpots.length,
         });
         updateSessionStats(outcome.netProfit, newBal, {
@@ -8734,109 +6661,6 @@ export default function CasinoGames() {
     setKenoError('');
     setKenoAutoplaySummary(null);
 
-    if (isMultiplayer) {
-      if (mpStage === 'wager') {
-        if (kenoSelectedSpots.length < 1 || kenoSelectedSpots.length > 10) {
-          setKenoError('Pick 1 to 10 spots on the board first.');
-          return;
-        }
-        const wager = normalizeKenoWagerBeforePlay();
-        if (wager < currentKenoTier.minBet) {
-          setKenoError(`Minimum wager for ${currentKenoTier.name} is ${money(currentKenoTier.minBet)}.`);
-          return;
-        }
-        if (wager > bankroll) {
-          setKenoError('Wager exceeds bankroll.');
-          return;
-        }
-
-        const currentBettor = currentMpBettor;
-        const ticket = { spots: [...kenoSelectedSpots].sort((a, b) => a - b), wager };
-        setMpWagersPerPlayer((prev) => ({
-          ...prev,
-          [currentBettor.id]: ticket,
-        }));
-
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) =>
-                p.id === currentBettor.id ? { ...p, bankroll: Math.round(p.bankroll - wager) } : p
-              );
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-
-        if (mpCurrentBetIndex < activeBettors.length - 1) {
-          setMpCurrentBetIndex((prev) => prev + 1);
-          setKenoSelectedSpots([]);
-          return;
-        }
-
-        setMpStage('reveal');
-        setKenoSelectedSpots([]);
-        return;
-      }
-
-      if (mpStage === 'reveal') {
-        clearKenoTimers();
-        setKenoDrawing(true);
-        setKenoDrawnNumbers([]);
-        setKenoRevealedCount(0);
-        setKenoResultBanner(null);
-        setMpPendingKenoResults(null);
-
-        const targetDrawCount = isRigged ? 18 : 20;
-        const drawn20 = draw20KenoNumbers(targetDrawCount, kenoMaxNumber);
-        setKenoDrawnNumbers(drawn20);
-        let revealed = 0;
-        kenoIntervalRef.current = window.setInterval(() => {
-          revealed += 1;
-          setKenoRevealedCount(revealed);
-          if (revealed >= targetDrawCount) {
-            if (kenoIntervalRef.current !== null) {
-              window.clearInterval(kenoIntervalRef.current);
-              kenoIntervalRef.current = null;
-            }
-            setKenoDrawing(false);
-            const drawnSet = new Set(drawn20);
-            const roundResultsList = activeBettors.map((p) => {
-              const ticket = mpWagersPerPlayer[p.id];
-              const pSpots = ticket?.spots || [];
-              const pWager = ticket?.wager || 0;
-              const catches = pSpots.filter((n) => drawnSet.has(n)).length;
-              const outcome = evaluateKenoOutcome(pSpots.length, catches, pWager, isUnfair);
-              return {
-                playerId: p.id,
-                playerName: p.name,
-                totalBet: pWager,
-                totalPayout: outcome.payoutReturn,
-                mainPlaced: pWager,
-                mainReturns: outcome.payoutReturn,
-                mainNet: outcome.netProfit,
-                sidePlaced: 0,
-                sideReturns: 0,
-                sideNet: 0,
-                netProfit: outcome.netProfit,
-                summaryText: `${catches}/${pSpots.length} Catches${outcome.mult > 0 ? ` (${outcome.mult}x)` : ''}`,
-              };
-            });
-            const totalTableNet = roundResultsList.reduce((s, r) => s + r.netProfit, 0);
-            setKenoResultBanner({
-              type: totalTableNet > 0 ? 'win' : totalTableNet < 0 ? 'loss' : 'push',
-              text: `${targetDrawCount} Keno Numbers Drawn — Table Net: ${totalTableNet > 0 ? `+${money(totalTableNet)}` : money(totalTableNet)}`,
-            });
-            setMpPendingKenoResults(roundResultsList);
-          }
-        }, 36);
-      }
-      return;
-    }
-
     if (kenoSelectedSpots.length < 1 || kenoSelectedSpots.length > 10) {
       setKenoError('Pick 1 to 10 spots on the board (or click Quick Pick 5 / 10).');
       return;
@@ -8854,7 +6678,7 @@ export default function CasinoGames() {
   };
 
   const handleStartFixedKenoAutoplay = (roundCount) => {
-    if (isMultiplayer || kenoDrawing || kenoAutoplayModeRef.current !== 'none') return;
+    if (kenoDrawing || kenoAutoplayModeRef.current !== 'none') return;
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
     if (wager < currentKenoTier.minBet) {
@@ -8892,7 +6716,6 @@ export default function CasinoGames() {
   };
 
   const handleToggleContinuousKenoAutoplay = () => {
-    if (isMultiplayer) return;
     if (kenoAutoplayModeRef.current === 'endless') {
       kenoAutoplayModeRef.current = 'none';
       setKenoAutoplayMode('none');
@@ -8994,6 +6817,17 @@ export default function CasinoGames() {
       stats.bestPayout = Math.max(stats.bestPayout, outcome.payoutReturn);
 
       lastVisual = { spots, drawn20, catches, outcome };
+
+      const completedNow = recordChallenge(recordKenoTicket, {
+        caught: spots.filter((n) => drawn20.includes(n)),
+        isWin: outcome.isWin,
+        mult: outcome.mult,
+        spots: spots.length,
+      });
+      if (completedNow) {
+        stoppedReason = 'Challenge Completed!';
+        break;
+      }
     }
 
     kenoAutoplayModeRef.current = 'none';
@@ -9190,6 +7024,8 @@ export default function CasinoGames() {
   const activeRouletteWheelNumbers = isAdvantage ? NO_ZERO_ROULETTE_NUMBERS : rouletteWheelNumbers;
   const changeRouletteWheel = (wheel) => {
     if (rouletteSpinning) return;
+    clearRouletteSpinTimer();
+    roulettePendingSpinRef.current = null;
     setRouletteWheel(wheel);
     // Pockets change, so the wheel starts aligned again and stale wagers are cleared.
     setWheelAngle(0);
@@ -9199,7 +7035,19 @@ export default function CasinoGames() {
     setRouletteInputTexts({});
     setRouletteError('');
   };
-  const ROULETTE_SPIN_SETTLE_MS = 3600;
+  const roulettePendingSpinRef = useRef(/** @type {any} */ (null));
+  const rouletteSafetyTimerRef = useRef(/** @type {number | null} */ (null));
+  const finalizeRouletteSpinRef = useRef(() => {});
+  const clearRouletteSpinTimer = () => {
+    if (rouletteSafetyTimerRef.current !== null) {
+      window.clearTimeout(rouletteSafetyTimerRef.current);
+      rouletteSafetyTimerRef.current = null;
+    }
+  };
+  useEffect(() => () => {
+    clearRouletteSpinTimer();
+    roulettePendingSpinRef.current = null;
+  }, []);
   const [lastRouletteBets, setLastRouletteBets] = useState(/** @type {any[]} */ ([]));
   const [rouletteSelectedChip, setRouletteSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentRouletteTier.chips[0]));
   const [rouletteInputTexts, setRouletteInputTexts] = useState(/** @type {Record<string, string>} */ ({}));
@@ -9207,7 +7055,6 @@ export default function CasinoGames() {
   const [winningNumber, setWinningNumber] = useState(/** @type {string | number | null} */ (null));
   const [wheelAngle, setWheelAngle] = useState(0);
   const [rouletteResultBanner, setRouletteResultBanner] = useState(/** @type {any} */ (null));
-  const [mpPendingRouletteResults, setMpPendingRouletteResults] = useState(/** @type {any} */ (null));
   const [rouletteHistory, setRouletteHistory] = useState(/** @type {any[]} */ ([]));
   const [rouletteError, setRouletteError] = useState('');
 
@@ -9387,52 +7234,34 @@ export default function CasinoGames() {
     setDealError('');
   };
 
-  // Switch active game cleanly, refunding any partial bets if in multiplayer and resetting table state
+  // Switch active game cleanly, resetting table state
   const handleSelectGame = (gameName) => {
     setShowTableGamesMenu(false);
     setShowOtherGamesMenu(false);
     if (activeGame === gameName) {
       setShowGameSelector(false);
-      return;
+      return true;
     }
 
-    if (isMultiplayer) {
-      // Refund any pending wagers that were deducted from player bankrolls
-      setSessions((prev) => {
-        const updated = prev.map((s) => {
-          if (s.id === activeSessionId) {
-            const updatedPlayers = (s.players || []).map((p) => {
-              let refundAmount = 0;
-              const wData = mpWagersPerPlayer[p.id];
-              if (wData) {
-                if (typeof wData.totalBet === 'number') {
-                  refundAmount += wData.totalBet;
-                } else if (typeof wData.totalAllBets === 'number') {
-                  refundAmount += wData.totalAllBets;
-                } else if (Array.isArray(wData)) {
-                  refundAmount += wData.reduce((sum, b) => sum + (b.wager || 0), 0);
-                }
-              }
-              if (refundAmount > 0) {
-                return { ...p, bankroll: p.bankroll + refundAmount };
-              }
-              return p;
-            });
-            return { ...s, players: updatedPlayers };
-          }
-          return s;
-        });
-        persistCasinoSessions(updated, activeSessionId);
-        return updated;
-      });
-
-      setMpWagersPerPlayer({});
-      setMpPlayerHands({});
-      setMpCurrentBetIndex(0);
-      setMpCurrentActionIndex(0);
-      setMpStage('wager');
-      setMpRoundResults([]);
-      setMpRoundSummaryHeader('');
+    // A challenge run never voids a live round: the wagers would be lost without counting.
+    const roundInFlight =
+      gamePhase === 'player_turn' ||
+      rouletteSpinning ||
+      baccaratDealing ||
+      kenoDrawing ||
+      crapsRolling ||
+      sicboRolling ||
+      warDealing ||
+      vpDealing ||
+      lirDealing ||
+      uthDealing ||
+      tcpDealing ||
+      djDealing ||
+      c4Dealing ||
+      hcfDealing;
+    if (challengeMode && activeGame !== gameName && roundInFlight) {
+      flashChallengeNotice('Finish the current round before switching games.');
+      return false;
     }
 
     // Reset table states for all games so new game starts completely from the beginning
@@ -9458,6 +7287,8 @@ export default function CasinoGames() {
 
     clearUthTimeouts();
     clearTcpTimeouts();
+    clearRouletteSpinTimer();
+    roulettePendingSpinRef.current = null;
     setRouletteBets([]);
     setRouletteInputTexts({});
     setWinningNumber(null);
@@ -9479,13 +7310,10 @@ export default function CasinoGames() {
     setCrapsResultBanner(null);
     setCrapsRolling(false);
     setCrapsError('');
-    setMpCrapsBettingMode('select_player');
-    setMpCrapsEditingPlayerId(null);
 
     uthDeckRef.current = [];
     uthDealerCardsRef.current = [];
     uthCommunityCardsRef.current = [];
-    uthMpPlayersRef.current = {};
     setUthDeck([]);
     setUthBets({ ante: 0, blind: 0, trips: 0, play: 0 });
     setUthInputTexts({ ante: '0', blind: '0', trips: '0' });
@@ -9496,9 +7324,6 @@ export default function CasinoGames() {
     setUthPlayerHandEval(null);
     setUthDealerHandEval(null);
     setUthDealerQualifies(false);
-    setUthMpPlayers({});
-    setUthMpQueue([]);
-    setUthMpQueueIdx(0);
     setUthCardsRevealed(true);
     setUthResultBanner(null);
     setUthError('');
@@ -9506,13 +7331,11 @@ export default function CasinoGames() {
 
     tcpDeckRef.current = [];
     tcpDealerCardsRef.current = [];
-    tcpMpPlayersRef.current = {};
     setTcpBets({ ante: 0, pairPlus: 0, sixCard: 0, play: 0 });
     setTcpInputTexts({ ante: '0', pairPlus: '0', sixCard: '0' });
     setTcpStage('betting');
     setTcpPlayerCards([]);
     setTcpDealerCards([]);
-    setTcpMpPlayers({});
     setTcpCardsRevealed(true);
     setTcpResultBanner(null);
     setTcpError('');
@@ -9521,7 +7344,6 @@ export default function CasinoGames() {
     clearVpTimeouts();
     vpDeckRef.current = [];
     vpDealtKeysRef.current = new Set();
-    vpMpResultsRef.current = [];
     setVpStage('betting');
     setVpHand([]);
     setVpHeld([false, false, false, false, false]);
@@ -9532,7 +7354,6 @@ export default function CasinoGames() {
     clearPgTimeouts();
     pgDeckRef.current = [];
     pgDealerCardsRef.current = [];
-    pgMpPlayersRef.current = {};
     setPgBets({ main: 0, aceHigh: 0, fortune: 0 });
     setPgInputTexts({ main: '0', aceHigh: '0', fortune: '0' });
     setPgStage('betting');
@@ -9543,7 +7364,6 @@ export default function CasinoGames() {
     setPgDealerLow([]);
     setPgDealerSplitShown(false);
     setPgDealerAutoPush(false);
-    setPgMpPlayers({});
     setPgCardsRevealed(true);
     setPgResultBanner(null);
     setPgError('');
@@ -9552,15 +7372,11 @@ export default function CasinoGames() {
     clearMsTimeouts();
     msDeckRef.current = [];
     msCommunityCardsRef.current = [];
-    msMpPlayersRef.current = {};
     setMsBets({ ante: 0, bonus3: 0, street3: 0, street4: 0, street5: 0 });
     setMsInputTexts({ ante: '0', bonus3: '0' });
     setMsStage('betting');
     setMsPlayerCards([]);
     setMsCommunityCards([]);
-    setMsMpPlayers({});
-    setMsMpQueue([]);
-    setMsMpQueueIdx(0);
     setMsCardsRevealed(true);
     setMsResultBanner(null);
     setMsError('');
@@ -9572,7 +7388,6 @@ export default function CasinoGames() {
     setSicboRolling(false);
     setSicboSettledDice(null);
     setSicboResultBanner(null);
-    setMpPendingSicboResults(null);
     setSicboError('');
 
     clearKenoTimers();
@@ -9585,13 +7400,11 @@ export default function CasinoGames() {
     setKenoDrawnNumbers([]);
     setKenoRevealedCount(0);
     setKenoResultBanner(null);
-    setMpPendingKenoResults(null);
     setKenoError('');
 
     clearLirTimeouts();
     lirDeckRef.current = [];
     lirCommunityCardsRef.current = [];
-    lirMpPlayersRef.current = {};
     setLirBets({ base: 0, bonus3: 0 });
     setLirInputTexts({ base: '0', bonus3: '0' });
     setLirStage('betting');
@@ -9599,34 +7412,10 @@ export default function CasinoGames() {
     setLirCommunityCards([]);
     setLirSpot1Active(true);
     setLirSpot2Active(true);
-    setLirMpPlayers({});
-    setLirMpQueue([]);
-    setLirMpQueueIdx(0);
     setLirCardsRevealed(true);
     setLirResultBanner(null);
     setLirError('');
     setLirDealing(false);
-
-    // A challenge run never voids a live round: the wagers would be lost without counting.
-    const roundInFlight =
-      gamePhase === 'player_turn' ||
-      rouletteSpinning ||
-      baccaratDealing ||
-      kenoDrawing ||
-      crapsRolling ||
-      sicboRolling ||
-      warDealing ||
-      vpDealing ||
-      lirDealing ||
-      uthDealing ||
-      tcpDealing ||
-      djDealing ||
-      c4Dealing ||
-      hcfDealing;
-    if (challengeMode && activeGame !== gameName && roundInFlight) {
-      flashChallengeNotice('Finish the current round before switching games.');
-      return false;
-    }
 
     setActiveGame(gameName);
     setShowGameSelector(false);
@@ -9736,100 +7525,6 @@ export default function CasinoGames() {
     cards.length === 2 &&
     calculateHandTotal(cards.map((c) => ({ ...c, hidden: false }))).total === 21;
 
-  const settleMpDealerNaturalBlackjack = (handsMap, dCards) => {
-    const revealedDealer = dCards.map((c) => ({ ...c, hidden: false }));
-    setDealerCards(revealedDealer);
-    setGamePhase('settled');
-
-    const roundResultsList = activeBettors.map((p) => {
-      const slot = handsMap[p.id]?.slot;
-      if (!slot) {
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: 0,
-          totalPayout: 0,
-          mainPlaced: 0,
-          mainReturns: 0,
-          mainNet: 0,
-          sidePlaced: 0,
-          sideReturns: 0,
-          sideNet: 0,
-          netProfit: 0,
-          summaryText: 'No bets',
-        };
-      }
-
-      const mainPlaced = slot.originalBet;
-      let mainReturns = 0;
-      let sidePlaced = 0;
-      let sideReturns = 0;
-
-      Object.values(slot.sideWagers || {}).forEach((v) => { sidePlaced += v; });
-      if (slot.sideResults?.pairs?.win) sideReturns += Math.round(slot.sideWagers.pairs * (slot.sideResults.pairs.multiplier + 1));
-      if (slot.sideResults?.twentyOne?.win) sideReturns += Math.round(slot.sideWagers.twentyOne * (slot.sideResults.twentyOne.multiplier + 1));
-      if (slot.sideResults?.sevens?.win) sideReturns += Math.round(slot.sideWagers.sevens * (slot.sideResults.sevens.multiplier + 1));
-      if (slot.sideResults?.luckyLucky?.win) sideReturns += Math.round(slot.sideWagers.luckyLucky * (slot.sideResults.luckyLucky.multiplier + 1));
-      if (slot.sideResults?.triLux?.win) sideReturns += Math.round(slot.sideWagers.triLux * (slot.sideResults.triLux.multiplier + 1));
-      if (slot.sideWagers?.potOfGold > 0) {
-        const pogTokens = (slot.hands || []).reduce((m, h) => Math.max(m, h.freeTokens || 0), 0);
-        const pog = evaluatePotOfGold(pogTokens);
-        if (pog.win) sideReturns += Math.round(slot.sideWagers.potOfGold * (pog.multiplier + 1));
-      }
-
-      const pHand = slot.hands[0];
-      const pInfo = calculateHandTotal(pHand.cards);
-      if (pHand.evenMoneyAccepted) {
-        mainReturns = pHand.bet * 2;
-        pHand.outcome = 'win';
-        pHand.payout = pHand.bet * 2;
-      } else if (pInfo.isBlackjack) {
-        mainReturns = pHand.bet;
-        pHand.outcome = 'push';
-        pHand.payout = pHand.bet;
-      } else {
-        mainReturns = 0;
-        pHand.outcome = 'loss';
-        pHand.payout = 0;
-      }
-      pHand.isFinished = true;
-      pHand.paidOut = true;
-
-      const insPlaced = slot.insuranceBet || 0;
-      const insReturns = insPlaced > 0 ? Math.round(insPlaced * 3) : 0;
-      sidePlaced += insPlaced;
-      sideReturns += insReturns;
-
-      const totalPlaced = Math.round(mainPlaced + sidePlaced);
-      const totalReturns = Math.round(mainReturns + sideReturns);
-      const mainNet = Math.round(mainReturns - mainPlaced);
-      const sideNet = Math.round(sideReturns - sidePlaced);
-      const netProfit = Math.round(totalReturns - totalPlaced);
-
-      return {
-        playerId: p.id,
-        playerName: p.name,
-        totalBet: totalPlaced,
-        totalPayout: totalReturns,
-        mainPlaced,
-        mainReturns,
-        mainNet,
-        sidePlaced,
-        sideReturns,
-        sideNet,
-        netProfit,
-        summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
-      };
-    });
-
-    const player1Slot = handsMap[activeBettors[0]?.id]?.slot;
-    if (player1Slot) {
-      setSlots([player1Slot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-    }
-    setMpRoundSummaryHeader('Dealer has Natural Blackjack! Main bets collected, side bets resolved.');
-    updateMpRoundSettlement(roundResultsList);
-  };
-
   const normalizeBjBetsBeforeDeal = () => {
     const step = currentBjTier.chips[0];
     const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
@@ -9878,125 +7573,6 @@ export default function CasinoGames() {
 
     const { mainW, sideW0 } = normalizeBjBetsBeforeDeal();
     const sideSum = getBjSideSum(sideW0);
-
-    if (isMultiplayer) {
-      if (mainW < currentBjTier.minBet) {
-        setDealError(`Main bet must be at least ${money(currentBjTier.minBet)}. Side bets only are not allowed.`);
-        return;
-      }
-      const totalBet = mainW + sideSum;
-      if (totalBet > bankroll) {
-        setDealError('Insufficient bankroll for this bet.');
-        return;
-      }
-
-      setDealError('');
-      const currentBettor = currentMpBettor;
-      const updatedWagersMap = {
-        ...mpWagersPerPlayer,
-        [currentBettor.id]: {
-          mainBet: mainW,
-          sideWagers: { ...sideW0 },
-          totalBet,
-        },
-      };
-      setMpWagersPerPlayer(updatedWagersMap);
-
-      setSessions((prev) => {
-        const updated = prev.map((s) => {
-          if (s.id === activeSessionId) {
-            const updatedPlayers = (s.players || []).map((p) => {
-              if (p.id === currentBettor.id) {
-                return { ...p, bankroll: Math.round(p.bankroll - totalBet) };
-              }
-              return p;
-            });
-            return { ...s, players: updatedPlayers };
-          }
-          return s;
-        });
-        persistCasinoSessions(updated, activeSessionId);
-        return updated;
-      });
-
-      if (mpCurrentBetIndex < activeBettors.length - 1) {
-        setMpCurrentBetIndex((prev) => prev + 1);
-        setWagers([0, 0]);
-        setWagerInputTexts(['0', '0']);
-        setSideWagers([
-          { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-          { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-        ]);
-        setBjSideInputTexts([
-          { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-          { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-        ]);
-        return;
-      }
-
-      setMpStage('action');
-      setMpCurrentActionIndex(0);
-
-      const dCard1 = drawBjCard();
-      const dCard2 = drawBjCard(true);
-      const initialDealerCards = [dCard1, dCard2];
-      setDealerCards(initialDealerCards);
-
-      // Pre-deal cards for ALL active bettors upfront
-      const allPlayerHandsMap = {};
-      activeBettors.forEach((bettor) => {
-        const bettorWagers = updatedWagersMap[bettor.id] || { mainBet: 0, totalBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 } };
-        const safeSideWagers = bettorWagers.sideWagers || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
-        const pCard1 = drawBjCard();
-        const pCard2 = drawBjCard();
-
-        const pairsEval = safeSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
-        const twentyOneEval = safeSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-        const sevensEval = safeSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
-        const luckyEval = safeSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
-
-        allPlayerHandsMap[bettor.id] = {
-          slot: {
-            slotIndex: 0,
-            active: true,
-            originalBet: bettorWagers.mainBet,
-            insuranceBet: 0,
-            sideWagers: { ...bettorWagers.sideWagers },
-            sideResults: { pairs: pairsEval, twentyOne: twentyOneEval, sevens: sevensEval, luckyLucky: luckyEval, buster: { win: false, pending: true } },
-            hands: [
-              {
-                cards: [pCard1, pCard2],
-                bet: bettorWagers.mainBet,
-                isSplit: false,
-                isDoubled: false,
-                isSurrendered: false,
-                isFinished: false,
-                paidOut: false,
-                outcome: null,
-                payout: 0,
-              },
-            ],
-          },
-        };
-      });
-      setMpPlayerHands(allPlayerHandsMap);
-
-      const player1Slot = allPlayerHandsMap[activeBettors[0].id].slot;
-      if (dCard1.rank === 'A') {
-        setSlots([player1Slot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-        setGamePhase('insurance');
-        return;
-      }
-
-      if (isDealerNaturalBlackjack(initialDealerCards)) {
-        settleMpDealerNaturalBlackjack(allPlayerHandsMap, initialDealerCards);
-        return;
-      }
-
-      setSlots([player1Slot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-      startPlayerTurn([player1Slot], initialDealerCards, activeBettors[0].bankroll);
-      return;
-    }
 
     if (mainW <= 0 && sideSum <= 0) {
       setDealError('Place a main bet to deal.');
@@ -10147,9 +7723,7 @@ export default function CasinoGames() {
     let liveBal = currentBal;
     if (totalBJReturns > 0) {
       liveBal += totalBJReturns;
-      if (!isMultiplayer) {
-        updateSessionStats(totalBJReturns, liveBal, { checkBust: false, incrementRound: false });
-      }
+      updateSessionStats(totalBJReturns, liveBal, { checkBust: false, incrementRound: false });
     }
     setSlots(processedSlots);
 
@@ -10169,60 +7743,6 @@ export default function CasinoGames() {
     }
 
     if (firstUnfinishedSlot === -1) {
-      if (isMultiplayer && mpStage === 'action') {
-        const currentActionPlayer = activeBettors[mpCurrentActionIndex];
-        const updatedHandsMap = {
-          ...mpPlayerHands,
-          [currentActionPlayer.id]: { slot: processedSlots[0] },
-        };
-        setMpPlayerHands(updatedHandsMap);
-
-        if (mpCurrentActionIndex < activeBettors.length - 1) {
-          const nextIndex = mpCurrentActionIndex + 1;
-          setMpCurrentActionIndex(nextIndex);
-          const nextPlayer = activeBettors[nextIndex];
-          let nextSlot = updatedHandsMap[nextPlayer.id]?.slot;
-
-          if (!nextSlot) {
-            const nextPlayerWagers = mpWagersPerPlayer[nextPlayer.id] || { mainBet: 0, totalBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 } };
-            const safeNextSideWagers = nextPlayerWagers.sideWagers || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
-            const pCard1 = drawBjCard();
-            const pCard2 = drawBjCard();
-            const dCard1 = currentDealerCards[0];
-
-            const pairsEval = safeNextSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
-            const twentyOneEval = safeNextSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-            const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
-            const luckyEval = safeNextSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
-
-            nextSlot = {
-              slotIndex: 0,
-              active: true,
-              originalBet: nextPlayerWagers.mainBet,
-              insuranceBet: 0,
-              sideWagers: { ...nextPlayerWagers.sideWagers },
-              sideResults: { pairs: pairsEval, twentyOne: twentyOneEval, sevens: sevensEval, luckyLucky: luckyEval, buster: { win: false, pending: true } },
-              hands: [
-                {
-                  cards: [pCard1, pCard2],
-                  bet: nextPlayerWagers.mainBet,
-                  isSplit: false,
-                  isDoubled: false,
-                  isSurrendered: false,
-                  isFinished: false,
-                  paidOut: false,
-                  outcome: null,
-                  payout: 0,
-                },
-              ],
-            };
-          }
-
-          setSlots([nextSlot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-          startPlayerTurn([nextSlot], currentDealerCards, nextPlayer.bankroll);
-          return;
-        }
-      }
       const busterBlackjackPending = processedSlots.some(
         (slot) =>
           slot.active &&
@@ -10259,37 +7779,9 @@ export default function CasinoGames() {
     const updatedSlots = slots.map((s, idx) => (idx === slotIdx ? { ...s, insuranceBet: insBet } : s));
     setSlots(updatedSlots);
 
-    if (isMultiplayer && mpStage === 'action') {
-      const actingPlayer = activeBettors[mpCurrentActionIndex];
-      const nextBal = Math.max(0, Math.round((actingPlayer?.bankroll ?? bankroll) - insBet));
-      if (actingPlayer) {
-        setMpPlayerHands((prev) => ({
-          ...prev,
-          [actingPlayer.id]: { slot: updatedSlots[0] },
-        }));
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (p.id === actingPlayer.id) {
-                  return { ...p, bankroll: Math.max(0, Math.round(p.bankroll - insBet)) };
-                }
-                return p;
-              });
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-      }
-      handleFinishInsurancePhase(updatedSlots, nextBal);
-    } else {
-      const nextBal = bankroll - insBet;
-      updateSessionStats(-insBet, nextBal, { checkBust: false, incrementRound: false });
-      handleFinishInsurancePhase(updatedSlots, nextBal);
-    }
+    const nextBal = bankroll - insBet;
+    updateSessionStats(-insBet, nextBal, { checkBust: false, incrementRound: false });
+    handleFinishInsurancePhase(updatedSlots, nextBal);
   };
 
   const handleEvenMoneyDecision = (accept) => {
@@ -10321,49 +7813,12 @@ export default function CasinoGames() {
 
     setSlots(updatedSlots);
 
-    if (isMultiplayer && mpStage === 'action') {
-      handleFinishInsurancePhase(updatedSlots, bankroll);
-      return;
-    }
-
     const revealedDealer = dealerCards.map((c) => ({ ...c, hidden: false }));
     setDealerCards(revealedDealer);
     settleGame(updatedSlots, revealedDealer, bankroll);
   };
 
   const handleFinishInsurancePhase = (overrideSlots = slots, overrideBal = bankroll) => {
-    if (isMultiplayer && mpStage === 'action') {
-      const currentPlayer = activeBettors[mpCurrentActionIndex];
-      const updatedHandsMap = currentPlayer
-        ? { ...mpPlayerHands, [currentPlayer.id]: { slot: overrideSlots[0] } }
-        : { ...mpPlayerHands };
-      setMpPlayerHands(updatedHandsMap);
-
-      if (mpCurrentActionIndex < activeBettors.length - 1) {
-        const nextIndex = mpCurrentActionIndex + 1;
-        setMpCurrentActionIndex(nextIndex);
-        const nextPlayer = activeBettors[nextIndex];
-        const nextSlot = updatedHandsMap[nextPlayer.id]?.slot;
-        if (nextSlot) {
-          setSlots([nextSlot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-        }
-        return;
-      }
-
-      if (isDealerNaturalBlackjack(dealerCards)) {
-        settleMpDealerNaturalBlackjack(updatedHandsMap, dealerCards);
-        return;
-      }
-
-      setMpCurrentActionIndex(0);
-      const firstPlayer = activeBettors[0];
-      const firstSlot = updatedHandsMap[firstPlayer.id]?.slot || overrideSlots[0];
-      setSlots([firstSlot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-      const firstBal = firstPlayer.id === currentPlayer?.id ? overrideBal : firstPlayer.bankroll;
-      startPlayerTurn([firstSlot], dealerCards, firstBal);
-      return;
-    }
-
     startPlayerTurn(overrideSlots, dealerCards, overrideBal);
   };
 
@@ -10410,61 +7865,6 @@ export default function CasinoGames() {
       setActiveSlotIdx(nextSlotIdx);
       setActiveHandIdx(nextHandIdx);
       return;
-    }
-
-    if (isMultiplayer && mpStage === 'action') {
-      const currentActionPlayer = activeBettors[mpCurrentActionIndex];
-      const updatedHandsMap = {
-        ...mpPlayerHands,
-        [currentActionPlayer.id]: { slot: normalizedSlots[0] },
-      };
-      setMpPlayerHands(updatedHandsMap);
-
-      if (mpCurrentActionIndex < activeBettors.length - 1) {
-        const nextIndex = mpCurrentActionIndex + 1;
-        setMpCurrentActionIndex(nextIndex);
-        const nextPlayer = activeBettors[nextIndex];
-        let nextSlot = updatedHandsMap[nextPlayer.id]?.slot;
-
-        if (!nextSlot) {
-          const nextPlayerWagers = mpWagersPerPlayer[nextPlayer.id] || { mainBet: 0, totalBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 } };
-          const safeNextSideWagers = nextPlayerWagers.sideWagers || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
-          const pCard1 = drawBjCard();
-          const pCard2 = drawBjCard();
-          const dCard1 = dealerCards[0];
-
-          const pairsEval = safeNextSideWagers.pairs > 0 ? evaluatePerfectPairs(pCard1, pCard2) : { win: false };
-          const twentyOneEval = safeNextSideWagers.twentyOne > 0 ? evaluate21Plus3(pCard1, pCard2, dCard1) : { win: false };
-          const sevensEval = safeNextSideWagers.sevens > 0 ? evaluate777(pCard1, pCard2, dCard1) : { win: false };
-          const luckyEval = safeNextSideWagers.luckyLucky > 0 ? evaluateLuckyLucky(pCard1, pCard2, dCard1) : { win: false };
-
-          nextSlot = {
-            slotIndex: 0,
-            active: true,
-            originalBet: nextPlayerWagers.mainBet,
-            insuranceBet: 0,
-            sideWagers: { ...nextPlayerWagers.sideWagers },
-            sideResults: { pairs: pairsEval, twentyOne: twentyOneEval, sevens: sevensEval, luckyLucky: luckyEval, buster: { win: false, pending: true } },
-            hands: [
-              {
-                cards: [pCard1, pCard2],
-                bet: nextPlayerWagers.mainBet,
-                isSplit: false,
-                isDoubled: false,
-                isSurrendered: false,
-                isFinished: false,
-                paidOut: false,
-                outcome: null,
-                payout: 0,
-              },
-            ],
-          };
-        }
-
-        setSlots([nextSlot, { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] }]);
-        startPlayerTurn([nextSlot], dealerCards, nextPlayer.bankroll);
-        return;
-      }
     }
 
     runDealerTurn(normalizedSlots);
@@ -10554,29 +7954,7 @@ export default function CasinoGames() {
 
     if (!isFreeDouble && extraBet > bankroll) return;
 
-    if (isFreeDouble) {
-      // Nothing is deducted: the free bet token covers the second wager.
-    } else if (isMultiplayer) {
-      const actingPlayer = activeBettors[mpCurrentActionIndex];
-      if (actingPlayer) {
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (p.id === actingPlayer.id) {
-                  return { ...p, bankroll: Math.max(0, p.bankroll - extraBet) };
-                }
-                return p;
-              });
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-      }
-    } else {
+    if (!isFreeDouble) {
       updateSessionStats(-extraBet, bankroll - extraBet, { checkBust: false, incrementRound: false });
     }
 
@@ -10609,15 +7987,7 @@ export default function CasinoGames() {
       setRescuePrompt({ slotIdx: curSlotIdx, handIdx: curHandIdx });
       return;
     }
-    if (isMultiplayer) {
-      setIsActionPending(true);
-      setTimeout(() => {
-        setIsActionPending(false);
-        advanceHand(updatedSlots, curSlotIdx, curHandIdx);
-      }, 300);
-    } else {
-      advanceHand(updatedSlots, curSlotIdx, curHandIdx);
-    }
+    advanceHand(updatedSlots, curSlotIdx, curHandIdx);
   };
 
   const handleDoubleRescue = () => {
@@ -10692,29 +8062,7 @@ export default function CasinoGames() {
 
     if (!isFreeSplit && extraBet > bankroll) return;
 
-    if (isFreeSplit) {
-      // Nothing is deducted: the free bet token covers the second hand.
-    } else if (isMultiplayer) {
-      const actingPlayer = activeBettors[mpCurrentActionIndex];
-      if (actingPlayer) {
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (p.id === actingPlayer.id) {
-                  return { ...p, bankroll: Math.max(0, p.bankroll - extraBet) };
-                }
-                return p;
-              });
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-      }
-    } else {
+    if (!isFreeSplit) {
       updateSessionStats(-extraBet, bankroll - extraBet, { checkBust: false, incrementRound: false });
     }
 
@@ -10847,82 +8195,6 @@ export default function CasinoGames() {
       }
       return Math.round(total);
     };
-
-    if (isMultiplayer && mpStage === 'action') {
-      const roundResultsList = activeBettors.map((p) => {
-        const playerHandData = mpPlayerHands[p.id] || (p.id === activeBettors[activeBettors.length - 1]?.id ? { slot: finalSlots[0] } : null);
-        const slot = playerHandData?.slot;
-        if (!slot) return { playerId: p.id, playerName: p.name, totalBet: 0, totalPayout: 0, mainPlaced: 0, mainReturns: 0, mainNet: 0, sidePlaced: 0, sideReturns: 0, sideNet: 0, netProfit: 0, summaryText: 'No bets' };
-
-        const handsBetSum = (slot.hands || []).reduce((s, h) => s + (h.bet || 0), 0);
-        const handsFreeStake = (slot.hands || []).reduce((s, h) => s + (h.freeStake || 0), 0);
-        const extraFromDoubleOrSplit = Math.max(0, handsBetSum - slot.originalBet);
-        const mainPlaced = slot.originalBet + extraFromDoubleOrSplit - handsFreeStake;
-        let mainReturns = 0;
-        let sidePlaced = 0;
-        let sideReturns = 0;
-
-        Object.values(slot.sideWagers || {}).forEach((v) => { sidePlaced += v; });
-
-        sideReturns += sideReturnFor(slot.sideWagers, slot.sideResults, slot.hands);
-
-        if (slot.sideWagers?.buster > 0 && dealerInfo.isBust) {
-          const playerHasBJ = slot.hands.some((h) => calculateHandTotal(h.cards, h.isSplit).isBlackjack);
-          const busterEval = evaluateBuster(finalDealerCards, playerHasBJ);
-          if (busterEval.win) sideReturns += slot.sideWagers.buster * (busterEval.multiplier + 1);
-        }
-
-        slot.hands.forEach((h) => {
-          const hInfo = calculateHandTotal(h.cards, h.isSplit);
-          const freeStake = h.freeStake || 0;
-          if (h.evenMoneyAccepted) {
-            mainReturns += h.bet * 2;
-          } else if (h.isSurrendered) {
-            mainReturns += Math.round((h.bet - freeStake) / 2);
-          } else if (!hInfo.isBust) {
-            if (hInfo.isBlackjack) {
-              if (dealerBJ) mainReturns += h.bet - freeStake;
-              else mainReturns += Math.round(h.bet * bjMultiplier);
-            } else if (isAdvantage && h.cards.length >= 5) {
-              mainReturns += 2 * h.bet - freeStake;
-            } else if (!dealerBJ) {
-              if (dealerPushTotals.includes(dealerInfo.total)) mainReturns += h.bet - freeStake;
-              else if (dealerInfo.isBust || hInfo.total > dealerInfo.total) mainReturns += 2 * h.bet - freeStake;
-              else if (hInfo.total === dealerInfo.total) mainReturns += h.bet - freeStake;
-            }
-          }
-        });
-
-        const insPlaced = slot.insuranceBet || 0;
-        const insReturns = (insPlaced > 0 && dealerBJ) ? Math.round(insPlaced * 3) : 0;
-        sidePlaced += insPlaced;
-        sideReturns += insReturns;
-
-        const totalPlaced = Math.round(mainPlaced + sidePlaced);
-        const totalReturns = Math.round(mainReturns + sideReturns);
-        const mainNet = Math.round(mainReturns - mainPlaced);
-        const sideNet = Math.round(sideReturns - sidePlaced);
-        const netProfit = Math.round(totalReturns - totalPlaced);
-
-        return {
-          playerId: p.id,
-          playerName: p.name,
-          totalBet: totalPlaced,
-          totalPayout: totalReturns,
-          mainPlaced,
-          mainReturns: Math.round(mainReturns),
-          mainNet,
-          sidePlaced,
-          sideReturns: Math.round(sideReturns),
-          sideNet,
-          netProfit,
-          summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
-        };
-      });
-
-      updateMpRoundSettlement(roundResultsList);
-      return;
-    }
 
     let mainPlaced = 0;
     let mainReturns = 0;
@@ -11079,25 +8351,25 @@ export default function CasinoGames() {
 
     setSlots(settledSlots);
 
-    // CHALLENGES: per-hand totals/softness and the dealer upcard
+    // CHALLENGES: route strictly by active variant so variants never contaminate each other
     try {
-      const challengeHands = [];
-      settledSlots.forEach((slot) => {
-        (slot.hands || []).forEach((h) => {
-          if (!h.cards || h.cards.length === 0) return;
-          const info = calculateHandTotal(h.cards);
-          challengeHands.push({
-            total: info.total,
-            isSoft: info.isSoft,
-            won: ['win', 'bj', 'charlie'].includes(h.outcome),
+      if (activeGame === 'blackjack') {
+        const challengeHands = [];
+        settledSlots.forEach((slot) => {
+          (slot.hands || []).forEach((h) => {
+            if (!h.cards || h.cards.length === 0) return;
+            const info = calculateHandTotal(h.cards);
+            challengeHands.push({
+              total: info.total,
+              isSoft: info.isSoft,
+              won: ['win', 'bj', 'charlie'].includes(h.outcome),
+            });
           });
         });
-      });
-      const upcard = (dealerCards || [])[0];
-      const upRank = upcard ? (upcard.rank === 'A' ? 'A' : upcard.rank === '10' ? '10' : upcard.rank) : null;
-      const upKey = upRank === 'J' || upRank === 'Q' || upRank === 'K' ? upRank : upRank;
-      recordChallenge(recordBlackjackRound, { hands: challengeHands, dealerUpcard: upKey });
-      if (isFreeBet) {
+        const upcard = (dealerCards || [])[0];
+        const upKey = upcard ? upcard.rank : null;
+        recordChallenge(recordBlackjackRound, { hands: challengeHands, dealerUpcard: upKey });
+      } else if (isFreeBet) {
         const tokenHands = [];
         settledSlots.forEach((slot) => {
           (slot.hands || []).forEach((h) => {
@@ -11107,19 +8379,20 @@ export default function CasinoGames() {
         });
         const tokens = tokenHands.reduce((m, h) => Math.max(m, h.freeTokens), 0);
         recordChallenge(recordFreeBetRound, { pogTokens: tokens, hands: tokenHands });
-      }
-      if (isSpanish21) {
+      } else if (isSpanish21) {
         const s21Hands = [];
         settledSlots.forEach((slot) => {
           (slot.hands || []).forEach((h) => {
             if (!h.cards || h.cards.length === 0) return;
             const info = calculateHandTotal(h.cards);
+            const sortedRanks = h.cards.map((c) => c.rank).sort().join(',');
             s21Hands.push({
-              won: ['win', 'bj', 'charlie'].includes(h.outcome),
+              won: ['win', 'bj', 'charlie', 'bonus', 'superbonus'].includes(h.outcome),
               cards: h.cards.length,
               total: info.total,
               doubledAfterHit: Boolean(h.doubledAfterHit),
               rescued: Boolean(h.isRescued),
+              is678Or777: h.cards.length === 3 && (sortedRanks === '6,7,8' || sortedRanks === '7,7,7'),
             });
           });
         });
@@ -11187,7 +8460,9 @@ export default function CasinoGames() {
   const getRouletteBetKey = (type, label) => `${type}:${label}`;
 
   // Numbers whose straight-up already won in this challenge run; those spots lock out.
-  const challengeWonNumbers = challengeMode ? Object.keys(challengeStateRef.current.roulette.numbers || {}) : [];
+  const challengeWonNumbers = challengeMode && activeChallengeRun?.challengeId === 'roulette-straight'
+    ? Object.keys(challengeStateRef.current.roulette.numbers || {})
+    : [];
 
   const syncRouletteInputsFromBets = (betsList) => {
     const nextMap = {};
@@ -11362,128 +8637,64 @@ export default function CasinoGames() {
     syncRouletteInputsFromBets(cloned);
   };
 
+  const finalizeRouletteSpin = () => {
+    const pending = roulettePendingSpinRef.current;
+    if (!pending) return;
+    roulettePendingSpinRef.current = null;
+    clearRouletteSpinTimer();
+
+    const { winningNum, normalizedBets, totalWager, startBankroll } = pending;
+    setWinningNumber(winningNum);
+    setRouletteSpinning(false);
+
+    let totalPayout = 0;
+
+    normalizedBets.forEach((b) => {
+      if (b.numbers.map(String).includes(String(winningNum))) {
+        let multiplier = 0;
+        if (b.type === 'straight') multiplier = rouletteVariant === 'triple' ? 32 : 35;
+        else if (b.type === 'green') multiplier = 11;
+        else if (b.type === 'split') multiplier = 17;
+        else if (b.type === 'street' || b.type === 'trio') multiplier = 11;
+        else if (b.type === 'corner' || b.type === 'first4') multiplier = 8;
+        else if (b.type === 'basket') multiplier = 6;
+        else if (b.type === 'sixline') multiplier = 5;
+        else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
+        else if (b.type === 'evenmoney') multiplier = 1;
+
+        const winAmount = rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
+        totalPayout += winAmount;
+      }
+    });
+
+    const netWin = Math.round(totalPayout - totalWager);
+    const newBal = Math.round(startBankroll + netWin);
+    recordChallenge(recordRouletteSpin, {
+      number: winningNum,
+      straightBets: normalizedBets.filter((b) => b.type === 'straight').flatMap((b) => b.numbers),
+    });
+    updateSessionStats(netWin, newBal, {
+      checkBust: true,
+      incrementRound: true,
+      mainNetDelta: netWin,
+      sideNetDelta: 0,
+      gameKey: 'roulette',
+    });
+    setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
+
+    if (netWin > 0) {
+      setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${money(netWin)}!` });
+    } else if (totalPayout > 0) {
+      setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${money(totalPayout)}` });
+    } else {
+      setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${money(totalWager)})` });
+    }
+  };
+  finalizeRouletteSpinRef.current = finalizeRouletteSpin;
+
   const handleSpinRoulette = () => {
     if (rouletteSpinning) return;
     setRouletteError('');
-
-    if (isMultiplayer) {
-      if (mpStage === 'wager') {
-        const normalizedBets = normalizeRouletteBetsBeforeSpin();
-        const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
-        if (totalWager < currentRouletteTier.minBet) {
-          setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
-          return;
-        }
-        if (totalWager > bankroll) {
-          setRouletteError('Total wagers exceed bankroll.');
-          return;
-        }
-
-        const currentBettor = currentMpBettor;
-        const updatedWagersMap = {
-          ...mpWagersPerPlayer,
-          [currentBettor.id]: [...normalizedBets],
-        };
-        setMpWagersPerPlayer(updatedWagersMap);
-
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (p.id === currentBettor.id) {
-                  return { ...p, bankroll: Math.round(p.bankroll - totalWager) };
-                }
-                return p;
-              });
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-
-        if (mpCurrentBetIndex < activeBettors.length - 1) {
-          setMpCurrentBetIndex((prev) => prev + 1);
-          setRouletteBets([]);
-          setRouletteInputTexts({});
-          return;
-        }
-
-        setMpStage('reveal');
-        setRouletteBets([]);
-        setRouletteInputTexts({});
-        return;
-      }
-
-      if (mpStage === 'reveal') {
-        setRouletteSpinning(true);
-        setWinningNumber(null);
-        setRouletteResultBanner(null);
-
-        const activeNumbers = activeRouletteWheelNumbers;
-        const totalPockets = activeNumbers.length;
-        const randomIndex = Math.floor(Math.random() * totalPockets);
-        const winningNum = activeNumbers[randomIndex];
-
-        const pocketAngle = 360 / totalPockets;
-        const targetMod = ((totalPockets - randomIndex) % totalPockets) * pocketAngle;
-        const currentMod = wheelAngle % 360;
-        let diff = targetMod - currentMod;
-        if (diff < 0) diff += 360;
-
-        const nextAngle = wheelAngle + 5 * 360 + diff;
-        setWheelAngle(nextAngle);
-
-        setTimeout(() => {
-          setWinningNumber(winningNum);
-          setRouletteSpinning(false);
-          setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
-
-          const roundResultsList = activeBettors.map((p) => {
-            const pBets = mpWagersPerPlayer[p.id] || [];
-            const playerWagerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-            let totalPayout = 0;
-
-            pBets.forEach((b) => {
-              if (b.numbers.map(String).includes(String(winningNum))) {
-                let multiplier = 0;
-                if (b.type === 'straight') multiplier = rouletteVariant === 'triple' ? 32 : 35;
-                else if (b.type === 'green') multiplier = 11;
-                else if (b.type === 'split') multiplier = 17;
-                else if (b.type === 'street' || b.type === 'trio') multiplier = 11;
-                else if (b.type === 'corner' || b.type === 'first4') multiplier = 8;
-                else if (b.type === 'basket') multiplier = 6;
-                else if (b.type === 'sixline') multiplier = 5;
-                else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
-                else if (b.type === 'evenmoney') multiplier = 1;
-
-                totalPayout += rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
-              }
-            });
-
-            const netWin = Math.round(totalPayout - playerWagerTotal);
-            return {
-              playerId: p.id,
-              playerName: p.name,
-              totalBet: playerWagerTotal,
-              totalPayout,
-              mainPlaced: playerWagerTotal,
-              mainReturns: totalPayout,
-              mainNet: netWin,
-              sidePlaced: 0,
-              sideReturns: 0,
-              sideNet: 0,
-              netProfit: netWin,
-              summaryText: netWin > 0 ? `+${money(netWin)}` : netWin < 0 ? `-${money(Math.abs(netWin))}` : '0',
-            };
-          });
-
-          updateMpRoundSettlement(roundResultsList);
-        }, ROULETTE_SPIN_SETTLE_MS);
-        return;
-      }
-    }
 
     const normalizedBets = normalizeRouletteBetsBeforeSpin();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
@@ -11513,55 +8724,18 @@ export default function CasinoGames() {
     if (diff < 0) diff += 360;
 
     const nextAngle = wheelAngle + 5 * 360 + diff;
+    clearRouletteSpinTimer();
+    roulettePendingSpinRef.current = {
+      winningNum,
+      normalizedBets,
+      totalWager,
+      startBankroll: bankroll,
+    };
     setWheelAngle(nextAngle);
-
-    setTimeout(() => {
-      setWinningNumber(winningNum);
-      setRouletteSpinning(false);
-
-      let totalPayout = 0;
-
-      normalizedBets.forEach((b) => {
-        if (b.numbers.map(String).includes(String(winningNum))) {
-          let multiplier = 0;
-          if (b.type === 'straight') multiplier = rouletteVariant === 'triple' ? 32 : 35;
-          else if (b.type === 'green') multiplier = 11;
-          else if (b.type === 'split') multiplier = 17;
-          else if (b.type === 'street' || b.type === 'trio') multiplier = 11;
-          else if (b.type === 'corner' || b.type === 'first4') multiplier = 8;
-          else if (b.type === 'basket') multiplier = 6;
-          else if (b.type === 'sixline') multiplier = 5;
-          else if (b.type === 'dozen' || b.type === 'column') multiplier = 2;
-          else if (b.type === 'evenmoney') multiplier = 1;
-
-          const winAmount = rouletteWinAmount(b.wager, multiplier, isAdvantage, currentRouletteTier.chips[0]);
-          totalPayout += winAmount;
-        }
-      });
-
-      const netWin = Math.round(totalPayout - totalWager);
-      const newBal = Math.round(bankroll + netWin);
-      recordChallenge(recordRouletteSpin, {
-        number: winningNum,
-        straightBets: normalizedBets.filter((b) => b.type === 'straight').flatMap((b) => b.numbers),
-      });
-      updateSessionStats(netWin, newBal, {
-        checkBust: true,
-        incrementRound: true,
-        mainNetDelta: netWin,
-        sideNetDelta: 0,
-        gameKey: 'roulette',
-      });
-      setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
-
-      if (netWin > 0) {
-        setRouletteResultBanner({ type: 'win', text: `Winning Number: ${winningNum} (${isRedNumber(winningNum) ? 'Red' : (winningNum === 0 || winningNum === '00' || winningNum === '000') ? 'Green' : 'Black'}) — You Won +${money(netWin)}!` });
-      } else if (totalPayout > 0) {
-        setRouletteResultBanner({ type: 'push', text: `Winning Number: ${winningNum} — Returned ${money(totalPayout)}` });
-      } else {
-        setRouletteResultBanner({ type: 'loss', text: `Winning Number: ${winningNum} — No Hits (-${money(totalWager)})` });
-      }
-    }, ROULETTE_SPIN_SETTLE_MS);
+    // Primary trigger is the wheel div's transform transitionend; keep a fallback timer in case transitionend is skipped.
+    rouletteSafetyTimerRef.current = window.setTimeout(() => {
+      finalizeRouletteSpinRef.current();
+    }, 4200);
   };
 
   // ==========================================
@@ -11839,85 +9013,22 @@ export default function CasinoGames() {
   const handleDealBaccarat = () => {
     if (baccaratDealing) return;
 
-    let normMain = { ...baccaratMainBets };
-    let normSide = { ...baccaratSideBets };
-
-    if (!isMultiplayer || mpStage === 'wager') {
-      const normalized = normalizeBaccaratBetsBeforeDeal();
-      normMain = normalized.normMain;
-      normSide = normalized.normSide;
-    }
+    const { normMain, normSide } = normalizeBaccaratBetsBeforeDeal();
     const totalMain = (normMain.player || 0) + (normMain.banker || 0) + (normMain.tie || 0);
     const totalSide = sumBaccaratSideBets(normSide);
     const totalAllBets = totalMain + totalSide;
 
-    if (isMultiplayer) {
-      if (mpStage === 'wager') {
-        if (totalMain < currentBaccaratTier.minBet) {
-          setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
-          return;
-        }
-
-        if (totalAllBets > bankroll) {
-          setBaccaratError('Total wagers exceed your bankroll.');
-          return;
-        }
-
-        setBaccaratError('');
-        const currentBettor = currentMpBettor;
-        const updatedWagersMap = {
-          ...mpWagersPerPlayer,
-          [currentBettor.id]: {
-            mainBets: { ...normMain },
-            sideBets: { ...normSide },
-            totalAllBets,
-          },
-        };
-        setMpWagersPerPlayer(updatedWagersMap);
-
-        setSessions((prev) => {
-          const updated = prev.map((s) => {
-            if (s.id === activeSessionId) {
-              const updatedPlayers = (s.players || []).map((p) => {
-                if (p.id === currentBettor.id) {
-                  return { ...p, bankroll: Math.round(p.bankroll - totalAllBets) };
-                }
-                return p;
-              });
-              return { ...s, players: updatedPlayers };
-            }
-            return s;
-          });
-          persistCasinoSessions(updated, activeSessionId);
-          return updated;
-        });
-
-        if (mpCurrentBetIndex < activeBettors.length - 1) {
-          setMpCurrentBetIndex((prev) => prev + 1);
-          setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-          setBaccaratSideBets(createEmptyBaccaratSideBets());
-          setBaccaratInputTexts(createEmptyBaccaratInputTexts());
-          return;
-        }
-
-        setMpStage('reveal');
-        return;
-      }
+    if (totalMain < currentBaccaratTier.minBet) {
+      setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
+      return;
     }
 
-    if (!isMultiplayer) {
-      if (totalMain < currentBaccaratTier.minBet) {
-        setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
-        return;
-      }
-
-      if (totalAllBets > bankroll) {
-        setBaccaratError('Total wagers exceed your bankroll.');
-        return;
-      }
-      setBaccaratLastMainBets({ ...normMain });
-      setBaccaratLastSideBets({ ...normSide });
+    if (totalAllBets > bankroll) {
+      setBaccaratError('Total wagers exceed your bankroll.');
+      return;
     }
+    setBaccaratLastMainBets({ ...normMain });
+    setBaccaratLastSideBets({ ...normSide });
 
     setBaccaratDealing(true);
     setBaccaratError('');
@@ -11960,62 +9071,6 @@ export default function CasinoGames() {
         isRigged,
       });
       const { pFinal, bFinal, winner, pPair2, bPair2, mainReturns, sideReturns, sideResults } = roundEval;
-
-      if (isMultiplayer) {
-        const roundResultsList = activeBettors.map((p) => {
-          const pData = mpWagersPerPlayer[p.id];
-          if (!pData) return { playerId: p.id, playerName: p.name, totalBet: 0, totalPayout: 0, mainPlaced: 0, mainReturns: 0, mainNet: 0, sidePlaced: 0, sideReturns: 0, sideNet: 0, netProfit: 0, summaryText: 'No bets' };
-
-          const pMain = pData.mainBets || { player: 0, banker: 0, tie: 0 };
-          const pSide = pData.sideBets || createEmptyBaccaratSideBets();
-          const mainPlaced = (pMain.player || 0) + (pMain.banker || 0) + (pMain.tie || 0);
-          const sidePlaced = sumBaccaratSideBets(pSide);
-          const pTotalBet = pData.totalAllBets;
-
-          const playerEval = evaluateBaccaratRound({
-            finalPCards,
-            finalBCards,
-            mainBets: pMain,
-            sideBets: pSide,
-            isAdvantage,
-            isUnfair,
-            isRigged,
-          });
-
-          const totalPayout = Math.round(playerEval.mainReturns + playerEval.sideReturns);
-          const mainNet = Math.round(playerEval.mainReturns - mainPlaced);
-          const sideNet = Math.round(playerEval.sideReturns - sidePlaced);
-          const netProfit = Math.round(totalPayout - pTotalBet);
-          return {
-            playerId: p.id,
-            playerName: p.name,
-            totalBet: pTotalBet,
-            totalPayout,
-            mainPlaced,
-            mainReturns: playerEval.mainReturns,
-            mainNet,
-            sidePlaced,
-            sideReturns: playerEval.sideReturns,
-            sideNet,
-            netProfit,
-            summaryText: netProfit > 0 ? `+${money(netProfit)}` : netProfit < 0 ? `-${money(Math.abs(netProfit))}` : '0',
-          };
-        });
-
-        setBaccaratHandState({
-          playerCards: finalPCards,
-          bankerCards: finalBCards,
-          pFinal,
-          bFinal,
-          isNatural,
-          winner,
-          resolved: true,
-        });
-        setBaccaratDealingStageText('');
-        setBaccaratDealing(false);
-        updateMpRoundSettlement(roundResultsList);
-        return;
-      }
 
       const sidePlaced = sumBaccaratSideBets(normSide);
       const totalPayout = Math.round(mainReturns + sideReturns);
@@ -12152,89 +9207,33 @@ export default function CasinoGames() {
   // SESSION CREATION & MANAGEMENT
   // ==========================================
   const handleCreateSession = () => {
-    let newSession;
-    if (sessionCreateTab === 'friends') {
-      const startBal = parseBetInput(friendsStartingBankroll) || 1000;
-      const validNames = friendNamesList.map((n, i) => n.trim() || `Player ${i + 1}`);
-      const players = validNames.map((name, i) => ({
-        id: 'p_' + Date.now() + '_' + i,
-        name,
-        bankroll: startBal,
-        initialBankroll: startBal,
-        peakBankroll: startBal,
-        roundsPlayed: 0,
-        biggestWin: 0,
-        biggestLoss: 0,
-        gameStats: createEmptyGameStats(),
-        gameHistory: {},
-        chipHistory: [startBal],
-        status: 'active',
-      }));
-
-      let assignedDealer = 'House';
-      if (friendsDealerChoice === 'random') {
-        const rIdx = Math.floor(Math.random() * players.length);
-        assignedDealer = players[rIdx].name;
-      } else if (friendsDealerChoice !== 'system') {
-        assignedDealer = friendsDealerChoice;
-      }
-
-      const name = newSessionNameInput.trim() || 'Casino Night';
-      const totalGroupStart = startBal * players.length;
-      newSession = {
-        id: 'session_' + Date.now(),
-        name,
-        mode: 'friends',
-        bankroll: totalGroupStart,
-        initialBankroll: totalGroupStart,
-        peakBankroll: totalGroupStart,
-        status: 'active',
-        startingBankroll: startBal,
-        dealerChoice: friendsDealerChoice,
-        assignedDealer,
-        dealerIsHouse: friendsDealerIsHouse,
-        players,
-        roundsPlayed: 0,
-        gameStats: createEmptyGameStats(),
-        gameHistory: {},
-        chipHistory: [startBal * players.length],
-        houseRulesMode: 'fair',
-        lastGame: activeGame,
-        createdAt: Date.now(),
-        lastPlayed: Date.now(),
-      };
-    } else {
-      const name = newSessionNameInput.trim() || `Session ${sessions.length + 1}`;
-      newSession = {
-        id: 'session_' + Date.now(),
-        name,
-        mode: 'single',
-        bankroll: DEFAULT_STARTING_BANKROLL,
-        initialBankroll: DEFAULT_STARTING_BANKROLL,
-        peakBankroll: DEFAULT_STARTING_BANKROLL,
-        status: 'active',
-        biggestWin: 0,
-        biggestLoss: 0,
-        roundsPlayed: 0,
-        gameStats: createEmptyGameStats(),
-        gameHistory: {},
-        chipHistory: [DEFAULT_STARTING_BANKROLL],
-        houseRulesMode: 'fair',
-        lastGame: activeGame,
-        createdAt: Date.now(),
-        lastPlayed: Date.now(),
-      };
-    }
+    const name = newSessionNameInput.trim() || `Session ${sessions.length + 1}`;
+    const newSession = {
+      id: 'session_' + Date.now(),
+      name,
+      mode: 'single',
+      bankroll: DEFAULT_STARTING_BANKROLL,
+      initialBankroll: DEFAULT_STARTING_BANKROLL,
+      peakBankroll: DEFAULT_STARTING_BANKROLL,
+      status: 'active',
+      biggestWin: 0,
+      biggestLoss: 0,
+      roundsPlayed: 0,
+      gameStats: createEmptyGameStats(),
+      gameHistory: {},
+      chipHistory: [DEFAULT_STARTING_BANKROLL],
+      houseRulesMode: 'fair',
+      lastGame: activeGame,
+      createdAt: Date.now(),
+      lastPlayed: Date.now(),
+    };
 
     const updated = [...sessions, newSession];
     setSessions(updated);
     setActiveSessionId(newSession.id);
+    setActiveChallengeId(null);
+    saveActiveChallengeId(null);
     setNewSessionNameInput('');
-    setMpStage('wager');
-    setMpCurrentBetIndex(0);
-    setMpCurrentActionIndex(0);
-    setMpWagersPerPlayer({});
-    setMpRoundResults([]);
     persistCasinoSessions(updated, newSession.id);
     try {
       localStorage.setItem(ACTIVE_SESSION_KEY, newSession.id);
@@ -12242,15 +9241,15 @@ export default function CasinoGames() {
     return newSession;
   };
 
-  // START CHALLENGE — each challenge is played on its own isolated bankroll
+  // START CHALLENGE — each challenge is played on its own isolated bankroll (never in sessions)
   const challengeSessionsById = {};
-  for (const s of sessions) {
-    if (s.challengeId) challengeSessionsById[s.challengeId] = s.bankroll;
+  for (const run of Object.values(challengeRuns)) {
+    if (run?.challengeId) challengeSessionsById[run.challengeId] = run.bankroll;
   }
 
   const startChallengePlay = (item) => {
     const startBal = item.bankrollUnits * CHALLENGE_UNIT;
-    const existing = sessions.find((s) => s.challengeId === item.id);
+    const existing = Object.values(challengeRuns).find((r) => r.challengeId === item.id);
     const isLive = Boolean(existing && existing.bankroll > 0 && existing.status !== 'completed');
     const freshRun = (base) => ({
       ...base,
@@ -12270,40 +9269,37 @@ export default function CasinoGames() {
     });
 
     let target;
-    let nextSessions;
     if (existing) {
       target = isLive ? existing : freshRun(existing);
       if (!isLive) {
-        // The busted run ended the challenge, so its progress starts over.
-        challengeStateRef.current = resetChallengeGame(challengeStateRef.current, item.gameKey);
+        // The busted or finished run ended that challenge attempt, so its progress starts fresh.
+        challengeStateRef.current = resetChallengeById(challengeStateRef.current, item.id);
         saveChallengeState(challengeStateRef.current);
       }
-      nextSessions = sessions.map((s) => (s.id === existing.id ? target : s));
     } else {
       target = freshRun({
-        id: 'challenge_' + Date.now(),
+        id: 'challenge_' + item.id,
         name: `Challenge · ${item.name}`,
-        mode: 'single',
+        mode: 'challenge',
         challengeId: item.id,
+        challengeName: item.name,
+        gameKey: item.gameKey,
         challengeGame: item.gameKey,
+        bankrollUnits: item.bankrollUnits,
         houseRulesMode: 'fair',
         createdAt: Date.now(),
       });
-      nextSessions = [...sessions, target];
     }
 
     if (!isLive || !existing) {
       challengeStateRef.current = noteChallengeStart(challengeStateRef.current, item.id);
       saveChallengeState(challengeStateRef.current);
     }
-    setSessions(nextSessions);
-    setActiveSessionId(target.id);
-    persistCasinoSessions(nextSessions, target.id);
-    try {
-      localStorage.setItem(ACTIVE_SESSION_KEY, target.id);
-    } catch {
-      /* storage unavailable */
-    }
+    const nextRuns = { ...challengeRuns, [target.id]: target };
+    setChallengeRuns(nextRuns);
+    saveChallengeRuns(nextRuns);
+    setActiveChallengeId(target.id);
+    saveActiveChallengeId(target.id);
     setShowChallengesPanel(false);
     setShowSessionModal(false);
     setShowGameSelector(false);
@@ -12326,6 +9322,8 @@ export default function CasinoGames() {
   };
 
   const handleSwitchSession = (id) => {
+    setActiveChallengeId(null);
+    saveActiveChallengeId(null);
     setActiveSessionId(id);
     try {
       localStorage.setItem(ACTIVE_SESSION_KEY, id);
@@ -12366,6 +9364,7 @@ export default function CasinoGames() {
   // AUTOPLAY (A key) — one game at a time
   // ==========================================
   const [autoplayGame, setAutoplayGame] = useState(/** @type {string | null} */ (null));
+  autoplayGameRef.current = autoplayGame;
   const autoSpinRouletteRef = useRef(handleSpinRoulette);
   autoSpinRouletteRef.current = handleSpinRoulette;
   const autoRollCrapsRef = useRef(handleRollCraps);
@@ -12428,10 +9427,10 @@ export default function CasinoGames() {
       return;
     }
     if (!['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(gameKey)) return;
-    if (isMultiplayer) return;
     if (!autoplayWagersPlaced(gameKey)) return;
     setAutoplayGame(gameKey);
     // Kick off the first round right away; later rounds are driven by the effects below.
+    const startDelay = gameKey === 'casinowar' ? 350 : 500;
     window.setTimeout(() => {
       if (gameKey === 'roulette') autoSpinRouletteRef.current();
       else if (gameKey === 'craps') autoRollCrapsRef.current();
@@ -12441,9 +9440,9 @@ export default function CasinoGames() {
       else if (gameKey === 'paigow') autoPgDealRef.current();
       else if (gameKey === 'casinowar') {
         autoWarRebetRef.current();
-        window.setTimeout(() => autoWarDealRef.current(), 260);
+        window.setTimeout(() => autoWarDealRef.current(), 250);
       }
-    }, 500);
+    }, startDelay);
   };
 
   useEffect(() => {
@@ -12452,7 +9451,7 @@ export default function CasinoGames() {
 
   // Roulette: rebet the last spin's wagers, then spin again
   useEffect(() => {
-    if (autoplayGame !== 'roulette' || isMultiplayer) return;
+    if (autoplayGame !== 'roulette') return;
     if (rouletteSpinning || !rouletteResultBanner) return;
     const last = lastRouletteBets || [];
     const total = last.reduce((s, b) => s + b.wager, 0);
@@ -12475,7 +9474,7 @@ export default function CasinoGames() {
 
   // Craps: after a roll, re-wager the same bets and roll again
   useEffect(() => {
-    if (autoplayGame !== 'craps' || isMultiplayer) return;
+    if (autoplayGame !== 'craps') return;
     if (crapsRolling || !crapsResultBanner) return;
     const last = crapsLastBets || {};
     const total = Object.values(last).reduce((s, v) => s + (v || 0), 0);
@@ -12498,7 +9497,7 @@ export default function CasinoGames() {
 
   // Sic Bo: after a roll, re-wager the same bets and roll again
   useEffect(() => {
-    if (autoplayGame !== 'sicbo' || isMultiplayer) return;
+    if (autoplayGame !== 'sicbo') return;
     if (sicboRolling || !sicboResultBanner) return;
     const last = sicboLastBets || [];
     const total = last.reduce((s, b) => s + b.wager, 0);
@@ -12521,7 +9520,7 @@ export default function CasinoGames() {
 
   // Baccarat: every wager is re-bet on the next hand
   useEffect(() => {
-    if (autoplayGame !== 'baccarat' || isMultiplayer) return;
+    if (autoplayGame !== 'baccarat') return;
     if (baccaratDealing || !baccaratResultBanner) return;
     const totalMain = baccaratMainBets.player + baccaratMainBets.banker + baccaratMainBets.tie;
     if (totalMain < currentBaccaratTier.minBet) {
@@ -12534,7 +9533,7 @@ export default function CasinoGames() {
 
   // 3 Card Poker: auto-play Q-6-4+, re-bet each hand
   useEffect(() => {
-    if (autoplayGame !== 'threecard' || isMultiplayer) return;
+    if (autoplayGame !== 'threecard') return;
     if (tcpDealing) return;
     if (tcpStage === 'decision' && tcpPlayerCards.length === 3) {
       const id = window.setTimeout(() => {
@@ -12567,7 +9566,7 @@ export default function CasinoGames() {
 
   // Face Up Pai Gow: house-way the hand, then deal the next one
   useEffect(() => {
-    if (autoplayGame !== 'paigow' || isMultiplayer) return;
+    if (autoplayGame !== 'paigow') return;
     if (pgDealing) return;
     if (pgStage === 'setting') {
       const id = window.setTimeout(() => {
@@ -12589,16 +9588,16 @@ export default function CasinoGames() {
     return undefined;
   }, [autoplayGame, pgDealing, pgStage]);
 
-  // Casino War: take the war on a tie and deal the next hand until stopped
+  // Casino War: take the war on a tie and deal the next hand fast until stopped
   useEffect(() => {
-    if (autoplayGame !== 'casinowar' || isMultiplayer) return;
+    if (autoplayGame !== 'casinowar') return;
     if (warDealing) return;
     if (warStage === 'tie') {
       if (!warBets.main || warBets.main * 2 + (warBets.tie || 0) > bankroll) {
         setAutoplayGame(null);
         return undefined;
       }
-      const id = window.setTimeout(() => autoWarGoToWarRef.current(), 650);
+      const id = window.setTimeout(() => autoWarGoToWarRef.current(), 500);
       return () => window.clearTimeout(id);
     }
     if (warStage === 'showdown') {
@@ -12610,8 +9609,8 @@ export default function CasinoGames() {
           return;
         }
         autoWarNextRef.current();
-        window.setTimeout(() => autoWarDealRef.current(), 320);
-      }, 1100);
+        window.setTimeout(() => autoWarDealRef.current(), 250);
+      }, 850);
       return () => window.clearTimeout(id);
     }
     return undefined;
@@ -12638,8 +9637,10 @@ export default function CasinoGames() {
       showBettingLimitsModal ||
       showSideBetRulesModal ||
       showStatsModal ||
+      showChallengesPanel ||
       showBustedModal ||
-      (isMultiplayer && mpStage === 'results')
+      Boolean(inGameProgressItem) ||
+      Boolean(completedChallengeStats)
     ) {
       return;
     }
@@ -12720,13 +9721,13 @@ export default function CasinoGames() {
         if (uthStage === 'betting' && !uthDealing) {
           e.preventDefault();
           handleDealUth();
-        } else if (uthStage === 'showdown' && !isMultiplayer && !uthDealing) {
+        } else if (uthStage === 'showdown' && !uthDealing) {
           e.preventDefault();
           handleNextUthHand();
         }
         return;
       }
-      if (key === 'b' && !uthDealing && (!isMultiplayer || uthCardsRevealed)) {
+      if (key === 'b' && !uthDealing) {
         if (uthStage === 'preflop') {
           e.preventDefault();
           handleUthPreflopPlay(4);
@@ -12740,10 +9741,10 @@ export default function CasinoGames() {
           e.preventDefault();
           handleUthRiverPlay();
         }
-      } else if (key === 'f' && uthStage === 'river' && !uthDealing && (!isMultiplayer || uthCardsRevealed)) {
+      } else if (key === 'f' && uthStage === 'river' && !uthDealing) {
         e.preventDefault();
         handleUthRiverFold();
-      } else if (key === 'c' && !uthDealing && (!isMultiplayer || uthCardsRevealed)) {
+      } else if (key === 'c' && !uthDealing) {
         if (uthStage === 'preflop') {
           e.preventDefault();
           handleUthPreflopCheck();
@@ -12871,30 +9872,27 @@ export default function CasinoGames() {
         if (tcpStage === 'betting' && !tcpDealing) {
           e.preventDefault();
           handleDealTcp();
-        } else if (tcpStage === 'showdown' && !isMultiplayer && !tcpDealing) {
+        } else if (tcpStage === 'showdown' && !tcpDealing) {
           e.preventDefault();
           handleNextTcpHand();
         }
         return;
       }
-      if ((key === 'b' || key === 'p') && tcpStage === 'decision' && !tcpDealing && (!isMultiplayer || tcpCardsRevealed) && tcpBets.ante > 0) {
+      if ((key === 'b' || key === 'p') && tcpStage === 'decision' && !tcpDealing && tcpBets.ante > 0) {
         e.preventDefault();
         handleTcpPlay();
-      } else if (key === 'f' && tcpStage === 'decision' && !tcpDealing && (!isMultiplayer || tcpCardsRevealed) && tcpBets.ante > 0) {
+      } else if (key === 'f' && tcpStage === 'decision' && !tcpDealing && tcpBets.ante > 0) {
         e.preventDefault();
         handleTcpFold();
       }
     } else if (activeGame === 'videopoker') {
       if (key === 'enter') {
-        if ((vpStage === 'betting' || (vpStage === 'settled' && !isMultiplayer)) && !vpDealing) {
+        if ((vpStage === 'betting' || vpStage === 'settled') && !vpDealing) {
           e.preventDefault();
           handleDealVp();
         } else if (vpStage === 'hold' && !vpDealing) {
           e.preventDefault();
           handleDrawVp();
-        } else if (vpStage === 'settled' && isMultiplayer && !vpDealing) {
-          e.preventDefault();
-          handleAdvanceVpMp();
         }
         return;
       }
@@ -12912,23 +9910,23 @@ export default function CasinoGames() {
         if (pgStage === 'betting' && !pgDealing) {
           e.preventDefault();
           handleDealPaiGow();
-        } else if (pgStage === 'setting' && !pgDealing && (!isMultiplayer || pgCardsRevealed)) {
+        } else if (pgStage === 'setting' && !pgDealing) {
           const hiCount = pgCardLocations.filter((loc) => loc === 'hi').length;
           const loCount = pgCardLocations.filter((loc) => loc === 'lo').length;
           if (pgDealerAutoPush || (hiCount === 5 && loCount === 2)) {
             e.preventDefault();
             handleSubmitPgHand();
           }
-        } else if (pgStage === 'showdown' && !isMultiplayer && !pgDealing) {
+        } else if (pgStage === 'showdown' && !pgDealing) {
           e.preventDefault();
           handleNextPgHand();
         }
         return;
       }
-      if (key === 'h' && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && (!isMultiplayer || pgCardsRevealed)) {
+      if (key === 'h' && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush) {
         e.preventDefault();
         handleApplyPgHouseWay();
-      } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key) && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush && (!isMultiplayer || pgCardsRevealed)) {
+      } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key) && pgStage === 'setting' && !pgDealing && !pgDealerAutoPush) {
         e.preventDefault();
         handleTogglePgCard(Number(key) - 1);
       }
@@ -12937,13 +9935,13 @@ export default function CasinoGames() {
         if (msStage === 'betting' && !msDealing) {
           e.preventDefault();
           handleDealMs();
-        } else if (msStage === 'showdown' && !isMultiplayer && !msDealing) {
+        } else if (msStage === 'showdown' && !msDealing) {
           e.preventDefault();
           handleNextMsHand();
         }
         return;
       }
-      if (['street3', 'street4', 'street5'].includes(msStage) && !msDealing && (!isMultiplayer || msCardsRevealed)) {
+      if (['street3', 'street4', 'street5'].includes(msStage) && !msDealing) {
         if (key === '1' || key === '2' || key === '3') {
           e.preventDefault();
           handleMsStreetBet(Number(key));
@@ -12961,10 +9959,10 @@ export default function CasinoGames() {
       if (key === 'enter' && !kenoDrawing && kenoAutoplayMode === 'none') {
         e.preventDefault();
         handleStartKenoDraw();
-      } else if (key === 'q' && !kenoDrawing && kenoAutoplayMode === 'none' && (!isMultiplayer || mpStage === 'wager')) {
+      } else if (key === 'q' && !kenoDrawing && kenoAutoplayMode === 'none') {
         e.preventDefault();
         handleQuickPickKeno(10);
-      } else if (key === 'a' && !isMultiplayer && (kenoAutoplayMode === 'endless' || (!kenoDrawing && kenoAutoplayMode === 'none'))) {
+      } else if (key === 'a' && (kenoAutoplayMode === 'endless' || (!kenoDrawing && kenoAutoplayMode === 'none'))) {
         e.preventDefault();
         handleToggleContinuousKenoAutoplay();
       }
@@ -12973,16 +9971,16 @@ export default function CasinoGames() {
         if (lirStage === 'betting' && !lirDealing) {
           e.preventDefault();
           handleDealLir();
-        } else if (lirStage === 'showdown' && !isMultiplayer && !lirDealing) {
+        } else if (lirStage === 'showdown' && !lirDealing) {
           e.preventDefault();
           handleNextLirHand();
         }
         return;
       }
-      if (key === 'p' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (!isMultiplayer || lirCardsRevealed)) {
+      if (key === 'p' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2')) {
         e.preventDefault();
         handleLirPullBack();
-      } else if (key === 'l' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (!isMultiplayer || lirCardsRevealed)) {
+      } else if (key === 'l' && !lirDealing && (lirStage === 'decision1' || lirStage === 'decision2')) {
         e.preventDefault();
         handleLirLetItRide();
       }
@@ -12992,10 +9990,7 @@ export default function CasinoGames() {
   // All Small / All Tall / Make 'Em All progress is only tracked while a stake is live on one of them.
   const crapsBonusBetLive = (() => {
     const keys = ['allSmall', 'allTall', 'makeEmAll'];
-    const hasBonus = (wagers) => keys.some((k) => (Number(wagers?.[k]) || 0) > 0);
-    if (hasBonus(crapsBets)) return true;
-    if (!isMultiplayer) return false;
-    return activeBettors.some((p) => hasBonus(mpWagersPerPlayer[p.id]));
+    return keys.some((k) => (Number(crapsBets?.[k]) || 0) > 0);
   })();
 
   useEffect(() => {
@@ -13007,21 +10002,23 @@ export default function CasinoGames() {
   return (
     <div className="min-h-screen bg-[#051108] text-white flex flex-col justify-between p-2 sm:p-5 select-none relative font-sans overflow-x-hidden">
       {/* GAME SELECTOR MODAL (SHOWN AFTER SESSION IS SELECTED) */}
-      {showGameSelector && hasSession && (
+      {showGameSelector && hasTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
           <div className="bg-[#0e2716] border-2 border-emerald-600/80 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl text-center space-y-4 relative my-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setShowTableGamesMenu(false);
-                setShowOtherGamesMenu(false);
-                setShowGameSelector(false);
-                setShowSessionModal(true);
-              }}
-              className="absolute top-3.5 left-3.5 text-[11px] font-bold text-amber-300 hover:text-white flex items-center gap-1 bg-amber-950/90 px-2.5 py-1.5 rounded-xl border border-amber-600/60 shadow cursor-pointer transition-colors"
-            >
-              <Layers size={13} /> Change Session
-            </button>
+            {!challengeMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTableGamesMenu(false);
+                  setShowOtherGamesMenu(false);
+                  setShowGameSelector(false);
+                  setShowSessionModal(true);
+                }}
+                className="absolute top-3.5 left-3.5 text-[11px] font-bold text-amber-300 hover:text-white flex items-center gap-1 bg-amber-950/90 px-2.5 py-1.5 rounded-xl border border-amber-600/60 shadow cursor-pointer transition-colors"
+              >
+                <Layers size={13} /> Change Session
+              </button>
+            )}
 
             <Link
               to="/"
@@ -13045,7 +10042,7 @@ export default function CasinoGames() {
             <div className="space-y-1.5 pt-7 sm:pt-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/60 text-[11px] text-emerald-300 shadow">
                 <Layers size={13} className="text-amber-400" />
-                <span>Session: <strong className="text-amber-300">{currentSession?.name || 'Active Session'}</strong></span>
+                <span>{challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
                 <span>·</span>
                 <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
               </div>
@@ -13429,16 +10426,30 @@ export default function CasinoGames() {
         </div>
       )}
 
-      {/* BUSTED / SESSION COMPLETED MODAL */}
+      {/* BUSTED / CHALLENGE COMPLETED MODAL */}
       {showBustedModal && bustedSessionStats && (
         <BustedSessionModal
           stats={bustedSessionStats}
           onNewSession={() => {
             setShowBustedModal(false);
-            handleCreateSessionAndProceed();
+            if (bustedSessionStats.challengeItem) {
+              startChallengePlay(bustedSessionStats.challengeItem);
+            } else {
+              handleCreateSessionAndProceed();
+            }
           }}
           onGoHome={() => {
             setShowBustedModal(false);
+            navigate('/');
+          }}
+        />
+      )}
+
+      {completedChallengeStats && (
+        <CompletedChallengeModal
+          stats={completedChallengeStats}
+          onGoHome={() => {
+            setCompletedChallengeStats(null);
             navigate('/');
           }}
         />
@@ -13602,12 +10613,8 @@ export default function CasinoGames() {
                         >
                           <ChipsHistoryChart
                             history={s.chipHistory}
-                            initialBankroll={
-                              s.mode === 'friends' && Array.isArray(s.players) && s.players.length > 0
-                                ? s.players.reduce((sum, p) => sum + (p.initialBankroll || s.startingBankroll || 1000), 0)
-                                : (s.initialBankroll || DEFAULT_STARTING_BANKROLL)
-                            }
-                            currentBankroll={s.mode === 'friends' ? (s.players || []).reduce((sum, p) => sum + (p.bankroll || 0), 0) : (s.bankroll || 0)}
+                            initialBankroll={s.initialBankroll || DEFAULT_STARTING_BANKROLL}
+                            currentBankroll={s.bankroll || 0}
                             roundsPlayed={s.roundsPlayed || 0}
                             compact
                           />
@@ -13661,184 +10668,30 @@ export default function CasinoGames() {
               </div>
             </div>
 
-            {/* CREATE NEW SESSION MODE TOGGLE */}
+            {/* CREATE NEW SESSION */}
             <div className="pt-3 border-t border-emerald-800/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider block">
-                  Create New Session
-                </span>
-                <div className="flex items-center gap-1 bg-[#06180c] p-1 rounded-xl border border-emerald-700/60">
-                  <button
-                    type="button"
-                    onClick={() => setSessionCreateTab('single')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      sessionCreateTab === 'single'
-                        ? 'bg-emerald-600 text-white shadow'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    Single Player
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSessionCreateTab('friends')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      sessionCreateTab === 'friends'
-                        ? 'bg-amber-500 text-black shadow'
-                        : 'text-slate-400 hover:text-amber-300'
-                    }`}
-                  >
-                    <Users size={14} /> Play with Friends
-                  </button>
-                </div>
+              <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider block">
+                Create New Session
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="New session name (starts at 1,000)..."
+                  value={newSessionNameInput}
+                  onChange={(e) => setNewSessionNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleCreateSessionAndProceed();
+                  }}
+                  className="flex-1 bg-[#06180c] border border-emerald-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateSessionAndProceed}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 text-black font-black text-xs flex items-center gap-1 cursor-pointer shadow"
+                >
+                  <Plus size={14} /> Create & Play
+                </button>
               </div>
-
-              {sessionCreateTab === 'single' ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="New session name (starts at 1,000)..."
-                    value={newSessionNameInput}
-                    onChange={(e) => setNewSessionNameInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleCreateSessionAndProceed();
-                    }}
-                    className="flex-1 bg-[#06180c] border border-emerald-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCreateSessionAndProceed}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 text-black font-black text-xs flex items-center gap-1 cursor-pointer shadow"
-                  >
-                    <Plus size={14} /> Create & Play
-                  </button>
-                </div>
-              ) : (
-                /* PLAY WITH FRIENDS SETUP */
-                <div className="bg-[#071d0e] p-4 rounded-2xl border border-amber-500/50 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[10px] font-bold text-amber-300 uppercase block mb-1">
-                        Session Name
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Casino Night"
-                        value={newSessionNameInput}
-                        onChange={(e) => setNewSessionNameInput(e.target.value)}
-                        className="w-full bg-[#041209] border border-amber-500/40 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-amber-300 uppercase block mb-1">
-                        Starting Bankroll per Player
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 1000, 500, 2500"
-                        value={friendsStartingBankroll}
-                        onChange={(e) => setFriendsStartingBankroll(e.target.value)}
-                        className="w-full bg-[#041209] border border-amber-500/40 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-amber-300 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                  </div>
-
-                  {/* FRIEND NAMES INPUT LIST */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-bold text-amber-300 uppercase">
-                        Players ({friendNamesList.length})
-                      </label>
-                      {friendNamesList.length < 6 && (
-                        <button
-                          type="button"
-                          onClick={() => setFriendNamesList((prev) => [...prev, `Player ${prev.length + 1}`])}
-                          className="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
-                        >
-                          <UserPlus size={12} /> Add Friend
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {friendNamesList.map((name, idx) => (
-                        <div key={idx} className="flex items-center gap-1 bg-[#041209] p-1.5 rounded-xl border border-amber-900/40">
-                          <span className="text-[10px] text-amber-400 font-bold px-1.5">{idx + 1}.</span>
-                          <input
-                            type="text"
-                            value={name}
-                            onChange={(e) => {
-                              const updated = [...friendNamesList];
-                              updated[idx] = e.target.value;
-                              setFriendNamesList(updated);
-                            }}
-                            className="flex-1 bg-transparent text-xs text-white focus:outline-none font-bold"
-                          />
-                          {friendNamesList.length > 2 && (
-                            <button
-                              type="button"
-                              onClick={() => setFriendNamesList((prev) => prev.filter((_, i) => i !== idx))}
-                              className="text-rose-400 p-1 hover:text-rose-300 cursor-pointer"
-                              title="Remove player"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* SELECT DEALER */}
-                  <div className="space-y-1 pt-1">
-                    <label className="text-[10px] font-bold text-amber-300 uppercase block">
-                      Select Dealer
-                    </label>
-                    <select
-                      value={friendsDealerChoice}
-                      onChange={(e) => setFriendsDealerChoice(e.target.value)}
-                      className="w-full bg-[#041209] border border-amber-500/40 rounded-xl px-3 py-1.5 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer"
-                    >
-                      <option value="system">House</option>
-                      <option value="random">Random Player</option>
-                      {friendNamesList.map((n, i) => {
-                        const val = n.trim() || `Player ${i + 1}`;
-                        return (
-                          <option key={i} value={val}>
-                            {val}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-
-                  {/* DEALER HOUSE BANKROLL SETTING (DEFAULT ON) */}
-                  <div className="pt-2 border-t border-amber-900/40 space-y-1">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={friendsDealerIsHouse}
-                        onChange={(e) => setFriendsDealerIsHouse(e.target.checked)}
-                        className="w-4 h-4 rounded text-amber-500 bg-black/40 border-amber-500/50 focus:ring-0 cursor-pointer"
-                      />
-                      <span className="text-xs font-bold text-amber-200">
-                        Dealer acts as House (Dealer pays wins & collects player losses)
-                      </span>
-                    </label>
-                    <p className="text-[10px] text-slate-400 leading-relaxed ml-6">
-                      Default ON. When ON, non-dealer player wins come out of the Dealer player's bankroll and losses go to the Dealer. When OFF, the system house handles all payouts.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCreateSessionAndProceed}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs shadow-lg cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-                  >
-                    <Users size={14} /> Start Friends Session →
-                  </button>
-                </div>
-              )}
             </div>
 
             {/* BUTTON TO PROCEED WITH CURRENT ACTIVE SESSION */}
@@ -13913,12 +10766,8 @@ export default function CasinoGames() {
                           <div className="bg-[#0e0404] p-2 rounded-lg border border-rose-900/60 text-[10px] space-y-2">
                             <ChipsHistoryChart
                               history={s.chipHistory}
-                              initialBankroll={
-                                s.mode === 'friends' && Array.isArray(s.players) && s.players.length > 0
-                                  ? s.players.reduce((sum, p) => sum + (p.initialBankroll || s.startingBankroll || 1000), 0)
-                                  : (s.initialBankroll || DEFAULT_STARTING_BANKROLL)
-                              }
-                              currentBankroll={s.mode === 'friends' ? (s.players || []).reduce((sum, p) => sum + (p.bankroll || 0), 0) : (s.bankroll || 0)}
+                              initialBankroll={s.initialBankroll || DEFAULT_STARTING_BANKROLL}
+                              currentBankroll={s.bankroll || 0}
                               roundsPlayed={s.roundsPlayed || 0}
                               compact
                             />
@@ -13990,9 +10839,39 @@ export default function CasinoGames() {
 
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <Info size={20} />
-              <span>Rules &amp; Limits: {GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}</span>
+              <span>
+                {challengeMode
+                  ? `Challenge Rules & Limits: ${activeChallengeRun.challengeName || activeChallengeRun.name}`
+                  : `Rules & Limits: ${GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}`}
+              </span>
             </div>
 
+            {challengeMode ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-amber-500/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">
+                    Active Challenge: {activeChallengeRun.challengeName || activeChallengeRun.name}
+                  </div>
+                  <ul className="list-disc pl-4 text-[11px] text-emerald-100/90 space-y-1">
+                    {(CHALLENGE_RULES_BY_ID[activeChallengeRun.challengeId] || []).map((rule) => (
+                      <li key={rule}>{rule}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-1.5">
+                  <div className="text-emerald-300 font-bold text-sm uppercase tracking-wide">General Challenge Rules &amp; Limits</div>
+                  <ul className="list-disc pl-4 text-[11px] text-emerald-200/90 space-y-1">
+                    <li><strong>Fair Rules Only:</strong> All challenges run strictly under standard Fair house rules.</li>
+                    <li><strong>Isolated Bankroll:</strong> Progress is tied to this challenge&apos;s unit bankroll and does not carry over from Play Solo sessions.</li>
+                    <li><strong>Betting Limits:</strong> Table wagers run <strong>1–5 units</strong> (chips: <strong>1, 2, 5</strong>). Side bets scale cleanly off the 5-unit table max (25% = 1 unit, 50% = 2 units, 75% = 3 units).</li>
+                    <li><strong>Single Challenge Tracking:</strong> Hands and rolls only count toward the challenge you are currently attempting — never toward other challenges.</li>
+                    <li><strong>Completion &amp; Busting:</strong> Finishing all targets immediately ends the run and records your result. Reaching 0 units resets the current run&apos;s progress.</li>
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <>
             {isAdvantage && ADVANTAGE_RULES_BY_GAME[activeGame] && (
               <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
                 <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">Advantage Mode Rules</div>
@@ -14686,6 +11565,8 @@ export default function CasinoGames() {
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isRigged ? 'King-High or better' : 'Queen-High or better'}</span></div>
                 </div>
               </div>
+            )}
+              </>
             )}
 
             <button
@@ -15589,15 +12470,48 @@ export default function CasinoGames() {
         </div>
       )}
 
+      {inGameProgressItem && (
+        <ChallengeStats
+          item={inGameProgressItem}
+          bankroll={bankroll}
+          onResetGame={(_, resetChallengeId) => {
+            challengeStateRef.current = loadChallengeState();
+            const nextRuns = loadChallengeRuns();
+            setChallengeRuns(nextRuns);
+            const nextActiveId = loadActiveChallengeId();
+            setActiveChallengeId(nextActiveId && nextRuns[nextActiveId] ? nextActiveId : null);
+            if (resetChallengeId && resetChallengeId === activeChallengeRun?.challengeId) {
+              setInGameProgressItem(null);
+              setShowChallengesPanel(true);
+            }
+          }}
+          onClose={() => setInGameProgressItem(null)}
+        />
+      )}
+
       {showChallengesPanel && (
         <ChallengesPanel
           onClose={() => setShowChallengesPanel(false)}
           onPlay={startChallengePlay}
+          onResetGame={() => {
+            challengeStateRef.current = loadChallengeState();
+            const nextRuns = loadChallengeRuns();
+            setChallengeRuns(nextRuns);
+            const nextActiveId = loadActiveChallengeId();
+            setActiveChallengeId(nextActiveId && nextRuns[nextActiveId] ? nextActiveId : null);
+          }}
+          onResetAll={() => {
+            challengeStateRef.current = loadChallengeState();
+            saveChallengeRuns({});
+            saveActiveChallengeId(null);
+            setChallengeRuns({});
+            setActiveChallengeId(null);
+          }}
           challengeSessions={challengeSessionsById}
         />
       )}
 
-      {showStatsModal && currentSession && (
+      {showStatsModal && activeStatsEntity && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in">
           <div className="bg-[#0c2214] border-2 border-emerald-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto">
             <button
@@ -15610,36 +12524,22 @@ export default function CasinoGames() {
 
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <TrendingUp size={20} className="text-emerald-400" />
-              <span>Session Stats: {currentSession.name}</span>
+              <span>{challengeMode ? 'Challenge Stats:' : 'Session Stats:'} {activeStatsEntity.name}</span>
             </div>
 
             {(() => {
-              const summary = summarizeGameStats(currentSession.gameStats);
-              const mpPlayersList = isMultiplayer && Array.isArray(currentSession.players) ? currentSession.players : [];
-              const selectedChartPlayer = statsChartPlayerId && statsChartPlayerId !== 'group'
-                ? mpPlayersList.find((p) => p.id === statsChartPlayerId) || null
-                : null;
-              const chartHistory = selectedChartPlayer ? selectedChartPlayer.chipHistory : currentSession.chipHistory;
-              const chartInitial = selectedChartPlayer
-                ? (selectedChartPlayer.initialBankroll || currentSession.startingBankroll || 1000)
-                : isMultiplayer && mpPlayersList.length > 0
-                ? mpPlayersList.reduce((sum, p) => sum + (p.initialBankroll || currentSession.startingBankroll || 1000), 0)
-                : (currentSession.initialBankroll || DEFAULT_STARTING_BANKROLL);
-              const chartCurrent = selectedChartPlayer
-                ? (selectedChartPlayer.bankroll || 0)
-                : isMultiplayer
-                ? mpPlayersList.reduce((sum, p) => sum + (p.bankroll || 0), 0)
-                : (currentSession.bankroll || 0);
-              const chartRounds = selectedChartPlayer
-                ? (selectedChartPlayer.roundsPlayed || 0)
-                : (summary.totalRounds || currentSession.roundsPlayed || 0);
+              const summary = summarizeGameStats(activeStatsEntity.gameStats);
+              const chartHistory = activeStatsEntity.chipHistory;
+              const chartInitial = activeStatsEntity.initialBankroll || DEFAULT_STARTING_BANKROLL;
+              const chartCurrent = activeStatsEntity.bankroll || 0;
+              const chartRounds = summary.totalRounds || activeStatsEntity.roundsPlayed || 0;
 
               return (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Total Rounds</span>
-                      <span className="font-black text-amber-300 text-sm">{summary.totalRounds || currentSession.roundsPlayed || 0}</span>
+                      <span className="font-black text-amber-300 text-sm">{summary.totalRounds || activeStatsEntity.roundsPlayed || 0}</span>
                     </div>
                     <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
@@ -15663,35 +12563,6 @@ export default function CasinoGames() {
 
                   {/* CHIPS OVER TIME GRAPH */}
                   <div className="space-y-2">
-                    {mpPlayersList.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setStatsChartPlayerId('group')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
-                            !selectedChartPlayer
-                              ? 'bg-amber-400 text-black border-amber-300'
-                              : 'bg-[#06180c] text-emerald-300 border-emerald-800 hover:border-emerald-500'
-                          }`}
-                        >
-                          Table Total
-                        </button>
-                        {mpPlayersList.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setStatsChartPlayerId(p.id)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
-                              selectedChartPlayer?.id === p.id
-                                ? 'bg-amber-400 text-black border-amber-300'
-                                : 'bg-[#06180c] text-emerald-300 border-emerald-800 hover:border-emerald-500'
-                            }`}
-                          >
-                            {p.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                     <ChipsHistoryChart
                       history={chartHistory}
                       initialBankroll={chartInitial}
@@ -15748,65 +12619,6 @@ export default function CasinoGames() {
                       </div>
                     </div>
                   </div>
-
-                  {isMultiplayer && Array.isArray(currentSession.players) && currentSession.players.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="text-xs font-black text-amber-300 uppercase tracking-wider">Player Breakdown</div>
-                      <div className="space-y-2">
-                        {currentSession.players.map((p) => {
-                          const pSum = summarizeGameStats(p.gameStats);
-                          return (
-                            <div key={p.id} className="bg-[#071a0e] p-3 rounded-xl border border-emerald-800/60 space-y-1.5">
-                              <div className="flex items-center justify-between text-xs font-bold">
-                                <span className="text-white">{p.name}</span>
-                                <span className="font-mono text-amber-300">Bankroll: {p.bankroll?.toLocaleString()}</span>
-                              </div>
-                              <div className="grid grid-cols-5 text-[10px] font-bold text-slate-400 border-b border-emerald-900/60 pb-1">
-                                <span>Game</span>
-                                <span className="text-center">Rnds</span>
-                                <span className="text-right">Main P/L</span>
-                                <span className="text-right">Side P/L</span>
-                                <span className="text-right">Total P/L</span>
-                              </div>
-                              <div className="space-y-0.5 text-[10px] font-mono">
-                                {GAME_KEYS.filter((gk) => pSum.byGame[gk].rounds > 0).map((gk) => {
-                                  const gs = pSum.byGame[gk];
-                                  return (
-                                    <div key={gk} className="grid grid-cols-5 items-center">
-                                      <span className="text-slate-300 font-sans">{GAME_DISPLAY_NAMES[gk]}</span>
-                                      <span className="text-center text-amber-300">{gs.rounds}</span>
-                                      <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
-                                      </span>
-                                      <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
-                                      </span>
-                                      <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                        {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                                <div className="grid grid-cols-5 items-center border-t border-emerald-900/50 pt-1 font-black">
-                                  <span className="text-amber-300 font-sans">TOTAL</span>
-                                  <span className="text-center text-amber-300">{pSum.totalRounds}</span>
-                                  <span className={`text-right ${pSum.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalMainNet > 0 ? `+${money(pSum.totalMainNet)}` : money(pSum.totalMainNet)}
-                                  </span>
-                                  <span className={`text-right ${pSum.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalSideNet > 0 ? `+${money(pSum.totalSideNet)}` : money(pSum.totalSideNet)}
-                                  </span>
-                                  <span className={`text-right ${pSum.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {pSum.totalNet > 0 ? `+${money(pSum.totalNet)}` : money(pSum.totalNet)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })()}
@@ -15822,247 +12634,7 @@ export default function CasinoGames() {
         </div>
       )}
 
-      {/* MULTIPLAYER ROUND SUMMARY & LEADERBOARD MODAL */}
-      {isMultiplayer && mpStage === 'results' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
-          <div className="bg-[#0e2216] border-2 border-amber-400 rounded-3xl w-full max-w-xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto text-center">
-            <div className="w-14 h-14 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 mx-auto shadow-lg">
-              <Trophy size={32} />
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-black text-amber-300">Round Summary & Leaderboard</h2>
-              <p className="text-xs text-emerald-300/80 mt-1">
-                Session: <strong className="text-white">{currentSession?.name}</strong> · Game: <strong className="text-amber-300 uppercase">{activeGame}</strong>
-              </p>
-            </div>
-
-            <div className="bg-[#07180d] p-4 rounded-2xl border border-emerald-700/60 space-y-3 text-left">
-              <div className="grid grid-cols-5 text-[11px] font-black text-amber-300 uppercase pb-2 border-b border-emerald-800 text-center">
-                <span className="text-left">Player</span>
-                <span>Main Bet</span>
-                <span>Side Bets</span>
-                <span>Total Net</span>
-                <span className="text-right">Bankroll</span>
-              </div>
-
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {(currentSession?.players || []).map((p) => {
-                  const res = mpRoundResults.find((r) => r.playerId === p.id);
-                  const isDealer = p.name === currentSession?.assignedDealer;
-                  const mainNet = res ? (res.mainNet || 0) : 0;
-                  const sideNet = res ? (res.sideNet || 0) : 0;
-                  const profit = res ? res.netProfit : (isDealer && isDealerHouseOn ? mpRoundResults.reduce((sum, r) => sum - r.netProfit, 0) : 0);
-
-                  return (
-                    <div
-                      key={p.id}
-                      className={`p-3 rounded-xl border grid grid-cols-5 items-center text-xs font-bold ${
-                        isDealer
-                          ? 'bg-amber-950/40 border-amber-500/60'
-                          : 'bg-[#0a2012] border-emerald-800/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 text-left">
-                        <span className="text-white text-sm truncate">{p.name}</span>
-                        {isDealer && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-400 text-black font-black uppercase flex items-center gap-1 shrink-0">
-                            <Crown size={10} /> Dealer
-                          </span>
-                        )}
-                      </div>
-
-                      <div className={`text-center font-mono ${mainNet > 0 ? 'text-emerald-400' : mainNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {mainNet > 0 ? `+${money(mainNet)}` : mainNet < 0 ? `-${money(Math.abs(mainNet))}` : '0'}
-                      </div>
-
-                      <div className={`text-center font-mono ${sideNet > 0 ? 'text-emerald-400' : sideNet < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {sideNet > 0 ? `+${money(sideNet)}` : sideNet < 0 ? `-${money(Math.abs(sideNet))}` : '0'}
-                      </div>
-
-                      <div className={`text-center font-mono font-black ${profit > 0 ? 'text-emerald-400' : profit < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                        {profit > 0 ? `+${money(profit)}` : profit < 0 ? `-${money(Math.abs(profit))}` : '0'}
-                      </div>
-
-                      <div className="text-right font-mono text-amber-300 font-extrabold text-sm">
-                        {money(p.bankroll)}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                clearUthTimeouts();
-                clearTcpTimeouts();
-                uthDeckRef.current = [];
-                uthDealerCardsRef.current = [];
-                uthCommunityCardsRef.current = [];
-                uthMpPlayersRef.current = {};
-                tcpDeckRef.current = [];
-                tcpDealerCardsRef.current = [];
-                tcpMpPlayersRef.current = {};
-                setUthDeck([]);
-                setMpStage('wager');
-                setMpCurrentBetIndex(0);
-                setMpCurrentActionIndex(0);
-                setDealerCards([]);
-                setSlots([
-                  { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
-                  { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
-                ]);
-                setMpPlayerHands({});
-                setMpWagersPerPlayer({});
-                setWagers([0, 0]);
-                setWagerInputTexts(['0', '0']);
-                setSideWagers([
-                  { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-                  { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-                ]);
-                setBjSideInputTexts([
-                  { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-                  { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-                ]);
-                setRouletteBets([]);
-                setRouletteInputTexts({});
-                setCrapsInputTexts({});
-                setWinningNumber(null);
-                setRouletteError('');
-                setBaccaratMainBets({ player: 0, banker: 0, tie: 0 });
-                setBaccaratSideBets(createEmptyBaccaratSideBets());
-                setBaccaratInputTexts(createEmptyBaccaratInputTexts());
-                setBaccaratHandState(null);
-                setBaccaratSideResults({});
-                setUthStage('betting');
-                setUthResultBanner(null);
-                setUthPlayerCards([]);
-                setUthDealerCards([]);
-                setUthCommunityCards([]);
-                setUthPlayerHandEval(null);
-                setUthDealerHandEval(null);
-                setUthDealerQualifies(false);
-                const firstBettor = activeBettors[0];
-                const restoredUth = firstBettor
-                  ? getRestorableUthBets(uthLastBetsByPlayer[firstBettor.id], firstBettor.bankroll)
-                  : { bets: { ante: 0, blind: 0, trips: 0, play: 0 }, texts: { ante: '0', blind: '0', trips: '0' } };
-                setUthBets(restoredUth.bets);
-                setUthInputTexts(restoredUth.texts);
-                setUthMpPlayers({});
-                setUthMpQueue([]);
-                setUthMpQueueIdx(0);
-                setUthCardsRevealed(true);
-                setUthError('');
-                setUthDealing(false);
-                const restoredTcp = firstBettor
-                  ? getRestorableTcpBets(tcpLastBetsByPlayer[firstBettor.id], firstBettor.bankroll)
-                  : { bets: { ante: 0, pairPlus: 0, sixCard: 0, play: 0 }, texts: { ante: '0', pairPlus: '0', sixCard: '0' } };
-                setTcpBets(restoredTcp.bets);
-                setTcpInputTexts(restoredTcp.texts);
-                setTcpStage('betting');
-                setTcpResultBanner(null);
-                setTcpPlayerCards([]);
-                setTcpDealerCards([]);
-                setTcpMpPlayers({});
-                setTcpCardsRevealed(true);
-                setTcpError('');
-                setTcpDealing(false);
-                clearVpTimeouts();
-                vpDeckRef.current = [];
-                vpDealtKeysRef.current = new Set();
-                vpMpResultsRef.current = [];
-                setVpStage('betting');
-                setVpHand([]);
-                setVpHeld([false, false, false, false, false]);
-                setVpResultBanner(null);
-                setVpError('');
-                setVpDealing(false);
-                clearPgTimeouts();
-                pgDeckRef.current = [];
-                pgDealerCardsRef.current = [];
-                pgMpPlayersRef.current = {};
-                setPgMpPlayers({});
-                setPgStage('betting');
-                setPgPlayerCards([]);
-                setPgCardLocations(['hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'hi']);
-                setPgDealerCards([]);
-                setPgDealerHigh([]);
-                setPgDealerLow([]);
-                setPgDealerSplitShown(false);
-                setPgDealerAutoPush(false);
-                setPgDealing(false);
-                setPgCardsRevealed(true);
-                setPgResultBanner(null);
-                setPgError('');
-                const firstPgRestored = firstBettor
-                  ? getRestorablePgBets(pgLastBetsByPlayer[firstBettor.id], firstBettor.bankroll)
-                  : { bets: { main: 0, aceHigh: 0, fortune: 0 }, texts: { main: '0', aceHigh: '0', fortune: '0' } };
-                setPgBets(firstPgRestored.bets);
-                setPgInputTexts(firstPgRestored.texts);
-                clearMsTimeouts();
-                msDeckRef.current = [];
-                msCommunityCardsRef.current = [];
-                msMpPlayersRef.current = {};
-                setMsMpPlayers({});
-                setMsMpQueue([]);
-                setMsMpQueueIdx(0);
-                setMsStage('betting');
-                setMsPlayerCards([]);
-                setMsCommunityCards([]);
-                setMsDealing(false);
-                setMsCardsRevealed(true);
-                setMsResultBanner(null);
-                setMsError('');
-                const firstMsRestored = firstBettor
-                  ? getRestorableMsBets(msLastBetsByPlayer[firstBettor.id], firstBettor.bankroll)
-                  : { bets: { ante: 0, bonus3: 0, street3: 0, street4: 0, street5: 0 }, texts: { ante: '0', bonus3: '0' } };
-                setMsBets(firstMsRestored.bets);
-                setMsInputTexts(firstMsRestored.texts);
-                clearLirTimeouts();
-                lirDeckRef.current = [];
-                lirCommunityCardsRef.current = [];
-                lirMpPlayersRef.current = {};
-                setLirMpPlayers({});
-                setLirMpQueue([]);
-                setLirMpQueueIdx(0);
-                setLirStage('betting');
-                setLirPlayerCards([]);
-                setLirCommunityCards([]);
-                setLirSpot1Active(true);
-                setLirSpot2Active(true);
-                setLirDealing(false);
-                setLirCardsRevealed(true);
-                setLirResultBanner(null);
-                setLirError('');
-                const firstLirRestored = firstBettor
-                  ? getRestorableLirBets(lirLastBetsByPlayer[firstBettor.id], firstBettor.bankroll)
-                  : { bets: { base: 0, bonus3: 0 }, texts: { base: '0', bonus3: '0' } };
-                setLirBets(firstLirRestored.bets);
-                setLirInputTexts(firstLirRestored.texts);
-                setGamePhase('betting');
-                setResultBanner(null);
-                setRouletteResultBanner(null);
-                setBaccaratResultBanner(null);
-                clearKenoTimers();
-                setKenoDrawing(false);
-                setKenoDrawnNumbers([]);
-                setKenoRevealedCount(0);
-                setKenoResultBanner(null);
-                setMpPendingKenoResults(null);
-                setKenoError('');
-                setKenoSelectedSpots([]);
-              }}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-2"
-            >
-              Start Next Round →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!hasSession ? (
+      {!hasTable ? (
         <div className="flex-1 flex items-center justify-center py-10">
           <div className="bg-[#0c2214] border-2 border-emerald-600/80 rounded-3xl p-6 sm:p-8 text-center space-y-3 max-w-sm shadow-2xl">
             <Layers size={26} className="mx-auto text-amber-400" />
@@ -16095,21 +12667,30 @@ export default function CasinoGames() {
           <Link
             to="/"
             className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 transition-colors shadow flex items-center gap-1.5 text-xs font-bold"
-            title="Return to Poker Tracker home"
           >
             <Home size={16} /> Home
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setShowTableGamesMenu(false);
-              setShowOtherGamesMenu(false);
-              setShowGameSelector(true);
-            }}
-            className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
-          >
-            Switch Game
-          </button>
+          {challengeMode ? (
+            <button
+              type="button"
+              onClick={openChallengesPanel}
+              className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
+            >
+              Switch Challenge
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setShowTableGamesMenu(false);
+                setShowOtherGamesMenu(false);
+                setShowGameSelector(true);
+              }}
+              className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
+            >
+              Switch Game
+            </button>
+          )}
 
           <div>
             <h1 className="text-base sm:text-xl font-black text-amber-300 flex items-center gap-2 flex-wrap">
@@ -16312,16 +12893,18 @@ export default function CasinoGames() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          {/* Active Session Button */}
-          <button
-            type="button"
-            onClick={() => setShowSessionModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#081a0e] hover:bg-emerald-950 border border-emerald-600/60 text-xs font-bold text-emerald-300 cursor-pointer shadow"
-            title="Manage casino sessions"
-          >
-            <Layers size={14} className="text-amber-400" />
-            <span className="truncate max-w-[100px]">{currentSession?.name || 'Session'}</span>
-          </button>
+          {/* Active Session Button (hidden in Challenge mode) */}
+          {!challengeMode && (
+            <button
+              type="button"
+              onClick={() => setShowSessionModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#081a0e] hover:bg-emerald-950 border border-emerald-600/60 text-xs font-bold text-emerald-300 cursor-pointer shadow"
+              title="Manage casino sessions"
+            >
+              <Layers size={14} className="text-amber-400" />
+              <span className="truncate max-w-[100px]">{currentSession?.name || 'Session'}</span>
+            </button>
+          )}
 
           {/* Table Tier Selector */}
           <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
@@ -16349,16 +12932,16 @@ export default function CasinoGames() {
                 (activeGame === 'roulette' && rouletteSpinning) ||
                 (activeGame === 'baccarat' && baccaratDealing) ||
                 (activeGame === 'craps' && crapsRolling) ||
-                (activeGame === 'ultimateth' && (uthDealing || uthStage !== 'betting' || (isMultiplayer && Object.keys(uthMpPlayers).length > 0))) ||
-                (activeGame === 'threecard' && (tcpDealing || tcpStage !== 'betting' || (isMultiplayer && Object.keys(tcpMpPlayers).length > 0))) ||
+                (activeGame === 'ultimateth' && (uthDealing || uthStage !== 'betting')) ||
+                (activeGame === 'threecard' && (tcpDealing || tcpStage !== 'betting')) ||
                 (activeGame === 'caribbeanstud' && (cspDealing || cspStage !== 'betting')) ||
                 (activeGame === 'crazy4poker' && (c4Dealing || c4Stage !== 'betting')) ||
                 (activeGame === 'highcardflush' && (hcfDealing || hcfStage !== 'betting')) ||
                 (activeGame === 'casinowar' && (warDealing || warStage !== 'betting')) ||
                 (activeGame === 'videopoker' && (vpDealing || vpStage === 'hold')) ||
-                (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting' || (isMultiplayer && Object.keys(pgMpPlayers).length > 0))) ||
-                (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting' || (isMultiplayer && Object.keys(msMpPlayers).length > 0))) ||
-                (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting' || (isMultiplayer && Object.keys(lirMpPlayers).length > 0))) ||
+                (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting')) ||
+                (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting')) ||
+                (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting')) ||
                 (activeGame === 'sicbo' && sicboRolling) ||
                 (activeGame === 'djwild' && (djDealing || djStage !== 'betting')) ||
                 (activeGame === 'keno' && (kenoDrawing || kenoAutoplayMode !== 'none'))
@@ -16379,14 +12962,27 @@ export default function CasinoGames() {
             </select>
           </div>
 
-          {/* Challenges */}
-          <button
-            type="button"
-            onClick={() => setShowChallengesPanel(true)}
-            className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
-          >
-            <Trophy size={14} /> Challenges
-          </button>
+          {/* Challenges / Progress */}
+          {challengeMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                const currentItem = getChallengeById(challengeStateRef.current, activeChallengeRun.challengeId);
+                if (currentItem) setInGameProgressItem(currentItem);
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
+            >
+              <Trophy size={14} /> Progress
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowChallengesPanel(true)}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
+            >
+              <Trophy size={14} /> Challenges
+            </button>
+          )}
 
           {/* Session Stats */}
           <button
@@ -16416,7 +13012,7 @@ export default function CasinoGames() {
           </button>
 
           {/* Autoplay toggle (A) */}
-          {['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame) && !isMultiplayer && (
+          {['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame) && (
             <button
               type="button"
               onClick={() => handleToggleAutoplay(activeGame)}
@@ -16435,7 +13031,7 @@ export default function CasinoGames() {
             <Coins size={16} className="text-amber-400" />
             <div className="text-left">
               <div className="text-[9px] text-amber-300/80 uppercase font-black">
-                {isMultiplayer ? (currentMpBettor?.name || 'Bankroll') : 'Bankroll'}
+                Bankroll
               </div>
               <div className="text-base font-black font-mono text-amber-300 leading-none">
                 {formatBankroll(bankroll)}
@@ -16445,117 +13041,13 @@ export default function CasinoGames() {
         </div>
       </div>
 
-      {/* MULTIPLAYER / PASS & PLAY TURN BANNER */}
-      {isMultiplayer && (
-        <div className="max-w-6xl mx-auto w-full mt-3 bg-gradient-to-r from-[#170a24] via-[#0d1c12] to-[#170a24] p-3.5 rounded-2xl border-2 border-amber-400/80 shadow-2xl flex items-center justify-between gap-3 flex-wrap z-10 animate-fade-in">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow">
-              <Users size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black text-amber-300 uppercase tracking-widest flex items-center gap-1">
-                  👥 Play with Friends: {currentSession.name}
-                </span>
-
-                {/* SWITCH DEALER DROPDOWN */}
-                <div className="flex items-center gap-1 bg-amber-950/90 px-2 py-0.5 rounded-lg border border-amber-500/50 text-[11px]">
-                  <Crown size={12} className="text-amber-400" />
-                  <span className="text-amber-300 font-bold">Dealer:</span>
-                  <select
-                    value={currentSession.assignedDealer || 'House'}
-                    onChange={(e) => handleSwitchSessionDealer(e.target.value)}
-                    className="bg-[#0c2214] text-amber-300 font-bold text-[11px] rounded px-1 py-0.5 border border-amber-400/40 focus:outline-none cursor-pointer"
-                  >
-                    <option value="House">House</option>
-                    {(currentSession.players || []).map((p) => (
-                      <option key={p.id} value={p.name}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* DEALER IS HOUSE TOGGLE BUTTON */}
-                <button
-                  type="button"
-                  onClick={handleToggleDealerIsHouse}
-                  className={`text-[10px] px-2 py-0.5 rounded-md font-extrabold border transition-colors cursor-pointer ${
-                    isDealerHouseOn
-                      ? 'bg-amber-500 text-black border-amber-300 shadow'
-                      : 'bg-slate-900 text-slate-300 border-slate-700'
-                  }`}
-                  title="Toggle whether dealer wins/pays non-dealer players"
-                >
-                  Dealer is House: {isDealerHouseOn ? 'ON (Dealer Pays/Wins)' : 'OFF (System Pays/Wins)'}
-                </button>
-              </div>
-
-              <div className="text-sm font-black text-white flex items-center gap-2 mt-1">
-                {currentMpBettor ? (
-                  <>
-                    <span>Current Turn:</span>
-                    <span className="text-amber-300 font-mono underline decoration-amber-400">{currentMpBettor.name}</span>
-                    <span className="text-xs font-mono text-emerald-400 font-bold bg-black/40 px-2 py-0.5 rounded border border-emerald-500/40">
-                      Bankroll: {money(currentMpBettor.bankroll)}
-                    </span>
-                  </>
-                ) : (
-                  <span>All Active Players</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-amber-300 bg-amber-950/80 px-3 py-1.5 rounded-xl border border-amber-600/60 shadow">
-              {activeGame === 'ultimateth'
-                ? (uthStage === 'showdown'
-                    ? 'Showdown'
-                    : uthStage === 'flop'
-                    ? `Flop Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
-                    : uthStage === 'turn'
-                    ? `Turn Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
-                    : uthStage === 'river'
-                    ? `River Action (${uthMpQueueIdx + 1}/${Math.max(1, uthMpQueue.length)})`
-                    : `Bet & Preflop (${mpCurrentBetIndex + 1}/${activeBettors.length})`)
-                : activeGame === 'threecard'
-                ? (tcpStage === 'showdown'
-                    ? 'Showdown'
-                    : `Player Turn (${mpCurrentBetIndex + 1}/${activeBettors.length})`)
-                : activeGame === 'videopoker'
-                ? `Player Turn (${mpCurrentBetIndex + 1}/${activeBettors.length}) · ${vpStage === 'hold' ? 'Hold & Draw' : vpStage === 'settled' ? 'Result' : 'Bet'}`
-                : activeGame === 'paigow'
-                ? (pgStage === 'showdown'
-                    ? 'Showdown'
-                    : `Player Turn (${mpCurrentBetIndex + 1}/${activeBettors.length}) · ${pgStage === 'setting' ? 'Set Hi & Lo' : 'Bet'}`)
-                : activeGame === 'mississippistud'
-                ? (msStage === 'showdown'
-                    ? 'Showdown'
-                    : msStage === 'street4'
-                    ? `4th Street (${msMpQueueIdx + 1}/${Math.max(1, msMpQueue.length)})`
-                    : msStage === 'street5'
-                    ? `5th Street (${msMpQueueIdx + 1}/${Math.max(1, msMpQueue.length)})`
-                    : `Bet & 3rd Street (${mpCurrentBetIndex + 1}/${activeBettors.length})`)
-                : activeGame === 'letitride'
-                ? (lirStage === 'showdown'
-                    ? 'Showdown'
-                    : lirStage === 'decision2'
-                    ? `4th Card (${lirMpQueueIdx + 1}/${Math.max(1, lirMpQueue.length)})`
-                    : `Bet & 3 Cards (${mpCurrentBetIndex + 1}/${activeBettors.length})`)
-                : (mpStage === 'wager' ? `Betting (${mpCurrentBetIndex + 1}/${activeBettors.length})` : mpStage === 'action' ? `Hand Action (${mpCurrentActionIndex + 1}/${activeBettors.length})` : mpStage === 'reveal' ? 'Show Bets' : 'Round Results')}
-            </span>
-          </div>
-        </div>
-      )}
-
       {challengeMode && (
         <div className="max-w-6xl mx-auto w-full mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/60 bg-amber-950/40 px-3 py-2 z-10">
           <div className="text-[11px] font-bold text-amber-200 flex items-center gap-2 flex-wrap">
             <Trophy size={14} className="text-amber-300" />
-            <span>{challengeSession.name}</span>
+            <span>{activeChallengeRun.name}</span>
             <span className="font-mono text-amber-300">
-              Bankroll: {(challengeSession.bankroll ?? 0).toLocaleString()} units
+              Bankroll: {(activeChallengeRun.bankroll ?? 0).toLocaleString()} units
             </span>
             <span className="text-amber-200/70">Bets 1-{CHALLENGE_MAX_BET} units</span>
           </div>
@@ -16574,43 +13066,43 @@ export default function CasinoGames() {
       {/* ============================================================== */}
       {(activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21) ? (() => {
         const BjView = activeGame === 'freebet' ? FreeBetBlackjackGame : isSpanish21 ? Spanish21Game : BlackjackGame;
-        return <BjView ctx={{ activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
+        return <BjView ctx={{ activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
       })() : activeGame === 'blackjackswitch' ? (
         <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound, trackChallenge: (payload) => recordChallenge(recordSwitchRound, payload) }} />
       ) : activeGame === 'doubledownmadness' ? (
-        <DoubleDownMadnessGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordDdmRound, payload) }} />
+        <DoubleDownMadnessGame ctx={{ activeChallengeId: activeChallengeRun?.challengeId || null, bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordDdmRound, payload) }} />
       ) : activeGame === 'roulette' ? (
-        <RouletteGame ctx={{ activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged, isUnfair, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, challengeWonNumbers, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber }} />
+        <RouletteGame ctx={{ currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged, isUnfair, lastRouletteBets, money, onWheelTransitionEnd: finalizeRouletteSpin, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
-        <BaccaratGame ctx={{ activeBettors, baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpStage, mpWagersPerPlayer, setBaccaratSelectedChip, totalBaccaratWagers }} />
+        <BaccaratGame ctx={{ baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isRigged, isUnfair, money, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
-        <CrapsGame ctx={{ activeBettors, crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentMpBettor, currentSession, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, handleSaveCurrentCrapsPlayerBets, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCrapsBettingMode, mpStage, mpWagersPerPlayer, setCrapsBets, setCrapsError, setCrapsSelectedChip, setMpCrapsBettingMode, setMpCrapsEditingPlayerId, setMpCurrentBetIndex, setMpStage, syncCrapsInputTextsFromBets }} />
+        <CrapsGame ctx={{ crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentSession: activeStatsEntity, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, isAdvantage, isRigged, isUnfair, money, setCrapsBets, setCrapsError, setCrapsSelectedChip, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (
-        <UltimateTexasHoldemGame ctx={{ bankroll, currentMpBettor, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleShowUthCards, handleUthFlopCheck, handleUthFlopPlay, handleUthTurnCheck, handleUthTurnPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isRigged, isUnfair, isMultiplayer, money, setMpStage, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthLastBetsByPlayer, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
+        <UltimateTexasHoldemGame ctx={{ bankroll, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleUthFlopCheck, handleUthFlopPlay, handleUthTurnCheck, handleUthTurnPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isRigged, isUnfair, money, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
       ) : activeGame === 'threecard' ? (
-        <ThreeCardPokerGame ctx={{ activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
+        <ThreeCardPokerGame ctx={{ bankroll, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPlay, isAdvantage, isRigged, isUnfair, money, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'caribbeanstud' ? (
-        <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setCspSelectedChip }} />
+        <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'crazy4poker' ? (
-        <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setC4SelectedChip }} />
+        <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isRigged, isUnfair, money, setC4SelectedChip }} />
       ) : activeGame === 'casinowar' ? (
-        <CasinoWarGame ctx={{ autoplayOn: autoplayGame === 'casinowar', bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setWarSelectedChip, warBets, warCounters, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
+        <CasinoWarGame ctx={{ autoplayOn: autoplayGame === 'casinowar', bankroll, currentWarTier, handleClearAllWarBets, handleClearWarBet, handleDealWar, handleNextWarHand, handleRebetWar, handleWarGoToWar, handleWarInputBlur, handleWarInputChange, handleWarSurrender, isAdvantage, isRigged, isUnfair, money, setWarSelectedChip, warBets, warCounters, warDealerCard, warDealing, warError, warInputTexts, warLastBets, warPlayerCard, warResultBanner, warSelectedChip, warStage, warWarDealerCard, warWarPlayerCard }} />
       ) : activeGame === 'djwild' ? (
-        <DjWildPokerGame ctx={{ bankroll, currentDjTier, djBets, djDealerCards, djDealing, djError, djInputTexts, djLastBets, djPlayerCards, djResultBanner, djSelectedChip, djStage, handleAddDjChip, handleClearAllDjBets, handleClearDjBet, handleDealDj, handleDjFold, handleDjInputBlur, handleDjInputChange, handleDjPlay, handleNextDjHand, handleRebetDj, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setDjSelectedChip }} />
+        <DjWildPokerGame ctx={{ bankroll, currentDjTier, djBets, djDealerCards, djDealing, djError, djInputTexts, djLastBets, djPlayerCards, djResultBanner, djSelectedChip, djStage, handleAddDjChip, handleClearAllDjBets, handleClearDjBet, handleDealDj, handleDjFold, handleDjInputBlur, handleDjInputChange, handleDjPlay, handleNextDjHand, handleRebetDj, isAdvantage, isRigged, isUnfair, money, setDjSelectedChip }} />
       ) : activeGame === 'highcardflush' ? (
-        <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isMultiplayer, isRigged, isUnfair, money, setHcfSelectedChip }} />
+        <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isRigged, isUnfair, money, setHcfSelectedChip }} />
       ) : activeGame === 'videopoker' ? (
-        <VideoPokerGame ctx={{ activeBettors, bankroll, currentVpTier, handleAdvanceVpMp, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
+        <VideoPokerGame ctx={{ bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
       ) : activeGame === 'paigow' ? (
-        <PaiGowGame ctx={{ currentMpBettor, currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleShowPgCards, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isMultiplayer, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgLastBetsByPlayer, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setMpStage, setPgSelectedChip }} />
+        <PaiGowGame ctx={{ currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setPgSelectedChip }} />
       ) : activeGame === 'mississippistud' ? (
-        <MississippiStudGame ctx={{ bankroll, currentMpBettor, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, handleShowMsCards, isAdvantage, isMultiplayer, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msLastBetsByPlayer, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMpStage, setMsSelectedChip }} />
+        <MississippiStudGame ctx={{ bankroll, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, isAdvantage, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMsSelectedChip }} />
       ) : activeGame === 'sicbo' ? (
-        <SicBoGame ctx={{ activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement }} />
+        <SicBoGame ctx={{ currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isRigged, isUnfair, money, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice }} />
       ) : activeGame === 'keno' ? (
-        <KenoGame ctx={{ activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setMpPendingKenoResults, updateMpRoundSettlement }} />
+        <KenoGame ctx={{ currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary }} />
       ) : activeGame === 'letitride' ? (
-        <LetItRideGame ctx={{ currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage }} />
+        <LetItRideGame ctx={{ currentLirTier, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, isAdvantage, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip }} />
       ) : null}
       </>
       )}

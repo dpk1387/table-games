@@ -4,7 +4,7 @@ import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULE
 import { Play } from 'lucide-react';
 
 export default function RouletteGame({ ctx }) {
-  const { activeBettors, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isMultiplayer, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, mpCurrentBetIndex, mpPendingRouletteResults, mpStage, mpWagersPerPlayer, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, challengeWonNumbers, setMpPendingRouletteResults, setRouletteSelectedChip, updateMpRoundSettlement, wheelAngle, winningNumber } = ctx;
+  const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber } = ctx;
 
   // A challenge run may switch wheels mid-session, so the felt, the paytable and the
   // wheel all follow the variant in play instead of the mode's own house rules.
@@ -38,8 +38,16 @@ export default function RouletteGame({ ctx }) {
             <div className="flex flex-col items-center gap-3 shrink-0">
               <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
                 <div
-                  className="w-full h-full rounded-full border-4 border-amber-400 shadow-2xl transition-all duration-[3500ms] cubic-bezier(0.15, 0.85, 0.35, 1.05)"
-                  style={{ transform: `rotate(${wheelAngle}deg)` }}
+                  className="w-full h-full rounded-full border-4 border-amber-400 shadow-2xl"
+                  style={{
+                    transform: `rotate(${wheelAngle}deg)`,
+                    transition: wheelAngle === 0 && !rouletteSpinning ? 'none' : 'transform 3500ms cubic-bezier(0.15, 0.85, 0.35, 1)',
+                  }}
+                  onTransitionEnd={(e) => {
+                    if (e.target === e.currentTarget && e.propertyName === 'transform') {
+                      onWheelTransitionEnd?.();
+                    }
+                  }}
                 >
                   {(() => {
                     const activeWheelNumbers = isAdvantage
@@ -117,7 +125,7 @@ export default function RouletteGame({ ctx }) {
               <button
                 type="button"
                 onClick={handleSpinRoulette}
-                disabled={(mpStage === 'wager' && rouletteBets.length === 0) || rouletteSpinning}
+                disabled={rouletteBets.length === 0 || rouletteSpinning}
                 className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-1.5"
               >
                 <Play size={16} />
@@ -205,18 +213,6 @@ export default function RouletteGame({ ctx }) {
                     : 'bg-purple-950 text-purple-200 border-purple-500'
                 }`}>
                   <div>{rouletteResultBanner.text}</div>
-                  {isMultiplayer && mpPendingRouletteResults && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateMpRoundSettlement(mpPendingRouletteResults);
-                        setMpPendingRouletteResults(null);
-                      }}
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black text-xs hover:brightness-110 cursor-pointer shadow-lg animate-pulse"
-                    >
-                      View Leaderboard →
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -253,33 +249,6 @@ export default function RouletteGame({ ctx }) {
               )}
             </div>
           </div>
-
-          {/* ALL PLAYERS ROULETTE BETS DISPLAY IN MULTIPLAYER REVEAL STAGE */}
-          {isMultiplayer && mpStage === 'reveal' && (
-            <div className="my-2 z-10 bg-[#130724] p-3.5 rounded-2xl border border-purple-500/60 shadow-xl space-y-2">
-              <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-purple-900/40 pb-1">
-                All Players Placed Bets — Ready to Spin Wheel!
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                {activeBettors.map((p) => {
-                  const pBets = mpWagersPerPlayer[p.id] || [];
-                  const playerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-                  const betItems = pBets.map((b) => `${b.label}: ${money(b.wager)}`);
-                  return (
-                    <div key={p.id} className="bg-[#1b0a33] p-2.5 rounded-xl border border-purple-800/60 flex flex-col gap-1">
-                      <div className="flex justify-between font-bold text-white border-b border-purple-900/40 pb-0.5">
-                        <span>{p.name}:</span>
-                        <span className="text-amber-300 font-extrabold">{money(playerTotal)}</span>
-                      </div>
-                      <div className="text-[11px] text-purple-200/90 leading-tight">
-                        {betItems.length > 0 ? betItems.join(' · ') : 'No bets'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* ROULETTE GRID */}
           <div className="my-2 z-10 overflow-x-auto">
@@ -1060,23 +1029,11 @@ export default function RouletteGame({ ctx }) {
               <button
                 type="button"
                 onClick={handleSpinRoulette}
-                disabled={(mpStage === 'wager' && rouletteBets.length === 0) || rouletteSpinning}
+                disabled={rouletteBets.length === 0 || rouletteSpinning}
                 className="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
               >
                 <Play size={18} />
-                {isMultiplayer ? (
-                  mpStage === 'wager' ? (
-                    mpCurrentBetIndex < activeBettors.length - 1 ? (
-                      <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                    ) : (
-                      <>Show Bets →</>
-                    )
-                  ) : (
-                    <>Spin Wheel</>
-                  )
-                ) : (
-                  'Spin Wheel'
-                )}
+                Spin Wheel
               </button>
             </div>
           </div>

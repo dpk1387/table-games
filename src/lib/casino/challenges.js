@@ -1,22 +1,37 @@
 // Long-running player challenges. Stored as one JSON blob in localStorage so the
-// progress survives session changes, and updated through the record* helpers below.
+// progress survives across games, and updated through the record* helpers below.
 
 export const CHALLENGE_STORAGE_KEY = 'casino_challenges_v1';
+export const CHALLENGE_RUNS_STORAGE_KEY = 'casino_challenge_runs_v1';
+export const ACTIVE_CHALLENGE_RUN_KEY = 'casino_active_challenge_id_v1';
+
 // Challenge tables run on an isolated bankroll counted in units: one unit is one
-// chip on screen, and every wager is capped between one and ten units.
+// chip on screen, and every wager is capped between one and five units.
 export const CHALLENGE_UNIT = 1;
 export const CHALLENGE_MIN_BET = 1;
-export const CHALLENGE_MAX_BET = 10;
+export const CHALLENGE_MAX_BET = 5;
 
 const UP_CARDS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const WAR_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const WAR_CARD_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const WAR_SUITS = [
+  ['s', '♠'],
+  ['h', '♥'],
+  ['d', '♦'],
+  ['c', '♣'],
+];
+const WAR_ALL_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const VP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const ROULETTE_NUMBERS = ['0', '00', '000', ...Array.from({ length: 36 }, (_, i) => String(i + 1))];
 const CRAPS_POINTS = [4, 5, 6, 8, 9, 10];
 const BACCARAT_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SICBO_TOTALS = Array.from({ length: 14 }, (_, i) => i + 4);
+
 // Ultimate Texas Hold'em starting hands: 13 pairs, 78 suited and 78 offsuit = 169.
-const POKER_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+export const POKER_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+
+export function formatUthHandLabel(key) {
+  return String(key || '').replace(/10/g, 'T');
+}
 
 // 'AA', 'AKs' or 'AKo' for the player's two hole cards, higher rank first.
 export function startingHandKey(cards = []) {
@@ -30,7 +45,7 @@ export function startingHandKey(cards = []) {
   return `${hi}${lo}${a.suit === b.suit ? 's' : 'o'}`;
 }
 
-const UTH_STARTING_HANDS = POKER_RANKS.flatMap((hi, i) =>
+export const UTH_STARTING_HANDS = POKER_RANKS.flatMap((hi, i) =>
   POKER_RANKS.map((lo, j) => {
     if (i === j) return `${hi}${lo}`;
     if (j > i) return `${hi}${lo}s`;
@@ -38,35 +53,69 @@ const UTH_STARTING_HANDS = POKER_RANKS.flatMap((hi, i) =>
   })
 );
 
+export const WAR_DISTINCT_CARDS = WAR_CARD_RANKS.flatMap((r) =>
+  WAR_SUITS.map(([s, sym]) => ({
+    key: `${r}-${s}`,
+    label: `${r}${sym}`,
+    rank: r,
+    suit: s,
+  }))
+);
+
+export const HCF_FLUSH_KEYS = [3, 4, 5, 6].flatMap((len) =>
+  [
+    ['s', '♠'],
+    ['h', '♥'],
+    ['d', '♦'],
+    ['c', '♣'],
+  ].map(([suit, sym]) => ({
+    key: `${len}-${suit}`,
+    label: `${len === 6 ? '6+' : len}-Card ${sym}`,
+    len,
+    suit,
+  }))
+);
+
 export function createEmptyChallengeState() {
   return {
-    blackjack: { played: 0, hard: {}, soft: {}, up: {} },
-    roulette: { played: 0, numbers: {} },
-    baccarat: { played: 0, two: {}, three: {} },
-    sicbo: { played: 0, totals: {} },
-    keno: { played: 0, caught: {} },
-    casinowar: { played: 0, ranks: {} },
-    videopoker: { played: 0, ranks: {} },
+    bjTotals: { played: 0, hard: {}, hardAt: {}, soft: {}, softAt: {} },
+    bjUpcards: { played: 0, up: {} },
+    roulette: { played: 0, numbers: {}, numbersAt: {} },
+    baccarat: { played: 0, two: {}, twoAt: {}, three: {}, threeAt: {} },
     crapsPoints: { played: 0, points: {}, sevens: 0, elevens: 0 },
-    crapsCombos: { played: 0, combos: {} },
-    uth: { played: 0, wins: {} },
-    freebet: { played: 0, pog: {}, twoTokenWins: 0 },
-    spanish21: { played: 0, ddAfterHit: 0, rescueWins: 0, fiveCard21: 0 },
-    blackjackswitch: { played: 0, bothWins: 0, bothSwitchWins: 0, bothSwitchDoubleWins: 0, push22Wins: 0 },
+    crapsCombos: { played: 0, combos: {}, combosAt: {} },
+    uth: { played: 0, wins: {}, winsAt: {} },
+    hcf: { played: 0, flushes: {}, flushesAt: {}, flushBonusWins: 0, sfBonusWins: 0 },
+    videopoker: { played: 0, ranks: {}, ranksAt: {} },
+    freebet: { played: 0, pog: {}, pogAt: {}, twoTokenWins: 0 },
+    spanish21Doubles: { played: 0, ddAfterHit: 0, rescueWins: 0 },
+    spanish21_21s: { played: 0, fiveCard21: 0, bonus678Or777: 0 },
+    switchBoth: { played: 0, bothWins: 0, push22Wins: 0 },
+    switchDouble: { played: 0, bothSwitchWins: 0, bothSwitchDoubleWins: 0 },
     doubledownmadness: { played: 0, ddAfterHit: 0, ddTwice: 0, ddRange: 0, ddThrice: 0 },
-    // Per-challenge bookkeeping: start date and the best result seen so far.
+    ddmSides: { played: 0, houseMoneyWins: 0, push22Wins: 0, player21s: 0, dealerBustWins: 0 },
+    sicbo: { played: 0, totals: {}, totalsAt: {} },
+    warCards: { played: 0, cards: {}, cardsAt: {} },
+    warWars: { played: 0, ranks: {}, ranksAt: {} },
+    keno: { played: 0, caught: {}, caughtAt: {} },
+    // Per-challenge bookkeeping: start date, best result, and finished run history.
     meta: {},
   };
 }
 
-function bump(map, key) {
+function bump(map, key, atMap = null, playedCount = null) {
   map[key] = (map[key] || 0) + 1;
+  if (atMap && atMap[key] == null && playedCount != null) {
+    atMap[key] = playedCount;
+  }
 }
 
 function cloneBucket(bucket) {
   const out = { ...bucket };
   for (const key of Object.keys(bucket)) {
-    if (bucket[key] && typeof bucket[key] === 'object') out[key] = { ...bucket[key] };
+    const val = bucket[key];
+    if (Array.isArray(val)) out[key] = [...val];
+    else if (val && typeof val === 'object') out[key] = { ...val };
   }
   return out;
 }
@@ -77,6 +126,50 @@ function mergeState(base) {
   for (const key of Object.keys(empty)) {
     out[key] = { ...empty[key], ...(base?.[key] || {}) };
     out[key] = cloneBucket(out[key]);
+  }
+  // Migrate legacy single-bucket keys if the split buckets don't exist yet.
+  if (base?.blackjack && !base?.bjTotals) {
+    out.bjTotals = cloneBucket({
+      played: base.blackjack.played || 0,
+      hard: base.blackjack.hard || {},
+      hardAt: base.blackjack.hardAt || {},
+      soft: base.blackjack.soft || {},
+      softAt: base.blackjack.softAt || {},
+    });
+  }
+  if (base?.blackjack && !base?.bjUpcards) {
+    out.bjUpcards = cloneBucket({
+      played: base.blackjack.played || 0,
+      up: base.blackjack.up || {},
+    });
+  }
+  if (base?.spanish21 && !base?.spanish21Doubles) {
+    out.spanish21Doubles = {
+      played: base.spanish21.played || 0,
+      ddAfterHit: base.spanish21.ddAfterHit || 0,
+      rescueWins: base.spanish21.rescueWins || 0,
+    };
+  }
+  if (base?.spanish21 && !base?.spanish21_21s) {
+    out.spanish21_21s = {
+      played: base.spanish21.played || 0,
+      fiveCard21: base.spanish21.fiveCard21 || 0,
+      bonus678Or777: base.spanish21.bonus678Or777 || 0,
+    };
+  }
+  if (base?.blackjackswitch && !base?.switchBoth) {
+    out.switchBoth = {
+      played: base.blackjackswitch.played || 0,
+      bothWins: base.blackjackswitch.bothWins || 0,
+      push22Wins: base.blackjackswitch.push22Wins || 0,
+    };
+  }
+  if (base?.blackjackswitch && !base?.switchDouble) {
+    out.switchDouble = {
+      played: base.blackjackswitch.played || 0,
+      bothSwitchWins: base.blackjackswitch.bothSwitchWins || 0,
+      bothSwitchDoubleWins: base.blackjackswitch.bothSwitchDoubleWins || 0,
+    };
   }
   return out;
 }
@@ -90,28 +183,147 @@ export function loadChallengeState() {
   }
 }
 
-// A bankroll that reaches zero ends the run, so that game's progress starts over.
+// Isolated challenge run storage (completely separate from casino sessions).
+export function loadChallengeRuns() {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(CHALLENGE_RUNS_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveChallengeRuns(runs) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(CHALLENGE_RUNS_STORAGE_KEY, JSON.stringify(runs || {}));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+export function loadActiveChallengeId() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    return window.localStorage.getItem(ACTIVE_CHALLENGE_RUN_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveChallengeId(id) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (id) window.localStorage.setItem(ACTIVE_CHALLENGE_RUN_KEY, String(id));
+    else window.localStorage.removeItem(ACTIVE_CHALLENGE_RUN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearChallengeRunById(challengeId) {
+  const runs = loadChallengeRuns();
+  const activeId = loadActiveChallengeId();
+  let removedActive = false;
+  const next = {};
+  Object.entries(runs).forEach(([id, run]) => {
+    if (run && run.challengeId === challengeId) {
+      if (id === activeId) removedActive = true;
+    } else if (run) {
+      next[id] = run;
+    }
+  });
+  saveChallengeRuns(next);
+  if (removedActive) saveActiveChallengeId(null);
+  return next;
+}
+
+export function clearChallengeRunsForGame(gameKey) {
+  const runs = loadChallengeRuns();
+  const activeId = loadActiveChallengeId();
+  let removedActive = false;
+  const next = {};
+  Object.entries(runs).forEach(([id, run]) => {
+    if (run && run.gameKey === gameKey) {
+      if (id === activeId) removedActive = true;
+    } else if (run) {
+      next[id] = run;
+    }
+  });
+  saveChallengeRuns(next);
+  if (removedActive) saveActiveChallengeId(null);
+  return next;
+}
+
+// Each challenge ID owns its own isolated progress bucket so multi-challenge
+// games never contaminate or wipe sibling challenges.
+const CHALLENGE_BUCKET_BY_ID = {
+  'bj-totals': 'bjTotals',
+  'bj-upcards': 'bjUpcards',
+  'roulette-straight': 'roulette',
+  'baccarat-totals': 'baccarat',
+  'craps-points': 'crapsPoints',
+  'craps-combos': 'crapsCombos',
+  'uth-starters': 'uth',
+  'hcf-flushes': 'hcf',
+  'vp-quads': 'videopoker',
+  'freebet-gold': 'freebet',
+  'spanish21-doubles': 'spanish21Doubles',
+  'spanish21-21s': 'spanish21_21s',
+  'switch-both': 'switchBoth',
+  'switch-double': 'switchDouble',
+  'ddm-mastery': 'doubledownmadness',
+  'ddm-sides': 'ddmSides',
+  'sicbo-totals': 'sicbo',
+  'war-cards': 'warCards',
+  'war-wars': 'warWars',
+  'keno-catch': 'keno',
+};
+
 const GAME_BUCKETS = {
-  blackjack: ['blackjack'],
+  blackjack: ['bjTotals', 'bjUpcards'],
   roulette: ['roulette'],
   baccarat: ['baccarat'],
   sicbo: ['sicbo'],
   keno: ['keno'],
-  casinowar: ['casinowar'],
+  casinowar: ['warCards', 'warWars'],
+  highcardflush: ['hcf'],
   videopoker: ['videopoker'],
   craps: ['crapsPoints', 'crapsCombos'],
   ultimateth: ['uth'],
   freebet: ['freebet'],
-  spanish21: ['spanish21'],
-  blackjackswitch: ['blackjackswitch'],
-  doubledownmadness: ['doubledownmadness'],
+  spanish21: ['spanish21Doubles', 'spanish21_21s'],
+  blackjackswitch: ['switchBoth', 'switchDouble'],
+  doubledownmadness: ['doubledownmadness', 'ddmSides'],
 };
+
+export function resetChallengeById(state, challengeId) {
+  const empty = createEmptyChallengeState();
+  const out = mergeState(state);
+  const item = getChallengeById(out, challengeId);
+  if (item) {
+    const meta = { ...(out.meta[item.id] || {}) };
+    if (!meta.best?.won) {
+      const prev = meta.best?.progress || 0;
+      if (item.done > prev) {
+        meta.best = { won: false, progress: item.done, total: item.total, at: Date.now() };
+      }
+    }
+    meta.startedAt = Date.now();
+    out.meta[item.id] = meta;
+  }
+  const bucket = CHALLENGE_BUCKET_BY_ID[challengeId];
+  if (bucket && empty[bucket]) {
+    out[bucket] = empty[bucket];
+  }
+  return out;
+}
 
 export function resetChallengeGame(state, gameKey) {
   const empty = createEmptyChallengeState();
   const out = mergeState(state);
   const ids = new Set();
-  // A busted run is still worth remembering: keep the furthest progress it reached.
   for (const item of getChallengeGroups(out).flatMap((g) => g.items)) {
     if (item.gameKey !== gameKey) continue;
     ids.add(item.id);
@@ -124,9 +336,52 @@ export function resetChallengeGame(state, gameKey) {
   }
   for (const bucket of GAME_BUCKETS[gameKey] || []) out[bucket] = empty[bucket];
   if (ids.size > 0) {
-    // A new run starts now, so its stopwatch starts from zero too.
     for (const id of ids) out.meta[id] = { ...out.meta[id], startedAt: Date.now() };
   }
+  return out;
+}
+
+export function recordChallengeRunResult(state, run, { won = false, item = null } = {}) {
+  const out = mergeState(state);
+  const challengeId = run?.challengeId || item?.id;
+  if (!challengeId) return out;
+  const resolvedItem = item || getChallengeById(out, challengeId);
+  const meta = { ...(out.meta[challengeId] || {}) };
+  const prevHistory = Array.isArray(meta.history) ? [...meta.history] : [];
+
+  const plays = resolvedItem?.played ?? run?.roundsPlayed ?? 0;
+  const done = resolvedItem?.done ?? 0;
+  const total = resolvedItem?.total ?? 0;
+  const startBankroll = run?.initialBankroll ?? resolvedItem?.bankrollUnits ?? 0;
+  const endBankroll = won ? Math.max(0, run?.bankroll ?? 0) : 0;
+  const peakBankroll = Math.max(startBankroll, run?.peakBankroll ?? startBankroll, endBankroll);
+
+  const entry = {
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    won: Boolean(won),
+    progress: won ? total : done,
+    total,
+    plays,
+    unit: resolvedItem?.unit || 'rounds',
+    roundsPlayed: run?.roundsPlayed ?? plays,
+    startBankroll,
+    endBankroll,
+    peakBankroll,
+    at: Date.now(),
+  };
+
+  meta.history = [entry, ...prevHistory].slice(0, 50);
+  if (won) {
+    if (!meta.best?.won || plays < meta.best.units) {
+      meta.best = { won: true, units: plays, at: entry.at };
+    }
+  } else if (!meta.best?.won) {
+    const prev = meta.best?.progress || 0;
+    if (done > prev) {
+      meta.best = { won: false, progress: done, total, at: entry.at };
+    }
+  }
+  out.meta[challengeId] = meta;
   return out;
 }
 
@@ -148,145 +403,227 @@ export function saveChallengeState(state) {
 export function resetChallengeState() {
   const empty = createEmptyChallengeState();
   saveChallengeState(empty);
+  saveChallengeRuns({});
+  saveActiveChallengeId(null);
   return empty;
 }
 
 // ---------------------------------------------------------------- recorders
+// Every recorder inspects `challengeId` so a hand/roll only updates the active
+// challenge being attempted.
 
 /**
  * hands: [{ total, isSoft, won }], dealerUpcard: 'A' | '2'..'9' | '10' | 'J' | 'Q' | 'K'
  */
-export function recordBlackjackRound(state, { hands = [], dealerUpcard = null } = {}) {
-  const bj = cloneBucket(state.blackjack);
+export function recordBlackjackRound(state, { hands = [], dealerUpcard = null, challengeId = null } = {}) {
+  if (challengeId === 'bj-upcards') {
+    const b = cloneBucket(state.bjUpcards);
+    b.played += 1;
+    const up = dealerUpcard == null ? null : String(dealerUpcard);
+    for (const hand of hands) {
+      if (!hand?.won || !up) continue;
+      bump(b.up, up);
+    }
+    return { ...state, bjUpcards: b };
+  }
+  if (challengeId && challengeId !== 'bj-totals') return state;
+  const bj = cloneBucket(state.bjTotals);
   bj.played += 1;
-  const up = dealerUpcard == null ? null : String(dealerUpcard);
   for (const hand of hands) {
     if (!hand?.won) continue;
     const total = Number(hand.total) || 0;
     if (hand.isSoft) {
-      if (total >= 12 && total <= 21) bump(bj.soft, total);
+      if (total >= 12 && total <= 21) bump(bj.soft, total, bj.softAt, bj.played);
     } else if (total >= 4 && total <= 21) {
-      bump(bj.hard, total);
+      bump(bj.hard, total, bj.hardAt, bj.played);
     }
-    if (up) bump(bj.up, up);
   }
-  return { ...state, blackjack: bj };
+  return { ...state, bjTotals: bj };
 }
 
 /** straightBets: the numbers covered by straight-up wagers this spin. */
-export function recordRouletteSpin(state, { number, straightBets = [] } = {}) {
+export function recordRouletteSpin(state, { number, straightBets = [], challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'roulette-straight') return state;
   const r = cloneBucket(state.roulette);
   r.played += 1;
   const key = String(number);
-  if (straightBets.length <= 2 && straightBets.map(String).includes(key)) bump(r.numbers, key);
+  if (straightBets.length <= 2 && straightBets.map(String).includes(key)) {
+    bump(r.numbers, key, r.numbersAt, r.played);
+  }
   return { ...state, roulette: r };
 }
 
 /** winners: [{ total, cards }] for each winning main bet (player or banker side). */
-export function recordBaccaratRound(state, { winners = [] } = {}) {
+export function recordBaccaratRound(state, { winners = [], challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'baccarat-totals') return state;
   const b = cloneBucket(state.baccarat);
   b.played += 1;
   for (const w of winners) {
     const total = Number(w?.total) || 0;
     const cards = Number(w?.cards) || 0;
     if (total < 1 || total > 9) continue;
-    if (cards === 2) bump(b.two, total);
-    else if (cards >= 3) bump(b.three, total);
+    if (cards === 2) bump(b.two, total, b.twoAt, b.played);
+    else if (cards >= 3) bump(b.three, total, b.threeAt, b.played);
   }
   return { ...state, baccarat: b };
 }
 
 /** betCount: total wagers placed on the layout this roll; wonTotals: total bets that won. */
-export function recordSicBoRoll(state, { betCount = 0, wonTotals = [] } = {}) {
+export function recordSicBoRoll(state, { betCount = 0, wonTotals = [], challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'sicbo-totals') return state;
   const s = cloneBucket(state.sicbo);
   s.played += 1;
-  if (betCount <= 2) wonTotals.forEach((t) => bump(s.totals, Number(t)));
+  if (betCount <= 2) wonTotals.forEach((t) => bump(s.totals, Number(t), s.totalsAt, s.played));
   return { ...state, sicbo: s };
 }
 
-/** caught: numbers hit on the ticket (only recorded when the ticket won and had >= 6 spots). */
-export function recordKenoTicket(state, { caught = [], isWin = false, spots = 0 } = {}) {
+/**
+ * caught: numbers hit on the ticket.
+ * Only recorded when the ticket won, had >= 6 spots, AND paid strictly more than 1 for 1 (mult > 1).
+ */
+export function recordKenoTicket(state, { caught = [], isWin = false, mult = 0, spots = 0, challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'keno-catch') return state;
   const k = cloneBucket(state.keno);
   k.played += 1;
-  if (isWin && Number(spots) >= 6) caught.forEach((n) => bump(k.caught, Number(n)));
+  if (isWin && Number(mult) > 1 && Number(spots) >= 6) {
+    caught.forEach((n) => bump(k.caught, Number(n), k.caughtAt, k.played));
+  }
   return { ...state, keno: k };
 }
 
-export function recordCasinoWarHand(state, { rank = null, won = false } = {}) {
-  const w = cloneBucket(state.casinowar);
+/** Casino War: splits cleanly between 'war-cards' (distinct 3-A cards) and 'war-wars' (win a war 2-A). */
+export function recordCasinoWarHand(
+  state,
+  { rank = null, suit = null, won = false, wentToWar = false, warWon = false, challengeId = null } = {}
+) {
+  if (challengeId === 'war-wars') {
+    const w = cloneBucket(state.warWars);
+    w.played += 1;
+    if (wentToWar && warWon && rank) bump(w.ranks, String(rank), w.ranksAt, w.played);
+    return { ...state, warWars: w };
+  }
+  if (challengeId && challengeId !== 'war-cards') return state;
+  const w = cloneBucket(state.warCards);
   w.played += 1;
-  if (won && rank) bump(w.ranks, String(rank));
-  return { ...state, casinowar: w };
+  if (won && rank && suit) {
+    const rStr = String(rank);
+    if (WAR_CARD_RANKS.includes(rStr)) {
+      bump(w.cards, `${rStr}-${String(suit)}`, w.cardsAt, w.played);
+    }
+  }
+  return { ...state, warCards: w };
 }
 
-export function recordVideoPokerHand(state, { quadRank = null } = {}) {
+export function recordVideoPokerHand(state, { quadRank = null, challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'vp-quads') return state;
   const v = cloneBucket(state.videopoker);
   v.played += 1;
-  if (quadRank) bump(v.ranks, String(quadRank));
+  if (quadRank) bump(v.ranks, String(quadRank), v.ranksAt, v.played);
   return { ...state, videopoker: v };
 }
 
 /** cards: the player's two hole cards; won: true only when the hand beat the dealer. */
-export function recordUthHand(state, { cards = [], won = false } = {}) {
+export function recordUthHand(state, { cards = [], won = false, challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'uth-starters') return state;
   const u = cloneBucket(state.uth);
   u.played += 1;
   const key = startingHandKey(cards);
-  if (won && key) bump(u.wins, key);
+  if (won && key) bump(u.wins, key, u.winsAt, u.played);
   return { ...state, uth: u };
 }
 
 /** Free Bet Blackjack: pogTokens is the largest number of house tokens a hand collected. */
-export function recordFreeBetRound(state, { pogTokens = 0, hands = [] } = {}) {
+export function recordFreeBetRound(state, { pogTokens = 0, hands = [], challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'freebet-gold') return state;
   const f = cloneBucket(state.freebet);
   f.played += 1;
   const tier = Math.min(5, Math.max(0, Math.round(Number(pogTokens) || 0)));
   // Collecting 5 tokens in one hand only fills the top tier, not tiers 1-4.
-  if (tier > 0) bump(f.pog, tier);
+  if (tier > 0) bump(f.pog, tier, f.pogAt, f.played);
   for (const hand of hands) {
     if (hand?.won && (hand.freeTokens || 0) >= 2) f.twoTokenWins += 1;
   }
   return { ...state, freebet: f };
 }
 
-/** Spanish 21: hands carry { won, cards, total, doubledAfterHit, rescued }. */
-export function recordSpanish21Round(state, { hands = [] } = {}) {
-  const s = cloneBucket(state.spanish21);
+/** Spanish 21: hands carry { won, cards, total, doubledAfterHit, rescued, is678Or777 }. */
+export function recordSpanish21Round(state, { hands = [], challengeId = null } = {}) {
+  if (challengeId === 'spanish21-21s') {
+    const s = cloneBucket(state.spanish21_21s);
+    s.played += 1;
+    for (const hand of hands) {
+      if (!hand?.won) continue;
+      if ((hand.cards || 0) >= 5 && Number(hand.total) === 21) s.fiveCard21 += 1;
+      if (hand.is678Or777) s.bonus678Or777 += 1;
+    }
+    return { ...state, spanish21_21s: s };
+  }
+  if (challengeId && challengeId !== 'spanish21-doubles') return state;
+  const s = cloneBucket(state.spanish21Doubles);
   s.played += 1;
   for (const hand of hands) {
+    // Double Down Rescue ends with outcome 'rescue' (not 'won'), so check rescued before won.
+    if (hand?.rescued) {
+      s.rescueWins += 1;
+      continue;
+    }
     if (!hand?.won) continue;
-    if (hand.doubledAfterHit && !hand.rescued) s.ddAfterHit += 1;
-    if (hand.rescued) s.rescueWins += 1;
-    if ((hand.cards || 0) >= 5 && Number(hand.total) === 21) s.fiveCard21 += 1;
+    if (hand.doubledAfterHit) s.ddAfterHit += 1;
   }
-  return { ...state, spanish21: s };
+  return { ...state, spanish21Doubles: s };
 }
 
 /** Blackjack Switch: hands carry { won, push, doubled } for the two final hands. */
-export function recordSwitchRound(state, { hands = [], dealerTotal = 0, hasSwitched = false } = {}) {
-  const b = cloneBucket(state.blackjackswitch);
-  b.played += 1;
+export function recordSwitchRound(state, { hands = [], dealerTotal = 0, hasSwitched = false, challengeId = null } = {}) {
   const wins = hands.filter((h) => h.won).length;
   const pushes = hands.filter((h) => h.push).length;
   const bothWin = hands.length >= 2 && wins === hands.length && pushes === 0;
-  if (bothWin) {
-    b.bothWins += 1;
-    if (hasSwitched) {
+
+  if (challengeId === 'switch-double') {
+    const b = cloneBucket(state.switchDouble);
+    b.played += 1;
+    if (bothWin && hasSwitched) {
       b.bothSwitchWins += 1;
       if (hands.some((h) => h.doubled)) b.bothSwitchDoubleWins += 1;
     }
+    return { ...state, switchDouble: b };
   }
+  if (challengeId && challengeId !== 'switch-both') return state;
+  const b = cloneBucket(state.switchBoth);
+  b.played += 1;
+  if (bothWin) b.bothWins += 1;
   // Dealer 22 pushes one hand, so the other hand has to win or push as well.
   if (Number(dealerTotal) === 22 && hands.length >= 2 && pushes >= 1 && wins + pushes === hands.length) {
     b.push22Wins += 1;
   }
-  return { ...state, blackjackswitch: b };
+  return { ...state, switchBoth: b };
 }
 
 /** Double Down Madness: one hand per round, re-doubled any number of times. */
 export function recordDdmRound(
   state,
-  { won = false, doublesUsed = 0, doubledAfterHit = false, doubledInRange = false } = {}
+  {
+    won = false,
+    doublesUsed = 0,
+    doubledAfterHit = false,
+    doubledInRange = false,
+    houseMoneyWin = false,
+    push22Win = false,
+    player21OrBj = false,
+    dealerBustWin = false,
+    challengeId = null,
+  } = {}
 ) {
+  if (challengeId === 'ddm-sides') {
+    const d = cloneBucket(state.ddmSides);
+    d.played += 1;
+    if (houseMoneyWin) d.houseMoneyWins += 1;
+    if (push22Win) d.push22Wins += 1;
+    if (player21OrBj) d.player21s += 1;
+    if (dealerBustWin) d.dealerBustWins += 1;
+    return { ...state, ddmSides: d };
+  }
+  if (challengeId && challengeId !== 'ddm-mastery') return state;
   const d = cloneBucket(state.doubledownmadness);
   d.played += 1;
   if (won) {
@@ -298,10 +635,42 @@ export function recordDdmRound(
   return { ...state, doubledownmadness: d };
 }
 
+/** High Card Flush: main flushes across 4 lengths & 4 suits, plus flush bonus and straight flush bonus. */
+export function recordHcfRound(
+  state,
+  {
+    mainWon = false,
+    flushLength = 0,
+    flushSuit = null,
+    flushBonusWon = false,
+    straightFlushBonusWon = false,
+    challengeId = null,
+  } = {}
+) {
+  if (challengeId && challengeId !== 'hcf-flushes') return state;
+  const h = cloneBucket(state.hcf);
+  h.played += 1;
+  if (mainWon && Number(flushLength) >= 3 && flushSuit) {
+    const cappedLen = Math.min(6, Math.max(3, Number(flushLength) || 3));
+    const key = `${cappedLen}-${String(flushSuit)}`;
+    bump(h.flushes, key);
+    if ((h.flushes[key] || 0) >= 5 && h.flushesAt[key] == null) {
+      h.flushesAt[key] = h.played;
+    }
+  }
+  if (flushBonusWon) h.flushBonusWins += 1;
+  if (straightFlushBonusWon) h.sfBonusWins += 1;
+  return { ...state, hcf: h };
+}
+
 /**
  * pointBefore: null on a come-out roll; madePoint: true when the established point was won.
  */
-export function recordCrapsPointRoll(state, { pointBefore = null, sum = 0, passLineActive = false, madePoint = false } = {}) {
+export function recordCrapsPointRoll(
+  state,
+  { pointBefore = null, sum = 0, passLineActive = false, madePoint = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'craps-points') return state;
   const c = cloneBucket(state.crapsPoints);
   c.played += 1;
   if (passLineActive) {
@@ -315,15 +684,16 @@ export function recordCrapsPointRoll(state, { pointBefore = null, sum = 0, passL
 /** wonLineOrPlace: a pass line, come or place bet won on this roll. */
 export function recordCrapsComboRoll(
   state,
-  { d1 = 0, d2 = 0, wonLineOrPlace = false, placeBetCount = 0, pointBefore = null } = {}
+  { d1 = 0, d2 = 0, wonLineOrPlace = false, placeBetCount = 0, pointBefore = null, challengeId = null } = {}
 ) {
+  if (challengeId && challengeId !== 'craps-combos') return state;
   const c = cloneBucket(state.crapsCombos);
   c.played += 1;
   // 2, 3 and 12 only ever resolve on the come-out roll (craps or the bar-12 push),
   // so those three combos are won by the come-out result instead of a line bet.
   const comeOutCraps = pointBefore === null && [2, 3, 12].includes(d1 + d2);
   if ((wonLineOrPlace && placeBetCount <= 1) || comeOutCraps) {
-    if (d1 >= 1 && d2 >= 1) bump(c.combos, `${d1}-${d2}`);
+    if (d1 >= 1 && d2 >= 1) bump(c.combos, `${d1}-${d2}`, c.combosAt, c.played);
   }
   return { ...state, crapsCombos: c };
 }
@@ -342,7 +712,13 @@ const HARD_TOTALS = Array.from({ length: 18 }, (_, i) => i + 4);
 const SOFT_TOTALS = Array.from({ length: 10 }, (_, i) => i + 12);
 
 function keyList(entries) {
-  return entries.map(([key, label, count = 0, target = 1]) => ({ key: String(key), label, count, target }));
+  return entries.map(([key, label, count = 0, target = 1, completedAt = null]) => ({
+    key: String(key),
+    label,
+    count,
+    target,
+    completedAt: completedAt ?? null,
+  }));
 }
 
 function bestFor(state, id, unit) {
@@ -354,13 +730,14 @@ function bestFor(state, id, unit) {
 
 export function getChallengeGroups(state) {
   const s = mergeState(state);
-  const bjTotalsDone = countKeys(s.blackjack.hard, HARD_TOTALS) + countKeys(s.blackjack.soft, SOFT_TOTALS);
-  const upDone = UP_CARDS.reduce((n, r) => n + Math.min(10, s.blackjack.up[r] || 0), 0);
+  const bjTotalsDone = countKeys(s.bjTotals.hard, HARD_TOTALS) + countKeys(s.bjTotals.soft, SOFT_TOTALS);
+  const upDone = UP_CARDS.reduce((n, r) => n + Math.min(10, s.bjUpcards.up[r] || 0), 0);
   const rouletteDone = countKeys(s.roulette.numbers, ROULETTE_NUMBERS);
   const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TOTALS) + countKeys(s.baccarat.three, BACCARAT_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
-  const warDone = countKeys(s.casinowar.ranks, WAR_RANKS);
+  const warCardsDone = WAR_DISTINCT_CARDS.filter((c) => s.warCards.cards[c.key]).length;
+  const warWarsDone = countKeys(s.warWars.ranks, WAR_ALL_RANKS);
   const vpDone = countKeys(s.videopoker.ranks, VP_RANKS);
   const pointsDone = CRAPS_POINTS.reduce((n, p) => n + Math.min(25, s.crapsPoints.points[p] || 0), 0);
   const uthDone = UTH_STARTING_HANDS.filter((k) => s.uth.wins[k]).length;
@@ -372,18 +749,29 @@ export function getChallengeGroups(state) {
   const twoToken = Math.min(15, s.freebet.twoTokenWins || 0);
   const freebetDone = pogDone + twoToken;
 
-  const s21 = {
-    ddAfterHit: Math.min(10, s.spanish21.ddAfterHit || 0),
-    rescue: Math.min(10, s.spanish21.rescueWins || 0),
-    fiveCard: Math.min(10, s.spanish21.fiveCard21 || 0),
+  const s21Doubles = {
+    ddAfterHit: Math.min(15, s.spanish21Doubles.ddAfterHit || 0),
+    rescue: Math.min(15, s.spanish21Doubles.rescueWins || 0),
   };
+  const s21DoublesDone = s21Doubles.ddAfterHit + s21Doubles.rescue;
 
-  const sw = {
-    bothWins: Math.min(50, s.blackjackswitch.bothWins || 0),
-    bothSwitch: Math.min(20, s.blackjackswitch.bothSwitchWins || 0),
-    bothSwitchDouble: Math.min(15, s.blackjackswitch.bothSwitchDoubleWins || 0),
-    push22: Math.min(10, s.blackjackswitch.push22Wins || 0),
+  const s21_21s = {
+    fiveCard: Math.min(15, s.spanish21_21s.fiveCard21 || 0),
+    bonus678Or777: Math.min(10, s.spanish21_21s.bonus678Or777 || 0),
   };
+  const s21_21sDone = s21_21s.fiveCard + s21_21s.bonus678Or777;
+
+  const swBoth = {
+    bothWins: Math.min(50, s.switchBoth.bothWins || 0),
+    push22: Math.min(10, s.switchBoth.push22Wins || 0),
+  };
+  const swBothDone = swBoth.bothWins + swBoth.push22;
+
+  const swDouble = {
+    bothSwitch: Math.min(25, s.switchDouble.bothSwitchWins || 0),
+    bothSwitchDouble: Math.min(20, s.switchDouble.bothSwitchDoubleWins || 0),
+  };
+  const swDoubleDone = swDouble.bothSwitch + swDouble.bothSwitchDouble;
 
   const dd = {
     afterHit: Math.min(10, s.doubledownmadness.ddAfterHit || 0),
@@ -391,6 +779,20 @@ export function getChallengeGroups(state) {
     range: Math.min(10, s.doubledownmadness.ddRange || 0),
     thrice: Math.min(2, s.doubledownmadness.ddThrice || 0),
   };
+  const ddDone = dd.afterHit + dd.twice + dd.range + dd.thrice;
+
+  const ddmSides = {
+    houseMoney: Math.min(15, s.ddmSides.houseMoneyWins || 0),
+    push22: Math.min(10, s.ddmSides.push22Wins || 0),
+    player21: Math.min(15, s.ddmSides.player21s || 0),
+    dealerBust: Math.min(25, s.ddmSides.dealerBustWins || 0),
+  };
+  const ddmSidesDone = ddmSides.houseMoney + ddmSides.push22 + ddmSides.player21 + ddmSides.dealerBust;
+
+  const hcfFlushDone = HCF_FLUSH_KEYS.reduce((n, c) => n + Math.min(5, s.hcf.flushes[c.key] || 0), 0);
+  const hcfFlushBonusDone = Math.min(15, s.hcf.flushBonusWins || 0);
+  const hcfSfBonusDone = Math.min(5, s.hcf.sfBonusWins || 0);
+  const hcfDone = hcfFlushDone + hcfFlushBonusDone + hcfSfBonusDone;
 
   const crapsTotal = pointsDone
     + Math.min(25, s.crapsPoints.sevens)
@@ -400,6 +802,7 @@ export function getChallengeGroups(state) {
     ...base,
     pct: pct(base.done, base.total),
     best: bestFor(s, base.id, base.unit),
+    history: Array.isArray(s.meta?.[base.id]?.history) ? s.meta[base.id].history : [],
     startedAt: s.meta?.[base.id]?.startedAt || null,
   });
 
@@ -415,12 +818,12 @@ export function getChallengeGroups(state) {
           name: 'Every Hand Wins',
           detail: 'Win with every hard 4-21 and soft 12-21 hand.',
           unit: 'hands',
-          played: s.blackjack.played,
+          played: s.bjTotals.played,
           done: bjTotalsDone,
           total: 28,
           keys: keyList([
-            ...HARD_TOTALS.map((t) => [`hard-${t}`, `Hard ${t}`, s.blackjack.hard[t] ? 1 : 0, 1]),
-            ...SOFT_TOTALS.map((t) => [`soft-${t}`, `Soft ${t}`, s.blackjack.soft[t] ? 1 : 0, 1]),
+            ...HARD_TOTALS.map((t) => [`hard-${t}`, `Hard ${t}`, s.bjTotals.hard[t] ? 1 : 0, 1, s.bjTotals.hardAt?.[t] ?? null]),
+            ...SOFT_TOTALS.map((t) => [`soft-${t}`, `Soft ${t}`, s.bjTotals.soft[t] ? 1 : 0, 1, s.bjTotals.softAt?.[t] ?? null]),
           ]),
         }),
         item({
@@ -431,173 +834,10 @@ export function getChallengeGroups(state) {
           name: 'Upcard Domination',
           detail: 'Beat every dealer upcard ten times each (10, J, Q, K count separately).',
           unit: 'hands',
-          played: s.blackjack.played,
+          played: s.bjUpcards.played,
           done: upDone,
           total: 130,
-          keys: keyList(UP_CARDS.map((r) => [r, r, Math.min(10, s.blackjack.up[r] || 0), 10])),
-        }),
-        item({
-          id: 'freebet-gold',
-          gameKey: 'freebet',
-          accent: 'blue',
-          bankrollUnits: 200,
-          name: 'Gold Collector',
-          detail: 'Hit every Pot of Gold tier (1-5 free bet tokens in one hand) and win 15 hands with at least 2 free bet tokens.',
-          unit: 'hands',
-          played: s.freebet.played,
-          done: freebetDone,
-          total: 20,
-          keys: keyList([
-            [1, '1 token', s.freebet.pog[1] ? 1 : 0, 1],
-            [2, '2 tokens', s.freebet.pog[2] ? 1 : 0, 1],
-            [3, '3 tokens', s.freebet.pog[3] ? 1 : 0, 1],
-            [4, '4 tokens', s.freebet.pog[4] ? 1 : 0, 1],
-            [5, '5 tokens', s.freebet.pog[5] ? 1 : 0, 1],
-            ['2tok', '2+ tokens win', twoToken, 15],
-          ]),
-        }),
-        item({
-          id: 's21-dd-after-hit',
-          gameKey: 'spanish21',
-          accent: 'orange',
-          bankrollUnits: 175,
-          name: 'Double After Hit',
-          detail: 'Win 10 Spanish 21 hands where you hit first and then doubled down.',
-          unit: 'hands',
-          played: s.spanish21.played,
-          done: s21.ddAfterHit,
-          total: 10,
-          keys: keyList([['n', 'Hands won', s21.ddAfterHit, 10]]),
-        }),
-        item({
-          id: 's21-rescue',
-          gameKey: 'spanish21',
-          accent: 'orange',
-          bankrollUnits: 175,
-          name: 'Rescue Mission',
-          detail: 'Use Double Down Rescue and still win the hand 10 times.',
-          unit: 'hands',
-          played: s.spanish21.played,
-          done: s21.rescue,
-          total: 10,
-          keys: keyList([['n', 'Hands won', s21.rescue, 10]]),
-        }),
-        item({
-          id: 's21-five-card-21',
-          gameKey: 'spanish21',
-          accent: 'orange',
-          bankrollUnits: 175,
-          name: 'Five-Card 21',
-          detail: 'Win 10 hands holding a 21 made of five or more cards.',
-          unit: 'hands',
-          played: s.spanish21.played,
-          done: s21.fiveCard,
-          total: 10,
-          keys: keyList([['n', 'Hands won', s21.fiveCard, 10]]),
-        }),
-        item({
-          id: 'switch-both-wins',
-          gameKey: 'blackjackswitch',
-          accent: 'tealDark',
-          bankrollUnits: 200,
-          name: 'Double Trouble',
-          detail: 'Win both hands in the same round 50 times (pushes do not count).',
-          unit: 'rounds',
-          played: s.blackjackswitch.played,
-          done: sw.bothWins,
-          total: 50,
-          keys: keyList([['n', 'Rounds', sw.bothWins, 50]]),
-        }),
-        item({
-          id: 'switch-both-after-switch',
-          gameKey: 'blackjackswitch',
-          accent: 'tealDark',
-          bankrollUnits: 200,
-          name: 'Switched On',
-          detail: 'Switch your second cards and win both hands 20 times.',
-          unit: 'rounds',
-          played: s.blackjackswitch.played,
-          done: sw.bothSwitch,
-          total: 20,
-          keys: keyList([['n', 'Rounds', sw.bothSwitch, 20]]),
-        }),
-        item({
-          id: 'switch-double-both',
-          gameKey: 'blackjackswitch',
-          accent: 'tealDark',
-          bankrollUnits: 200,
-          name: 'Switch & Double',
-          detail: 'After a switch, double down on at least one hand and win both hands 15 times.',
-          unit: 'rounds',
-          played: s.blackjackswitch.played,
-          done: sw.bothSwitchDouble,
-          total: 15,
-          keys: keyList([['n', 'Rounds', sw.bothSwitchDouble, 15]]),
-        }),
-        item({
-          id: 'switch-push-22',
-          gameKey: 'blackjackswitch',
-          accent: 'tealDark',
-          bankrollUnits: 200,
-          name: 'Twenty-Two Hero',
-          detail: 'Push one hand against dealer 22 and win or push the other 10 times.',
-          unit: 'rounds',
-          played: s.blackjackswitch.played,
-          done: sw.push22,
-          total: 10,
-          keys: keyList([['n', 'Rounds', sw.push22, 10]]),
-        }),
-        item({
-          id: 'ddm-dd-after-hit',
-          gameKey: 'doubledownmadness',
-          accent: 'slate',
-          bankrollUnits: 200,
-          name: 'Hit Then Double',
-          detail: 'Win 10 Double Down Madness hands after hitting and then doubling.',
-          unit: 'hands',
-          played: s.doubledownmadness.played,
-          done: dd.afterHit,
-          total: 10,
-          keys: keyList([['n', 'Hands won', dd.afterHit, 10]]),
-        }),
-        item({
-          id: 'ddm-double-twice',
-          gameKey: 'doubledownmadness',
-          accent: 'slate',
-          bankrollUnits: 200,
-          name: 'Double Twice',
-          detail: 'Win 10 hands where you doubled down at least twice.',
-          unit: 'hands',
-          played: s.doubledownmadness.played,
-          done: dd.twice,
-          total: 10,
-          keys: keyList([['n', 'Hands won', dd.twice, 10]]),
-        }),
-        item({
-          id: 'ddm-double-range',
-          gameKey: 'doubledownmadness',
-          accent: 'slate',
-          bankrollUnits: 200,
-          name: 'Sweet Spot',
-          detail: 'Win 10 hands after doubling on hard 9-11 or soft 12-18.',
-          unit: 'hands',
-          played: s.doubledownmadness.played,
-          done: dd.range,
-          total: 10,
-          keys: keyList([['n', 'Hands won', dd.range, 10]]),
-        }),
-        item({
-          id: 'ddm-double-thrice',
-          gameKey: 'doubledownmadness',
-          accent: 'slate',
-          bankrollUnits: 250,
-          name: 'Triple Threat',
-          detail: 'Win 2 hands where you doubled down three times.',
-          unit: 'hands',
-          played: s.doubledownmadness.played,
-          done: dd.thrice,
-          total: 2,
-          keys: keyList([['n', 'Hands won', dd.thrice, 2]]),
+          keys: keyList(UP_CARDS.map((r) => [r, r, Math.min(10, s.bjUpcards.up[r] || 0), 10])),
         }),
       ],
     },
@@ -615,7 +855,7 @@ export function getChallengeGroups(state) {
           played: s.roulette.played,
           done: rouletteDone,
           total: 39,
-          keys: keyList(ROULETTE_NUMBERS.map((n) => [n, n, s.roulette.numbers[n] ? 1 : 0, 1])),
+          keys: keyList(ROULETTE_NUMBERS.map((n) => [n, n, s.roulette.numbers[n] ? 1 : 0, 1, s.roulette.numbersAt?.[n] ?? null])),
         }),
       ],
     },
@@ -634,102 +874,9 @@ export function getChallengeGroups(state) {
           done: baccaratDone,
           total: 18,
           keys: keyList([
-            ...BACCARAT_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1]),
-            ...BACCARAT_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1]),
+            ...BACCARAT_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1, s.baccarat.twoAt?.[t] ?? null]),
+            ...BACCARAT_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1, s.baccarat.threeAt?.[t] ?? null]),
           ]),
-        }),
-      ],
-    },
-    {
-      game: 'Sic Bo',
-      items: [
-        item({
-          id: 'sicbo-totals',
-          gameKey: 'sicbo',
-          accent: 'rose',
-          bankrollUnits: 150,
-          name: 'Total Recall',
-          detail: 'Win every total bet from 4 to 17 (at most 2 bets on the roll).',
-          unit: 'rolls',
-          played: s.sicbo.played,
-          done: sicboDone,
-          total: 14,
-          keys: keyList(SICBO_TOTALS.map((t) => [t, String(t), s.sicbo.totals[t] ? 1 : 0, 1])),
-        }),
-      ],
-    },
-    {
-      game: 'Keno',
-      items: [
-        item({
-          id: 'keno-catch',
-          gameKey: 'keno',
-          accent: 'violet',
-          bankrollUnits: 250,
-          name: 'Catch Them All',
-          detail: 'Catch every number 1-80 on a winning ticket of 6 spots or more.',
-          unit: 'tickets',
-          played: s.keno.played,
-          done: kenoDone,
-          total: 80,
-          keys: keyList(Array.from({ length: 80 }, (_, i) => {
-            const n = i + 1;
-            return [n, String(n), s.keno.caught[n] ? 1 : 0, 1];
-          })),
-        }),
-      ],
-    },
-    {
-      game: 'Casino War',
-      items: [
-        item({
-          id: 'war-ranks',
-          gameKey: 'casinowar',
-          accent: 'amber',
-          bankrollUnits: 200,
-          name: 'Rank Sweep',
-          detail: 'Win a hand starting with every card from 3 to Ace.',
-          unit: 'hands',
-          played: s.casinowar.played,
-          done: warDone,
-          total: 12,
-          keys: keyList(WAR_RANKS.map((r) => [r, r, s.casinowar.ranks[r] ? 1 : 0, 1])),
-        }),
-      ],
-    },
-    {
-      game: 'Video Poker',
-      items: [
-        item({
-          id: 'vp-quads',
-          gameKey: 'videopoker',
-          accent: 'indigo',
-          bankrollUnits: 500,
-          name: 'Quad Squad',
-          detail: 'Make four of a kind with all thirteen ranks.',
-          unit: 'hands',
-          played: s.videopoker.played,
-          done: vpDone,
-          total: 13,
-          keys: keyList(VP_RANKS.map((r) => [r, r, s.videopoker.ranks[r] ? 1 : 0, 1])),
-        }),
-      ],
-    },
-    {
-      game: "Ultimate Texas Hold'em",
-      items: [
-        item({
-          id: 'uth-starters',
-          gameKey: 'ultimateth',
-          accent: 'purple',
-          bankrollUnits: 350,
-          name: 'Starting Hand Sweep',
-          detail: 'Win a hand with all 169 starting hands (pairs, suited and offsuit).',
-          unit: 'hands',
-          played: s.uth.played,
-          done: uthDone,
-          total: 169,
-          keys: keyList(UTH_STARTING_HANDS.map((k) => [k, k, s.uth.wins[k] ? 1 : 0, 1])),
         }),
       ],
     },
@@ -767,13 +914,286 @@ export function getChallengeGroups(state) {
           keys: keyList(Array.from({ length: 6 }, (_, a) =>
             Array.from({ length: 6 }, (_, b) => {
               const key = `${a + 1}-${b + 1}`;
-              return [key, key, s.crapsCombos.combos[key] ? 1 : 0, 1];
+              return [key, key, s.crapsCombos.combos[key] ? 1 : 0, 1, s.crapsCombos.combosAt?.[key] ?? null];
             })
           ).flat()),
         }),
       ],
     },
+    {
+      game: "Ultimate Texas Hold'em",
+      items: [
+        item({
+          id: 'uth-starters',
+          gameKey: 'ultimateth',
+          accent: 'purple',
+          bankrollUnits: 350,
+          name: 'Starting Hand Sweep',
+          detail: 'Win a hand with all 169 starting hands (pairs, suited and offsuit).',
+          unit: 'hands',
+          played: s.uth.played,
+          done: uthDone,
+          total: 169,
+          keys: keyList(UTH_STARTING_HANDS.map((k) => [k, formatUthHandLabel(k), s.uth.wins[k] ? 1 : 0, 1, s.uth.winsAt?.[k] ?? null])),
+        }),
+      ],
+    },
+    {
+      game: 'High Card Flush',
+      items: [
+        item({
+          id: 'hcf-flushes',
+          gameKey: 'highcardflush',
+          accent: 'sky',
+          bankrollUnits: 250,
+          name: 'Flush Royalty',
+          detail: 'Win 5 main hands with each 3, 4, 5, and 6+ card flush in each suit, win Flush Bonus 15 times, and Straight Flush Bonus 5 times.',
+          unit: 'hands',
+          played: s.hcf.played,
+          done: hcfDone,
+          total: 100,
+          keys: keyList([
+            ...HCF_FLUSH_KEYS.map((c) => [c.key, c.label, Math.min(5, s.hcf.flushes[c.key] || 0), 5, s.hcf.flushesAt?.[c.key] ?? null]),
+            ['flush-bonus', 'Flush Bonus Win', hcfFlushBonusDone, 15],
+            ['sf-bonus', 'Straight Flush Bonus Win', hcfSfBonusDone, 5],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Video Poker',
+      items: [
+        item({
+          id: 'vp-quads',
+          gameKey: 'videopoker',
+          accent: 'indigo',
+          bankrollUnits: 500,
+          name: 'Quad Squad',
+          detail: 'Make four of a kind with all thirteen ranks.',
+          unit: 'hands',
+          played: s.videopoker.played,
+          done: vpDone,
+          total: 13,
+          keys: keyList(VP_RANKS.map((r) => [r, r, s.videopoker.ranks[r] ? 1 : 0, 1, s.videopoker.ranksAt?.[r] ?? null])),
+        }),
+      ],
+    },
+    {
+      game: 'Free Bet Blackjack',
+      items: [
+        item({
+          id: 'freebet-gold',
+          gameKey: 'freebet',
+          accent: 'blue',
+          bankrollUnits: 200,
+          name: 'Gold Collector',
+          detail: 'Hit every Pot of Gold tier (1-5 free bet tokens in one hand) and win 15 hands with at least 2 free bet tokens.',
+          unit: 'hands',
+          played: s.freebet.played,
+          done: freebetDone,
+          total: 20,
+          keys: keyList([
+            [1, '1 token', s.freebet.pog[1] ? 1 : 0, 1, s.freebet.pogAt?.[1] ?? null],
+            [2, '2 tokens', s.freebet.pog[2] ? 1 : 0, 1, s.freebet.pogAt?.[2] ?? null],
+            [3, '3 tokens', s.freebet.pog[3] ? 1 : 0, 1, s.freebet.pogAt?.[3] ?? null],
+            [4, '4 tokens', s.freebet.pog[4] ? 1 : 0, 1, s.freebet.pogAt?.[4] ?? null],
+            [5, '5 tokens', s.freebet.pog[5] ? 1 : 0, 1, s.freebet.pogAt?.[5] ?? null],
+            ['2tok', '2+ tokens win', twoToken, 15],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Spanish 21',
+      items: [
+        item({
+          id: 'spanish21-doubles',
+          gameKey: 'spanish21',
+          accent: 'orange',
+          bankrollUnits: 225,
+          name: 'Double & Rescue',
+          detail: 'Win 15 hands hitting then doubling, and finish 15 hands using Double Down Rescue.',
+          unit: 'hands',
+          played: s.spanish21Doubles.played,
+          done: s21DoublesDone,
+          total: 30,
+          keys: keyList([
+            ['dd-after-hit', 'Double After Hit', s21Doubles.ddAfterHit, 15],
+            ['rescue', 'Double Down Rescue', s21Doubles.rescue, 15],
+          ]),
+        }),
+        item({
+          id: 'spanish21-21s',
+          gameKey: 'spanish21',
+          accent: 'orange',
+          bankrollUnits: 175,
+          name: '21 Bonus Sweep',
+          detail: 'Win 15 hands with a 5-card 21, and win 10 hands with 6-7-8 or 7-7-7.',
+          unit: 'hands',
+          played: s.spanish21_21s.played,
+          done: s21_21sDone,
+          total: 25,
+          keys: keyList([
+            ['five-card-21', '5-Card 21', s21_21s.fiveCard, 15],
+            ['bonus-678-777', '6-7-8 / 7-7-7', s21_21s.bonus678Or777, 10],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Blackjack Switch',
+      items: [
+        item({
+          id: 'switch-both',
+          gameKey: 'blackjackswitch',
+          accent: 'tealDark',
+          bankrollUnits: 150,
+          name: 'Double Trouble',
+          detail: 'Win both hands 50 times, and survive dealer 22 with a push 10 times.',
+          unit: 'rounds',
+          played: s.switchBoth.played,
+          done: swBothDone,
+          total: 60,
+          keys: keyList([
+            ['both-wins', 'Win Both Hands', swBoth.bothWins, 50],
+            ['push-22', 'Survive Dealer 22', swBoth.push22, 10],
+          ]),
+        }),
+        item({
+          id: 'switch-double',
+          gameKey: 'blackjackswitch',
+          accent: 'tealDark',
+          bankrollUnits: 175,
+          name: 'Switch & Double',
+          detail: 'Switch and win both hands 25 times, and switch, double at least one hand, and win both 20 times.',
+          unit: 'rounds',
+          played: s.switchDouble.played,
+          done: swDoubleDone,
+          total: 45,
+          keys: keyList([
+            ['both-switch', 'Switch & Win Both', swDouble.bothSwitch, 25],
+            ['switch-double', 'Switch, Double & Win Both', swDouble.bothSwitchDouble, 20],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Double Down Madness',
+      items: [
+        item({
+          id: 'ddm-mastery',
+          gameKey: 'doubledownmadness',
+          accent: 'slate',
+          bankrollUnits: 250,
+          name: 'Madness Challenge',
+          detail: 'Win 10 hands doubling after a hit, 10 doubling twice, 10 doubling on hard 9-11 or soft 12-18, and 2 doubling three times.',
+          unit: 'hands',
+          played: s.doubledownmadness.played,
+          done: ddDone,
+          total: 32,
+          keys: keyList([
+            ['after-hit', 'Hit Then Double', dd.afterHit, 10],
+            ['double-twice', 'Double Twice', dd.twice, 10],
+            ['sweet-spot', 'Sweet Spot', dd.range, 10],
+            ['triple-threat', 'Triple Threat', dd.thrice, 2],
+          ]),
+        }),
+        item({
+          id: 'ddm-sides',
+          gameKey: 'doubledownmadness',
+          accent: 'slate',
+          bankrollUnits: 200,
+          name: 'Side Action & 21s',
+          detail: 'Win House Money 15 times, Push 22 10 times, make 15 blackjacks or 21s, and win 25 hands where the dealer busts.',
+          unit: 'hands',
+          played: s.ddmSides.played,
+          done: ddmSidesDone,
+          total: 65,
+          keys: keyList([
+            ['house-money', 'House Money Win', ddmSides.houseMoney, 15],
+            ['push-22', 'Push 22 Win', ddmSides.push22, 10],
+            ['player-21', 'Blackjack or 21', ddmSides.player21, 15],
+            ['dealer-bust', 'Beat Busted Dealer', ddmSides.dealerBust, 25],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Sic Bo',
+      items: [
+        item({
+          id: 'sicbo-totals',
+          gameKey: 'sicbo',
+          accent: 'rose',
+          bankrollUnits: 150,
+          name: 'Total Recall',
+          detail: 'Win every total bet from 4 to 17 (at most 2 bets on the roll).',
+          unit: 'rolls',
+          played: s.sicbo.played,
+          done: sicboDone,
+          total: 14,
+          keys: keyList(SICBO_TOTALS.map((t) => [t, String(t), s.sicbo.totals[t] ? 1 : 0, 1, s.sicbo.totalsAt?.[t] ?? null])),
+        }),
+      ],
+    },
+    {
+      game: 'Casino War',
+      items: [
+        item({
+          id: 'war-cards',
+          gameKey: 'casinowar',
+          accent: 'amber',
+          bankrollUnits: 200,
+          name: 'Deck Sweep',
+          detail: 'Win a hand starting with every distinct card (rank & suit) from 3 to Ace.',
+          unit: 'hands',
+          played: s.warCards.played,
+          done: warCardsDone,
+          total: 48,
+          keys: keyList(WAR_DISTINCT_CARDS.map((c) => [c.key, c.label, s.warCards.cards[c.key] ? 1 : 0, 1, s.warCards.cardsAt?.[c.key] ?? null])),
+        }),
+        item({
+          id: 'war-wars',
+          gameKey: 'casinowar',
+          accent: 'amber',
+          bankrollUnits: 250,
+          name: 'War Champion',
+          detail: 'Win a war with each starting rank from 2 to Ace.',
+          unit: 'hands',
+          played: s.warWars.played,
+          done: warWarsDone,
+          total: 13,
+          keys: keyList(WAR_ALL_RANKS.map((r) => [r, r, s.warWars.ranks[r] ? 1 : 0, 1, s.warWars.ranksAt?.[r] ?? null])),
+        }),
+      ],
+    },
+    {
+      game: 'Keno',
+      items: [
+        item({
+          id: 'keno-catch',
+          gameKey: 'keno',
+          accent: 'violet',
+          bankrollUnits: 275,
+          name: 'Catch Them All',
+          detail: 'Catch every number 1-80 on a 6+ spot winning ticket paying more than 1 for 1.',
+          unit: 'tickets',
+          played: s.keno.played,
+          done: kenoDone,
+          total: 80,
+          keys: keyList(Array.from({ length: 80 }, (_, i) => {
+            const n = i + 1;
+            return [n, String(n), s.keno.caught[n] ? 1 : 0, 1, s.keno.caughtAt?.[n] ?? null];
+          })),
+        }),
+      ],
+    },
   ];
+}
+
+export function getChallengeById(state, challengeId) {
+  if (!challengeId) return null;
+  return getChallengeGroups(state).flatMap((g) => g.items).find((entry) => entry.id === challengeId) || null;
 }
 
 // Records the fastest win (or the best busted-run progress) for every finished item.
@@ -790,10 +1210,26 @@ export function syncChallengeMeta(state) {
   return out;
 }
 
+// Manual reset keeps the best result & run history, but wipes the current progress for one challenge.
+export function clearChallengeProgressById(state, challengeId) {
+  const empty = createEmptyChallengeState();
+  const out = mergeState(state);
+  const bucket = CHALLENGE_BUCKET_BY_ID[challengeId];
+  if (bucket && empty[bucket]) {
+    out[bucket] = empty[bucket];
+  }
+  if (out.meta?.[challengeId]) {
+    out.meta[challengeId] = { ...out.meta[challengeId], startedAt: null };
+  }
+  clearChallengeRunById(challengeId);
+  return out;
+}
+
 // Manual reset keeps the best result but wipes the current progress for one game.
 export function clearChallengeGameProgress(state, gameKey) {
   const empty = createEmptyChallengeState();
   const out = mergeState(state);
   for (const bucket of GAME_BUCKETS[gameKey] || []) out[bucket] = empty[bucket];
+  clearChallengeRunsForGame(gameKey);
   return out;
 }

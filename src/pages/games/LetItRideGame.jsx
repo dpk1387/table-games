@@ -5,7 +5,7 @@ import { evaluateLetItRideHand, evaluateLirThreeCardBonus } from '@/lib/casino/p
 import { Play, X } from 'lucide-react';
 
 export default function LetItRideGame({ ctx }) {
-  const { currentLirTier, currentMpBettor, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, handleShowLirCards, isAdvantage, isMultiplayer, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirLastBetsByPlayer, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip, setMpStage } = ctx;
+  const { currentLirTier, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, isAdvantage, isRigged, isUnfair, lirBets, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip } = ctx;
 
   return (
         /* ============================================================== */
@@ -18,17 +18,14 @@ export default function LetItRideGame({ ctx }) {
           const activeMainWager = (lirBets.base || 0) * activeMainSpots;
           const totalLirInAction = activeMainWager + (lirBets.bonus3 || 0);
           const liveEval =
-            lirCardsRevealed && lirPlayerCards.length === 3 && allCommRevealed
+            lirPlayerCards.length === 3 && allCommRevealed
               ? evaluateLetItRideHand([...lirPlayerCards, ...lirCommunityCards], isUnfair, isRigged, isAdvantage)
               : null;
           const bonusEval =
-            lirCardsRevealed && lirPlayerCards.length === 3 && lirStage === 'showdown'
+            lirPlayerCards.length === 3 && lirStage === 'showdown'
               ? evaluateLirThreeCardBonus(lirPlayerCards, isUnfair, isRigged)
               : null;
-          const prevLastBets =
-            isMultiplayer && currentMpBettor
-              ? lirLastBetsByPlayer[currentMpBettor.id] || {}
-              : lirLastBets;
+          const prevLastBets = lirLastBets;
 
           return (
             <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#28330b] via-[#1b2207] to-[#101404] border-4 sm:border-8 border-[#465914] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
@@ -289,13 +286,13 @@ export default function LetItRideGame({ ctx }) {
                   <div className="flex items-center justify-between gap-3 bg-[#101404] p-2.5 rounded-xl border border-lime-800/60">
                     <div className="flex flex-col gap-1">
                       <span className="text-[10px] uppercase tracking-widest text-lime-300 font-black">
-                        {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s 3 Cards` : 'Your 3 Cards'}
+                        Your 3 Cards
                       </span>
                       {liveEval ? (
                         <span className={`text-xs font-bold font-mono ${liveEval.win ? 'text-emerald-400' : 'text-rose-400'}`}>
                           {liveEval.handName} · {liveEval.outcomeLabel}
                         </span>
-                      ) : lirCardsRevealed && lirPlayerCards.length === 3 ? (
+                      ) : lirPlayerCards.length === 3 ? (
                         <span className="text-[11px] font-mono text-lime-200/85">
                           {lirStage === 'decision1'
                             ? 'After 3 Cards: Pull Back Bet #1 or Let It Ride'
@@ -304,16 +301,6 @@ export default function LetItRideGame({ ctx }) {
                             : ''}
                         </span>
                       ) : null}
-                      {isMultiplayer && !lirCardsRevealed && (lirStage === 'decision1' || lirStage === 'decision2') && (
-                        <button
-                          type="button"
-                          onClick={handleShowLirCards}
-                          disabled={lirDealing}
-                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95 w-fit"
-                        >
-                          Show Cards
-                        </button>
-                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -326,7 +313,7 @@ export default function LetItRideGame({ ctx }) {
                   </div>
 
                   {/* DECISION BUTTONS */}
-                  {!lirDealing && (!isMultiplayer || lirCardsRevealed) && (lirStage === 'decision1' || lirStage === 'decision2') && (
+                  {!lirDealing && (lirStage === 'decision1' || lirStage === 'decision2') && (
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
@@ -426,32 +413,18 @@ export default function LetItRideGame({ ctx }) {
                       <span className="text-xs font-mono font-black text-amber-300">
                         Total In Action: {money(totalLirInAction)}
                       </span>
-                      {isMultiplayer ? (
-                        <button
-                          type="button"
-                          onClick={() => setMpStage('results')}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          View Leaderboard →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleNextLirHand}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-lime-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          Next Hand <Key>Enter</Key> →
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={handleNextLirHand}
+                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                      >
+                        Start Next Hand <Key>Enter</Key> →
+                      </button>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between bg-[#101404] px-3 py-2 rounded-xl border border-lime-800/80 text-xs font-mono text-lime-200">
                       <span>
-                        {lirDealing
-                          ? 'Revealing cards...'
-                          : isMultiplayer && !lirCardsRevealed
-                          ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
-                          : <>Choose Pull Back<Key>P</Key> or Let It Ride<Key>L</Key></>}
+                        {lirDealing ? 'Revealing cards...' : <>Choose Pull Back<Key>P</Key> or Let It Ride<Key>L</Key></>}
                       </span>
                       <span className="font-black text-amber-300">
                         In Action: {money(totalLirInAction)}

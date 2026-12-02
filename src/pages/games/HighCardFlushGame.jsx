@@ -37,7 +37,6 @@ export default function HighCardFlushGame({ ctx }) {
     hcfSelectedChip,
     hcfStage,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
@@ -86,12 +85,6 @@ export default function HighCardFlushGame({ ctx }) {
       {hcfError && (
         <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
           ⚠️ {hcfError}
-        </div>
-      )}
-
-      {isMultiplayer && (
-        <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs text-center font-semibold z-20">
-          High Card Flush is heads-up only — play it in a solo session.
         </div>
       )}
 

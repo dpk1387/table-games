@@ -5,7 +5,7 @@ import { evaluateMississippiStudHand, evaluateMsThreeCardBonus } from '@/lib/cas
 import { Play, X } from 'lucide-react';
 
 export default function MississippiStudGame({ ctx }) {
-  const { bankroll, currentMpBettor, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, handleShowMsCards, isAdvantage, isMultiplayer, isRigged, isUnfair, money, msBets, msCardsRevealed, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msLastBetsByPlayer, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMpStage, setMsSelectedChip } = ctx;
+  const { bankroll, currentMsTier, handleAddMsChip, handleClearAllMsBets, handleClearMsBet, handleDealMs, handleMsFold, handleMsInputBlur, handleMsInputChange, handleMsStreetBet, handleNextMsHand, handleRebetMs, isAdvantage, isRigged, isUnfair, money, msBets, msCommunityCards, msDealing, msError, msInputTexts, msLastBets, msPlayerCards, msResultBanner, msSelectedChip, msStage, setMsSelectedChip } = ctx;
 
   return (
         /* ============================================================== */
@@ -18,7 +18,7 @@ export default function MississippiStudGame({ ctx }) {
           const street1xCost = msBets.ante || 0;
           const street2xCost = (msBets.ante || 0) * 2;
           const street3xCost = (msBets.ante || 0) * 3;
-          const liveEval = msCardsRevealed && msPlayerCards.length === 2 && allCommRevealed
+          const liveEval = msPlayerCards.length === 2 && allCommRevealed
             ? evaluateMississippiStudHand([...msPlayerCards, ...msCommunityCards], isUnfair, isRigged, isAdvantage)
             : null;
           const bonusEval = allCommRevealed ? evaluateMsThreeCardBonus(msCommunityCards, isUnfair, isRigged) : null;
@@ -220,13 +220,13 @@ export default function MississippiStudGame({ ctx }) {
                   <div className="flex items-center justify-between gap-3 bg-[#0f0d02] p-2.5 rounded-xl border border-yellow-800/60">
                     <div className="flex flex-col gap-1">
                       <span className="text-[10px] uppercase tracking-widest text-yellow-300 font-black">
-                        {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Hole Cards` : 'Your Hole Cards'}
+                        Your Hole Cards
                       </span>
                       {liveEval ? (
                         <span className={`text-xs font-bold font-mono ${liveEval.win ? 'text-emerald-400' : liveEval.push ? 'text-yellow-300' : 'text-rose-400'}`}>
                           {liveEval.handName} · {liveEval.outcomeLabel}
                         </span>
-                      ) : msCardsRevealed && msPlayerCards.length === 2 ? (
+                      ) : msPlayerCards.length === 2 ? (
                         <span className="text-[11px] font-mono text-yellow-200/80">
                           {msStage === 'street3'
                             ? '3rd Street: Bet 1x, 2x, 3x or Fold'
@@ -237,16 +237,6 @@ export default function MississippiStudGame({ ctx }) {
                             : ''}
                         </span>
                       ) : null}
-                      {isMultiplayer && !msCardsRevealed && ['street3', 'street4', 'street5'].includes(msStage) && (
-                        <button
-                          type="button"
-                          onClick={handleShowMsCards}
-                          disabled={msDealing}
-                          className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95 w-fit"
-                        >
-                          Show Cards
-                        </button>
-                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -259,7 +249,7 @@ export default function MississippiStudGame({ ctx }) {
                   </div>
 
                   {/* STREET DECISION BUTTONS */}
-                  {!msDealing && (!isMultiplayer || msCardsRevealed) && ['street3', 'street4', 'street5'].includes(msStage) && (
+                  {!msDealing && ['street3', 'street4', 'street5'].includes(msStage) && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <button
                         type="button"
@@ -351,12 +341,7 @@ export default function MississippiStudGame({ ctx }) {
                         <button
                           type="button"
                           onClick={handleRebetMs}
-                          disabled={
-                            msDealing ||
-                            ((isMultiplayer && currentMpBettor
-                              ? (msLastBetsByPlayer[currentMpBettor.id]?.ante || 0)
-                              : (msLastBets.ante || 0)) <= 0)
-                          }
+                          disabled={msDealing || (msLastBets.ante || 0) <= 0}
                           className="px-2.5 py-1.5 rounded-lg bg-yellow-900 hover:bg-yellow-800 disabled:opacity-40 text-yellow-200 text-[11px] font-bold cursor-pointer"
                         >
                           Same Bet
@@ -381,31 +366,19 @@ export default function MississippiStudGame({ ctx }) {
                       <span className="text-xs font-mono font-black text-yellow-300">
                         Total Wagered: {money(totalMsInvested)}
                       </span>
-                      {isMultiplayer ? (
-                        <button
-                          type="button"
-                          onClick={() => setMpStage('results')}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-yellow-400 to-yellow-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          View Leaderboard →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleNextMsHand}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                        >
-                          Next Hand <Key>Enter</Key> →
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={handleNextMsHand}
+                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                      >
+                        Next Hand <Key>Enter</Key> →
+                      </button>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between bg-[#0f0d02] px-3 py-2 rounded-xl border border-yellow-800/80 text-xs font-mono text-yellow-200">
                       <span>
                         {msDealing
                           ? 'Revealing cards...'
-                          : isMultiplayer && !msCardsRevealed
-                          ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
                           : 'Choose Bet 1x, 2x, 3x or Fold'}
                       </span>
                       <span className="font-black text-yellow-300">

@@ -4,7 +4,7 @@ import { SICBO_TOTAL_ODDS, SICBO_TWO_DICE_COMBOS, SicBoDie, evaluateSicBoBetOutc
 import { Play } from 'lucide-react';
 
 export default function SicBoGame({ ctx }) {
-  const { activeBettors, currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, mpPendingSicboResults, mpStage, mpWagersPerPlayer, setMpPendingSicboResults, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice, updateMpRoundSettlement } = ctx;
+  const { currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isRigged, isUnfair, money, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice } = ctx;
 
   return (
         /* ============================================================== */
@@ -89,18 +89,6 @@ export default function SicBoGame({ ctx }) {
                         {sicboResultBanner.notes.join(' · ')}
                       </div>
                     )}
-                    {isMultiplayer && mpPendingSicboResults && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateMpRoundSettlement(mpPendingSicboResults);
-                          setMpPendingSicboResults(null);
-                        }}
-                        className="mt-1 px-5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black text-xs hover:brightness-110 cursor-pointer shadow animate-pulse"
-                      >
-                        View Leaderboard →
-                      </button>
-                    )}
                   </div>
                 )}
 
@@ -129,32 +117,6 @@ export default function SicBoGame({ ctx }) {
                 </div>
               </div>
 
-              {/* MULTIPLAYER ALL PLAYERS BETS IN REVEAL STAGE */}
-              {isMultiplayer && mpStage === 'reveal' && (
-                <div className="bg-[#18060b] p-3 rounded-2xl border border-rose-500/60 shadow-xl space-y-2 z-10">
-                  <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-rose-900/50 pb-1">
-                    All Players Placed Bets — Ready to Shake Dice!
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                    {activeBettors.map((p) => {
-                      const pBets = mpWagersPerPlayer[p.id] || [];
-                      const playerTotal = pBets.reduce((s, b) => s + b.wager, 0);
-                      return (
-                        <div key={p.id} className="bg-[#260912] p-2 rounded-xl border border-rose-800/60 flex flex-col gap-1">
-                          <div className="flex justify-between font-bold text-white border-b border-rose-900/40 pb-0.5">
-                            <span>{p.name}:</span>
-                            <span className="text-amber-300 font-black">{money(playerTotal)}</span>
-                          </div>
-                          <div className="text-[11px] text-rose-200/90 leading-tight">
-                            {pBets.length > 0 ? pBets.map((b) => `${b.label}: ${money(b.wager)}`).join(' · ') : 'No bets'}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
               {/* AUTHENTIC SIC BO BETTING FELT (MATCHING CASINO TABLE LAYOUT) */}
               <div className="space-y-2.5 z-10">
                 {/* TOP SECTION: SMALL WING + DOUBLES/TRIPLES/ANY TRIPLE + BIG WING */}
@@ -167,7 +129,7 @@ export default function SicBoGame({ ctx }) {
                       return (
                         <button
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('small', [], 'Small (4–10)')}
                           className={`flex-1 p-2 sm:p-3 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
                             won
@@ -204,7 +166,7 @@ export default function SicBoGame({ ctx }) {
                       return (
                         <button
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('odd', [], 'Odd')}
                           className={`py-1.5 px-2 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
                             won
@@ -242,7 +204,7 @@ export default function SicBoGame({ ctx }) {
                             <button
                               key={`dbl-${n}`}
                               type="button"
-                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              disabled={sicboRolling}
                               onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
                               className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
                                 won
@@ -281,7 +243,7 @@ export default function SicBoGame({ ctx }) {
                             <button
                               key={`trp-${n}`}
                               type="button"
-                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              disabled={sicboRolling}
                               onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
                               className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
                                 won
@@ -318,7 +280,7 @@ export default function SicBoGame({ ctx }) {
                         return (
                           <button
                             type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                            disabled={sicboRolling}
                             onClick={() => handlePlaceSicboBet('anytriple', [], 'Any Triple')}
                             className={`p-1.5 rounded-lg border-2 flex flex-col items-center justify-between cursor-pointer transition-all flex-1 ${
                               won
@@ -366,7 +328,7 @@ export default function SicBoGame({ ctx }) {
                             <button
                               key={`trp-${n}`}
                               type="button"
-                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              disabled={sicboRolling}
                               onClick={() => handlePlaceSicboBet('triple', [n], `Triple ${n}-${n}-${n}`)}
                               className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
                                 won
@@ -406,7 +368,7 @@ export default function SicBoGame({ ctx }) {
                             <button
                               key={`dbl-${n}`}
                               type="button"
-                              disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                              disabled={sicboRolling}
                               onClick={() => handlePlaceSicboBet('double', [n], `Double ${n}-${n}`)}
                               className={`p-1.5 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all flex-1 ${
                                 won
@@ -441,7 +403,7 @@ export default function SicBoGame({ ctx }) {
                       return (
                         <button
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('big', [], 'Big (11–17)')}
                           className={`flex-1 p-2 sm:p-3 rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative ${
                             won
@@ -478,7 +440,7 @@ export default function SicBoGame({ ctx }) {
                       return (
                         <button
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('even', [], 'Even')}
                           className={`py-1.5 px-2 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
                             won
@@ -513,7 +475,7 @@ export default function SicBoGame({ ctx }) {
                         <button
                           key={`tot-${tot}`}
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('total', [tot], `Total ${tot}`)}
                           className={`py-2 px-1 rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${
                             won
@@ -558,7 +520,7 @@ export default function SicBoGame({ ctx }) {
                           <button
                             key={`cmb-${a}-${b}`}
                             type="button"
-                            disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                            disabled={sicboRolling}
                             onClick={() => handlePlaceSicboBet('combo', [a, b], `Combo ${a}&${b}`)}
                             className={`p-1 rounded-lg border flex flex-col items-center justify-between cursor-pointer transition-all ${
                               won
@@ -602,7 +564,7 @@ export default function SicBoGame({ ctx }) {
                         <button
                           key={`sgl-${n}`}
                           type="button"
-                          disabled={sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={sicboRolling}
                           onClick={() => handlePlaceSicboBet('single', [n], `Single ${n}`)}
                           className={`p-1.5 sm:p-2 rounded-lg border flex items-center justify-center gap-1.5 sm:gap-2.5 cursor-pointer transition-all ${
                             won
@@ -724,7 +686,7 @@ export default function SicBoGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleRebetSicbo}
-                    disabled={sicboLastBets.length === 0 || sicboRolling || (isMultiplayer && mpStage !== 'wager')}
+                    disabled={sicboLastBets.length === 0 || sicboRolling}
                     className="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
                   >
                     Same Bet
@@ -742,25 +704,11 @@ export default function SicBoGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleRollSicbo}
-                    disabled={(mpStage === 'wager' && sicboBets.length === 0) || sicboRolling}
+                    disabled={sicboBets.length === 0 || sicboRolling}
                     className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
                   >
                     <Play size={16} />
-                    {sicboRolling ? (
-                      'Shaking...'
-                    ) : isMultiplayer ? (
-                      mpStage === 'wager' ? (
-                        mpCurrentBetIndex < activeBettors.length - 1 ? (
-                          <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                        ) : (
-                          <>Show Bets →</>
-                        )
-                      ) : (
-                        <>Shake Dice <Key>Enter</Key></>
-                      )
-                    ) : (
-                      <>Shake Dice<Key>Enter</Key></>
-                    )}
+                    {sicboRolling ? 'Shaking...' : <>Shake Dice<Key>Enter</Key></>}
                   </button>
                 </div>
               </div>

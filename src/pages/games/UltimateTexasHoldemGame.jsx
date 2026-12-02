@@ -7,14 +7,12 @@ import { Play } from 'lucide-react';
 export default function UltimateTexasHoldemGame({ ctx }) {
   const {
     bankroll,
-    currentMpBettor,
     currentUthTier,
     handleAddUthChip,
     handleClearAllUthBets,
     handleDealUth,
     handleNextUthHand,
     handleRebetUth,
-    handleShowUthCards,
     handleUthFlopCheck,
     handleUthFlopPlay,
     handleUthInputBlur,
@@ -26,14 +24,11 @@ export default function UltimateTexasHoldemGame({ ctx }) {
     handleUthTurnCheck,
     handleUthTurnPlay,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
-    setMpStage,
     setUthSelectedChip,
     uthBets,
-    uthCardsRevealed,
     uthCommunityCards,
     uthDealerCards,
     uthDealerHandEval,
@@ -42,7 +37,6 @@ export default function UltimateTexasHoldemGame({ ctx }) {
     uthError,
     uthInputTexts,
     uthLastBets,
-    uthLastBetsByPlayer,
     uthPlayerCards,
     uthResultBanner,
     uthSelectedChip,
@@ -331,22 +325,12 @@ export default function UltimateTexasHoldemGame({ ctx }) {
           <div className="flex items-center justify-between gap-3 bg-[#0c041a] p-2.5 rounded-xl border border-purple-800/60">
             <div className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-widest text-purple-300 font-black">
-                {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Cards` : 'Player Cards'}
+                Player Cards
               </span>
-              {uthCardsRevealed && uthPlayerCards.length > 0 && uthCommunityCards.length >= 3 && (
+              {uthPlayerCards.length > 0 && uthCommunityCards.length >= 3 && (
                 <span className="text-xs font-bold text-emerald-400 font-mono">
                   {evaluate7CardPokerHand([...uthPlayerCards, ...uthCommunityCards]).name}
                 </span>
-              )}
-              {isMultiplayer && !uthCardsRevealed && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && (
-                <button
-                  type="button"
-                  onClick={handleShowUthCards}
-                  disabled={uthDealing}
-                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                >
-                  Show Cards
-                </button>
               )}
             </div>
 
@@ -360,7 +344,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
           </div>
 
           {/* STREET-SPECIFIC AVAILABLE ACTIONS ONLY */}
-          {!uthDealing && (!isMultiplayer || uthCardsRevealed) && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && (
+          {!uthDealing && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && (
             <div className={`grid gap-2 ${uthStage === 'preflop' || (isAdvantage && uthStage === 'flop') ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {uthStage === 'preflop' && (
                 <>
@@ -536,12 +520,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                 <button
                   type="button"
                   onClick={handleRebetUth}
-                  disabled={
-                    uthDealing ||
-                    ((isMultiplayer && currentMpBettor
-                      ? (uthLastBetsByPlayer[currentMpBettor.id]?.ante || 0)
-                      : (uthLastBets.ante || 0)) <= 0)
-                  }
+                  disabled={uthDealing || (uthLastBets.ante || 0) <= 0}
                   className="px-2.5 py-1.5 rounded-lg bg-purple-900 hover:bg-purple-800 disabled:opacity-40 text-purple-200 text-[11px] font-bold cursor-pointer"
                 >
                   Same Bet
@@ -563,31 +542,19 @@ export default function UltimateTexasHoldemGame({ ctx }) {
             </div>
           ) : uthStage === 'showdown' ? (
             <div className="flex items-center justify-end gap-2 bg-[#0b0416] p-2.5 rounded-xl border border-purple-800/80">
-              {isMultiplayer ? (
-                <button
-                  type="button"
-                  onClick={() => setMpStage('results')}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                >
-                  View Leaderboard →
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleNextUthHand}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                >
-                  Start Next Hand →
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleNextUthHand}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+              >
+                Start Next Hand →
+              </button>
             </div>
           ) : (
             <div className="flex items-center justify-between bg-[#0b0416] px-3 py-2 rounded-xl border border-purple-800/80 text-xs font-mono text-purple-200">
               <span>
                 {uthDealing
                   ? 'Dealing cards...'
-                  : isMultiplayer && !uthCardsRevealed
-                  ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
                   : uthStage === 'preflop'
                   ? 'Choose Check, 3x, or 4x'
                   : uthStage === 'flop'

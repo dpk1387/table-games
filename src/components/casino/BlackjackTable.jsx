@@ -6,7 +6,7 @@ import { Trash2 } from 'lucide-react';
 
 export default function BlackjackTable({ ctx, variant }) {
   const theme = variant.theme;
-  const { activeBettors, activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, currentMpBettor, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isMultiplayer, isRigged, isUnfair, lastWagers, money, mpCurrentActionIndex, mpCurrentBetIndex, mpStage, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const { activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
 
   const freeDoubleAvailable = !!variant.isFreeDouble?.(activeHand, activeHandInfo);
   const freeSplitAvailable = !!variant.isFreeSplit?.(activeHand);
@@ -89,7 +89,7 @@ export default function BlackjackTable({ ctx, variant }) {
             const firstHand = insSlot?.hands?.[0];
             const hasPlayerBJ = Boolean(firstHand && calculateHandTotal(firstHand.cards, false).isBlackjack);
             const insCost = insSlot ? Math.round(insSlot.originalBet / 2) : 0;
-            const playerLabel = isMultiplayer ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand` : 'Your Hand';
+            const playerLabel = 'Your Hand';
 
             return (
               <div className="my-2 bg-[#120e06] p-4 rounded-2xl border-2 border-amber-500 text-center space-y-3 z-20 animate-fade-in max-w-md mx-auto w-full shadow-2xl">
@@ -195,11 +195,7 @@ export default function BlackjackTable({ ctx, variant }) {
                     theme.divider
                   } ${showClearSlotBtn ? 'pr-16' : ''}`}>
                     <span className="truncate">
-                      {isMultiplayer
-                        ? (mpStage === 'action'
-                            ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand`
-                            : `${currentMpBettor?.name}'s Wager`)
-                        : `Hand ${slotIdx + 1}`}
+                      {`Hand ${slotIdx + 1}`}
                     </span>
                     {slot.active && (
                       <span className={`font-mono shrink-0 ${theme.accent}`}>
@@ -485,15 +481,7 @@ export default function BlackjackTable({ ctx, variant }) {
                     disabled={totalBjWagerPlaced <= 0 || totalBjWagerPlaced > bankroll}
                     className="px-5 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm sm:text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center justify-center gap-1.5"
                   >
-                    {isMultiplayer && mpStage === 'wager' ? (
-                      mpCurrentBetIndex < activeBettors.length - 1 ? (
-                        <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                      ) : (
-                        <>Start Hands →</>
-                      )
-                    ) : (
-                      'Deal Cards'
-                    )}
+                    Deal Cards
                   </button>
                 </div>
               </div>
@@ -522,9 +510,7 @@ export default function BlackjackTable({ ctx, variant }) {
             ) : gamePhase === 'player_turn' && activeHand ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="text-xs font-bold text-amber-300">
-                  {isMultiplayer
-                    ? `${activeBettors[mpCurrentActionIndex]?.name}'s Hand${activeSlot?.hands?.length > 1 ? ` ${activeHandIdx + 1}` : ''} · Playing (Total: ${activeHandInfo?.total})`
-                    : `Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}
+                  {`Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">

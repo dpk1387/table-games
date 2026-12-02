@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Trash2, Calendar, Sparkles, TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
+import { X, Trash2, Calendar, Sparkles, TrendingUp, TrendingDown, BarChart3 } from 'lucide-react';
 import { GAME_KEYS, normalizeGameStats, formatBankroll, formatCurrency } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 import GameProfitChart from '@/components/casino/GameProfitChart';
@@ -37,7 +37,6 @@ function formatSignedNet(val) {
 
 export default function CompletedCasinoSessionModal({ session, onClose, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [chartPlayerId, setChartPlayerId] = useState('group');
   if (!session) return null;
 
   const isCompleted = session.status === 'completed' || (session.bankroll || 0) <= 0;
@@ -48,13 +47,8 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
     ? new Date(session.lastPlayed).toLocaleString()
     : '';
 
-  const isFriendsSession = session.mode === 'friends' && Array.isArray(session.players) && session.players.length > 0;
-  const initialBal = isFriendsSession
-    ? session.players.reduce((sum, p) => sum + (p.initialBankroll || session.startingBankroll || 1000), 0)
-    : (session.initialBankroll || 1000);
-  const finalBal = isFriendsSession
-    ? session.players.reduce((sum, p) => sum + (p.bankroll || 0), 0)
-    : (session.bankroll || 0);
+  const initialBal = session.initialBankroll || 1000;
+  const finalBal = session.bankroll || 0;
   const netProfit = finalBal - initialBal;
   const isProfit = netProfit > 0;
   const isBust = finalBal <= 0;
@@ -79,15 +73,9 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
         <div className="p-4 sm:p-5 border-b border-slate-800 flex items-start justify-between gap-4 bg-[#181d27]">
           <div>
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              {session.mode === 'friends' ? (
-                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-950/80 border border-amber-600/50 px-2 py-0.5 rounded">
-                  <Users size={12} /> Friends Table ({session.players?.length || 2} Players)
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-600/50 px-2 py-0.5 rounded">
-                  <Sparkles size={12} /> Solo Session
-                </span>
-              )}
+              <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-600/50 px-2 py-0.5 rounded">
+                <Sparkles size={12} /> Solo Session
+              </span>
               {session.houseRulesMode === 'advantage' ? (
                 <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-sky-950/90 border border-sky-500/60 px-2 py-0.5 rounded">
                   Advantage Rules
@@ -192,78 +180,20 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
           </div>
 
           {/* Chips Over Time Graph */}
-          {(() => {
-            const isFriends = session.mode === 'friends' && Array.isArray(session.players) && session.players.length > 0;
-            const selectedPlayer = isFriends && chartPlayerId !== 'group'
-              ? session.players.find((p) => p.id === chartPlayerId) || null
-              : null;
-            const chartHistory = selectedPlayer ? selectedPlayer.chipHistory : session.chipHistory;
-            const chartInitial = selectedPlayer
-              ? (selectedPlayer.initialBankroll || session.startingBankroll || 1000)
-              : initialBal;
-            const chartCurrent = selectedPlayer
-              ? (selectedPlayer.bankroll || 0)
-              : finalBal;
-            const chartRounds = selectedPlayer
-              ? (selectedPlayer.roundsPlayed || 0)
-              : (session.roundsPlayed || 0);
-
-            return (
-              <div className="space-y-2">
-                {isFriends && (
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setChartPlayerId('group')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
-                        !selectedPlayer
-                          ? 'bg-amber-400 text-black border-amber-300'
-                          : 'bg-[#181d27] text-emerald-300 border-slate-700 hover:border-slate-500'
-                      }`}
-                    >
-                      Table Total
-                    </button>
-                    {session.players.map((p, i) => (
-                      <button
-                        key={p.id || i}
-                        type="button"
-                        onClick={() => setChartPlayerId(p.id)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
-                          selectedPlayer?.id === p.id
-                            ? 'bg-amber-400 text-black border-amber-300'
-                            : 'bg-[#181d27] text-emerald-300 border-slate-700 hover:border-slate-500'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <ChipsHistoryChart
-                  history={chartHistory}
-                  initialBankroll={chartInitial}
-                  currentBankroll={chartCurrent}
-                  roundsPlayed={chartRounds}
-                  theme="slate"
-                />
-              </div>
-            );
-          })()}
+          <ChipsHistoryChart
+            history={session.chipHistory}
+            initialBankroll={initialBal}
+            currentBankroll={finalBal}
+            roundsPlayed={session.roundsPlayed || 0}
+            theme="slate"
+          />
 
           {/* Per-game profit graph: one game at a time, chosen from games actually played */}
-          {(() => {
-            const isFriends = session.mode === 'friends' && Array.isArray(session.players) && session.players.length > 0;
-            const selectedPlayer = isFriends && chartPlayerId !== 'group'
-              ? session.players.find((p) => p.id === chartPlayerId) || null
-              : null;
-            return (
-              <GameProfitChart
-                gameHistory={selectedPlayer ? selectedPlayer.gameHistory : session.gameHistory}
-                gameStats={selectedPlayer ? selectedPlayer.gameStats : session.gameStats}
-                theme="slate"
-              />
-            );
-          })()}
+          <GameProfitChart
+            gameHistory={session.gameHistory}
+            gameStats={session.gameStats}
+            theme="slate"
+          />
 
           {/* Per-Game Breakdown: Rounds, Main Bets P/L, Side Bets P/L, Total P/L */}
           <div className="bg-[#181d27] border border-slate-800 rounded-xl p-4 space-y-3">
@@ -333,75 +263,6 @@ export default function CompletedCasinoSessionModal({ session, onClose, onDelete
               </table>
             </div>
           </div>
-
-          {/* Multiplayer Player Roster Breakdown */}
-          {session.mode === 'friends' && session.players && session.players.length > 0 && (
-            <div className="bg-[#181d27] border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Users size={14} /> Player Performances
-                </span>
-                <span className="text-xs text-slate-400">
-                  Dealer: <strong className="text-white">{session.assignedDealer || 'House'}</strong>
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {session.players.map((p, idx) => {
-                  const pInitial = p.initialBankroll || session.startingBankroll || 1000;
-                  const pProfit = (p.bankroll || 0) - pInitial;
-                  const isDealer = p.name === session.assignedDealer;
-                  const pStats = normalizeGameStats(p.gameStats);
-                  const pTotals = GAME_KEYS.reduce(
-                    (acc, k) => {
-                      acc.mainNet += pStats[k].mainNet;
-                      acc.sideNet += pStats[k].sideNet;
-                      return acc;
-                    },
-                    { mainNet: 0, sideNet: 0 }
-                  );
-
-                  return (
-                    <div
-                      key={p.id || idx}
-                      className="p-2.5 rounded-lg bg-[#12151c] border border-slate-800 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="min-w-0 flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-[10px] font-bold shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-white truncate">{p.name}</span>
-                            {isDealer && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-black uppercase">
-                                Dealer
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-400 block">
-                            Peak: {formatBankroll(p.peakBankroll || p.bankroll || pInitial)} · {p.roundsPlayed || 0} rounds
-                            {(pTotals.mainNet !== 0 || pTotals.sideNet !== 0) && (
-                              <> · Main: <span className={pTotals.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatSignedNet(pTotals.mainNet)}</span> · Side: <span className={pTotals.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatSignedNet(pTotals.sideNet)}</span></>
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="font-extrabold text-sm block text-white">
-                          {formatBankroll(p.bankroll || 0)}
-                        </span>
-                        <span className={`text-[11px] font-bold ${pProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {pProfit >= 0 ? `+${formatBankroll(pProfit)}` : `-${formatBankroll(Math.abs(pProfit))}`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}

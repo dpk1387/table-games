@@ -19,7 +19,6 @@ export default function CasinoWarGame({ ctx }) {
     handleWarSurrender,
     handleWarGoToWar,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
@@ -103,12 +102,6 @@ export default function CasinoWarGame({ ctx }) {
       {warError && (
         <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
           ⚠️ {warError}
-        </div>
-      )}
-
-      {isMultiplayer && (
-        <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs text-center font-semibold z-20">
-          Casino War is heads-up only — play it in a solo session.
         </div>
       )}
 

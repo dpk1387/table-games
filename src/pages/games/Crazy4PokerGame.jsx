@@ -39,7 +39,6 @@ export default function Crazy4PokerGame({ ctx }) {
     handleNextC4Hand,
     handleRebetC4,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
@@ -104,11 +103,6 @@ export default function Crazy4PokerGame({ ctx }) {
         </div>
       )}
 
-      {isMultiplayer && (
-        <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs text-center font-semibold z-20">
-          Crazy 4 Poker is heads-up only — play it in a solo session.
-        </div>
-      )}
 
       {/* DEALER + RULES STRIP */}
       <div className="flex flex-col md:flex-row items-center justify-center gap-3 md:gap-6 bg-[#24061a]/80 border border-pink-800/60 rounded-2xl p-2 sm:p-2.5 z-10">

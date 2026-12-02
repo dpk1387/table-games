@@ -12,6 +12,7 @@ export const CHALLENGE_ACCENTS = {
   amber: { border: 'border-amber-900', bg: 'bg-[#1a1306]', text: 'text-amber-100', sub: 'text-amber-300/70', bar: 'bg-amber-400', chip: 'bg-amber-900/70 text-amber-100' },
   indigo: { border: 'border-indigo-900', bg: 'bg-[#0b0d24]', text: 'text-indigo-100', sub: 'text-indigo-300/70', bar: 'bg-indigo-500', chip: 'bg-indigo-900/70 text-indigo-100' },
   cyan: { border: 'border-cyan-900', bg: 'bg-[#0b1c2b]', text: 'text-cyan-100', sub: 'text-cyan-300/70', bar: 'bg-cyan-500', chip: 'bg-cyan-900/70 text-cyan-100' },
+  sky: { border: 'border-sky-900', bg: 'bg-[#051a24]', text: 'text-sky-100', sub: 'text-sky-300/70', bar: 'bg-sky-500', chip: 'bg-sky-900/70 text-sky-100' },
 };
 
 export const accentOf = (name) => CHALLENGE_ACCENTS[name] || CHALLENGE_ACCENTS.emerald;

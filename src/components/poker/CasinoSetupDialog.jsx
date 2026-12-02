@@ -1,131 +1,29 @@
 import React, { useState } from 'react';
-import { X, Plus, Minus, Trash2, Users, Sparkles, Coins, Gamepad2 } from 'lucide-react';
+import { X, Coins } from 'lucide-react';
 import HelpHover from '@/components/HelpHover';
 import { parseBankrollInput, DEFAULT_STARTING_BANKROLL, formatBankroll } from '@/lib/casinoSessionStore';
 
-function ToggleRow({ label, checked, onChange, disabled = false }) {
-  return (
-    <button
-      type="button"
-      onClick={() => !disabled && onChange(!checked)}
-      disabled={disabled}
-      className="flex items-center justify-between w-full text-left py-1 disabled:opacity-40 cursor-pointer"
-    >
-      <span className="text-sm text-slate-300">{label}</span>
-      <span className={`w-9 h-5 rounded-full p-0.5 transition-colors ${checked ? 'bg-[#4a5a4a]' : 'bg-[#2a2f37]'}`}>
-        <span className={`block w-4 h-4 rounded-full bg-white transition-transform ${checked ? 'translate-x-4' : ''}`} />
-      </span>
-    </button>
-  );
-}
-
-export default function CasinoSetupDialog({ initialMode = 'single', onSave, onClose }) {
-  const [mode, setMode] = useState(initialMode || 'single'); // 'single' | 'friends'
+export default function CasinoSetupDialog({ onSave, onClose }) {
   const [sessionName, setSessionName] = useState('');
-
-  const [houseRulesMode, setHouseRulesMode] = useState('fair'); // 'fair' | 'unfair'
-
-  // Solo configuration
+  const [houseRulesMode, setHouseRulesMode] = useState('fair'); // 'advantage' | 'fair' | 'unfair' | 'rigged'
   const [soloBankroll, setSoloBankroll] = useState(String(DEFAULT_STARTING_BANKROLL));
-
-  // Friends configuration
-  const [bulkBankroll, setBulkBankroll] = useState(String(DEFAULT_STARTING_BANKROLL));
-  const [players, setPlayers] = useState([
-    { id: 'p_1', name: 'Player 1', seat: 1, bankroll: String(DEFAULT_STARTING_BANKROLL) },
-    { id: 'p_2', name: 'Player 2', seat: 2, bankroll: String(DEFAULT_STARTING_BANKROLL) },
-  ]);
-  const [dealerChoice, setDealerChoice] = useState('system'); // 'system' | 'random' | playerName
-  const [dealerIsHouse, setDealerIsHouse] = useState(true);
-
   const [error, setError] = useState('');
-
-  const adjustPlayers = (delta) => {
-    const nextCount = Math.min(7, Math.max(2, players.length + delta));
-    if (nextCount === players.length) return;
-    setPlayers((prev) => {
-      const arr = [...prev];
-      while (arr.length < nextCount) {
-        const idx = arr.length + 1;
-        arr.push({
-          id: 'p_' + Date.now() + '_' + idx,
-          name: `Player ${idx}`,
-          seat: idx,
-          bankroll: bulkBankroll || String(DEFAULT_STARTING_BANKROLL),
-        });
-      }
-      arr.length = nextCount;
-      return arr.map((p, i) => ({ ...p, seat: i + 1 }));
-    });
-  };
-
-  const removePlayer = (i) => {
-    if (players.length <= 2) return;
-    setPlayers((prev) => {
-      const filtered = prev.filter((_, idx) => idx !== i);
-      return filtered.map((p, idx) => ({ ...p, seat: idx + 1 }));
-    });
-  };
-
-  const updatePlayer = (i, field, value) => {
-    setPlayers((prev) =>
-      prev.map((p, idx) => (idx === i ? { ...p, [field]: value } : p))
-    );
-  };
-
-  const applyBulkBankroll = () => {
-    const parsed = parseBankrollInput(bulkBankroll);
-    if (!parsed || parsed <= 0) return;
-    setPlayers((prev) => prev.map((p) => ({ ...p, bankroll: String(parsed) })));
-  };
 
   const handleLaunch = () => {
     setError('');
 
-    if (mode === 'single') {
-      const bankrollNum = parseBankrollInput(soloBankroll);
-      if (!bankrollNum || bankrollNum <= 0) {
-        setError('Please enter a valid starting bankroll.');
-        return;
-      }
-
-      onSave({
-        mode: 'single',
-        name: sessionName.trim() || undefined,
-        startingBankroll: bankrollNum,
-        houseRulesMode,
-      });
-    } else {
-      // Friends mode validation
-      if (players.length < 2) {
-        setError('At least 2 players are required for a multiplayer table.');
-        return;
-      }
-
-      for (let i = 0; i < players.length; i++) {
-        const bal = parseBankrollInput(players[i].bankroll);
-        if (!bal || bal <= 0) {
-          setError(`Player ${i + 1} (${players[i].name || 'Unnamed'}) must have a positive bankroll.`);
-          return;
-        }
-      }
-
-      const validPlayers = players.map((p, idx) => ({
-        id: p.id || 'p_' + Date.now() + '_' + idx,
-        name: p.name.trim() || `Player ${idx + 1}`,
-        seat: idx + 1,
-        bankroll: parseBankrollInput(p.bankroll) || DEFAULT_STARTING_BANKROLL,
-      }));
-
-      onSave({
-        mode: 'friends',
-        name: sessionName.trim() || 'Casino Night',
-        startingBankroll: validPlayers[0]?.bankroll || DEFAULT_STARTING_BANKROLL,
-        houseRulesMode,
-        players: validPlayers,
-        dealerChoice,
-        dealerIsHouse,
-      });
+    const bankrollNum = parseBankrollInput(soloBankroll);
+    if (!bankrollNum || bankrollNum <= 0) {
+      setError('Please enter a valid starting bankroll.');
+      return;
     }
+
+    onSave({
+      mode: 'single',
+      name: sessionName.trim() || undefined,
+      startingBankroll: bankrollNum,
+      houseRulesMode,
+    });
   };
 
   return (
@@ -138,16 +36,8 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
             <HelpHover
               sections={[
                 {
-                  title: 'Play Solo vs Friends',
-                  body: 'Play Solo: Experience single-player games directly against the house. Play with Friends: Host a 2 to 7 player table with hot-seat turn taking and optional player banking.',
-                },
-                {
                   title: 'Advantage vs Fair vs Unfair vs Rigged House Rules',
                   body: 'Advantage: Player-edge rules (4-deck BJ w/ Hi-Lo count & 5-Card Charlie, No-Zero Roulette w/ 2% win bonus, 1:1 Banker & 3:2 Natural 9 Baccarat, Joker Video Poker, etc.). Fair: Standard player-friendly casino rules. Unfair: Worse payouts (6:5 BJ, Double 0 Roulette, 8:1 Tie, Crapless Craps). Rigged: Extreme house edge.',
-                },
-                {
-                  title: 'Dealer Acts as House',
-                  body: 'Default ON. When enabled and a player is dealer, non-dealer player wins come out of the dealer player\'s bankroll, and losses go to the dealer. When OFF, the casino system bank handles all payouts.',
                 },
               ]}
             />
@@ -172,35 +62,14 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
             type="text"
             value={sessionName}
             onChange={(e) => setSessionName(e.target.value)}
-            placeholder={mode === 'friends' ? 'e.g. Friday Casino Night' : 'e.g. High Roller VIP'}
+            placeholder="e.g. High Roller VIP"
             className="w-full rounded-lg bg-[#15181d] border border-[#2a2f37] px-3.5 py-2 text-white text-sm focus:outline-none focus:border-[#4a5a4a] placeholder:text-slate-500"
           />
         </div>
 
-        {/* Mode Switcher & Initial Game Selector & House Rules */}
+        {/* House Rules Selector */}
         <div className="flex flex-wrap items-center gap-4 mb-5">
-          <div className="flex rounded-lg border border-[#2a2f37] overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setMode('single')}
-              className={`px-4 py-2 text-sm cursor-pointer font-medium transition-colors ${
-                mode === 'single' ? 'bg-[#4a5a4a] text-white' : 'bg-[#15181d] text-slate-300 hover:text-white'
-              }`}
-            >
-              Play Solo
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('friends')}
-              className={`px-4 py-2 text-sm cursor-pointer font-medium transition-colors ${
-                mode === 'friends' ? 'bg-[#4a5a4a] text-white' : 'bg-[#15181d] text-slate-300 hover:text-white'
-              }`}
-            >
-              Play with Friends
-            </button>
-          </div>
-
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400">Rules</span>
             <select
               value={houseRulesMode}
@@ -216,8 +85,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
         </div>
 
         {/* SOLO MODE CONTENT */}
-        {mode === 'single' ? (
-          <div className="space-y-4 mb-6">
+        <div className="space-y-4 mb-6">
             <div className="rounded-xl border border-[#2a2f37] bg-[#15181d] p-4 space-y-3">
               <span className="text-xs text-slate-300 font-semibold block">
                 Starting Bankroll
@@ -342,137 +210,7 @@ export default function CasinoSetupDialog({ initialMode = 'single', onSave, onCl
                 </p>
               </div>
             </div>
-          </div>
-        ) : (
-          /* PLAY WITH FRIENDS CONTENT */
-          <div className="space-y-4 mb-6">
-            {/* Player Counter & Bulk Bankroll Apply */}
-            <div className="flex flex-wrap items-center gap-4 p-3 rounded-xl border border-[#2a2f37] bg-[#15181d]">
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-slate-300 font-semibold">Players</span>
-                <button
-                  type="button"
-                  onClick={() => adjustPlayers(-1)}
-                  className="rounded-md bg-[#2a2f37] p-1.5 text-white hover:bg-[#363c45] cursor-pointer"
-                >
-                  <Minus size={16} />
-                </button>
-                <span className="w-8 text-center text-white font-bold">{players.length}</span>
-                <button
-                  type="button"
-                  onClick={() => adjustPlayers(1)}
-                  className="rounded-md bg-[#2a2f37] p-1.5 text-white hover:bg-[#363c45] cursor-pointer"
-                >
-                  <Plus size={16} />
-                </button>
-                <span className="text-[11px] text-slate-400">table size (2 to 7 players)</span>
-              </div>
-
-              <div className="flex items-center gap-2 ml-auto">
-                <span className="text-xs text-slate-400">Set all bankrolls</span>
-                <input
-                  type="text"
-                  value={bulkBankroll}
-                  onChange={(e) => setBulkBankroll(e.target.value)}
-                  placeholder="1000"
-                  className="w-24 rounded-md bg-[#1e2227] border border-[#2a2f37] px-3 py-1.5 text-white text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={applyBulkBankroll}
-                  className="rounded-md bg-[#4a5a4a] hover:bg-[#5a6a5a] text-white text-xs px-3 py-1.5 font-semibold cursor-pointer transition-colors"
-                >
-                  Apply to all
-                </button>
-              </div>
-            </div>
-
-            {/* Players Grid (SetupDialog 2-column card structure) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {players.map((p, i) => (
-                <div key={p.id || i} className="rounded-lg border border-[#2a2f37] bg-[#15181d] p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-xs text-slate-400 font-medium">Seat {i + 1}</div>
-                    {players.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => removePlayer(i)}
-                        className="text-slate-500 hover:text-rose-400 p-1 rounded cursor-pointer transition-colors"
-                        title="Remove player"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    )}
-                  </div>
-
-                  <input
-                    value={p.name}
-                    onChange={(e) => updatePlayer(i, 'name', e.target.value)}
-                    placeholder={`Player ${i + 1}`}
-                    className="w-full rounded-md bg-[#1e2227] border border-[#2a2f37] px-3 py-2 text-white text-sm mb-2 focus:outline-none focus:border-[#4a5a4a] placeholder:text-slate-500"
-                  />
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500">Bankroll</span>
-                    <input
-                      type="text"
-                      value={p.bankroll}
-                      onChange={(e) => updatePlayer(i, 'bankroll', e.target.value)}
-                      placeholder="1000"
-                      className="flex-1 rounded-md bg-[#1e2227] border border-[#2a2f37] px-3 py-1.5 text-white text-sm focus:outline-none focus:border-[#4a5a4a] placeholder:text-slate-500"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {players.length < 7 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => adjustPlayers(1)}
-                  className="px-3.5 py-2 rounded-lg border border-dashed border-[#2a2f37] hover:border-emerald-500/50 bg-[#15181d] hover:bg-[#1a2027] text-xs font-semibold text-emerald-400 flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Plus size={14} /> Add Player ({players.length + 1} of 7)
-                </button>
-              </div>
-            )}
-
-            {/* Table Dealer & House Banking Settings */}
-            <div className="rounded-lg border border-[#2a2f37] bg-[#15181d] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-sm text-slate-200 font-semibold block">Designated Table Dealer</span>
-                  <span className="text-xs text-slate-400">Choose who deals or acts as the bank</span>
-                </div>
-                <select
-                  value={dealerChoice}
-                  onChange={(e) => setDealerChoice(e.target.value)}
-                  className="rounded-lg border border-[#2a2f37] bg-[#1e2227] px-3 py-2 text-sm text-white cursor-pointer"
-                >
-                  <option value="system">System / House Dealer</option>
-                  <option value="random">Random Player</option>
-                  {players.map((p, i) => (
-                    <option key={p.id || i} value={p.name || `Player ${i + 1}`}>
-                      {p.name || `Player ${i + 1}`} (Seat {i + 1})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="pt-2 border-t border-[#2a2f37]">
-                <ToggleRow
-                  label="Dealer acts as House (Dealer collects losses & pays player wins)"
-                  checked={dealerIsHouse}
-                  onChange={setDealerIsHouse}
-                />
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Default ON. When enabled and a player is dealer, non-dealer player wins are deducted from the dealer&apos;s bankroll and losses go directly to the dealer. When OFF, the house pays all wins.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* Error Notification */}
         {error && (

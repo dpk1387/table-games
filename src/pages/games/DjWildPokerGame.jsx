@@ -35,7 +35,6 @@ export default function DjWildPokerGame({ ctx }) {
     handleNextDjHand,
     handleRebetDj,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
@@ -100,12 +99,6 @@ export default function DjWildPokerGame({ ctx }) {
       {djError && (
         <div className="p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
           ⚠️ {djError}
-        </div>
-      )}
-
-      {isMultiplayer && (
-        <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs text-center font-semibold z-20">
-          DJ Wild Poker is heads-up only — play it in a solo session.
         </div>
       )}
 

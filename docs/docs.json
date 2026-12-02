@@ -91,6 +91,7 @@
             "group": "Poker Games",
             "pages": [
               "challenges/poker-games/ultimate-texas-holdem",
+              "challenges/poker-games/high-card-flush",
               "challenges/poker-games/video-poker"
             ]
           },

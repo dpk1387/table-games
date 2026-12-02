@@ -1,12 +1,11 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { CardView } from '@/lib/casino/cards';
-import { BACCARAT_SIDE_BET_KEYS, BACCARAT_SIDE_BET_LABELS, getBaccaratSideBetMax, sumBaccaratSideBets } from '@/lib/casino/baccarat';
+import { sumBaccaratSideBets } from '@/lib/casino/baccarat';
 import { Play, X } from 'lucide-react';
 
 export default function BaccaratGame({ ctx }) {
   const {
-    activeBettors,
     baccaratDealing,
     baccaratDealingStageText,
     baccaratError,
@@ -33,13 +32,9 @@ export default function BaccaratGame({ ctx }) {
     handleDealBaccarat,
     handleRebetBaccarat,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
-    mpCurrentBetIndex,
-    mpStage,
-    mpWagersPerPlayer,
     setBaccaratSelectedChip,
     totalBaccaratWagers,
   } = ctx;
@@ -200,25 +195,15 @@ export default function BaccaratGame({ ctx }) {
           <button
             type="button"
             onClick={handleDealBaccarat}
-            disabled={(mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing}
+            disabled={totalBaccaratWagers === 0 || baccaratDealing}
             className={`px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-              (mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing
+              totalBaccaratWagers === 0 || baccaratDealing
                 ? 'bg-emerald-950 text-emerald-500/60 border border-emerald-800/50 cursor-not-allowed'
                 : 'bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:brightness-110 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.45)] active:scale-95'
             }`}
           >
             <Play size={12} fill="currentColor" />
-            <span>
-              {isMultiplayer ? (
-                mpStage === 'wager' ? (
-                  mpCurrentBetIndex < activeBettors.length - 1 ? 'Lock & Pass →' : 'Lock & Show Bets →'
-                ) : (
-                  'Deal Hand'
-                )
-              ) : (
-                'Deal Hand'
-              )}
-            </span>
+            <span>Deal Hand</span>
           </button>
         </div>
       </div>
@@ -325,39 +310,6 @@ export default function BaccaratGame({ ctx }) {
         </div>
       </div>
 
-      {/* MULTIPLAYER REVEAL SUMMARY */}
-      {isMultiplayer && mpStage === 'reveal' && (
-        <div className="my-2 z-10 max-w-3xl mx-auto w-full bg-[#062916]/95 p-3 rounded-2xl border border-amber-400/60 shadow-xl space-y-2">
-          <div className="text-xs font-black text-amber-300 uppercase tracking-widest text-center border-b border-amber-200/20 pb-1">
-            All Players Placed Wagers — Ready to Deal
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-            {activeBettors.map((p) => {
-              const pWagers = mpWagersPerPlayer[p.id];
-              if (!pWagers) return null;
-              const betsList = [];
-              if (pWagers.mainBets?.player > 0) betsList.push(`Player: ${money(pWagers.mainBets.player)}`);
-              if (pWagers.mainBets?.banker > 0) betsList.push(`Banker: ${money(pWagers.mainBets.banker)}`);
-              if (pWagers.mainBets?.tie > 0) betsList.push(`Tie: ${money(pWagers.mainBets.tie)}`);
-              BACCARAT_SIDE_BET_KEYS.forEach((k) => {
-                const amt = pWagers.sideBets?.[k] || 0;
-                if (amt > 0) betsList.push(`${BACCARAT_SIDE_BET_LABELS[k]}: ${money(amt)}`);
-              });
-              return (
-                <div key={p.id} className="bg-[#09361e] p-2.5 rounded-xl border border-emerald-500/30 flex flex-col gap-1">
-                  <div className="flex justify-between font-bold text-white border-b border-emerald-500/20 pb-0.5">
-                    <span>{p.name}</span>
-                    <span className="text-amber-300 font-extrabold tabular-nums">{money(pWagers.totalAllBets || 0)}</span>
-                  </div>
-                  <div className="text-[11px] text-emerald-100/90 leading-snug">
-                    {betsList.length > 0 ? betsList.join(' · ') : 'No bets'}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* ERROR / RESULT BANNERS */}
       {baccaratError && (
@@ -889,25 +841,11 @@ export default function BaccaratGame({ ctx }) {
           <button
             type="button"
             onClick={handleDealBaccarat}
-            disabled={(mpStage === 'wager' && totalBaccaratWagers === 0) || baccaratDealing}
+            disabled={totalBaccaratWagers === 0 || baccaratDealing}
             className="px-7 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-sm sm:text-base shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
           >
             <Play size={17} fill="currentColor" />
-            {baccaratDealing ? (
-              'Dealing...'
-            ) : isMultiplayer ? (
-              mpStage === 'wager' ? (
-                mpCurrentBetIndex < activeBettors.length - 1 ? (
-                  <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                ) : (
-                  <>Show Bets →</>
-                )
-              ) : (
-                <>Deal Cards</>
-              )
-            ) : (
-              'Deal Hand'
-            )}
+            {baccaratDealing ? 'Dealing...' : 'Deal Hand'}
           </button>
         </div>
       </div>

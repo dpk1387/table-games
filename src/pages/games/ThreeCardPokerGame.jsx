@@ -5,7 +5,7 @@ import { evaluate3CardPokerHand, isDealerQualifies3CP } from '@/lib/casino/poker
 import { Play, X } from 'lucide-react';
 
 export default function ThreeCardPokerGame({ ctx }) {
-  const { activeBettors, bankroll, currentMpBettor, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleShowTcpCards, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPassNext, handleTcpPlay, isAdvantage, isMultiplayer, isRigged, isUnfair, money, mpCurrentBetIndex, setMpStage, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpLastBetsByPlayer, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage } = ctx;
+  const { bankroll, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPlay, isAdvantage, isRigged, isUnfair, money, setTcpSelectedChip, tcpBets, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage } = ctx;
 
   return (
         /* ============================================================== */
@@ -281,22 +281,12 @@ export default function ThreeCardPokerGame({ ctx }) {
               <div className="flex items-center justify-between gap-3 bg-[#041415] p-2.5 rounded-xl border border-teal-800/60">
                 <div className="flex flex-col gap-1">
                   <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black">
-                    {isMultiplayer && currentMpBettor ? `${currentMpBettor.name}'s Cards` : 'Player Cards'}
+                    Player Cards
                   </span>
-                  {tcpCardsRevealed && tcpPlayerCards.length === 3 && !tcpPlayerCards[0]?.hidden && (
+                  {tcpPlayerCards.length === 3 && !tcpPlayerCards[0]?.hidden && (
                     <span className="text-xs font-bold text-emerald-400 font-mono">
                       {evaluate3CardPokerHand(tcpPlayerCards).name}
                     </span>
-                  )}
-                  {isMultiplayer && !tcpCardsRevealed && tcpStage === 'decision' && (
-                    <button
-                      type="button"
-                      onClick={handleShowTcpCards}
-                      disabled={tcpDealing}
-                      className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Show Cards
-                    </button>
                   )}
                 </div>
 
@@ -310,37 +300,25 @@ export default function ThreeCardPokerGame({ ctx }) {
               </div>
 
               {/* DECISION BUTTONS */}
-              {!tcpDealing && tcpStage === 'decision' && (!isMultiplayer || tcpCardsRevealed) && (
-                tcpBets.ante > 0 ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleTcpFold}
-                      className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
-                    >
-                      Fold (Forfeit Ante) <Key>F</Key>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleTcpPlay}
-                      disabled={(tcpBets.ante || 0) * 2 + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) > bankroll}
-                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                    >
-                      <span>Play <Key>P</Key></span>
-                      <span className="text-[10px] font-mono">{money(tcpBets.ante)}</span>
-                    </button>
-                  </div>
-                ) : isMultiplayer ? (
+              {!tcpDealing && tcpStage === 'decision' && tcpBets.ante > 0 && (
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={handleTcpPassNext}
-                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-all active:scale-95"
+                    onClick={handleTcpFold}
+                    className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-500/60 text-white font-black text-xs shadow cursor-pointer transition-all active:scale-95"
                   >
-                    {mpCurrentBetIndex < activeBettors.length - 1
-                      ? `Side Bets Locked · Pass to ${activeBettors[mpCurrentBetIndex + 1]?.name} →`
-                      : 'Reveal Dealer Hand →'}
+                    Fold (Forfeit Ante) <Key>F</Key>
                   </button>
-                ) : null
+                  <button
+                    type="button"
+                    onClick={handleTcpPlay}
+                    disabled={(tcpBets.ante || 0) * 2 + (tcpBets.pairPlus || 0) + (tcpBets.sixCard || 0) > bankroll}
+                    className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
+                  >
+                    <span>Play <Key>P</Key></span>
+                    <span className="text-[10px] font-mono">{money(tcpBets.ante)}</span>
+                  </button>
+                </div>
               )}
 
               {/* BOTTOM CONTROLS */}
@@ -401,12 +379,7 @@ export default function ThreeCardPokerGame({ ctx }) {
                       onClick={handleRebetTcp}
                       disabled={
                         tcpDealing ||
-                        ((() => {
-                          const prevB = isMultiplayer && currentMpBettor
-                            ? (tcpLastBetsByPlayer[currentMpBettor.id] || {})
-                            : tcpLastBets;
-                          return (prevB.ante || 0) + (prevB.pairPlus || 0) + (prevB.sixCard || 0) <= 0;
-                        })())
+                        ((tcpLastBets.ante || 0) + (tcpLastBets.pairPlus || 0) + (tcpLastBets.sixCard || 0) <= 0)
                       }
                       className="px-2.5 py-1.5 rounded-lg bg-teal-900 hover:bg-teal-800 disabled:opacity-40 text-teal-200 text-[11px] font-bold cursor-pointer"
                     >
@@ -429,31 +402,19 @@ export default function ThreeCardPokerGame({ ctx }) {
                 </div>
               ) : tcpStage === 'showdown' ? (
                 <div className="flex items-center justify-end gap-2 bg-[#041415] p-2.5 rounded-xl border border-teal-800/80">
-                  {isMultiplayer ? (
-                    <button
-                      type="button"
-                      onClick={() => setMpStage('results')}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      View Leaderboard →
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleNextTcpHand}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
-                    >
-                      Start Next Hand →
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleNextTcpHand}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow cursor-pointer transition-transform active:scale-95"
+                  >
+                    Start Next Hand →
+                  </button>
                 </div>
               ) : (
                 <div className="flex items-center justify-between bg-[#041415] px-3 py-2 rounded-xl border border-teal-800/80 text-xs font-mono text-teal-200">
                   <span>
                     {tcpDealing
                       ? 'Dealing cards...'
-                      : isMultiplayer && !tcpCardsRevealed
-                      ? `Pass device to ${currentMpBettor?.name || 'next player'} and click Show Cards`
                       : tcpBets.ante > 0
                       ? <>Choose Play<Key>P</Key> or Fold<Key>F</Key></>
                       : 'Side bets active · Advance when ready'}

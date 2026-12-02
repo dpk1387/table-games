@@ -61,7 +61,7 @@ export function createEmptyGameStats() {
   };
 }
 
-export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_BANKROLL, currentVal = DEFAULT_STARTING_BANKROLL, maxLen = 400) {
+export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_BANKROLL, currentVal = DEFAULT_STARTING_BANKROLL, maxLen = 1000) {
   const safeInit = toSafeInt(initialVal, DEFAULT_STARTING_BANKROLL, 0);
   const safeCur = toSafeInt(currentVal, safeInit, 0);
   if (Array.isArray(rawHistory) && rawHistory.length > 0) {
@@ -73,6 +73,83 @@ export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_B
     }
   }
   return safeInit === safeCur ? [safeInit] : [safeInit, safeCur];
+}
+
+export function computeNiceYAxis(minVal, maxVal, { clampZero = false } = {}) {
+  let lo = Number.isFinite(minVal) ? minVal : 0;
+  let hi = Number.isFinite(maxVal) ? maxVal : lo;
+  if (lo > hi) [lo, hi] = [hi, lo];
+  if (clampZero) {
+    lo = Math.max(0, lo);
+    hi = Math.max(lo, hi);
+  }
+
+  const rawSpan = hi - lo;
+  if (rawSpan <= 0) {
+    const base = Math.max(10, Math.abs(lo) * 0.08);
+    const pow = Math.pow(10, Math.floor(Math.log10(base)));
+    const niceSteps = [1, 2, 5, 10].map((m) => m * pow);
+    const step = Math.max(1, niceSteps.find((s) => s >= base) || 10);
+    const center = Math.round(lo / step) * step;
+    let minY = center - step;
+    let maxY = center + step;
+    if (clampZero && minY < 0) {
+      minY = 0;
+      maxY = Math.max(step * 2, hi + step);
+    }
+    const ticks = [];
+    for (let v = minY; v <= maxY + step * 0.001; v += step) ticks.push(Math.round(v));
+    return { minY, maxY, yRange: Math.max(1, maxY - minY), ticks };
+  }
+
+  const roughStep = rawSpan / 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(roughStep)));
+  const candidates = [];
+  for (const p of [pow / 10, pow, pow * 10]) {
+    for (const m of [1, 2, 2.5, 5]) {
+      const step = Math.round(m * p * 1e6) / 1e6;
+      if (step >= 1 && Number.isInteger(step)) {
+        candidates.push(step);
+      }
+    }
+  }
+  const uniqueSteps = Array.from(new Set(candidates)).sort((a, b) => a - b);
+  if (uniqueSteps.length === 0) uniqueSteps.push(Math.max(1, Math.ceil(rawSpan / 3)));
+
+  let best = null;
+  for (const step of uniqueSteps) {
+    let minY = Math.floor(lo / step) * step;
+    if (clampZero) minY = Math.max(0, minY);
+    const maxY = Math.ceil(hi / step) * step;
+    if (maxY <= minY) continue;
+    const intervals = Math.round((maxY - minY) / step);
+    if (intervals < 2 || intervals > 5) continue;
+    const spanY = maxY - minY;
+    const intervalPenalty = Math.abs(intervals - 4) * 0.001;
+    const score = spanY * (1 + intervalPenalty);
+    if (!best || score < best.score) {
+      best = { minY, maxY, step, intervals, score };
+    }
+  }
+
+  if (!best) {
+    const step = uniqueSteps[uniqueSteps.length - 1];
+    let minY = Math.floor(lo / step) * step;
+    if (clampZero) minY = Math.max(0, minY);
+    const maxY = Math.max(minY + step * 2, Math.ceil(hi / step) * step);
+    best = { minY, maxY, step };
+  }
+
+  const ticks = [];
+  for (let v = best.minY; v <= best.maxY + best.step * 0.001; v += best.step) {
+    ticks.push(Math.round(v));
+  }
+  return {
+    minY: best.minY,
+    maxY: best.maxY,
+    yRange: Math.max(1, best.maxY - best.minY),
+    ticks,
+  };
 }
 
 export function createEmptyGameHistory() {
@@ -87,14 +164,14 @@ export function normalizeGameHistory(raw) {
   for (const key of GAME_KEYS) {
     const arr = raw[key];
     if (Array.isArray(arr)) {
-      out[key] = arr.map((n) => Math.round(Number(n) || 0)).slice(-400);
+      out[key] = arr.map((n) => Math.round(Number(n) || 0)).slice(-1000);
     }
   }
   return out;
 }
 
 // Per-game round nets, so a session can chart profit/loss for one game over time.
-export function appendGameHistory(rawHistory, gameKey, nets, maxLen = 400) {
+export function appendGameHistory(rawHistory, gameKey, nets, maxLen = 1000) {
   const next = normalizeGameHistory(rawHistory);
   if (!VALID_GAMES.has(gameKey)) return next;
   const list = Array.isArray(nets) ? nets : [nets];
@@ -153,17 +230,19 @@ export function getCasinoSessions() {
     if (raw !== null) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const migrated = parsed.map((s) => {
-          if (s.initialBankroll === 200 && (s.roundsPlayed === 0 || !s.roundsPlayed) && s.bankroll === 200) {
-            return {
-              ...s,
-              bankroll: DEFAULT_STARTING_BANKROLL,
-              initialBankroll: DEFAULT_STARTING_BANKROLL,
-              peakBankroll: DEFAULT_STARTING_BANKROLL,
-            };
-          }
-          return s;
-        });
+        const migrated = parsed
+          .filter((s) => s && !s.challengeId && s.mode !== 'friends')
+          .map((s) => {
+            if (s.initialBankroll === 200 && (s.roundsPlayed === 0 || !s.roundsPlayed) && s.bankroll === 200) {
+              return {
+                ...s,
+                bankroll: DEFAULT_STARTING_BANKROLL,
+                initialBankroll: DEFAULT_STARTING_BANKROLL,
+                peakBankroll: DEFAULT_STARTING_BANKROLL,
+              };
+            }
+            return s;
+          });
         return migrated;
       }
     }
@@ -192,14 +271,9 @@ export function setActiveCasinoSessionId(id) {
 
 export function createCasinoSession({
   name,
-  mode = 'single',
   startingBankroll = DEFAULT_STARTING_BANKROLL,
   initialGame = null,
   houseRulesMode = 'fair',
-  players = [],
-  dealerChoice = 'system',
-  assignedDealer = 'House',
-  dealerIsHouse = true,
 }) {
   const sessions = getCasinoSessions();
   const isPristineDefault =
@@ -207,87 +281,30 @@ export function createCasinoSession({
     (!sessions[0].roundsPlayed || sessions[0].roundsPlayed === 0) &&
     (sessions[0].name === 'Main Session' || sessions[0].name?.startsWith('Solo Lounge'));
 
-  let newSession;
+  const startBal = parseBankrollInput(startingBankroll) || DEFAULT_STARTING_BANKROLL;
+  const sessionTitle =
+    (name || '').trim() ||
+    (isPristineDefault || sessions.length <= 1 ? 'Main Session' : `Solo Lounge ${sessions.length + 1}`);
 
-  if (mode === 'friends') {
-    const validPlayers = players.map((p, i) => {
-      const b = parseBankrollInput(p.bankroll) || startingBankroll || DEFAULT_STARTING_BANKROLL;
-      return {
-        id: p.id || 'p_' + Date.now() + '_' + i,
-        name: (p.name || '').trim() || `Player ${i + 1}`,
-        seat: i + 1,
-        bankroll: b,
-        initialBankroll: b,
-        peakBankroll: b,
-        roundsPlayed: 0,
-        biggestWin: 0,
-        biggestLoss: 0,
-        gameStats: createEmptyGameStats(),
-        gameHistory: createEmptyGameHistory(),
-        chipHistory: [b],
-        status: 'active',
-      };
-    });
-
-    let finalDealer = 'House';
-    if (dealerChoice === 'random') {
-      const rIdx = Math.floor(Math.random() * validPlayers.length);
-      finalDealer = validPlayers[rIdx].name;
-    } else if (dealerChoice !== 'system') {
-      finalDealer = dealerChoice;
-    }
-
-    const sessionTitle = (name || '').trim() || 'Casino Night';
-    const totalStartBal = validPlayers.reduce((sum, p) => sum + p.bankroll, 0);
-
-    newSession = {
-      id: 'session_' + Date.now(),
-      name: sessionTitle,
-      mode: 'friends',
-      houseRulesMode: houseRulesMode || 'fair',
-      bankroll: totalStartBal,
-      initialBankroll: totalStartBal,
-      peakBankroll: totalStartBal,
-      status: 'active',
-      startingBankroll: validPlayers[0]?.bankroll || startingBankroll,
-      dealerChoice,
-      assignedDealer: finalDealer,
-      dealerIsHouse: !!dealerIsHouse,
-      players: validPlayers,
-      roundsPlayed: 0,
-      lastGame: initialGame || null,
-      gameStats: createEmptyGameStats(),
-      gameHistory: createEmptyGameHistory(),
-      chipHistory: [totalStartBal],
-      createdAt: Date.now(),
-      lastPlayed: Date.now(),
-    };
-  } else {
-    const startBal = parseBankrollInput(startingBankroll) || DEFAULT_STARTING_BANKROLL;
-    const sessionTitle =
-      (name || '').trim() ||
-      (isPristineDefault || sessions.length <= 1 ? 'Main Session' : `Solo Lounge ${sessions.length + 1}`);
-
-    newSession = {
-      id: 'session_' + Date.now(),
-      name: sessionTitle,
-      mode: 'single',
-      houseRulesMode: houseRulesMode || 'fair',
-      bankroll: startBal,
-      initialBankroll: startBal,
-      peakBankroll: startBal,
-      status: 'active',
-      biggestWin: 0,
-      biggestLoss: 0,
-      roundsPlayed: 0,
-      lastGame: initialGame || null,
-      gameStats: createEmptyGameStats(),
-      gameHistory: createEmptyGameHistory(),
-      chipHistory: [startBal],
-      createdAt: Date.now(),
-      lastPlayed: Date.now(),
-    };
-  }
+  const newSession = {
+    id: 'session_' + Date.now(),
+    name: sessionTitle,
+    mode: 'single',
+    houseRulesMode: houseRulesMode || 'fair',
+    bankroll: startBal,
+    initialBankroll: startBal,
+    peakBankroll: startBal,
+    status: 'active',
+    biggestWin: 0,
+    biggestLoss: 0,
+    roundsPlayed: 0,
+    lastGame: initialGame || null,
+    gameStats: createEmptyGameStats(),
+    gameHistory: createEmptyGameHistory(),
+    chipHistory: [startBal],
+    createdAt: Date.now(),
+    lastPlayed: Date.now(),
+  };
 
   const existingSessions = isPristineDefault ? [] : sessions.filter((s) => s.id !== newSession.id);
   const updated = [newSession, ...existingSessions];

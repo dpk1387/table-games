@@ -5,7 +5,7 @@ import { Play } from 'lucide-react';
 
 export default function KenoGame({ ctx }) {
   const [showKenoResultsTable, setShowKenoResultsTable] = useState(false);
-  const { activeBettors, currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isMultiplayer, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, mpCurrentBetIndex, mpPendingKenoResults, mpStage, setKenoAutoplaySummary, setMpPendingKenoResults, updateMpRoundSettlement } = ctx;
+  const { currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary } = ctx;
 
   // Recent draws list only shows rounds that actually returned something.
   const kenoWinningDraws = (kenoDrawHistory || []).filter((h) => (h.mult || 0) > 0);
@@ -119,7 +119,7 @@ export default function KenoGame({ ctx }) {
                   </div>
                 )}
 
-                {/* RESULT / MULTIPLAYER REVEAL BANNER */}
+                {/* RESULT BANNER */}
                 {kenoResultBanner && (
                   <div className="flex flex-col items-center gap-2">
                     <div
@@ -133,19 +133,6 @@ export default function KenoGame({ ctx }) {
                     >
                       {kenoResultBanner.text}
                     </div>
-
-                    {isMultiplayer && mpPendingKenoResults && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateMpRoundSettlement(mpPendingKenoResults);
-                          setMpPendingKenoResults(null);
-                        }}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs shadow-xl cursor-pointer transition-transform active:scale-95"
-                      >
-                        View Round Results &amp; Next →
-                      </button>
-                    )}
                   </div>
                 )}
 
@@ -215,7 +202,7 @@ export default function KenoGame({ ctx }) {
                         <button
                           key={`knum-${num}`}
                           type="button"
-                          disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={isControlsLocked}
                           onClick={() => handleToggleKenoSpot(num)}
                           className={`h-8 sm:h-10 rounded-lg font-mono font-black text-xs sm:text-sm border transition-all flex items-center justify-center relative cursor-pointer disabled:cursor-default ${
                             isCatch
@@ -249,7 +236,7 @@ export default function KenoGame({ ctx }) {
                         <button
                           key={`knum-${num}`}
                           type="button"
-                          disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                          disabled={isControlsLocked}
                           onClick={() => handleToggleKenoSpot(num)}
                           className={`h-8 sm:h-10 rounded-lg font-mono font-black text-xs sm:text-sm border transition-all flex items-center justify-center relative cursor-pointer disabled:cursor-default ${
                             isCatch
@@ -284,7 +271,7 @@ export default function KenoGame({ ctx }) {
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                        disabled={isControlsLocked}
                         onClick={() => handleQuickPickKeno(5)}
                         className="py-1.5 px-2 rounded-xl bg-violet-900 hover:bg-violet-800 border border-violet-500/70 text-white font-black text-xs cursor-pointer disabled:opacity-40"
                       >
@@ -292,7 +279,7 @@ export default function KenoGame({ ctx }) {
                       </button>
                       <button
                         type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                        disabled={isControlsLocked}
                         onClick={() => handleQuickPickKeno(10)}
                         className="py-1.5 px-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 border border-indigo-500/70 text-white font-black text-xs cursor-pointer disabled:opacity-40"
                       >
@@ -300,7 +287,7 @@ export default function KenoGame({ ctx }) {
                       </button>
                       <button
                         type="button"
-                        disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                        disabled={isControlsLocked}
                         onClick={handleClearKenoSpots}
                         className="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 font-bold text-xs cursor-pointer disabled:opacity-40"
                       >
@@ -309,7 +296,7 @@ export default function KenoGame({ ctx }) {
                     </div>
 
                     {/* AUTOPLAY CONTROLS (SOLO) */}
-                    {!isMultiplayer && (
+                    {(
                       <div className="pt-2 border-t border-violet-800/70 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-[11px] font-bold text-violet-200">
@@ -509,7 +496,7 @@ export default function KenoGame({ ctx }) {
                     <button
                       key={`kchip-${chip}`}
                       type="button"
-                      disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                      disabled={isControlsLocked}
                       onClick={() => handleAddKenoChip(chip)}
                       className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-violet-950 hover:bg-violet-900 text-violet-100 border-violet-700 disabled:opacity-40"
                     >
@@ -519,7 +506,7 @@ export default function KenoGame({ ctx }) {
 
                   <button
                     type="button"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                    disabled={isControlsLocked}
                     onClick={() => handleAddKenoChip('max')}
                     className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-violet-900/80 hover:bg-violet-800 text-amber-300 border-violet-500/70 disabled:opacity-40"
                   >
@@ -528,7 +515,7 @@ export default function KenoGame({ ctx }) {
 
                   <button
                     type="button"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                    disabled={isControlsLocked}
                     onClick={() => handleAddKenoChip('clear')}
                     className="px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer border bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600 disabled:opacity-40"
                   >
@@ -537,23 +524,21 @@ export default function KenoGame({ ctx }) {
 
                   <input
                     type="text"
-                    disabled={isControlsLocked || (isMultiplayer && mpStage !== 'wager')}
+                    disabled={isControlsLocked}
                     value={kenoWagerInput}
                     onChange={(e) => handleKenoWagerInputChange(e.target.value)}
                     onBlur={handleKenoWagerInputBlur}
                     className="w-24 bg-black/50 border border-amber-400/60 rounded-xl text-center font-mono font-black text-amber-300 text-xs py-1.5 focus:outline-none focus:border-amber-300 disabled:opacity-50"
                   />
 
-                  {!isMultiplayer && (
-                    <button
-                      type="button"
-                      disabled={!kenoLastTicket || isControlsLocked}
-                      onClick={handleRebetKeno}
-                      className="px-3 py-1.5 rounded-xl bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                    >
-                      Same Bet
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={!kenoLastTicket || isControlsLocked}
+                    onClick={handleRebetKeno}
+                    className="px-3 py-1.5 rounded-xl bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Same Bet
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-4 ml-auto">
@@ -583,23 +568,13 @@ export default function KenoGame({ ctx }) {
                   ) : (
                     <button
                       type="button"
-                      disabled={kenoDrawing || ((isMultiplayer ? mpStage === 'wager' : true) && (kenoSelectedSpots.length < 1 || kenoWager <= 0))}
+                      disabled={kenoDrawing || kenoSelectedSpots.length < 1 || kenoWager <= 0}
                       onClick={handleStartKenoDraw}
                       className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-sm shadow-xl disabled:opacity-40 cursor-pointer transition-transform active:scale-95 flex items-center gap-2"
                     >
                       <Play size={16} />
                       {kenoDrawing ? (
                         `Drawing ${isRigged ? 18 : 20} Balls...`
-                      ) : isMultiplayer ? (
-                        mpStage === 'wager' ? (
-                          mpCurrentBetIndex < activeBettors.length - 1 ? (
-                            <>Done (Pass to {activeBettors[mpCurrentBetIndex + 1]?.name}) →</>
-                          ) : (
-                            <>Lock Tickets →</>
-                          )
-                        ) : (
-                          <>Draw {isRigged ? 18 : 20} Balls <Key>Enter</Key></>
-                        )
                       ) : (
                         <>Draw<Key>Enter</Key></>
                       )}

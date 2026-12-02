@@ -23,17 +23,18 @@ const SIDE_LABELS = {
 };
 
 export default function DoubleDownMadnessGame({ ctx }) {
-  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
+  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge, activeChallengeId } = ctx;
 
   const opts = { isUnfair, isRigged, isAdvantage };
   const rules = ddmRules(opts);
+  const isDdmSidesChallenge = activeChallengeId === 'ddm-sides';
 
   const [phase, setPhase] = useState('betting');
   const [wager, setWager] = useState(0);
   const [wagerText, setWagerText] = useState('0');
   const [sideBets, setSideBets] = useState({ push22: 0, matchmaker: 0, war: 0, housemoney: 0 });
   const [sideTexts, setSideTexts] = useState({ push22: '0', matchmaker: '0', war: '0', housemoney: '0' });
-  const [offeredSides, setOfferedSides] = useState(() => pickDdmSideBets());
+  const [offeredSides, setOfferedSides] = useState(() => (isDdmSidesChallenge ? ['housemoney', 'push22'] : pickDdmSideBets()));
   const [selectedChip, setSelectedChip] = useState(/** @type {number | 'max' | 'clear'} */ (currentBjTier.chips[0]));
   const [playerCards, setPlayerCards] = useState([]);
   const [dealerCards, setDealerCards] = useState([]);
@@ -72,10 +73,16 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setWager(0);
     setSideBets({ push22: 0, matchmaker: 0, war: 0, housemoney: 0 });
     setSideTexts({ push22: '0', matchmaker: '0', war: '0', housemoney: '0' });
-    setOfferedSides(pickDdmSideBets());
+    setOfferedSides(isDdmSidesChallenge ? ['housemoney', 'push22'] : pickDdmSideBets());
     setLastBets({ wager: 0, sides: { push22: 0, matchmaker: 0, war: 0, housemoney: 0 } });
     setError('');
-  }, [currentBjTier]);
+  }, [currentBjTier, isDdmSidesChallenge]);
+
+  useEffect(() => {
+    if (isDdmSidesChallenge) {
+      setOfferedSides(['housemoney', 'push22']);
+    }
+  }, [isDdmSidesChallenge]);
 
   const draw = useCallback(() => {
     if (shoeRef.current.length < 30) {
@@ -176,11 +183,16 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
     const insuranceNet = insBet > 0 ? (dealerNatural ? insBet * 2 : -insBet) : 0;
 
+    const push22Entry = Array.isArray(sides)
+      ? sides.find((r) => r.key === 'push22')
+      : sides?.push22;
     let push22Net = 0;
     let push22Label = null;
-    if (sides.push22 && sides.push22.bet > 0) {
+    let push22Win = false;
+    if (push22Entry && push22Entry.bet > 0) {
       const p = evaluateDdmPush22(finalDealerCards, opts);
-      push22Net = p.win ? Math.round(sides.push22.bet * p.multiplier) : -sides.push22.bet;
+      push22Win = Boolean(p.win);
+      push22Net = p.win ? Math.round(push22Entry.bet * p.multiplier) : -push22Entry.bet;
       push22Label = p.win ? `Push 22 (${p.multiplier}:1)` : `Push 22 — dealer ${p.total}`;
     }
 
@@ -190,12 +202,19 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
     recordRound(net, mainNet, sideNet);
     {
-      const info = calculateHandTotal(handCards);
+      const dInfo = calculateHandTotal(finalDealerCards);
+      const pInfo = calculateHandTotal(handCards);
+      const hmWon = stateRef.current.sideResults.some((r) => r.key === 'housemoney' && r.win);
+
       trackChallenge?.({
         won: mainNet > 0,
         doublesUsed,
         doubledAfterHit: ddAfterHitRef.current,
         doubledInRange: ddInRangeRef.current,
+        houseMoneyWin: Boolean(hmWon),
+        push22Win: Boolean(push22Win),
+        player21OrBj: Boolean(pInfo.total === 21 || main.natural),
+        dealerBustWin: Boolean(mainNet > 0 && dInfo.isBust),
       });
     }
     setSummary({

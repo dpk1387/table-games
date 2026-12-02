@@ -30,7 +30,6 @@ export default function CaribbeanStudGame({ ctx }) {
     handleNextCspHand,
     handleRebetCsp,
     isAdvantage,
-    isMultiplayer,
     isRigged,
     isUnfair,
     money,
@@ -51,11 +50,6 @@ export default function CaribbeanStudGame({ ctx }) {
         </div>
       )}
 
-      {isMultiplayer && (
-        <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs text-center font-semibold z-20">
-          Caribbean Stud is heads-up only — play it in a solo session.
-        </div>
-      )}
 
       {/* DEALER + RULES STRIP */}
       <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-[#1c0619]/80 border border-fuchsia-800/60 rounded-2xl p-2.5 sm:p-3 z-10">

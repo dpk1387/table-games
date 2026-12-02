@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Play,
   Clock,
-  Users,
   Trash2,
   FolderOpen,
   Calendar,
@@ -34,7 +33,6 @@ export default function StartScreen() {
 
   // Modals
   const [showSetupModal, setShowSetupModal] = useState(false);
-  const [setupInitialMode, setSetupInitialMode] = useState('single'); // 'single' | 'friends'
   const [viewingCompletedSession, setViewingCompletedSession] = useState(null);
 
   useEffect(() => {
@@ -97,7 +95,7 @@ export default function StartScreen() {
                 Live Casino Lounge
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                Play Blackjack, Roulette, Baccarat, Craps, Table Games, Video Poker, Sic Bo &amp; Keno solo or with friends.
+                Play Blackjack, Roulette, Baccarat, Craps, Table Games, Video Poker, Sic Bo &amp; Keno, or take on solo Challenges.
               </p>
             </div>
           </div>
@@ -111,14 +109,11 @@ export default function StartScreen() {
           </a>
         </div>
 
-        {/* Primary Action Buttons: Split Casino Games into Play Solo and Play with Friends */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3.5">
+        {/* Primary Action Buttons: Play Solo and Challenges */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
           <button
             type="button"
-            onClick={() => {
-              setSetupInitialMode('single');
-              setShowSetupModal(true);
-            }}
+            onClick={() => setShowSetupModal(true)}
             className="group rounded-2xl bg-gradient-to-br from-[#1b3424] via-[#14281c] to-[#0f1e15] hover:from-[#23452f] hover:to-[#173022] border-2 border-emerald-500/70 hover:border-emerald-400 p-4 flex flex-col items-start gap-3 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
           >
             <div className="flex items-center justify-between w-full">
@@ -141,52 +136,27 @@ export default function StartScreen() {
 
           <button
             type="button"
-            onClick={() => {
-              setSetupInitialMode('friends');
-              setShowSetupModal(true);
-            }}
-            className="group rounded-2xl bg-gradient-to-br from-[#3b280c] via-[#2a1d08] to-[#1c1305] hover:from-[#4d3410] hover:to-[#2c1e09] border-2 border-amber-500/70 hover:border-amber-400 p-4 flex flex-col items-start gap-3 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
+            onClick={() => navigate('/casino?challenges=1')}
+            className="group rounded-2xl bg-gradient-to-br from-[#2b1636] via-[#221129] to-[#180c1e] hover:from-[#3a1d48] hover:to-[#241129] border-2 border-purple-500/70 hover:border-purple-400 p-4 flex flex-col items-start gap-3 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
           >
             <div className="flex items-center justify-between w-full">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 group-hover:scale-105 transition-transform shadow">
-                <Users size={20} />
+              <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform shadow">
+                <Trophy size={20} />
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-300">
-                Multiplayer
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-purple-300">
+                1–5 Units
               </span>
             </div>
             <div>
-              <span className="text-base font-bold text-white block group-hover:text-amber-200 transition-colors">
-                Play with Friends
+              <span className="text-base font-bold text-white block group-hover:text-purple-200 transition-colors">
+                Challenges
               </span>
-              <span className="text-xs text-amber-200/70 block mt-0.5">
-                Host 2–7 players at the table · Hot-seat turns & dealer banking
+              <span className="text-xs text-purple-200/70 block mt-0.5">
+                Beat each game&apos;s goal on its own isolated bankroll · Track progress &amp; stats
               </span>
             </div>
           </button>
         </div>
-
-        {/* Challenges entry: opens the challenge list without creating a normal session */}
-        <button
-          type="button"
-          onClick={() => navigate('/casino?challenges=1')}
-          className="group w-full mb-6 rounded-2xl bg-gradient-to-br from-[#2b1636] via-[#221129] to-[#180c1e] hover:from-[#3a1d48] hover:to-[#241129] border-2 border-purple-500/70 hover:border-purple-400 p-4 flex items-center gap-3 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
-        >
-          <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform shadow shrink-0">
-            <Trophy size={20} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <span className="text-base font-bold text-white block group-hover:text-purple-200 transition-colors">
-              Challenges
-            </span>
-            <span className="text-xs text-purple-200/70 block mt-0.5">
-              Beat each game's goal on its own bankroll · 1–5 units per bet
-            </span>
-          </div>
-          <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-purple-300 shrink-0">
-            No session needed
-          </span>
-        </button>
         <div className="rounded-xl border border-[#2a2f37] bg-[#1a1d22] p-4 shadow-xl">
           {/* Segmented Control Tabs */}
           <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#2a2f37]">
@@ -293,16 +263,13 @@ export default function StartScreen() {
                     No in-progress casino sessions found.
                   </div>
                   <div className="text-slate-400 text-xs">
-                    Click <strong className="text-emerald-400">Play Solo</strong> or{' '}
-                    <strong className="text-amber-400">Play with Friends</strong> above to start a session!
+                    Click <strong className="text-emerald-400">Play Solo</strong> to start a session, or{' '}
+                    <strong className="text-purple-300">Challenges</strong> above to play a challenge!
                   </div>
                 </div>
               ) : (
                 activeSessions.map((s) => {
-                  const isFriends = s.mode === 'friends';
-                  const displayBal = isFriends
-                    ? s.players?.reduce((sum, p) => sum + (p.bankroll || 0), 0) ?? s.bankroll
-                    : s.bankroll;
+                  const displayBal = s.bankroll;
 
                   return (
                     <div
@@ -311,15 +278,9 @@ export default function StartScreen() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
-                          {isFriends ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 border border-amber-500/40 text-amber-300 uppercase flex items-center gap-1">
-                              <Users size={11} /> Friends ({s.players?.length || 2} Players)
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300 uppercase flex items-center gap-1">
-                              <Sparkles size={11} /> Solo
-                            </span>
-                          )}
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300 uppercase flex items-center gap-1">
+                            <Sparkles size={11} /> Solo
+                          </span>
                           {s.houseRulesMode === 'advantage' ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-950 border border-sky-500/50 text-sky-300 uppercase">
                               Advantage
@@ -350,16 +311,6 @@ export default function StartScreen() {
                             </span>
                           )}
                         </div>
-
-                        {isFriends && s.players && (
-                          <div className="flex items-center gap-1.5 mt-1.5 text-xs text-slate-500 truncate">
-                            <Users size={12} className="shrink-0 text-amber-400" />
-                            <span className="truncate">
-                              {s.players.map((p) => p.name).join(', ')} · Dealer:{' '}
-                              <strong className="text-slate-300">{s.assignedDealer || 'House'}</strong>
-                            </span>
-                          </div>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
@@ -409,7 +360,6 @@ export default function StartScreen() {
                 </div>
               ) : (
                 completedSessions.map((cs) => {
-                  const isFriends = cs.mode === 'friends';
                   const isBust = cs.bankroll <= 0;
                   const initialBal = cs.initialBankroll || 1000;
                   const profit = cs.bankroll - initialBal;
@@ -422,15 +372,9 @@ export default function StartScreen() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
-                          {isFriends ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 border border-amber-500/40 text-amber-300 uppercase">
-                              Friends
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300 uppercase">
-                              Solo
-                            </span>
-                          )}
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300 uppercase">
+                            Solo
+                          </span>
                           {cs.houseRulesMode === 'advantage' ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-950 border border-sky-500/50 text-sky-300 uppercase">
                               Advantage
@@ -507,10 +451,9 @@ export default function StartScreen() {
         </div>
       </div>
 
-      {/* Casino Session Setup Modal (Layout styled identical to SetupDialog) */}
+      {/* Casino Session Setup Modal */}
       {showSetupModal && (
         <CasinoSetupDialog
-          initialMode={setupInitialMode}
           onSave={handleSaveNewSession}
           onClose={() => setShowSetupModal(false)}
         />
