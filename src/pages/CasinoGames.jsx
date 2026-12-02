@@ -76,6 +76,12 @@ import {
   recordHcfRound,
   recordCaribbeanStudHand,
   recordCrazy4Hand,
+  recordDjWildHand,
+  recordPaiGowHand,
+  recordMississippiStudHand,
+  recordLetItRideHand,
+  recordThreeCardMainHand,
+  recordThreeCardSideBets,
   noteChallengeStart,
   syncChallengeMeta,
 } from '@/lib/casino/challenges';
@@ -243,6 +249,36 @@ const CHALLENGE_RULES_BY_ID = {
     'Goal: Win 20 hands on a full 3x Play raise (Pair of Aces or better), win a hand with every 4-card rank from High Card to Four of a Kind (7), win 15 Queens Up side bets, and trigger the Super Bonus payout (Straight or better) 5 times (47 completions).',
     'A straight flush counts as a flush for the rank sweep; every winning hand advances one of the seven rank targets.',
     'Starting bankroll: 275 units.',
+  ],
+  'threecard-main': [
+    'Goal: Win a main Ante/Play hand with every 3-card rank from High Card to Straight Flush (6), collect the Ante Bonus with a Straight or better 15 times, and beat a qualifying dealer (Queen-high or better) 30 times (51 completions).',
+    'The Ante Bonus pays on any Straight or better regardless of the dealer hand, so it counts toward its own target.',
+    'Starting bankroll: 325 units.',
+  ],
+  'threecard-sides': [
+    'Goal: Win the Pair Plus bet with every paying rank at least twice (Straight Flush once) for 9 completions, and hit Three of a Kind or better on the 6-Card Bonus 10 times (19 completions).',
+    'Pair Plus is scored from your three cards, even when you fold the main hand.',
+    'Starting bankroll: 250 units.',
+  ],
+  'djwild-ranks': [
+    'Goal: Win a main hand with every rank from Three of a Kind to Five of a Kind (7), win 10 hands with no wild cards and 15 hands using at least one wild, win 20 Trips side bets, and land 3 Two-Way Bad Beat payouts (or 10 Blind bonuses of a straight or better) for 53 completions.',
+    'Deuces and the joker are wild. A hand is "natural" when no wild card was used.',
+    'Starting bankroll: 275 units.',
+  ],
+  'paigow-splits': [
+    'Goal: Win 20 hands where you split two pair (one pair in the front, one pair in the back) and sweep both hands, win with every back-hand rank from One Pair to Four of a Kind (7), push on Ace High with both sides 5 times, and win 15 Fortune Bonuses (47 completions).',
+    'A split sweep needs both the front and back hands to win. The back-hand rank target is only credited on those sweeps.',
+    'Starting bankroll: 150 units.',
+  ],
+  'mississippistud-ranks': [
+    'Goal: Hit every paytable rank from a pair of 6s-10s push up to Full House (7), win 10 hands where you bet the full 3x on 3rd, 4th and 5th Street, and win 20 3 Card Bonuses (37 completions).',
+    'The pair target is the push band, so a pair of 6s through 10s counts once.',
+    'Starting bankroll: 250 units.',
+  ],
+  'letitride-ranks': [
+    'Goal: Win with every paying rank from a pair of 10s or better up to Full House (6), win 15 hands with all three bets riding to the river, and win 25 3 Card Bonuses (46 completions).',
+    'Pulling back Bet 1 or Bet 2 still pays the hand, but it does not count toward the all-bets-ride target.',
+    'Starting bankroll: 200 units.',
   ],
   'vp-quads': [
     'Goal: Make Four of a Kind with every rank from 2 through Ace (13 ranks).',
@@ -3129,6 +3165,21 @@ export default function CasinoGames() {
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
     });
+    const pairPlusRes = (betsObj.pairPlus || 0) > 0 ? evaluate3CardPairPlus(pCards, isUnfair, isRigged) : null;
+    const sixCardRes = (betsObj.sixCard || 0) > 0
+      ? evaluate3CardSixCardBonus([...pCards, ...dCardsRevealed], isUnfair, isRigged)
+      : null;
+    recordChallenge(recordThreeCardMainHand, {
+      handCategory: ev.pHand.category,
+      mainWon: !isFold && ev.mainNet > 0,
+      anteBonusWin: !isFold && (betsObj.ante || 0) > 0 && ev.pHand.category >= 3,
+      dealerQualifies: ev.dealerQualifies,
+    });
+    recordChallenge(recordThreeCardSideBets, {
+      pairPlusCategory: ev.pHand.category,
+      pairPlusWin: Boolean(pairPlusRes && pairPlusRes.win),
+      sixCardTripsWin: Boolean(sixCardRes && sixCardRes.win && sixCardRes.mult >= 7),
+    });
     const startBal = tcpStartBankrollRef.current ?? bankroll;
     const newBal = Math.max(0, Math.round(startBal + ev.netProfit));
     updateSessionStats(ev.netProfit, newBal, {
@@ -3675,6 +3726,22 @@ export default function CasinoGames() {
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
       format: money,
+    });
+    const mainWon = res.summaryText === 'WIN';
+    const loserHand = res.pHand.score < res.dHand.score ? res.pHand : res.dHand;
+    recordChallenge(recordDjWildHand, {
+      handCategory: res.pHand.category,
+      won: mainWon,
+      isNatural: mainWon && Boolean(res.pHand.isNatural),
+      hasWild: mainWon && Boolean(res.pHand.hasWild),
+      tripsWin: (bets.trips || 0) > 0 && getDjWildTripsPay(res.pHand.category) > 0,
+      badBeatWin:
+        (bets.badBeat || 0) > 0
+        && res.pHand.category >= 3
+        && res.dHand.category >= 3
+        && res.pHand.score !== res.dHand.score
+        && getDjWildBadBeatPay(loserHand.category) > 0,
+      blindStraightWin: mainWon && (bets.blind || 0) > 0 && res.pHand.category >= 4,
     });
     // Reveal the dealer one card at a time, then settle.
     const REVEAL_MS = 110;
@@ -5256,6 +5323,22 @@ export default function CasinoGames() {
       isAutoPush: false,
     });
 
+    const pgBackEval = evaluatePaiGow5CardHand(pHighCards);
+    const pgFrontEval = evaluatePaiGow2CardHand(pLowCards);
+    const pgAceHighRes = (pgBets.aceHigh || 0) > 0
+      ? evaluatePaiGowAceHighSideBet(dCards, pgPlayerCards, isUnfair, isRigged)
+      : null;
+    const pgFortuneRes = (pgBets.fortune || 0) > 0
+      ? evaluatePaiGow7CardFortuneBonus(pgPlayerCards, isUnfair, isRigged)
+      : null;
+    recordChallenge(recordPaiGowHand, {
+      // Two pair split means a pair up front and two pair in the back.
+      splitTwoPairSweep: ev.summaryText === 'WIN (2/2)' && pgFrontEval.category === 1 && pgBackEval.category === 2,
+      backCategory: pgBackEval.category,
+      aceHighBothWin: Boolean(pgAceHighRes?.win && String(pgAceHighRes.name || '').startsWith('Player & Dealer')),
+      fortuneWin: Boolean(pgFortuneRes?.win),
+    });
+
     const startBal = pgStartBankrollRef.current ?? bankroll;
     const newBal = Math.max(0, Math.round(startBal + ev.netProfit));
     updateSessionStats(ev.netProfit, newBal, {
@@ -5543,6 +5626,17 @@ export default function CasinoGames() {
       foldedStreet,
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
+    });
+    const msAnte = betsObj.ante || 0;
+    recordChallenge(recordMississippiStudHand, {
+      handEval: ev.handEval,
+      won: Boolean(ev.handEval?.win),
+      maxRaise:
+        msAnte > 0
+        && betsObj.street3 === msAnte * 3
+        && betsObj.street4 === msAnte * 3
+        && betsObj.street5 === msAnte * 3,
+      bonusWin: Boolean(ev.bonusEval?.win),
     });
     const startBal = msStartBankrollRef.current ?? bankroll;
     const newBal = Math.max(0, Math.round(startBal + ev.netProfit));
@@ -5901,6 +5995,12 @@ export default function CasinoGames() {
       spot2Active,
       isUnfairMode: isUnfair,
       isRiggedMode: isRigged,
+    });
+    recordChallenge(recordLetItRideHand, {
+      handEval: ev.handEval,
+      won: Boolean(ev.handEval?.win),
+      allBetsRode: Boolean(spot1Active && spot2Active),
+      bonusWin: Boolean(ev.bonusEval?.win),
     });
     const startBal = lirStartBankrollRef.current ?? bankroll;
     const newBal = Math.max(0, Math.round(startBal + ev.netProfit));

@@ -94,6 +94,11 @@
               "challenges/poker-games/high-card-flush",
               "challenges/poker-games/caribbean-stud",
               "challenges/poker-games/crazy-4-poker",
+              "challenges/poker-games/three-card-poker",
+              "challenges/poker-games/dj-wild-poker",
+              "challenges/poker-games/face-up-pai-gow",
+              "challenges/poker-games/mississippi-stud",
+              "challenges/poker-games/let-it-ride",
               "challenges/poker-games/video-poker"
             ]
           },

@@ -110,10 +110,121 @@ export const CRAZY4_RANK_KEYS = [
   ['quads', 'Four of a Kind'],
 ];
 
+// DJ Wild categories 3-9; the sweep starts at Three of a Kind.
+const DJWILD_CATEGORY_KEY = {
+  3: 'trips',
+  4: 'straight',
+  5: 'flush',
+  6: 'fullhouse',
+  7: 'quads',
+  8: 'straightflush',
+  9: 'fivekind',
+};
+
+export const DJWILD_RANK_KEYS = [
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['fullhouse', 'Full House'],
+  ['quads', 'Four of a Kind'],
+  ['straightflush', 'Straight Flush'],
+  ['fivekind', 'Five of a Kind'],
+];
+
+// Face Up Pai Gow back-hand categories 1-7.
+export const PG_BACK_RANK_KEYS = [
+  ['pair', 'One Pair'],
+  ['twopair', 'Two Pair'],
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['fullhouse', 'Full House'],
+  ['quads', 'Four of a Kind'],
+];
+
+export const MS_RANK_KEYS = [
+  ['push', 'Pair of 6s–10s (Push)'],
+  ['jacks', 'Jacks or Better'],
+  ['twopair', 'Two Pair'],
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['fullhouse', 'Full House'],
+];
+
+export const LIR_RANK_KEYS = [
+  ['pair10', 'Pair of 10s or Better'],
+  ['twopair', 'Two Pair'],
+  ['trips', 'Three of a Kind'],
+  ['straight', 'Straight'],
+  ['flush', 'Flush'],
+  ['fullhouse', 'Full House'],
+];
+
+const TCP_CATEGORY_KEY = {
+  0: 'high',
+  1: 'pair',
+  2: 'flush',
+  3: 'straight',
+  4: 'trips',
+  5: 'sf',
+};
+
+export const TCP_RANK_KEYS = [
+  ['high', 'High Card'],
+  ['pair', 'Pair'],
+  ['flush', 'Flush'],
+  ['straight', 'Straight'],
+  ['trips', 'Three of a Kind'],
+  ['sf', 'Straight Flush'],
+];
+
+const TCP_PAIRPLUS_KEY = {
+  1: 'pair',
+  2: 'flush',
+  3: 'straight',
+  4: 'trips',
+  5: 'sf',
+};
+
+export const TCP_PAIRPLUS_KEYS = [
+  ['pair', 'Pair', 2],
+  ['flush', 'Flush', 2],
+  ['straight', 'Straight', 2],
+  ['trips', 'Three of a Kind', 2],
+  ['sf', 'Straight Flush', 1],
+];
+
+/** Mississippi Stud paytable key from the evaluator's hand name. */
+function msRankKey(handEval) {
+  if (!handEval) return null;
+  if (handEval.push) return 'push';
+  const cat = handEval.handName || '';
+  if (cat === 'Two Pair') return 'twopair';
+  if (cat === 'Three of a Kind') return 'trips';
+  if (cat === 'Straight') return 'straight';
+  if (cat === 'Flush') return 'flush';
+  if (cat === 'Full House') return 'fullhouse';
+  if (cat.startsWith('Pair of')) return 'jacks';
+  return null;
+}
+
+/** Let It Ride paytable key from the evaluator's hand name. */
+function lirRankKey(handEval) {
+  const cat = handEval?.handName || '';
+  if (cat === 'Two Pair') return 'twopair';
+  if (cat === 'Three of a Kind') return 'trips';
+  if (cat === 'Straight') return 'straight';
+  if (cat === 'Flush') return 'flush';
+  if (cat === 'Full House') return 'fullhouse';
+  if (cat.startsWith('Pair of')) return 'pair10';
+  return null;
+}
+
 // Challenge menu categories. Groups are assigned by their game key below.
 export const CHALLENGE_CATEGORIES = [
   { id: 'big-four', name: 'The Big Four', accent: 'emerald', detail: 'Blackjack, roulette, baccarat and craps.' },
-  { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, video poker, high card flush, Caribbean Stud and Crazy 4." },
+  { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, 3 Card Poker, the stud games and the rest of the poker table." },
   { id: 'blackjack-games', name: 'Blackjack Games', accent: 'slate', detail: 'Free Bet Blackjack, Spanish 21, Blackjack Switch and Double Down Madness.' },
   { id: 'luck-games', name: 'Luck Games', accent: 'amber', detail: 'Sic Bo, Casino War and Keno.' },
 ];
@@ -128,6 +239,11 @@ const GAME_CATEGORY = {
   highcardflush: 'poker-games',
   caribbeanstud: 'poker-games',
   crazy4poker: 'poker-games',
+  djwild: 'poker-games',
+  paigow: 'poker-games',
+  mississippistud: 'poker-games',
+  letitride: 'poker-games',
+  threecard: 'poker-games',
   freebet: 'blackjack-games',
   spanish21: 'blackjack-games',
   blackjackswitch: 'blackjack-games',
@@ -161,6 +277,21 @@ export function createEmptyChallengeState() {
     keno: { played: 0, caught: {}, caughtAt: {} },
     caribbeanstud: { played: 0, ranks: {}, ranksAt: {}, qualifyWins: 0, noQualifyWins: 0 },
     crazy4: { played: 0, ranks: {}, ranksAt: {}, threeXWins: 0, queensUpWins: 0, superBonusWins: 0 },
+    djwild: {
+      played: 0,
+      ranks: {},
+      ranksAt: {},
+      naturalWins: 0,
+      wildWins: 0,
+      tripsWins: 0,
+      badBeatWins: 0,
+      blindStraightWins: 0,
+    },
+    paigow: { played: 0, backRanks: {}, backRanksAt: {}, splitSweeps: 0, aceHighBothWins: 0, fortuneWins: 0 },
+    mississippistud: { played: 0, ranks: {}, ranksAt: {}, maxRaiseWins: 0, bonusWins: 0 },
+    letitride: { played: 0, ranks: {}, ranksAt: {}, allRideWins: 0, bonusWins: 0 },
+    threecardMain: { played: 0, ranks: {}, ranksAt: {}, anteBonusWins: 0, qualifyWins: 0 },
+    threecardSides: { played: 0, pairPlus: {}, sixCardTripsWins: 0 },
     // Per-challenge bookkeeping: start date, best result, and finished run history.
     meta: {},
   };
@@ -344,6 +475,12 @@ const CHALLENGE_BUCKET_BY_ID = {
   'keno-catch': 'keno',
   'caribbeanstud-ranks': 'caribbeanstud',
   'crazy4-ranks': 'crazy4',
+  'djwild-ranks': 'djwild',
+  'paigow-splits': 'paigow',
+  'mississippistud-ranks': 'mississippistud',
+  'letitride-ranks': 'letitride',
+  'threecard-main': 'threecardMain',
+  'threecard-sides': 'threecardSides',
 };
 
 const GAME_BUCKETS = {
@@ -363,6 +500,11 @@ const GAME_BUCKETS = {
   doubledownmadness: ['doubledownmadness', 'ddmSides'],
   caribbeanstud: ['caribbeanstud'],
   crazy4poker: ['crazy4'],
+  djwild: ['djwild'],
+  paigow: ['paigow'],
+  mississippistud: ['mississippistud'],
+  letitride: ['letitride'],
+  threecard: ['threecardMain', 'threecardSides'],
 };
 
 export function resetChallengeById(state, challengeId) {
@@ -788,6 +930,151 @@ export function recordCrazy4Hand(
 }
 
 /**
+ * DJ Wild: winning main hands by rank (Three of a Kind .. Five of a Kind),
+ * natural vs wild wins, Trips side-bet wins and the bad-beat / blind bonuses.
+ */
+export function recordDjWildHand(
+  state,
+  {
+    handCategory = null,
+    won = false,
+    isNatural = false,
+    hasWild = false,
+    tripsWin = false,
+    badBeatWin = false,
+    blindStraightWin = false,
+    challengeId = null,
+  } = {}
+) {
+  if (challengeId && challengeId !== 'djwild-ranks') return state;
+  const d = cloneBucket(state.djwild);
+  d.played += 1;
+  if (won) {
+    const key = DJWILD_CATEGORY_KEY[Number(handCategory)];
+    if (key) {
+      if (d.ranksAt[key] == null) d.ranksAt[key] = d.played;
+      d.ranks[key] = 1;
+    }
+    if (isNatural) d.naturalWins += 1;
+    if (hasWild) d.wildWins += 1;
+  }
+  if (tripsWin) d.tripsWins += 1;
+  if (badBeatWin) d.badBeatWins += 1;
+  if (blindStraightWin) d.blindStraightWins += 1;
+  return { ...state, djwild: d };
+}
+
+/**
+ * Face Up Pai Gow: two-pair splits swept on both hands, one win per back-hand
+ * rank (One Pair .. Four of a Kind), both-ace-high pushes and Fortune wins.
+ */
+export function recordPaiGowHand(
+  state,
+  {
+    splitTwoPairSweep = false,
+    backCategory = null,
+    aceHighBothWin = false,
+    fortuneWin = false,
+    challengeId = null,
+  } = {}
+) {
+  if (challengeId && challengeId !== 'paigow-splits') return state;
+  const p = cloneBucket(state.paigow);
+  p.played += 1;
+  if (splitTwoPairSweep) p.splitSweeps += 1;
+  const category = Number(backCategory);
+  if (splitTwoPairSweep && category >= 1) {
+    const entry = PG_BACK_RANK_KEYS[category - 1];
+    if (entry) {
+      const key = entry[0];
+      if (p.backRanksAt[key] == null) p.backRanksAt[key] = p.played;
+      p.backRanks[key] = 1;
+    }
+  }
+  if (aceHighBothWin) p.aceHighBothWins += 1;
+  if (fortuneWin) p.fortuneWins += 1;
+  return { ...state, paigow: p };
+}
+
+/** Mississippi Stud: paytable ranks, full 3x raises that won, and 3 Card Bonus wins. */
+export function recordMississippiStudHand(
+  state,
+  { handEval = null, won = false, maxRaise = false, bonusWin = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'mississippistud-ranks') return state;
+  const m = cloneBucket(state.mississippistud);
+  m.played += 1;
+  const key = msRankKey(handEval);
+  if (won && key) {
+    if (m.ranksAt[key] == null) m.ranksAt[key] = m.played;
+    m.ranks[key] = 1;
+  }
+  if (won && maxRaise) m.maxRaiseWins += 1;
+  if (bonusWin) m.bonusWins += 1;
+  return { ...state, mississippistud: m };
+}
+
+/** Let It Ride: paytable ranks, all three bets riding to the river, and 3 Card Bonus wins. */
+export function recordLetItRideHand(
+  state,
+  { handEval = null, won = false, allBetsRode = false, bonusWin = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'letitride-ranks') return state;
+  const l = cloneBucket(state.letitride);
+  l.played += 1;
+  const key = lirRankKey(handEval);
+  if (won && key) {
+    if (l.ranksAt[key] == null) l.ranksAt[key] = l.played;
+    l.ranks[key] = 1;
+  }
+  if (won && allBetsRode) l.allRideWins += 1;
+  if (bonusWin) l.bonusWins += 1;
+  return { ...state, letitride: l };
+}
+
+/** 3 Card Poker main game: winning Ante/Play hands by rank, Ante Bonuses and qualifying-dealer wins. */
+export function recordThreeCardMainHand(
+  state,
+  {
+    handCategory = null,
+    mainWon = false,
+    anteBonusWin = false,
+    dealerQualifies = false,
+    challengeId = null,
+  } = {}
+) {
+  if (challengeId && challengeId !== 'threecard-main') return state;
+  const t = cloneBucket(state.threecardMain);
+  t.played += 1;
+  if (mainWon) {
+    const key = TCP_CATEGORY_KEY[Number(handCategory)];
+    if (key) {
+      if (t.ranksAt[key] == null) t.ranksAt[key] = t.played;
+      t.ranks[key] = 1;
+    }
+    if (dealerQualifies) t.qualifyWins += 1;
+  }
+  if (anteBonusWin) t.anteBonusWins += 1;
+  return { ...state, threecardMain: t };
+}
+
+/** 3 Card Poker side bets: Pair Plus wins per rank and Three of a Kind+ 6-Card Bonuses. */
+export function recordThreeCardSideBets(
+  state,
+  { pairPlusCategory = null, pairPlusWin = false, sixCardTripsWin = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'threecard-sides') return state;
+  const t = cloneBucket(state.threecardSides);
+  t.played += 1;
+  if (pairPlusWin) {
+    const key = TCP_PAIRPLUS_KEY[Number(pairPlusCategory)];
+    if (key) t.pairPlus[key] = (t.pairPlus[key] || 0) + 1;
+  }
+  if (sixCardTripsWin) t.sixCardTripsWins += 1;
+  return { ...state, threecardSides: t };
+}
+
+/**
  * pointBefore: null on a come-out roll; madePoint: true when the established point was won.
  */
 export function recordCrapsPointRoll(
@@ -928,6 +1215,39 @@ export function getChallengeGroups(state) {
   const c4QueensUp = Math.min(15, s.crazy4.queensUpWins || 0);
   const c4Super = Math.min(5, s.crazy4.superBonusWins || 0);
   const c4Done = c4RanksDone + c4ThreeX + c4QueensUp + c4Super;
+
+  const djRanksDone = DJWILD_RANK_KEYS.filter(([k]) => s.djwild.ranks[k]).length;
+  const djNatural = Math.min(10, s.djwild.naturalWins || 0);
+  const djWild = Math.min(15, s.djwild.wildWins || 0);
+  const djTrips = Math.min(20, s.djwild.tripsWins || 0);
+  // Bad Beat (3 payouts) or a Blind bonus of a straight or better (10) completes the last target.
+  const djBonus = s.djwild.badBeatWins >= 3 || s.djwild.blindStraightWins >= 10 ? 1 : 0;
+  const djDone = djRanksDone + djNatural + djWild + djTrips + djBonus;
+
+  const pgRanksDone = PG_BACK_RANK_KEYS.filter(([k]) => s.paigow.backRanks[k]).length;
+  const pgSplits = Math.min(20, s.paigow.splitSweeps || 0);
+  const pgAceHigh = Math.min(5, s.paigow.aceHighBothWins || 0);
+  const pgFortune = Math.min(15, s.paigow.fortuneWins || 0);
+  const pgDone = pgRanksDone + pgSplits + pgAceHigh + pgFortune;
+
+  const msRanksDone = MS_RANK_KEYS.filter(([k]) => s.mississippistud.ranks[k]).length;
+  const msMaxRaise = Math.min(10, s.mississippistud.maxRaiseWins || 0);
+  const msBonus = Math.min(20, s.mississippistud.bonusWins || 0);
+  const msDone = msRanksDone + msMaxRaise + msBonus;
+
+  const lirRanksDone = LIR_RANK_KEYS.filter(([k]) => s.letitride.ranks[k]).length;
+  const lirAllRide = Math.min(15, s.letitride.allRideWins || 0);
+  const lirBonus = Math.min(25, s.letitride.bonusWins || 0);
+  const lirDone = lirRanksDone + lirAllRide + lirBonus;
+
+  const tcpRanksDone = TCP_RANK_KEYS.filter(([k]) => s.threecardMain.ranks[k]).length;
+  const tcpBonusDone = Math.min(15, s.threecardMain.anteBonusWins || 0);
+  const tcpQualifyDone = Math.min(30, s.threecardMain.qualifyWins || 0);
+  const tcpMainDone = tcpRanksDone + tcpBonusDone + tcpQualifyDone;
+
+  const tcpPpDone = TCP_PAIRPLUS_KEYS.reduce((n, [k, , target]) => n + Math.min(target, s.threecardSides.pairPlus[k] || 0), 0);
+  const tcpSixDone = Math.min(10, s.threecardSides.sixCardTripsWins || 0);
+  const tcpSidesDone = tcpPpDone + tcpSixDone;
 
   const crapsTotal = pointsDone
     + Math.min(25, s.crapsPoints.sevens)
@@ -1136,6 +1456,135 @@ export function getChallengeGroups(state) {
             ...CRAZY4_RANK_KEYS.map(([k, label]) => [k, label, s.crazy4.ranks[k] ? 1 : 0, 1, s.crazy4.ranksAt?.[k] ?? null]),
             ['queens-up', 'Queens Up Win', c4QueensUp, 15],
             ['super-bonus', 'Super Bonus Paid', c4Super, 5],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: '3 Card Poker',
+      items: [
+        item({
+          id: 'threecard-main',
+          gameKey: 'threecard',
+          accent: 'teal',
+          bankrollUnits: 325,
+          name: 'Ante Artist',
+          detail: 'Win a main Ante/Play hand with every 3-card rank High Card to Straight Flush, collect 15 Ante Bonuses, and beat 30 qualifying dealers.',
+          unit: 'hands',
+          played: s.threecardMain.played,
+          done: tcpMainDone,
+          total: 51,
+          keys: keyList([
+            ...TCP_RANK_KEYS.map(([k, label]) => [k, label, s.threecardMain.ranks[k] ? 1 : 0, 1, s.threecardMain.ranksAt?.[k] ?? null]),
+            ['ante-bonus', 'Ante Bonus (Straight+)', tcpBonusDone, 15],
+            ['qualify', 'Beat Qualifying Dealer', tcpQualifyDone, 30],
+          ]),
+        }),
+        item({
+          id: 'threecard-sides',
+          gameKey: 'threecard',
+          accent: 'teal',
+          bankrollUnits: 250,
+          name: 'Side Bet Specialist',
+          detail: 'Win Pair Plus twice at every paying rank (once for Straight Flush) and hit Three of a Kind or better on the 6-Card Bonus 10 times.',
+          unit: 'hands',
+          played: s.threecardSides.played,
+          done: tcpSidesDone,
+          total: 19,
+          keys: keyList([
+            ...TCP_PAIRPLUS_KEYS.map(([k, label, target]) => [k, label, Math.min(target, s.threecardSides.pairPlus[k] || 0), target]),
+            ['six-card-trips', '6-Card Bonus (Trips+)', tcpSixDone, 10],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'DJ Wild Poker',
+      items: [
+        item({
+          id: 'djwild-ranks',
+          gameKey: 'djwild',
+          accent: 'blue',
+          bankrollUnits: 275,
+          name: 'Wild Rank Sweep',
+          detail: 'Win with every rank Three of a Kind to Five of a Kind, win 10 natural hands and 15 wild hands, win 20 Trips bets, and land 3 Bad Beat payouts or 10 Blind bonuses of a straight or better.',
+          unit: 'hands',
+          played: s.djwild.played,
+          done: djDone,
+          total: 53,
+          keys: keyList([
+            ...DJWILD_RANK_KEYS.map(([k, label]) => [k, label, s.djwild.ranks[k] ? 1 : 0, 1, s.djwild.ranksAt?.[k] ?? null]),
+            ['natural', 'Natural Win (no wilds)', djNatural, 10],
+            ['wild', 'Win Using a Wild', djWild, 15],
+            ['trips', 'Trips Side Bet Win', djTrips, 20],
+            ['bonus', 'Bad Beat ×3 or Blind Straight+ ×10', djBonus, 1],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Face Up Pai Gow',
+      items: [
+        item({
+          id: 'paigow-splits',
+          gameKey: 'paigow',
+          accent: 'emerald',
+          bankrollUnits: 150,
+          name: 'Split & Sweep',
+          detail: 'Sweep both hands 20 times after splitting two pair, win with every back-hand rank One Pair to Four of a Kind, push on Ace High 5 times, and win 15 Fortune Bonuses.',
+          unit: 'hands',
+          played: s.paigow.played,
+          done: pgDone,
+          total: 47,
+          keys: keyList([
+            ['split-sweep', 'Two-Pair Split Sweep', pgSplits, 20],
+            ...PG_BACK_RANK_KEYS.map(([k, label]) => [k, label, s.paigow.backRanks[k] ? 1 : 0, 1, s.paigow.backRanksAt?.[k] ?? null]),
+            ['ace-high', 'Both Ace-High (Push)', pgAceHigh, 5],
+            ['fortune', 'Fortune Bonus Win', pgFortune, 15],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Mississippi Stud',
+      items: [
+        item({
+          id: 'mississippistud-ranks',
+          gameKey: 'mississippistud',
+          accent: 'yellow',
+          bankrollUnits: 250,
+          name: 'Street Sweeper',
+          detail: 'Hit every paytable rank from a pair of 6s-10s push up to Full House, win 10 hands on full 3x raises, and win 20 3 Card Bonuses.',
+          unit: 'hands',
+          played: s.mississippistud.played,
+          done: msDone,
+          total: 37,
+          keys: keyList([
+            ...MS_RANK_KEYS.map(([k, label]) => [k, label, s.mississippistud.ranks[k] ? 1 : 0, 1, s.mississippistud.ranksAt?.[k] ?? null]),
+            ['max-raise', 'Full 3x Raise Win', msMaxRaise, 10],
+            ['bonus', '3 Card Bonus Win', msBonus, 20],
+          ]),
+        }),
+      ],
+    },
+    {
+      game: 'Let It Ride',
+      items: [
+        item({
+          id: 'letitride-ranks',
+          gameKey: 'letitride',
+          accent: 'lime',
+          bankrollUnits: 200,
+          name: 'Ride or Die',
+          detail: 'Win with every paytable rank from a pair of 10s up to Full House, win 15 hands with all three bets riding, and win 25 3 Card Bonuses.',
+          unit: 'hands',
+          played: s.letitride.played,
+          done: lirDone,
+          total: 46,
+          keys: keyList([
+            ...LIR_RANK_KEYS.map(([k, label]) => [k, label, s.letitride.ranks[k] ? 1 : 0, 1, s.letitride.ranksAt?.[k] ?? null]),
+            ['all-ride', 'All 3 Bets Rode & Won', lirAllRide, 15],
+            ['bonus', '3 Card Bonus Win', lirBonus, 25],
           ]),
         }),
       ],
