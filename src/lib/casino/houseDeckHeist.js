@@ -15,43 +15,133 @@ export const HEIST_VAULT_UNLOCK_AT = 38;
 export const HEIST_TOTAL_ROUNDS_TARGET = 25000;
 
 export const HEIST_WINGS = {
-  spades: { key: 'spades', suit: '♠', label: 'Blackjack Wing', short: 'Spades', accent: 'sky' },
-  hearts: { key: 'hearts', suit: '♥', label: 'Table & Dice Wing', short: 'Hearts', accent: 'rose' },
-  clubs: { key: 'clubs', suit: '♣', label: 'House Poker Wing', short: 'Clubs', accent: 'emerald' },
-  diamonds: { key: 'diamonds', suit: '♦', label: 'Stud, Pai Gow & Specialty Wing', short: 'Diamonds', accent: 'amber' },
+  spades: { key: 'spades', suit: '♠', label: 'Spades Wing', short: 'Spades', accent: 'sky' },
+  hearts: { key: 'hearts', suit: '♥', label: 'Hearts Wing', short: 'Hearts', accent: 'rose' },
+  clubs: { key: 'clubs', suit: '♣', label: 'Clubs Wing', short: 'Clubs', accent: 'emerald' },
+  diamonds: { key: 'diamonds', suit: '♦', label: 'Diamonds Wing', short: 'Diamonds', accent: 'amber' },
 };
 
 export const HEIST_SUIT_TO_WING = { '♠': 'spades', '♥': 'hearts', '♣': 'clubs', '♦': 'diamonds' };
 
-export const HEIST_GAMES = [
-  { key: 'blackjack', name: 'Standard Blackjack', wing: 'spades', short: 'Blackjack' },
-  { key: 'freebet', name: 'Free Bet Blackjack', wing: 'spades', short: 'Free Bet' },
-  { key: 'spanish21', name: 'Spanish 21', wing: 'spades', short: 'Spanish 21' },
-  { key: 'blackjackswitch', name: 'Blackjack Switch', wing: 'spades', short: 'BJ Switch' },
-  { key: 'doubledownmadness', name: 'Double Down Madness', wing: 'spades', short: 'DDM' },
-  { key: 'baccarat', name: 'Baccarat', wing: 'hearts', short: 'Baccarat' },
-  { key: 'roulette', name: 'Roulette', wing: 'hearts', short: 'Roulette' },
-  { key: 'craps', name: 'Craps', wing: 'hearts', short: 'Craps' },
-  { key: 'sicbo', name: 'Sic Bo', wing: 'hearts', short: 'Sic Bo' },
-  { key: 'ultimateth', name: "Ultimate Texas Hold'em", wing: 'clubs', short: 'UTH' },
-  { key: 'threecard', name: 'Three Card Poker', wing: 'clubs', short: '3 Card' },
-  { key: 'caribbeanstud', name: 'Caribbean Stud Poker', wing: 'clubs', short: 'Caribbean' },
-  { key: 'crazy4poker', name: 'Crazy 4 Poker', wing: 'clubs', short: 'Crazy 4' },
-  { key: 'highcardflush', name: 'High Card Flush', wing: 'clubs', short: 'HCF' },
-  { key: 'djwild', name: 'DJ Wild Stud Poker', wing: 'diamonds', short: 'DJ Wild' },
-  { key: 'paigow', name: 'Face Up Pai Gow Poker', wing: 'diamonds', short: 'Pai Gow' },
-  { key: 'mississippistud', name: 'Mississippi Stud', wing: 'diamonds', short: 'Miss Stud' },
-  { key: 'letitride', name: 'Let It Ride', wing: 'diamonds', short: 'Let It Ride' },
-  { key: 'videopoker', name: 'Video Poker', wing: 'diamonds', short: 'Video Poker' },
-  { key: 'keno', name: 'Keno', wing: 'diamonds', short: 'Keno' },
-  { key: 'casinowar', name: 'Casino War', wing: 'diamonds', short: 'Casino War' },
+/** How many games one run draws out of the whole catalogue. */
+export const HEIST_GAME_COUNT = 21;
+
+/**
+ * Every game the heist can draw from. A game only becomes part of a run if
+ * `houseDeckHeistObjectives.js` also defines both of its objectives, so adding
+ * a game means: one line here, two objectives there.
+ */
+export const HEIST_GAME_CATALOGUE = [
+  { key: 'blackjack', name: 'Standard Blackjack', short: 'Blackjack' },
+  { key: 'freebet', name: 'Free Bet Blackjack', short: 'Free Bet' },
+  { key: 'spanish21', name: 'Spanish 21', short: 'Spanish 21' },
+  { key: 'blackjackswitch', name: 'Blackjack Switch', short: 'BJ Switch' },
+  { key: 'doubledownmadness', name: 'Double Down Madness', short: 'DDM' },
+  { key: 'baccarat', name: 'Baccarat', short: 'Baccarat' },
+  { key: 'roulette', name: 'Roulette', short: 'Roulette' },
+  { key: 'craps', name: 'Craps', short: 'Craps' },
+  { key: 'sicbo', name: 'Sic Bo', short: 'Sic Bo' },
+  { key: 'ultimateth', name: "Ultimate Texas Hold'em", short: 'UTH' },
+  { key: 'threecard', name: 'Three Card Poker', short: '3 Card' },
+  { key: 'caribbeanstud', name: 'Caribbean Stud Poker', short: 'Caribbean' },
+  { key: 'crazy4poker', name: 'Crazy 4 Poker', short: 'Crazy 4' },
+  { key: 'highcardflush', name: 'High Card Flush', short: 'HCF' },
+  { key: 'djwild', name: 'DJ Wild Stud Poker', short: 'DJ Wild' },
+  { key: 'paigow', name: 'Face Up Pai Gow Poker', short: 'Pai Gow' },
+  { key: 'mississippistud', name: 'Mississippi Stud', short: 'Miss Stud' },
+  { key: 'letitride', name: 'Let It Ride', short: 'Let It Ride' },
+  { key: 'videopoker', name: 'Video Poker', short: 'Video Poker' },
+  { key: 'keno', name: 'Keno', short: 'Keno' },
+  { key: 'casinowar', name: 'Casino War', short: 'Casino War' },
 ];
 
-export const HEIST_GAME_KEYS = HEIST_GAMES.map((g) => g.key);
-export const HEIST_GAME_BY_KEY = Object.fromEntries(HEIST_GAMES.map((g) => [g.key, g]));
-export const HEIST_WING_GAME_KEYS = Object.fromEntries(
-  Object.keys(HEIST_WINGS).map((wing) => [wing, HEIST_GAMES.filter((g) => g.wing === wing).map((g) => g.key)])
-);
+export const HEIST_GAME_BY_KEY = Object.fromEntries(HEIST_GAME_CATALOGUE.map((g) => [g.key, g]));
+
+function prettifyGameKey(key) {
+  const spaced = String(key).replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Games that can actually be dealt: both objectives are defined. A game with
+ * objectives but no catalogue line still qualifies and gets a readable fallback
+ * name, so teaching the heist a new game never needs more than its two goals.
+ */
+export function heistEligibleGames() {
+  const known = HEIST_GAME_CATALOGUE.filter((game) => HEIST_GAME_BY_KEY[game.key] === game);
+  const extras = Object.keys(HEIST_OBJECTIVES)
+    .filter((key) => !HEIST_GAME_BY_KEY[key])
+    .map((key) => ({ key, name: prettifyGameKey(key), short: prettifyGameKey(key) }));
+  return [...known, ...extras].filter((game) => {
+    const definition = HEIST_OBJECTIVES[game.key];
+    return Boolean(definition?.a && definition?.b);
+  });
+}
+
+/** Split a list of keys across the four wings as evenly as possible. */
+function assignWings(keys) {
+  const wings = Object.keys(HEIST_WINGS);
+  const base = Math.floor(keys.length / wings.length);
+  const extra = keys.length % wings.length;
+  const out = {};
+  let index = 0;
+  wings.forEach((wing, position) => {
+    const size = base + (position < extra ? 1 : 0);
+    for (let n = 0; n < size; n += 1) {
+      out[keys[index]] = wing;
+      index += 1;
+    }
+  });
+  return out;
+}
+
+/** Draw this run's games: a random slice of the catalogue, then a random wing for each. */
+export function pickHeistGames(rand = Math.random) {
+  const pool = shuffle(heistEligibleGames(), rand);
+  const chosen = pool.slice(0, Math.min(HEIST_GAME_COUNT, pool.length));
+  const wings = assignWings(chosen.map((game) => game.key));
+  return chosen.map((game) => ({ ...game, wing: wings[game.key] }));
+}
+
+/** The games this run was dealt (wing included), oldest runs included. */
+export function heistGames(run) {
+  const order = Array.isArray(run?.gameOrder) ? run.gameOrder : null;
+  if (order?.length) {
+    return order.map((entry) => ({
+      key: entry.key,
+      wing: entry.wing,
+      ...(HEIST_GAME_BY_KEY[entry.key] || { name: entry.key, short: entry.key }),
+    }));
+  }
+  // Runs saved before the deck was randomised only stored the game map.
+  const keys = Object.keys(run?.games || {});
+  const wings = assignWings(keys);
+  return keys.map((key) => ({ key, wing: wings[key], ...(HEIST_GAME_BY_KEY[key] || { name: key, short: key }) }));
+}
+
+export function heistGame(run, gameKey) {
+  if (!gameKey) return null;
+  return heistGames(run).find((game) => game.key === gameKey) || null;
+}
+
+export function heistWingGames(run, wingKey) {
+  return heistGames(run).filter((game) => game.wing === wingKey);
+}
+
+export function isHeistGameInRun(run, gameKey) {
+  return Boolean(run?.games?.[gameKey]);
+}
+
+/** A card lives in the wing of the game hiding it (vault cards keep their suit's wing). */
+export function heistWingForCard(run, card) {
+  if (!card) return null;
+  if (card.kind === 'vault') return HEIST_SUIT_TO_WING[card.suit] || null;
+  for (const game of heistGames(run)) {
+    const g = run?.games?.[game.key];
+    if (g && (g.perkCardId === card.id || g.curseCardId === card.id)) return game.wing;
+  }
+  return HEIST_SUIT_TO_WING[card.suit] || null;
+}
 
 const RANK_ORDER = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
@@ -100,7 +190,7 @@ export const HEIST_EFFECT_TEXT = {
   K: 'The High-Stakes Climb: a +100 unit climb in this suit\'s wing.',
 };
 
-export function heistEffectForCard(card) {
+export function heistEffectForCard(card, run = null) {
   if (!card) return '';
   if (card.id === 'A♦') return 'Master Wild Perk: +100 units and auto-complete 20% of one objective of your choice.';
   if (card.id === 'A♥') return 'Master House Curse: min main bet becomes 2 units in every wing (until A♦ is unlocked).';
@@ -111,7 +201,8 @@ export function heistEffectForCard(card) {
     if (card.rank === 'Q') return `The Four-Wing Rotation: 150 main-hand wins in the ${wing.label}.`;
     return `The High-Stakes Climb: climb +100 units in the ${wing.label}.`;
   }
-  return `${HEIST_WINGS[HEIST_SUIT_TO_WING[card.suit]].label} — ${HEIST_EFFECT_TEXT[card.rank]}`;
+  const wingKey = heistWingForCard(run, card) || HEIST_SUIT_TO_WING[card.suit];
+  return `${HEIST_WINGS[wingKey].label} — ${HEIST_EFFECT_TEXT[card.rank]}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -135,8 +226,9 @@ function zeroCounters(gameKey, slot) {
 export function createHeistRun(rand = Math.random) {
   const perks = shuffle(HEIST_PERK_CARDS, rand);
   const curses = shuffle(HEIST_CURSE_CARDS, rand);
+  const roster = pickHeistGames(rand);
   const games = {};
-  HEIST_GAMES.forEach((game, index) => {
+  roster.forEach((game, index) => {
     const perkCard = perks[index];
     const curseCard = curses[index];
     const aIsPerk = rand() < 0.5;
@@ -157,9 +249,11 @@ export function createHeistRun(rand = Math.random) {
     rounds: 0,
     status: 'active',
     games,
+    // The dealt roster, frozen for the life of the run (wing included).
+    gameOrder: roster.map((game) => ({ key: game.key, wing: game.wing })),
     // Counters start at zero; the target lives in the objective definition.
     progress: Object.fromEntries(
-      HEIST_GAMES.map((g) => [g.key, { a: zeroCounters(g.key, 'a'), b: zeroCounters(g.key, 'b') }])
+      roster.map((g) => [g.key, { a: zeroCounters(g.key, 'a'), b: zeroCounters(g.key, 'b') }])
     ),
     unlocked: [], // card ids, in unlock order
     masterPerkUsed: false,
@@ -224,7 +318,7 @@ export function heistCardVisibility(run, gameKey, slot) {
 
 export function countUnlockedGameCards(run) {
   if (!run) return 0;
-  return HEIST_GAMES.reduce((total, game) => {
+  return heistGames(run).reduce((total, game) => {
     const g = run.games[game.key];
     return total + (g?.unlocked?.a ? 1 : 0) + (g?.unlocked?.b ? 1 : 0);
   }, 0);
@@ -236,9 +330,10 @@ export function isHeistCardUnlocked(run, cardId) {
 
 export function heistUnlockedByWing(run) {
   const out = { spades: 0, hearts: 0, clubs: 0, diamonds: 0 };
-  for (const cardId of run?.unlocked || []) {
-    const card = getHeistCard(cardId);
-    if (card && card.kind !== 'vault') out[HEIST_SUIT_TO_WING[card.suit]] += 1;
+  for (const game of heistGames(run)) {
+    const g = run?.games?.[game.key];
+    if (!g) continue;
+    out[game.wing] += (g.unlocked?.a ? 1 : 0) + (g.unlocked?.b ? 1 : 0);
   }
   return out;
 }
@@ -272,7 +367,7 @@ export function getHeistEffects(run) {
     if (card.id === 'A♦') masterPerk = true;
     if (card.id === 'A♥') masterCurse = true;
     if (card.kind !== 'perk' && card.kind !== 'curse') continue;
-    const wingKey = HEIST_SUIT_TO_WING[card.suit];
+    const wingKey = heistWingForCard(run, card) || HEIST_SUIT_TO_WING[card.suit];
     const wing = wings[wingKey];
     if (!wing) continue;
     if (card.kind === 'perk') {
@@ -308,7 +403,7 @@ export function getHeistEffects(run) {
 
 export function heistLimitsForGame(run, gameKey) {
   const effects = getHeistEffects(run);
-  const game = HEIST_GAME_BY_KEY[gameKey];
+  const game = heistGame(run, gameKey);
   const wing = effects.wings[game?.wing] || effects.wings.spades;
   const bankroll = run?.bankroll ?? 0;
   let maxMain = wing.maxMain;
@@ -346,8 +441,7 @@ function clampBankroll(value) {
  */
 export function bumpHeistObjective(run, gameKey, slot, increments) {
   if (!increments || Object.keys(increments).length === 0) return run;
-  const game = HEIST_GAME_BY_KEY[gameKey];
-  if (!game) return run;
+  if (!isHeistGameInRun(run, gameKey)) return run;
   const definition = HEIST_OBJECTIVES[gameKey]?.[slot];
   if (!definition) return run;
   const current = run.progress?.[gameKey]?.[slot] || zeroCounters(gameKey, slot);
@@ -392,7 +486,7 @@ export function unlockHeistCard(run, gameKey, slot) {
     unlocked: [...run.unlocked, card.id],
     log: [
       ...(run.log || []).slice(-40),
-      { at: Date.now(), kind: card.kind, text: `${card.id} unlocked in ${HEIST_GAME_BY_KEY[gameKey].name}` },
+      { at: Date.now(), kind: card.kind, text: `${card.id} unlocked in ${heistGame(run, gameKey)?.name || gameKey}` },
     ],
   };
   next = applyUnlockEffect(next, card);
@@ -453,7 +547,7 @@ export function autoCompleteHeistObjective(run, gameKey, slot) {
 
 /** Bankroll/bookkeeping applied once per completed round. */
 export function settleHeistRound(run, gameKey, { net = 0, mainBet = 0, clutch = false } = {}) {
-  const game = HEIST_GAME_BY_KEY[gameKey];
+  const game = heistGame(run, gameKey);
   if (!game) return run;
   const effects = getHeistEffects(run);
   const wing = effects.wings[game.wing];
@@ -514,7 +608,7 @@ export function recordHeistObjectiveEvent(run, gameKey, event) {
  */
 export function applyHeistRound(run, gameKey, { net = 0, mainBet = 0, win = false, push = false, clutch = false, events = [] } = {}) {
   if (!run || run.status !== 'active') return run;
-  if (!HEIST_GAME_BY_KEY[gameKey]) return run;
+  if (!isHeistGameInRun(run, gameKey)) return run;
   let next = run;
   for (const event of events) {
     if (!event) continue;
@@ -527,7 +621,7 @@ export function applyHeistRound(run, gameKey, { net = 0, mainBet = 0, win = fals
 }
 
 export function recordHeistPush(run, gameKey) {
-  const game = HEIST_GAME_BY_KEY[gameKey];
+  const game = heistGame(run, gameKey);
   if (!game) return run;
   const effects = getHeistEffects(run);
   const wing = effects.wings[game.wing];
@@ -552,7 +646,7 @@ export function recordHeistPush(run, gameKey) {
 }
 
 export function noteHeistWingWin(run, gameKey) {
-  const game = HEIST_GAME_BY_KEY[gameKey];
+  const game = heistGame(run, gameKey);
   if (!game) return run;
   const wingWins = { ...run.wingWins, [game.wing]: (run.wingWins?.[game.wing] || 0) + 1 };
   return { ...run, wingWins };
@@ -679,11 +773,13 @@ export function objectivePercent(definition, counters) {
 }
 
 export function heistDeckGroups(run) {
-  return Object.values(HEIST_WINGS).map((wing) => ({
-    ...wing,
-    perks: HEIST_PERK_CARDS.filter((c) => HEIST_SUIT_TO_WING[c.suit] === wing.key),
-    curses: HEIST_CURSE_CARDS.filter((c) => HEIST_SUIT_TO_WING[c.suit] === wing.key),
-  }));
+  return Object.values(HEIST_WINGS).map((wing) => {
+    const cards = heistGames(run)
+      .filter((game) => game.wing === wing.key)
+      .flatMap((game) => ['a', 'b'].map((slot) => heistCardForSlot(run, game.key, slot)))
+      .filter(Boolean);
+    return { ...wing, perks: cards.filter((c) => c.kind === 'perk'), curses: cards.filter((c) => c.kind === 'curse') };
+  });
 }
 
 export function isHeistRunOver(run) {

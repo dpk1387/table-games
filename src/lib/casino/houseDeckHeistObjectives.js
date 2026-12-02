@@ -26,10 +26,15 @@ const winSideGoal = (target, name) => ({
   test: (e) => (e && e.win && e.sideWin ? { main: 1 } : {}),
 });
 
-/** Two objectives per game: the first is the long grind, the second the sharp one. */
+/**
+ * Two objectives per game: the first is the long grind, the second the sharp one.
+ *
+ * A game only enters a heist run when both objectives exist here, so adding a
+ * game is: one line in HEIST_GAME_CATALOGUE, plus its two goals below. Wings are
+ * dealt at random per run, so nothing here is tied to a suit.
+ */
 export const HEIST_OBJECTIVES = {
-  /* ------------------------------- SPADES ------------------------------- */
-  blackjack: {
+    blackjack: {
     a: winGoal(150, 'Win 150 main hands'),
     b: winNetGoal(40, 3, 'Win 40 hands worth 3 units or more'),
   },
@@ -50,8 +55,7 @@ export const HEIST_OBJECTIVES = {
     b: winNetGoal(50, 4, 'Win 50 hands worth 4 units or more'),
   },
 
-  /* ------------------------------- HEARTS ------------------------------- */
-  baccarat: {
+    baccarat: {
     a: winGoal(125, 'Win 125 main bets'),
     b: winSideGoal(35, 'Win 35 main bets with a side-bet payout'),
   },
@@ -68,8 +72,7 @@ export const HEIST_OBJECTIVES = {
     b: winNetGoal(30, 4, 'Win 30 rolls worth 4 units or more'),
   },
 
-  /* ------------------------------- CLUBS -------------------------------- */
-  ultimateth: {
+    ultimateth: {
     a: winGoal(120, 'Win 120 hands'),
     b: winNetGoal(40, 4, 'Win 40 hands worth 4 units or more'),
   },
@@ -90,8 +93,7 @@ export const HEIST_OBJECTIVES = {
     b: winSideGoal(30, 'Win 30 hands with a Flush or Straight Flush bonus'),
   },
 
-  /* ------------------------------ DIAMONDS ------------------------------ */
-  djwild: {
+    djwild: {
     a: winGoal(120, 'Win 120 hands'),
     b: winSideGoal(30, 'Win 30 hands with a Trips or Bad Beat payout'),
   },

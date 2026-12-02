@@ -37,7 +37,7 @@ import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS,
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { getHeistRun, setHeistRun, subscribeHeist } from '@/lib/casino/heistStore';
-import { HEIST_GAME_BY_KEY, applyHeistRound, clampBankroll, heistLimitsForGame } from '@/lib/casino/houseDeckHeist';
+import { applyHeistRound, clampBankroll, heistGame, heistLimitsForGame, isHeistGameInRun } from '@/lib/casino/houseDeckHeist';
 import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
 
 
@@ -390,7 +390,7 @@ export default function CasinoGames() {
   });
   const [heistRuns, setHeistRuns] = useState(() => getHeistRun());
   useEffect(() => subscribeHeist(() => setHeistRuns(getHeistRun())), []);
-  const heistRun = heistEntryGame && heistRuns && heistRuns.status === 'active' && HEIST_GAME_BY_KEY[heistEntryGame] ? heistRuns : null;
+  const heistRun = heistEntryGame && heistRuns && heistRuns.status === 'active' && isHeistGameInRun(heistRuns, heistEntryGame) ? heistRuns : null;
   const heistMode = Boolean(heistRun);
   const heistLimits = heistRun ? heistLimitsForGame(heistRun, heistEntryGame) : null;
   const heistPendingRef = useRef(0);
@@ -510,7 +510,7 @@ export default function CasinoGames() {
         setHeistRun({ ...heistRun, bankroll: clampBankroll((heistRun.bankroll || 0) + net) });
         return;
       }
-      const resolvedGame = HEIST_GAME_BY_KEY[gameKey] ? gameKey : heistEntryGame;
+      const resolvedGame = isHeistGameInRun(heistRun, gameKey) ? gameKey : heistEntryGame;
       if (!resolvedGame) return;
       // Undo the in-round wager moves: the round net is measured from the round's starting bankroll.
       const pending = heistPendingRef.current;
@@ -10229,7 +10229,7 @@ export default function CasinoGames() {
             <div className="space-y-1.5 pt-7 sm:pt-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/60 text-[11px] text-emerald-300 shadow">
                 <Layers size={13} className="text-amber-400" />
-                <span>{heistMode ? 'The House Deck Heist:' : challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{heistMode ? (HEIST_GAME_BY_KEY[heistEntryGame]?.name || 'Heist') : challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
+                <span>{heistMode ? 'The House Deck Heist:' : challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{heistMode ? (heistGame(heistRun, heistEntryGame)?.name || 'Heist') : challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
                 <span>·</span>
                 <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
               </div>
@@ -13262,7 +13262,7 @@ export default function CasinoGames() {
         <div className="max-w-6xl mx-auto w-full mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/60 bg-amber-950/40 px-3 py-2 z-10">
           <div className="text-[11px] font-bold text-amber-200 flex items-center gap-2 flex-wrap">
             <Trophy size={14} className="text-amber-300" />
-            <span>{HEIST_GAME_BY_KEY[heistEntryGame]?.name}</span>
+            <span>{heistGame(heistRun, heistEntryGame)?.name}</span>
             <span className="font-mono text-amber-300">
               Bankroll: {(heistRun.bankroll || 0).toLocaleString()} units
             </span>

@@ -1,6 +1,6 @@
 ---
 title: "The House Deck Heist"
-description: "The endgame challenge: 52 cards, 21 games, one run."
+description: "The endgame challenge: 52 cards, a random 21-game deck, one run."
 ---
 
 # The House Deck Heist
@@ -14,19 +14,21 @@ You start a run from the **Heist** banner on the start screen (or `/heist`). The
 * **Bankroll:** 2,500 units at the start. If it reaches zero, the run is over and the house keeps the deck.
 * **Bet limits:** main bets are **1–5 units** at all times, side bets are capped at 1 unit. Cards you unlock change these limits, in both directions.
 * **No sessions, no autoplay.** Every round you play is a heist round, reported straight into the run.
-* **Each game reports its own rounds,** including pushes, so the run's counters, wings and best result stay accurate across all 21 games.
+* **Each game reports its own rounds,** including pushes, so the run's counters, wings and best result stay accurate across every game in the deck.
 * Finish every card — the full 52 — and the run is won.
 
 ## How the deck works
 
-The 21 games are split into four wings, one per suit:
+Every run deals **21 games drawn at random from the full game catalogue**, so no two runs look alike. The dealt games are then split across four wings, one per suit:
 
 | Wing | Suit | Games |
 | --- | --- | --- |
-| Blackjack Wing | ♠ Spades | Blackjack, Free Bet Blackjack, Spanish 21, Blackjack Switch, Double Down Madness |
-| Table & Dice Wing | ♥ Hearts | Baccarat, Roulette, Craps, Sic Bo |
-| House Poker Wing | ♣ Clubs | Ultimate Texas Hold'em, 3 Card Poker, Caribbean Stud, Crazy 4 Poker, High Card Flush |
-| Stud, Pai Gow & Specialty Wing | ♦ Diamonds | DJ Wild, Face Up Pai Gow, Mississippi Stud, Let It Ride, Video Poker, Keno, Casino War |
+| Spades Wing | ♠ Spades | Six of the dealt games |
+| Hearts Wing | ♥ Hearts | Five of the dealt games |
+| Clubs Wing | ♣ Clubs | Five of the dealt games |
+| Diamonds Wing | ♦ Diamonds | Five of the dealt games |
+
+Which game lands in which wing is shuffled too, so a game that lived in a generous wing last run can sit behind a punishing one this time.
 
 Each game owns **two cards**: one **Perk** (blue) and one **Curse** (red). The assignment is shuffled for every run, so the same game can be a gift in one run and a tax in the next. One of the two cards starts **face up** — you always know one half of a game's fate. The other stays face down.
 
@@ -45,7 +47,7 @@ Objectives are grinds by design — for example "win 150 main hands" on a game, 
 
 ## Perks and curses
 
-The numbered cards are the working effects. Each one belongs to the wing of its suit.
+The numbered cards are the working effects. Each one belongs to the wing of the game that hides it.
 
 **Perks**
 
@@ -80,7 +82,7 @@ Two Aces sit in the deck and touch every wing:
 
 Once **38 of the 42 game cards** are unlocked, the Vault opens and the ten boss cards come into play: the four Queens, the four Kings, A♠ and A♣.
 
-* **Q (one per wing)** — The Four-Wing Rotation: 150 main-hand wins in that wing.
+* **Q (one per wing)** — The Four-Wing Rotation: 150 main-hand wins in that wing, in a fixed Spades → Hearts → Clubs → Diamonds order.
 * **K (one per wing)** — The High-Stakes Climb: climb +100 units in that wing. The climb resets if the bankroll falls 150 units below where the attempt started.
 * **A♠ — The Endurance Check:** 500 consecutive rounds across 10+ different games without the bankroll dropping below 500.
 * **A♣ — The Final Clutch:** win 50 hands at the maximum table limit, across 5+ different games.

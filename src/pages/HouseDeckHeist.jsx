@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   HEIST_ALL_CARDS,
-  HEIST_GAMES,
+  HEIST_GAME_COUNT,
   HEIST_PEEK_COST,
   HEIST_TOTAL_ROUNDS_TARGET,
   HEIST_VAULT_UNLOCK_AT,
@@ -14,7 +14,9 @@ import {
   getHeistEffects,
   heistCardForSlot,
   heistEffectForCard,
+  heistGame,
   heistGameProgress,
+  heistGames,
   heistLimitsForGame,
   heistUnlockedByWing,
   isHeistObjectiveComplete,
@@ -42,7 +44,7 @@ function formatUnits(value) {
 
 function gameForCard(run, cardId) {
   if (!run || !cardId) return null;
-  return HEIST_GAMES.find((game) => {
+  return heistGames(run).find((game) => {
     const g = run.games[game.key];
     return g && (g.perkCardId === cardId || g.curseCardId === cardId);
   }) || null;
@@ -165,11 +167,12 @@ function ObjectiveRow({ run, game, slot, onPlay }) {
 
 function WingPanel({ run, wingKey, onPlay }) {
   const wing = HEIST_WINGS[wingKey];
-  const cards = useMemo(() => {
-    const suit = wing.suit;
-    return HEIST_ALL_CARDS.filter((card) => card.suit === suit && card.kind !== 'vault');
-  }, [wing.suit]);
-  const games = HEIST_GAMES.filter((game) => game.wing === wingKey);
+  const games = useMemo(() => heistGames(run).filter((game) => game.wing === wingKey), [run, wingKey]);
+  // The wing holds the two cards of every game dealt into it.
+  const cards = useMemo(
+    () => games.flatMap((game) => ['a', 'b'].map((slot) => heistCardForSlot(run, game.key, slot))).filter(Boolean),
+    [run, games],
+  );;
   const effects = useMemo(() => {
     const active = [];
     for (const game of games) {
@@ -234,7 +237,7 @@ function WingPanel({ run, wingKey, onPlay }) {
       {effects.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1">
           {effects.map((card) => (
-            <span key={card.id} className={`rounded-full px-2 py-0.5 text-[10px] ${card.kind === 'curse' ? 'bg-rose-500/20 text-rose-200' : 'bg-sky-500/20 text-sky-200'}`} title={heistEffectForCard(card)}>
+            <span key={card.id} className={`rounded-full px-2 py-0.5 text-[10px] ${card.kind === 'curse' ? 'bg-rose-500/20 text-rose-200' : 'bg-sky-500/20 text-sky-200'}`} title={heistEffectForCard(card, run)}>
               {card.id} · {card.kind === 'curse' ? 'Curse' : 'Perk'}
             </span>
           ))}
@@ -270,7 +273,7 @@ export default function HouseDeckHeist() {
           <Link to="/" className="text-xs text-white/50 hover:text-white">← Back to lobby</Link>
           <h1 className="mt-3 text-4xl font-black tracking-tight text-amber-300">The House Deck Heist</h1>
           <p className="mt-2 max-w-2xl text-sm text-white/70">
-            The endgame challenge. One run, all 21 games, one 2,500 unit bankroll. Every game hides a Perk card and a Curse card —
+            The endgame challenge. One run, {HEIST_GAME_COUNT} games drawn at random, one 2,500 unit bankroll. Every game hides a Perk card and a Curse card —
             win objectives to turn them face up and assemble all 52 cards before the house takes everything.
           </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -288,7 +291,7 @@ export default function HouseDeckHeist() {
             </div>
           </div>
           <ul className="mt-6 space-y-2 text-sm text-white/70">
-            <li>• 42 game cards: 21 Perks (blue) and 21 Curses (red), one of each hidden in every game.</li>
+            <li>• 42 game cards: a Perk (blue) and a Curse (red) in each of the {HEIST_GAME_COUNT} games, with a different wing each run.</li>
             <li>• 10 Vault boss cards reveal once 38 game cards are unlocked.</li>
             <li>• Autoplay is disabled — every round is played by hand.</li>
             <li>• Bankroll hits zero and the run is over. Best progress is kept as cards collected.</li>
@@ -351,7 +354,7 @@ export default function HouseDeckHeist() {
   }
 
   const incompleteObjectives = [];
-  for (const game of HEIST_GAMES) {
+  for (const game of heistGames(run)) {
     for (const slot of ['a', 'b']) {
       if (!isHeistObjectiveComplete(run, game.key, slot)) {
         incompleteObjectives.push({ key: `${game.key}:${slot}`, label: `${game.name} — ${slot.toUpperCase()}` });
@@ -474,7 +477,7 @@ function ActiveModifiers({ run }) {
         {WING_ORDER.map((key) => {
           const wing = effects.wings[key];
           const info = HEIST_WINGS[key];
-          const limits = heistLimitsForGame(run, HEIST_GAMES.find((g) => g.wing === key).key);
+          const limits = heistLimitsForGame(run, heistGames(run).find((g) => g.wing === key)?.key);
           return (
             <div key={key} className="rounded-xl border border-white/10 bg-black/20 p-3">
               <div className="flex items-center justify-between">
@@ -486,12 +489,12 @@ function ActiveModifiers({ run }) {
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {wing.perks.length === 0 && wing.curses.length === 0 && <span className="text-[10px] text-white/30">No cards unlocked yet</span>}
                 {wing.perks.map((id) => (
-                  <span key={id} className={`rounded-full px-2 py-0.5 text-[10px] ${wing.perksDisabled ? 'bg-white/10 text-white/40 line-through' : 'bg-sky-500/20 text-sky-200'}`} title={heistEffectForCard(getHeistCard(id))}>
+                  <span key={id} className={`rounded-full px-2 py-0.5 text-[10px] ${wing.perksDisabled ? 'bg-white/10 text-white/40 line-through' : 'bg-sky-500/20 text-sky-200'}`} title={heistEffectForCard(getHeistCard(id), run)}>
                     {id}
                   </span>
                 ))}
                 {wing.curses.map((id) => (
-                  <span key={id} className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200" title={heistEffectForCard(getHeistCard(id))}>
+                  <span key={id} className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200" title={heistEffectForCard(getHeistCard(id), run)}>
                     {id}
                   </span>
                 ))}
