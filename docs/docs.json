@@ -122,6 +122,17 @@
         ]
       },
       {
+        "tab": "Endgame",
+        "groups": [
+          {
+            "group": "The House Deck Heist",
+            "pages": [
+              "endgame/house-deck-heist"
+            ]
+          }
+        ]
+      },
+      {
         "tab": "Reference",
         "groups": [
           {

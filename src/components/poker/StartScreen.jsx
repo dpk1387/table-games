@@ -10,6 +10,7 @@ import {
   Sparkles,
   BookOpen,
   Trophy,
+  Crown,
 } from 'lucide-react';
 import {
   getCasinoSessions,
@@ -157,6 +158,30 @@ export default function StartScreen() {
             </div>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/heist')}
+          data-testid="heist-entry"
+          className="group w-full mb-6 rounded-2xl bg-gradient-to-r from-[#2a1d06] via-[#3a2708] to-[#241804] hover:from-[#3d2a08] hover:to-[#33220a] border-2 border-amber-500/70 hover:border-amber-400 p-4 flex items-center gap-4 cursor-pointer shadow-xl transition-all active:scale-[0.99] text-left"
+        >
+          <div className="w-12 h-12 shrink-0 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 group-hover:scale-105 transition-transform shadow">
+            <Crown size={24} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-base font-bold text-white group-hover:text-amber-200 transition-colors">The House Deck Heist</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-300">
+                Endgame
+              </span>
+            </div>
+            <span className="text-xs text-amber-200/70 block mt-0.5">
+              All 21 games, one 2,500-unit bankroll · Collect 52 perk, curse and vault cards
+            </span>
+          </div>
+          <span className="hidden sm:block text-2xl text-amber-400/70 group-hover:text-amber-300">→</span>
+        </button>
+
         <div className="rounded-xl border border-[#2a2f37] bg-[#1a1d22] p-4 shadow-xl">
           {/* Segmented Control Tabs */}
           <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#2a2f37]">

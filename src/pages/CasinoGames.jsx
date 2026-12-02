@@ -36,6 +36,8 @@ import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, i
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
+import { getHeistRun, setHeistRun, subscribeHeist } from '@/lib/casino/heistStore';
+import { HEIST_GAME_BY_KEY, applyHeistRound, clampBankroll, heistLimitsForGame } from '@/lib/casino/houseDeckHeist';
 import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
 
 
@@ -381,6 +383,17 @@ const dealOneByOne = (cards, setCards, done) => {
 
 export default function CasinoGames() {
   const navigate = useNavigate();
+  // The heist table is opened from /heist with ?heist=<gameKey> and shares one run bankroll.
+  const [heistEntryGame] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('heist');
+    return requested && requested !== '1' ? requested : null;
+  });
+  const [heistRuns, setHeistRuns] = useState(() => getHeistRun());
+  useEffect(() => subscribeHeist(() => setHeistRuns(getHeistRun())), []);
+  const heistRun = heistEntryGame && heistRuns && heistRuns.status === 'active' && HEIST_GAME_BY_KEY[heistEntryGame] ? heistRuns : null;
+  const heistMode = Boolean(heistRun);
+  const heistLimits = heistRun ? heistLimitsForGame(heistRun, heistEntryGame) : null;
+  const heistPendingRef = useRef(0);
   const [showGameSelector, setShowGameSelector] = useState(true);
   const [menuGroup, setMenuGroup] = useState(/** @type {string | null} */ (null));
 
@@ -389,7 +402,7 @@ export default function CasinoGames() {
   }, [showGameSelector]);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
   const [showOtherGamesMenu, setShowOtherGamesMenu] = useState(false);
-  const [showSessionModal, setShowSessionModal] = useState(() => !loadActiveChallengeId() && loadSavedSessions().length === 0);
+  const [showSessionModal, setShowSessionModal] = useState(() => !heistEntryGame && !loadActiveChallengeId() && loadSavedSessions().length === 0);
 
   // SESSIONS STATE
   const [sessions, setSessions] = useState(() => loadSavedSessions());
@@ -409,9 +422,9 @@ export default function CasinoGames() {
 
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const hasSession = sessions.length > 0;
-  const hasTable = hasSession || challengeMode;
-  const activeStatsEntity = challengeMode ? activeChallengeRun : currentSession;
-  const houseRulesMode = challengeMode ? 'fair' : (currentSession?.houseRulesMode || 'fair');
+  const hasTable = hasSession || challengeMode || heistMode;
+  const activeStatsEntity = heistMode ? null : challengeMode ? activeChallengeRun : currentSession;
+  const houseRulesMode = (challengeMode || heistMode) ? 'fair' : (currentSession?.houseRulesMode || 'fair');
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
   const isUnfair = houseRulesMode === 'unfair' || isRigged;
@@ -423,6 +436,12 @@ export default function CasinoGames() {
   const isSpanish21 = activeGame === 'spanish21';
 
   useEffect(() => {
+    if (heistMode) {
+      setActiveGame(heistEntryGame);
+      setShowGameSelector(false);
+      setShowSessionModal(false);
+      return;
+    }
     if (challengeMode) return;
     if (currentSession?.lastGame) {
       setActiveGame(currentSession.lastGame);
@@ -430,7 +449,7 @@ export default function CasinoGames() {
     } else if (currentSession) {
       setShowGameSelector(true);
     }
-  }, [challengeMode, activeSessionId, currentSession?.lastGame, sessions.length]);
+  }, [challengeMode, heistMode, heistEntryGame, activeSessionId, currentSession?.lastGame, sessions.length]);
 
   useEffect(() => {
     const list = loadSavedSessions();
@@ -449,7 +468,7 @@ export default function CasinoGames() {
     if (!liveChallenge && savedChallengeId) {
       saveActiveChallengeId(null);
     }
-    if (list.length === 0 && !liveChallenge) {
+    if (list.length === 0 && !liveChallenge && !heistEntryGame) {
       setShowSessionModal(true);
       return;
     }
@@ -471,7 +490,9 @@ export default function CasinoGames() {
   const [msStage, setMsStage] = useState('betting'); // 'betting' | 'street3' | 'street4' | 'street5' | 'showdown'
   const [lirStage, setLirStage] = useState('betting'); // 'betting' | 'decision1' | 'decision2' | 'showdown'
 
-  const bankroll = challengeMode
+  const bankroll = heistMode
+    ? (heistRun?.bankroll ?? 0)
+    : challengeMode
     ? (activeChallengeRun?.bankroll ?? 0)
     : (currentSession ? currentSession.bankroll : DEFAULT_STARTING_BANKROLL);
 
@@ -481,6 +502,35 @@ export default function CasinoGames() {
     newBankroll,
     { checkBust = false, incrementRound = true, mainNetDelta = /** @type {number | null} */ (null), sideNetDelta = 0, gameKey = activeGame } = {}
   ) => {
+    if (heistRun) {
+      const net = Math.round(netProfit || 0);
+      if (!incrementRound) {
+        // Wagers placed inside a round move the bankroll but never count as a round.
+        heistPendingRef.current += net;
+        setHeistRun({ ...heistRun, bankroll: clampBankroll((heistRun.bankroll || 0) + net) });
+        return;
+      }
+      const resolvedGame = HEIST_GAME_BY_KEY[gameKey] ? gameKey : heistEntryGame;
+      if (!resolvedGame) return;
+      // Undo the in-round wager moves: the round net is measured from the round's starting bankroll.
+      const pending = heistPendingRef.current;
+      heistPendingRef.current = 0;
+      const base = pending ? { ...heistRun, bankroll: clampBankroll((heistRun.bankroll || 0) - pending) } : heistRun;
+      const mainNet = Math.round(mainNetDelta !== null ? mainNetDelta : net);
+      const sideNet = Math.round(sideNetDelta || 0);
+      const win = mainNet > 0 || (mainNet === 0 && sideNet > 0);
+      const push = net === 0;
+      const next = applyHeistRound(base, resolvedGame, {
+        net,
+        win,
+        push,
+        clutch: win && net >= heistLimitsForGame(base, resolvedGame).maxMain,
+        events: [{ win, push, loss: !win && !push, net, sideWin: sideNet > 0 }],
+      });
+      setHeistRun(next);
+      if (next.status !== 'active') navigate('/heist');
+      return;
+    }
     if (challengeMode && activeChallengeId) {
       setChallengeRuns((prev) => {
         const run = prev[activeChallengeId];
@@ -926,8 +976,18 @@ export default function CasinoGames() {
     unlock: 0,
     chips: [1 * CHALLENGE_UNIT, 2 * CHALLENGE_UNIT, 5 * CHALLENGE_UNIT],
   };
-  const challengeTableTier = (tier) => (challengeMode ? { ...CHALLENGE_TABLE } : tier);
-  const challengeVpTier = (tier) => (challengeMode ? { ...tier, coinValue: CHALLENGE_UNIT } : tier);
+  const heistTableTier = () => {
+    const limits = heistLimitsForGame(heistRun, heistEntryGame);
+    const maxBet = Math.max(limits.minMain, limits.maxMain) * CHALLENGE_UNIT;
+    return {
+      ...CHALLENGE_TABLE,
+      minBet: limits.minMain * CHALLENGE_UNIT,
+      maxBet,
+      chips: CHALLENGE_TABLE.chips.filter((chip) => chip <= maxBet),
+    };
+  };
+  const challengeTableTier = (tier) => (heistMode ? heistTableTier() : challengeMode ? { ...CHALLENGE_TABLE } : tier);
+  const challengeVpTier = (tier) => (challengeMode || heistMode ? { ...tier, coinValue: CHALLENGE_UNIT } : tier);
 
   // A challenge session is locked to the table it was started from.
   useEffect(() => {
@@ -6802,6 +6862,7 @@ export default function CasinoGames() {
   };
 
   const handleStartFixedKenoAutoplay = (roundCount) => {
+    if (heistMode) return;
     if (kenoDrawing || kenoAutoplayModeRef.current !== 'none') return;
     setKenoError('');
     const wager = normalizeKenoWagerBeforePlay();
@@ -6840,6 +6901,7 @@ export default function CasinoGames() {
   };
 
   const handleToggleContinuousKenoAutoplay = () => {
+    if (heistMode && kenoAutoplayModeRef.current === 'none') return;
     if (kenoAutoplayModeRef.current === 'endless') {
       kenoAutoplayModeRef.current = 'none';
       setKenoAutoplayMode('none');
@@ -7383,7 +7445,7 @@ export default function CasinoGames() {
       djDealing ||
       c4Dealing ||
       hcfDealing;
-    if (challengeMode && activeGame !== gameName && roundInFlight) {
+    if ((challengeMode || heistMode) && activeGame !== gameName && roundInFlight) {
       flashChallengeNotice('Finish the current round before switching games.');
       return false;
     }
@@ -9546,6 +9608,7 @@ export default function CasinoGames() {
   };
 
   const handleToggleAutoplay = (gameKey) => {
+    if (heistMode) return;
     if (autoplayGame === gameKey) {
       setAutoplayGame(null);
       return;
@@ -10129,7 +10192,7 @@ export default function CasinoGames() {
       {showGameSelector && hasTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
           <div className="bg-[#0e2716] border-2 border-emerald-600/80 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl text-center space-y-4 relative my-auto">
-            {!challengeMode && (
+            {!challengeMode && !heistMode && (
               <button
                 type="button"
                 onClick={() => {
@@ -10166,7 +10229,7 @@ export default function CasinoGames() {
             <div className="space-y-1.5 pt-7 sm:pt-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/60 text-[11px] text-emerald-300 shadow">
                 <Layers size={13} className="text-amber-400" />
-                <span>{challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
+                <span>{heistMode ? 'The House Deck Heist:' : challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{heistMode ? (HEIST_GAME_BY_KEY[heistEntryGame]?.name || 'Heist') : challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
                 <span>·</span>
                 <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
               </div>
@@ -13017,8 +13080,8 @@ export default function CasinoGames() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          {/* Active Session Button (hidden in Challenge mode) */}
-          {!challengeMode && (
+          {/* Active Session Button (hidden in Challenge and Heist modes) */}
+          {!challengeMode && !heistMode && (
             <button
               type="button"
               onClick={() => setShowSessionModal(true)}
@@ -13087,7 +13150,15 @@ export default function CasinoGames() {
           </div>
 
           {/* Challenges / Progress */}
-          {challengeMode ? (
+          {heistMode ? (
+            <button
+              type="button"
+              onClick={() => navigate('/heist')}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-950 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
+            >
+              <Trophy size={14} /> Heist Cards
+            </button>
+          ) : challengeMode ? (
             <button
               type="button"
               onClick={() => {
@@ -13109,6 +13180,7 @@ export default function CasinoGames() {
           )}
 
           {/* Session Stats */}
+          {!heistMode && (
           <button
             type="button"
             onClick={() => setShowStatsModal(true)}
@@ -13116,6 +13188,7 @@ export default function CasinoGames() {
           >
             <TrendingUp size={14} /> Stats
           </button>
+          )}
 
           {/* Table Rules & Limits */}
           <button
@@ -13136,7 +13209,7 @@ export default function CasinoGames() {
           </button>
 
           {/* Autoplay toggle (A) */}
-          {['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame) && (
+          {!heistMode && ['roulette', 'craps', 'sicbo', 'baccarat', 'threecard', 'paigow', 'casinowar'].includes(activeGame) && (
             <button
               type="button"
               onClick={() => handleToggleAutoplay(activeGame)}
@@ -13185,6 +13258,30 @@ export default function CasinoGames() {
         </div>
       )}
 
+      {heistMode && (
+        <div className="max-w-6xl mx-auto w-full mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/60 bg-amber-950/40 px-3 py-2 z-10">
+          <div className="text-[11px] font-bold text-amber-200 flex items-center gap-2 flex-wrap">
+            <Trophy size={14} className="text-amber-300" />
+            <span>{HEIST_GAME_BY_KEY[heistEntryGame]?.name}</span>
+            <span className="font-mono text-amber-300">
+              Bankroll: {(heistRun.bankroll || 0).toLocaleString()} units
+            </span>
+            <span className="text-amber-200/70">Round {heistRun.rounds || 0}</span>
+            <span className="text-amber-200/70">Cards {(heistRun.unlocked || []).length}/52</span>
+            <span className="text-amber-200/70">
+              Bets {heistLimits?.minMain ?? 1}-{heistLimits?.maxMain ?? 5} units
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/heist')}
+            className="px-2.5 py-1 rounded-lg bg-amber-400 text-black font-black text-[10px] uppercase tracking-wide hover:bg-amber-300 cursor-pointer"
+          >
+            Heist Menu
+          </button>
+        </div>
+      )}
+
       {/* ============================================================== */}
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
@@ -13224,7 +13321,7 @@ export default function CasinoGames() {
       ) : activeGame === 'sicbo' ? (
         <SicBoGame ctx={{ currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isRigged, isUnfair, money, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice }} />
       ) : activeGame === 'keno' ? (
-        <KenoGame ctx={{ currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary }} />
+        <KenoGame ctx={{ currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary, isHeist: heistMode }} />
       ) : activeGame === 'letitride' ? (
         <LetItRideGame ctx={{ currentLirTier, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, isAdvantage, isRigged, isUnfair, lirBets, lirCardsRevealed, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip }} />
       ) : null}

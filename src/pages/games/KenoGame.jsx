@@ -5,7 +5,7 @@ import { Play } from 'lucide-react';
 
 export default function KenoGame({ ctx }) {
   const [showKenoResultsTable, setShowKenoResultsTable] = useState(false);
-  const { currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary } = ctx;
+  const { currentKenoTier, getValidatedKenoN, handleAddKenoChip, handleClearKenoSpots, handleKenoRandomCountBlur, handleKenoRandomCountChange, handleKenoWagerInputBlur, handleKenoWagerInputChange, handleQuickPickKeno, handleRebetKeno, handleSkipKenoAutoplay, handleStartFixedKenoAutoplay, handleStartKenoDraw, handleToggleContinuousKenoAutoplay, handleToggleKenoSpot, isRigged, isUnfair, kenoAutoplayMode, kenoAutoplayNRef, kenoAutoplayRemaining, kenoAutoplayStatsRef, kenoAutoplaySummary, kenoAutoplayTotal, kenoDrawHistory, kenoDrawing, kenoDrawnNumbers, kenoOutcomeTally = {}, kenoError, kenoLastTicket, kenoLockedWagerRef, kenoMaxNumber, kenoRandomCountInput, kenoResultBanner, kenoRevealedCount, kenoSelectedSpots, kenoWager, kenoWagerInput, money, setKenoAutoplaySummary, isHeist = false } = ctx;
 
   // Recent draws list only shows rounds that actually returned something.
   const kenoWinningDraws = (kenoDrawHistory || []).filter((h) => (h.mult || 0) > 0);
@@ -295,8 +295,8 @@ export default function KenoGame({ ctx }) {
                       </button>
                     </div>
 
-                    {/* AUTOPLAY CONTROLS (SOLO) */}
-                    {(
+                    {/* AUTOPLAY CONTROLS (SOLO) — off in heist runs */}
+                    {!isHeist && (
                       <div className="pt-2 border-t border-violet-800/70 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-[11px] font-bold text-violet-200">
