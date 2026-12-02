@@ -31,6 +31,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const [activeHand, setActiveHand] = useState(0);
   const [hasSwitched, setHasSwitched] = useState(false);
   const switchedRef = useRef(false);
+  const dealtRef = useRef(null);
   const [superResult, setSuperResult] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
@@ -249,6 +250,7 @@ export default function BlackjackSwitchGame({ ctx }) {
     const up = draw();
     const hole = { ...draw(), hidden: true };
     setDealerCards([up, hole]);
+    dealtRef.current = [h1, h2];
     setHands([
       { ...EMPTY_HAND(), cards: h1, bet: base, isNatural: isNaturalBlackjack(h1) },
       { ...EMPTY_HAND(), cards: h2, bet: base, isNatural: isNaturalBlackjack(h2) },
@@ -294,7 +296,38 @@ export default function BlackjackSwitchGame({ ctx }) {
     const push = evaluatePush22(finalDealer, push22Bet);
     const pushNet = push22Bet > 0 ? (push.win ? push22Bet * push.multiplier : -push22Bet) : 0;
     const net = mainNet + superNet + pushNet;
-    recordRound(net, mainNet, superNet + pushNet);
+    // HEIST: switched-card and sweep telemetry for Objectives A/B/C.
+    const heist = {};
+    if (switchedRef.current) {
+      heist.swSwitchedWins = finalHands.filter((h, i) => ['WIN', 'BLACKJACK'].includes(results[i]?.outcome)).length;
+      heist.swSweep = results.every((r) => r.outcome === 'WIN' || r.outcome === 'BLACKJACK') ? 1 : 0;
+      const dealt = dealtRef.current || [];
+      if (finalHands.length === 2 && dealt.length === 2) {
+        const cardValue = (card) => {
+          if (!card) return 0;
+          if (card.rank === 'A') return 11;
+          if (['K', 'Q', 'J', '10'].includes(card.rank)) return 10;
+          return Number(card.rank) || 0;
+        };
+        const sameFirstValue = cardValue(dealt[0][0]) === cardValue(dealt[1][0]);
+        if (!sameFirstValue) {
+          const pre = dealt.map((cards) => calculateHandTotal(cards));
+          const rescued = finalHands.filter((h, i) => {
+            const other = 1 - i;
+            const won = ['WIN', 'BLACKJACK'].includes(results[i]?.outcome);
+            return (
+              won &&
+              pre[i].total >= 12 &&
+              pre[i].total <= 16 &&
+              pre[other].total >= 19 &&
+              pre[other].total <= 20
+            );
+          });
+          if (rescued.length) heist.swSubRescue = 1;
+        }
+      }
+    }
+    recordRound(net, mainNet, superNet + pushNet, heist);
     trackChallenge?.({
       hands: finalHands.map((h, i) => {
         const info = calculateHandTotal(h.cards);

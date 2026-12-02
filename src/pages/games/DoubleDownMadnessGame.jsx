@@ -42,6 +42,9 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [doublesUsed, setDoublesUsed] = useState(0);
   const ddAfterHitRef = useRef(false);
   const ddInRangeRef = useRef(false);
+  const ddHardMidRef = useRef(0);
+  const ddRiskRef = useRef(0);
+  const ddHardVsTenRef = useRef(0);
   const [startAce, setStartAce] = useState(false);
   const [sideResults, setSideResults] = useState([]);
   const [houseMoney, setHouseMoney] = useState(/** @type {any} */ (null));
@@ -200,7 +203,14 @@ export default function DoubleDownMadnessGame({ ctx }) {
     const sideNet = oneshotSideNet + push22Net + insuranceNet;
     const net = mainNet + sideNet;
 
-    recordRound(net, mainNet, sideNet);
+    const heist = mainNet > 0
+      ? {
+          ddmDoubles: doublesUsed,
+          ddmMidDouble: ddHardMidRef.current,
+          ddmSubDouble: ddRiskRef.current + ddHardVsTenRef.current,
+        }
+      : {};
+    recordRound(net, mainNet, sideNet, heist);
     {
       const dInfo = calculateHandTotal(finalDealerCards);
       const pInfo = calculateHandTotal(handCards);
@@ -313,6 +323,9 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setDoublesUsed(0);
     ddAfterHitRef.current = false;
     ddInRangeRef.current = false;
+    ddHardMidRef.current = 0;
+    ddRiskRef.current = 0;
+    ddHardVsTenRef.current = 0;
     setPressed(0);
     setSummary(null);
     setInsuranceTaken(null);
@@ -449,6 +462,16 @@ export default function DoubleDownMadnessGame({ ctx }) {
       // "Sweet Spot" counts a double taken on hard 9-11 or soft 12-18.
       if ((!info.isSoft && info.total >= 9 && info.total <= 11) || (info.isSoft && info.total >= 12 && info.total <= 18)) {
         ddInRangeRef.current = true;
+      }
+      // HEIST telemetry: which doubles the objectives actually ask for.
+      if ((!info.isSoft && info.total >= 12 && info.total <= 16) || (info.isSoft && info.total >= 13 && info.total <= 18)) {
+        ddHardMidRef.current += 1;
+      }
+      if (!info.isSoft && info.total >= 17 && info.total <= 19) ddRiskRef.current += 1;
+      if (!info.isSoft && info.total >= 12 && info.total <= 16) {
+        const up = stateRef.current.dealerCards[0];
+        const upRank = up?.rank;
+        if (upRank === 'A' || ['10', 'J', 'Q', 'K'].includes(upRank)) ddHardVsTenRef.current += 1;
       }
       setPlayerCards(next);
       stateRef.current.playerCards = next;

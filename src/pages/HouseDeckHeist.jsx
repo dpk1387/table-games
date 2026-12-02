@@ -32,6 +32,7 @@ import {
   subscribeHeist,
   updateHeistRun,
 } from '../lib/casino/heistStore.js';
+import { UTH_TRASH_HANDS } from '../lib/casino/houseDeckHeistObjectives.js';
 
 const WING_ORDER = ['spades', 'hearts', 'clubs', 'diamonds'];
 
@@ -113,30 +114,65 @@ function LimitPill({ label, value }) {
   );
 }
 
-function ObjectiveRow({ run, game, slot, onPlay }) {
-  const definition = heistGameProgress(run, game.key);
-  const objective = definition?.[slot];
-  if (!objective) return null;
-  const unlocked = objective.unlocked;
-  const counterEntries = Object.entries(objective.counters);
-  const complete = isHeistObjectiveComplete(run, game.key, slot);
-  const card = heistCardForSlot(run, game.key, slot);
-  const visibility = (() => {
-    const g = run.games[game.key];
-    const faceUp = g.faceUp === slot || g.peeked?.[slot] || unlocked;
-    return { faceUp };
-  })();
+function UthTrashGrid() {
   return (
-    <div className={`rounded-xl border p-3 ${unlocked ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-white/10 bg-white/5'}`}>
+    <div className="mt-1.5 grid grid-cols-10 gap-1">
+      {UTH_TRASH_HANDS.map((hand) => (
+        <span
+          key={hand}
+          className="rounded bg-white/10 px-1 py-0.5 text-center font-mono text-[10px] font-bold text-white/70"
+        >
+          {hand}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ObjectiveLine({ label, objective, tone, trashGrid = false }) {
+  if (!objective) return null;
+  return (
+    <div className="mt-2">
+      <div className="flex items-start justify-between gap-2 text-[11px]">
+        <span className="min-w-0 text-white/80">
+          <span className={`mr-1 font-black ${objective.complete ? 'text-emerald-300' : tone}`}>Objective {label}</span>
+          {objective.text}
+        </span>
+        <span className={`shrink-0 font-mono text-[10px] ${objective.complete ? 'text-emerald-300' : 'text-white/50'}`}>
+          {objective.value} / {objective.target}
+        </span>
+      </div>
+      <div className="mt-1">
+        <ProgressBar value={objective.value} target={objective.target} color={objective.complete ? 'emerald' : 'amber'} />
+      </div>
+      {trashGrid && <UthTrashGrid />}
+    </div>
+  );
+}
+
+function SlotBlock({ run, game, slot, onPlay }) {
+  const progress = heistGameProgress(run, game.key);
+  const card = heistCardForSlot(run, game.key, slot);
+  if (!progress || !card) return null;
+  const block = progress.slots[slot];
+  const g = run.games[game.key];
+  const faceUp = g.faceUp === slot || g.peeked?.[slot] || g.unlocked?.[slot];
+  const opened = block.opened;
+  return (
+    <div className={`rounded-xl border p-3 ${opened ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-white/10 bg-white/5'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-amber-300">Objective {slot.toUpperCase()}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-amber-300">
+              Card Slot {slot === 'a' ? 1 : 2}
+            </span>
             <span className="text-[10px] text-white/50">
-              {card ? (visibility.faceUp ? `${card.id}` : `${card.kind === 'curse' ? 'Red' : 'Blue'} back · ${card.suit}`) : ''}
+              {slot === 'a' ? 'Complete A + B to unlock' : 'Complete C to unlock'}
+            </span>
+            <span className="text-[10px] text-white/70">
+              {faceUp ? card.id : `${card.kind === 'curse' ? 'Red' : 'Blue'} back · ${card.suit}`}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-snug text-white/80">{objective.name}</p>
         </div>
         {onPlay && (
           <button
@@ -144,23 +180,20 @@ function ObjectiveRow({ run, game, slot, onPlay }) {
             onClick={() => onPlay(game.key)}
             className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-amber-300"
           >
-            {unlocked ? 'Play' : 'Work on it'}
+            {opened ? 'Play' : 'Work on it'}
           </button>
         )}
       </div>
-      <div className="mt-2 space-y-1">
-        {counterEntries.map(([key, target]) => (
-          <div key={key}>
-            <div className="flex justify-between text-[10px] text-white/60">
-              <span>{key === 'main' ? 'Progress' : objective.subLabels?.[key] || key}</span>
-              <span>
-                {objective.progress?.[key] || 0} / {target}
-              </span>
-            </div>
-            <ProgressBar value={objective.progress?.[key] || 0} target={target} color={unlocked ? 'emerald' : complete ? 'emerald' : 'amber'} />
-          </div>
-        ))}
-      </div>
+      {block.objectives.map((key) => (
+        <ObjectiveLine
+          key={key}
+          label={key.toUpperCase()}
+          objective={progress.objectives[key]}
+          tone="text-amber-300"
+          trashGrid={game.key === 'ultimateth' && key === 'c'}
+        />
+      ))}
+      {opened && <div className="mt-2 text-[10px] font-bold uppercase text-emerald-300">Card unlocked</div>}
     </div>
   );
 }
@@ -228,8 +261,8 @@ function WingPanel({ run, wingKey, onPlay }) {
               <LimitPill label="Side cap" value={heistLimitsForGame(run, game.key).sideCap} />
             </div>
             <div className="mt-2 space-y-2">
-              <ObjectiveRow run={run} game={game} slot="a" />
-              <ObjectiveRow run={run} game={game} slot="b" />
+              <SlotBlock run={run} game={game} slot="a" />
+              <SlotBlock run={run} game={game} slot="b" />
             </div>
           </div>
         ))}
@@ -355,9 +388,9 @@ export default function HouseDeckHeist() {
 
   const incompleteObjectives = [];
   for (const game of heistGames(run)) {
-    for (const slot of ['a', 'b']) {
-      if (!isHeistObjectiveComplete(run, game.key, slot)) {
-        incompleteObjectives.push({ key: `${game.key}:${slot}`, label: `${game.name} — ${slot.toUpperCase()}` });
+    for (const key of ['a', 'b', 'c']) {
+      if (!isHeistObjectiveComplete(run, game.key, key)) {
+        incompleteObjectives.push({ key: `${game.key}:${key}`, label: `${game.name} — Objective ${key.toUpperCase()}` });
       }
     }
   }
@@ -416,7 +449,8 @@ export default function HouseDeckHeist() {
                 type="button"
                 disabled={!perkTarget}
                 onClick={() => {
-                  const [gameKey, slot] = perkTarget.split(':');
+                  const [gameKey, objectiveKey] = perkTarget.split(':');
+                  const slot = objectiveKey === 'c' ? 'b' : 'a';
                   let next = autoCompleteHeistObjective(run, gameKey, slot);
                   next = { ...syncHeistVault(next), masterPerkUsed: true };
                   setHeistRun(next);

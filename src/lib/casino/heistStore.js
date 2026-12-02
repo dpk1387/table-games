@@ -21,7 +21,12 @@ function readBest() {
 function readRun() {
   try {
     const raw = localStorage.getItem(RUN_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const run = raw ? JSON.parse(raw) : null;
+    if (!run) return null;
+    // Runs saved before the three-objective slots keep their cards and bankroll,
+    // but their old two-bar counters no longer describe the new objectives.
+    if (run.version !== 2) return { ...run, version: 2, progress: {} };
+    return run;
   } catch {
     return null;
   }

@@ -5,7 +5,13 @@
  * and unlocking the whole 52-card deck is the win condition. Every unlocked card
  * activates a permanent modifier inside its own suit's wing.
  */
-import { HEIST_OBJECTIVES, heistObjectiveTest, objectiveTargetCounters } from './houseDeckHeistObjectives.js';
+import {
+  HEIST_OBJECTIVE_SLOTS,
+  HEIST_OBJECTIVES,
+  HEIST_SLOT_OBJECTIVES,
+  hasHeistObjectives,
+  heistObjectiveTest,
+} from './houseDeckHeistObjectives.js';
 
 export const HEIST_STARTING_BANKROLL = 2500;
 export const HEIST_PEEK_COST = 50;
@@ -72,10 +78,7 @@ export function heistEligibleGames() {
   const extras = Object.keys(HEIST_OBJECTIVES)
     .filter((key) => !HEIST_GAME_BY_KEY[key])
     .map((key) => ({ key, name: prettifyGameKey(key), short: prettifyGameKey(key) }));
-  return [...known, ...extras].filter((game) => {
-    const definition = HEIST_OBJECTIVES[game.key];
-    return Boolean(definition?.a && definition?.b);
-  });
+  return [...known, ...extras].filter((game) => hasHeistObjectives(game.key));
 }
 
 /** Split a list of keys across the four wings as evenly as possible. */
@@ -218,9 +221,12 @@ function shuffle(list, rand = Math.random) {
   return out;
 }
 
-function zeroCounters(gameKey, slot) {
-  const targets = objectiveTargetCounters(gameKey, slot);
-  return Object.fromEntries(Object.keys(targets).map((key) => [key, 0]));
+/** A fresh progress block for one game: one bar per objective, plus its private state. */
+function zeroProgress(gameKey) {
+  const definition = HEIST_OBJECTIVES[gameKey] || {};
+  return Object.fromEntries(
+    HEIST_OBJECTIVE_SLOTS.filter((key) => definition[key]).map((key) => [key, { value: 0, state: null }])
+  );
 }
 
 export function createHeistRun(rand = Math.random) {
@@ -243,6 +249,7 @@ export function createHeistRun(rand = Math.random) {
   });
   return {
     id: `heist_${Date.now()}_${Math.floor(rand() * 1e6)}`,
+    version: 2,
     createdAt: Date.now(),
     startingBankroll: HEIST_STARTING_BANKROLL,
     bankroll: HEIST_STARTING_BANKROLL,
@@ -251,10 +258,8 @@ export function createHeistRun(rand = Math.random) {
     games,
     // The dealt roster, frozen for the life of the run (wing included).
     gameOrder: roster.map((game) => ({ key: game.key, wing: game.wing })),
-    // Counters start at zero; the target lives in the objective definition.
-    progress: Object.fromEntries(
-      roster.map((g) => [g.key, { a: zeroCounters(g.key, 'a'), b: zeroCounters(g.key, 'b') }])
-    ),
+    // One bar per objective (A, B, C); the target lives in the objective definition.
+    progress: Object.fromEntries(roster.map((g) => [g.key, zeroProgress(g.key)])),
     unlocked: [], // card ids, in unlock order
     masterPerkUsed: false,
     peekSpend: 0,
@@ -434,50 +439,47 @@ function clampBankroll(value) {
 }
 
 /**
- * Advance one objective counter.
+ * Advance one objective bar.
  *
- * Sub-counters always move by one (they are "of these" qualifiers); the main
- * counter doubles on every 6th valid trigger when the wing has the Accelerator.
+ * The Counter Accelerator perk doubles every 6th point an objective earns.
  */
-export function bumpHeistObjective(run, gameKey, slot, increments) {
-  if (!increments || Object.keys(increments).length === 0) return run;
-  if (!isHeistGameInRun(run, gameKey)) return run;
-  const definition = HEIST_OBJECTIVES[gameKey]?.[slot];
-  if (!definition) return run;
-  const current = run.progress?.[gameKey]?.[slot] || zeroCounters(gameKey, slot);
-  const limits = heistLimitsForGame(run, gameKey);
-  const targets = definition.counters;
-  const nextCounters = { ...current };
-  let changed = false;
-  for (const [key, amount] of Object.entries(increments)) {
-    if (!amount) continue;
-    const target = targets[key];
-    if (target == null) continue;
-    const before = current[key] || 0;
-    if (before >= target) continue;
-    let add = amount;
-    if (key === 'main' && limits.accelerate && amount === 1) {
-      const trigger = before + 1;
-      if (trigger % 6 === 0) add = 2;
-    }
-    nextCounters[key] = Math.min(target, before + add);
-    changed = true;
+export function advanceHeistObjective(run, gameKey, objectiveKey, add, state) {
+  const definition = HEIST_OBJECTIVES[gameKey]?.[objectiveKey];
+  if (!definition || !isHeistGameInRun(run, gameKey)) return run;
+  const current = run.progress?.[gameKey]?.[objectiveKey] || { value: 0, state: null };
+  const nextState = state === undefined ? current.state : state;
+  let amount = Math.max(0, Math.round(add || 0));
+  if (current.value < definition.target && amount === 1 && heistLimitsForGame(run, gameKey).accelerate) {
+    if ((current.value + 1) % 6 === 0) amount = 2;
   }
-  if (!changed) return run;
-  return { ...run, progress: { ...run.progress, [gameKey]: { ...run.progress[gameKey], [slot]: nextCounters } } };
+  const value = Math.max(current.value, Math.min(definition.target, current.value + amount));
+  if (value === current.value && nextState === current.state) return run;
+  return {
+    ...run,
+    progress: {
+      ...run.progress,
+      [gameKey]: { ...(run.progress?.[gameKey] || {}), [objectiveKey]: { value, state: nextState } },
+    },
+  };
 }
 
-export function isHeistObjectiveComplete(run, gameKey, slot) {
-  const definition = HEIST_OBJECTIVES[gameKey]?.[slot];
+export function isHeistObjectiveComplete(run, gameKey, objectiveKey) {
+  const definition = HEIST_OBJECTIVES[gameKey]?.[objectiveKey];
   if (!definition) return false;
-  const counters = run.progress?.[gameKey]?.[slot] || {};
-  return Object.entries(definition.counters).every(([key, target]) => (counters[key] || 0) >= target);
+  return (run.progress?.[gameKey]?.[objectiveKey]?.value || 0) >= definition.target;
+}
+
+/** Card Slot 1 needs A + B; Card Slot 2 needs C. */
+export function isHeistSlotReady(run, gameKey, slot) {
+  const parts = HEIST_SLOT_OBJECTIVES[slot] || [];
+  return parts.length > 0 && parts.every((key) => isHeistObjectiveComplete(run, gameKey, key));
 }
 
 /** Returns the run with the slot's card pushed into the unlocked list. */
 export function unlockHeistCard(run, gameKey, slot) {
   const g = run.games?.[gameKey];
   if (!g || g.unlocked?.[slot]) return run;
+  if (!isHeistSlotReady(run, gameKey, slot)) return run;
   const card = heistCardForSlot(run, gameKey, slot);
   if (!card) return run;
   let next = {
@@ -530,18 +532,18 @@ export function peekHeistCard(run, gameKey, slot) {
 }
 
 export function autoCompleteHeistObjective(run, gameKey, slot) {
-  const definition = HEIST_OBJECTIVES[gameKey]?.[slot];
-  if (!definition) return run;
-  const current = run.progress?.[gameKey]?.[slot] || {};
-  const nextCounters = { ...current };
-  for (const [key, target] of Object.entries(definition.counters)) {
-    const before = current[key] || 0;
-    nextCounters[key] = Math.min(target, before + Math.ceil(target * 0.2));
+  const parts = HEIST_SLOT_OBJECTIVES[slot] || [];
+  if (!parts.length) return run;
+  let next = run;
+  for (const key of parts) {
+    const definition = HEIST_OBJECTIVES[gameKey]?.[key];
+    if (!definition) continue;
+    const current = next.progress?.[gameKey]?.[key]?.value || 0;
+    const before = current;
+    const value = Math.min(definition.target, current + Math.ceil(definition.target * 0.2));
+    next = advanceHeistObjective(next, gameKey, key, value - before);
   }
-  let next = { ...run, progress: { ...run.progress, [gameKey]: { ...run.progress[gameKey], [slot]: nextCounters } } };
-  if (nextCounters.main >= definition.counters.main && isHeistObjectiveComplete(next, gameKey, slot)) {
-    next = unlockHeistCard(next, gameKey, slot);
-  }
+  if (isHeistSlotReady(next, gameKey, slot)) next = unlockHeistCard(next, gameKey, slot);
   return next;
 }
 
@@ -589,15 +591,18 @@ export function settleHeistRound(run, gameKey, { net = 0, mainBet = 0, clutch = 
   return next;
 }
 
-/** Feed one round event into both of a game's objectives. */
+/** Feed one round event into every objective of the game, then settle its slots. */
 export function recordHeistObjectiveEvent(run, gameKey, event) {
   let next = run;
+  for (const key of HEIST_OBJECTIVE_SLOTS) {
+    if (!HEIST_OBJECTIVES[gameKey]?.[key]) continue;
+    const current = next.progress?.[gameKey]?.[key] || { value: 0, state: null };
+    const { add, state } = heistObjectiveTest(gameKey, key, event, current.state);
+    next = advanceHeistObjective(next, gameKey, key, add, state);
+  }
   for (const slot of ['a', 'b']) {
     if (isHeistSlotUnlocked(next, gameKey, slot)) continue;
-    const increments = heistObjectiveTest(gameKey, slot, event);
-    if (!increments || Object.keys(increments).length === 0) continue;
-    next = bumpHeistObjective(next, gameKey, slot, increments);
-    if (isHeistObjectiveComplete(next, gameKey, slot)) next = unlockHeistCard(next, gameKey, slot);
+    if (isHeistSlotReady(next, gameKey, slot)) next = unlockHeistCard(next, gameKey, slot);
   }
   return next;
 }
@@ -757,19 +762,33 @@ function pushVaultUnlock(run, cardId, text) {
 export function heistGameProgress(run, gameKey) {
   const definition = HEIST_OBJECTIVES[gameKey];
   if (!definition) return null;
-  return {
-    // counters are the targets; progress is what the run has actually collected.
-    a: { ...definition.a, progress: run.progress?.[gameKey]?.a || {}, unlocked: isHeistSlotUnlocked(run, gameKey, 'a') },
-    b: { ...definition.b, progress: run.progress?.[gameKey]?.b || {}, unlocked: isHeistSlotUnlocked(run, gameKey, 'b') },
-  };
+  const objectives = Object.fromEntries(
+    HEIST_OBJECTIVE_SLOTS.filter((key) => definition[key]).map((key) => {
+      const objective = definition[key];
+      const value = run.progress?.[gameKey]?.[key]?.value || 0;
+      return [key, { text: objective.text, target: objective.target, value, complete: value >= objective.target }];
+    })
+  );
+  const slots = Object.fromEntries(
+    ['a', 'b'].map((slot) => {
+      const parts = HEIST_SLOT_OBJECTIVES[slot] || [];
+      return [
+        slot,
+        {
+          slot,
+          objectives: parts,
+          opened: isHeistSlotUnlocked(run, gameKey, slot),
+          ready: parts.every((key) => objectives[key]?.complete),
+        },
+      ];
+    })
+  );
+  return { objectives, slots };
 }
 
-export function objectivePercent(definition, counters) {
-  if (!definition) return 0;
-  const totals = Object.entries(definition.counters);
-  if (totals.length === 0) return 0;
-  const sum = totals.reduce((acc, [key, target]) => acc + Math.min(1, (counters?.[key] || 0) / target), 0);
-  return Math.round((sum / totals.length) * 100);
+export function objectivePercent(value, target) {
+  if (!target) return 0;
+  return Math.min(100, Math.round(((value || 0) / target) * 100));
 }
 
 export function heistDeckGroups(run) {
