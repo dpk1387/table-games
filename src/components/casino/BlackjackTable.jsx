@@ -304,7 +304,11 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                               <span className={hInfo.isBust ? 'text-rose-400' : 'text-emerald-300'}>
                                 {hInfo.isBust ? `Bust (${hInfo.total})` : `Total: ${hInfo.total}`}
                               </span>
-                              {focalHand.isDoubled && <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">2x</span>}
+                              {focalHand.isDoubled && (
+                                <span className="text-amber-300 text-[10px] px-1.5 rounded bg-amber-950 border border-amber-500/40">
+                                  {focalHand.powerMultiplier ? `${focalHand.powerMultiplier}x` : '2x'}
+                                </span>
+                              )}
                               {variant.renderStake?.(focalHand)}
 
                               {focalHand.outcome === 'win' && <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-extrabold">Win (+{money(handProfit)})</span>}
