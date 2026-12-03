@@ -999,8 +999,11 @@ export default function CasinoGames() {
       minBet,
       maxBet,
       sideCap: limits.sideCap * CHALLENGE_UNIT,
-      // Chips outside the wing's current floor/ceiling would let a curse be ignored.
-      chips: [0.25 * CHALLENGE_UNIT, ...CHALLENGE_TABLE.chips].filter((chip) => chip >= minBet && chip <= maxBet),
+      // The quarter chip stays available for side bets; main-bet chips honour the wing's floor and ceiling.
+      chips: [
+        0.25 * CHALLENGE_UNIT,
+        ...CHALLENGE_TABLE.chips.filter((chip) => chip >= minBet && chip <= maxBet),
+      ],
     };
   };
   const challengeTableTier = (tier) => (heistMode ? heistTableTier() : challengeMode ? { ...CHALLENGE_TABLE } : tier);
