@@ -1,5 +1,5 @@
 import { calculateHandTotal } from './cards';
-import { sideBetCap } from './bets';
+import { roundUnits, sideBetCap } from './bets';
 
 // Double Down Madness: one starting card, unlimited hits and repeated doubles,
 // no splits or surrender. A dealer 22 pushes the main wager and its doubles.
@@ -166,7 +166,7 @@ export function settleDdmHand({ cards, stake, dealerCards, opts = {} }) {
     const ratio = isSuited(cards[0], cards[1]) ? rules.bjSuited : rules.bjUnsuited;
     return {
       outcome: isSuited(cards[0], cards[1]) ? 'SUITED BJ' : 'BLACKJACK',
-      net: Math.round(stake * ratio),
+      net: roundUnits(stake * ratio),
       total: info.total,
       dealerTotal: dInfo.total,
       natural,

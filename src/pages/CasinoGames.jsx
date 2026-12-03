@@ -395,6 +395,8 @@ export default function CasinoGames() {
   useEffect(() => subscribeHeist(() => setHeistRuns(getHeistRun())), []);
   const heistRun = heistEntryGame && heistRuns && heistRuns.status === 'active' && isHeistGameInRun(heistRuns, heistEntryGame) ? heistRuns : null;
   const heistMode = Boolean(heistRun);
+  // Every table settles in quarter units, so a 0.25 result is never rounded away.
+  const settleMoney = (value) => roundUnits(value);
   const heistLimits = heistRun ? heistLimitsForGame(heistRun, heistEntryGame) : null;
   const heistPendingRef = useRef(0);
   const [showGameSelector, setShowGameSelector] = useState(true);
@@ -519,8 +521,8 @@ export default function CasinoGames() {
       const pending = heistPendingRef.current;
       heistPendingRef.current = 0;
       const base = pending ? { ...heistRun, bankroll: clampBankroll((heistRun.bankroll || 0) - pending) } : heistRun;
-      const mainNet = Math.round(mainNetDelta !== null ? mainNetDelta : net);
-      const sideNet = Math.round(sideNetDelta || 0);
+      const mainNet = roundUnits(mainNetDelta !== null ? mainNetDelta : net);
+      const sideNet = roundUnits(sideNetDelta || 0);
       const win = mainNet > 0 || (mainNet === 0 && sideNet > 0);
       const push = net === 0;
       const next = applyHeistRound(base, resolvedGame, {
@@ -7377,6 +7379,7 @@ export default function CasinoGames() {
   const [isActionPending, setIsActionPending] = useState(false);
   const [rescuePrompt, setRescuePrompt] = useState(/** @type {any} */ (null));
   const roundStartBankrollRef = useRef(0);
+  const bjSplitSeqRef = useRef(0);
 
   useEffect(() => {
     if (isSpanish21) {
@@ -7843,11 +7846,16 @@ export default function CasinoGames() {
   const handleAddChipToSlot = (slotIdx, val) => {
     if (gamePhase !== 'betting') return;
     const current = wagers[slotIdx];
-    const next = current + val;
-    if (next > currentBjTier.maxBet) return;
     const totalCurrentBet = wagers.reduce((s, w) => s + w, 0) +
       sideWagers.reduce((s, sw) => s + getBjSideSum(sw), 0);
-    if (totalCurrentBet + val > bankroll) return;
+    const available = Math.max(0, bankroll - (totalCurrentBet - current));
+    const next = adjustBetToConstraints(current + val, {
+      minBet: currentBjTier.minBet,
+      maxBet: currentBjTier.maxBet,
+      step: currentBjTier.chips[0],
+      maxBankroll: available,
+    });
+    if (next > currentBjTier.maxBet || next > available) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
     setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? money(next) : '0') : txt)));
     setDealError('');
@@ -8036,6 +8044,9 @@ export default function CasinoGames() {
         const sevensEval = sideW.sevens > 0 ? evaluate777(card1, card2, dCard1) : { win: false };
         const luckyEval = sideW.luckyLucky > 0 ? evaluateLuckyLucky(card1, card2, dCard1) : { win: false };
         const triLuxEval = sideW.triLux > 0 ? evaluateTriLux(card1, card2, dCard1) : { win: false };
+        const matchDealerEval = sideW.matchDealer > 0
+          ? evaluateMatchTheDealer([card1, card2], dCard1, { isUnfair, isRigged })
+          : { win: false };
 
         if (pairsEval.win) sideWinsReturn += sideW.pairs * (pairsEval.multiplier + 1);
         if (twentyOneEval.win) sideWinsReturn += sideW.twentyOne * (twentyOneEval.multiplier + 1);
@@ -8055,6 +8066,7 @@ export default function CasinoGames() {
             sevens: sevensEval,
             luckyLucky: luckyEval,
             triLux: triLuxEval,
+            matchDealer: matchDealerEval,
             potOfGold: { win: false, pending: true },
             buster: { win: false, pending: true },
           },
@@ -8505,6 +8517,7 @@ export default function CasinoGames() {
 
     const infoA = calculateHandTotal([cardA, newCardA], true);
     const infoB = calculateHandTotal([cardB, newCardB], true);
+    const splitId = ++bjSplitSeqRef.current;
 
     const handA = {
       cards: [cardA, newCardA],
@@ -8514,6 +8527,7 @@ export default function CasinoGames() {
       isSplit: true,
       isDoubled: false,
       splitRank: pairRank,
+      splitId,
       isSurrendered: false,
       isFinished: infoA.total === 21,
       paidOut: false,
@@ -8529,6 +8543,7 @@ export default function CasinoGames() {
       isSplit: true,
       isDoubled: false,
       splitRank: pairRank,
+      splitId,
       isSurrendered: false,
       isFinished: infoB.total === 21,
       paidOut: false,
@@ -8617,16 +8632,15 @@ export default function CasinoGames() {
           total += sideWagers[key] * (sideResults[key].multiplier + 1);
         }
       });
-      if ((sideWagers.matchDealer || 0) > 0) {
-        const md = evaluateMatchTheDealer(hands[0]?.cards || [], finalDealerCards?.[0], { isUnfair, isRigged });
-        if (md.win) total += sideWagers.matchDealer * (md.multiplier + 1);
+      if ((sideWagers.matchDealer || 0) > 0 && sideResults.matchDealer?.win) {
+        total += sideWagers.matchDealer * (sideResults.matchDealer.multiplier + 1);
       }
       if ((sideWagers.potOfGold || 0) > 0) {
         const tokens = hands.reduce((max, h) => Math.max(max, h.freeTokens || 0), 0);
         const pg = evaluatePotOfGold(tokens);
         if (pg.win) total += sideWagers.potOfGold * (pg.multiplier + 1);
       }
-      return Math.round(total);
+      return settleMoney(total);
     };
 
     let mainPlaced = 0;
@@ -8676,17 +8690,17 @@ export default function CasinoGames() {
         const s21SuperMultiplier = s21Bonus.type === 'super'
           ? (h.bet >= sideBetCap(currentBjTier, 25) ? 50 : 10)
           : 0;
-        const s21SuperPayout = Math.round(s21SuperMultiplier * (currentBjTier.maxBet || 0));
+        const s21SuperPayout = settleMoney(s21SuperMultiplier * (currentBjTier.maxBet || 0));
 
         if (h.isRescued) {
           outcome = 'rescue';
-          payout = Math.round(h.bet / 2);
+          payout = settleMoney(h.bet / 2);
         } else if (h.evenMoneyAccepted) {
           outcome = 'win';
           payout = h.bet * 2;
         } else if (h.isSurrendered) {
           outcome = 'surrender';
-          payout = Math.round(pushPayout / 2);
+          payout = settleMoney(pushPayout / 2);
         } else if (hInfo.isBust) {
           outcome = 'bust';
           payout = 0;
@@ -8698,7 +8712,7 @@ export default function CasinoGames() {
               payout = 0;
             } else {
               outcome = 'bj';
-              payout = Math.round(h.bet * 2.5);
+              payout = settleMoney(h.bet * 2.5);
             }
           } else if (dealerBJ) {
             // Dealer blackjack still beats a non-natural 21, bonuses included.
@@ -8706,7 +8720,7 @@ export default function CasinoGames() {
             payout = 0;
           } else if (s21Bonus.win) {
             outcome = s21Bonus.type === 'super' ? 'superbonus' : 'bonus';
-            payout = s21Bonus.type === 'super' ? s21SuperPayout : Math.round(h.bet * (1 + s21Bonus.multiplier));
+            payout = s21Bonus.type === 'super' ? s21SuperPayout : settleMoney(h.bet * (1 + s21Bonus.multiplier));
           } else if (hInfo.total === 21) {
             if (isRigged) {
               outcome = 'push';
@@ -8734,7 +8748,7 @@ export default function CasinoGames() {
             payout = pushPayout;
           } else {
             outcome = 'bj';
-            payout = Math.round(h.bet * bjMultiplier);
+            payout = settleMoney(h.bet * bjMultiplier);
           }
         } else if (isAdvantage && h.cards.length >= 5) {
           outcome = 'charlie';
@@ -8837,10 +8851,10 @@ export default function CasinoGames() {
 
     const totalReturns = Math.round(mainReturns + sideReturns);
     const totalWagersPlacedInRound = Math.round(mainPlaced + sidePlaced);
-    const mainNetDelta = Math.round(mainReturns - mainPlaced);
-    const sideNetDelta = Math.round(sideReturns - sidePlaced);
-    const netProfit = Math.round(totalReturns - totalWagersPlacedInRound);
-    const finalBal = Math.round((roundStartBankrollRef.current ?? bankroll) + netProfit);
+    const mainNetDelta = settleMoney(mainReturns - mainPlaced);
+    const sideNetDelta = settleMoney(sideReturns - sidePlaced);
+    const netProfit = settleMoney(totalReturns - totalWagersPlacedInRound);
+    const finalBal = settleMoney((roundStartBankrollRef.current ?? bankroll) + netProfit);
     // HEIST: per-hand telemetry feeding Objectives A/B/C of the blackjack family.
     const heistHands = [];
     settledSlots.forEach((slot) => {
@@ -8855,11 +8869,42 @@ export default function CasinoGames() {
     const upValue = upRank === 'A' ? 11 : ['K', 'Q', 'J', '10'].includes(upRank) ? 10 : Number(upRank) || 0;
     const dealerBust = Boolean(dealerInfo.isBust);
     const dealerTotal = dealerInfo.total;
+    const sideWinBreakdown = settledSlots.reduce(
+      (acc, slot) => {
+        const sw = slot.sideWagers || {};
+        ['pairs', 'twentyOne', 'sevens', 'luckyLucky', 'triLux', 'buster', 'potOfGold'].forEach((key) => {
+          if ((sw[key] || 0) > 0 && slot.sideResults?.[key]?.win) {
+            acc.total += 1;
+            if ((slot.sideResults[key].multiplier || 0) >= 40) acc.rare = true;
+          }
+        });
+        if ((sw.matchDealer || 0) > 0 && slot.sideResults?.matchDealer?.win) {
+          acc.total += 1;
+          acc.matchDealer += 1;
+        }
+        return acc;
+      },
+      { total: 0, matchDealer: 0, rare: false }
+    );
+    const bjSplitActions = new Set(
+      heistWins
+        .filter((h) => {
+          if (!h.isSplit) return false;
+          const rankOk = ['10', 'J', 'Q', 'K', '5'].includes(h.splitRank) || (h.splitRank === '4' && upValue >= 7);
+          return rankOk && h.splitId != null;
+        })
+        .map((h) => h.splitId)
+    ).size;
+    const bjDoubleActions = heistWins.filter(
+      (h) =>
+        (h.isDoubled && !h.doubleSoft && h.doubleTotal >= 4 && h.doubleTotal <= 8) ||
+        (h.isDoubled && h.doubleSoft && h.doubleTotal >= 18 && h.doubleTotal <= 20 && [9, 10, 11].includes(upValue))
+    ).length;
     const heistEvent = isFreeBet
       ? {
           fbTwoTokens: heistWins.filter((h) => (h.freeTokens || 0) >= 2).length,
           fbDealer1922: heistWins.filter(
-            (h) => (h.freeTokens || 0) >= 1 && (dealerTotal === 19 || dealerTotal === 20 || dealerTotal === 22)
+            (h) => (h.freeTokens || 0) >= 1 && [19, 20, 21].includes(dealerTotal)
           ).length,
           fbSub: heistWins.filter(
             (h) =>
@@ -8868,29 +8913,40 @@ export default function CasinoGames() {
                 h.hitHard17 ||
                 h.hitSoft19)
           ).length,
+          sideWinCount: settledSlots.reduce(
+            (n, slot) =>
+              n +
+              ['triLux', 'potOfGold'].filter(
+                (key) => (slot.sideWagers?.[key] || 0) > 0 && slot.sideResults?.[key]?.win
+              ).length,
+            0
+          ),
+          sideWin: false,
+          sideRare: sideWinBreakdown.rare,
         }
       : isSpanish21
       ? {
           spFiveCard: heistWins.filter((h) => h.cards.length >= 5).length,
-          spDdah: heistWins.filter((h) => h.doubledAfterHit).length,
-          spRescue: heistWins.filter((h) => h.isRescued).length,
+          spDdah: heistWins.filter((h) => h.doubledAfterHit).length + heistHands.filter((h) => h.isRescued).length,
+          spRescue: heistHands.filter((h) => h.isRescued).length,
           spSub: heistWins.filter(
             (h) => h.hitHard17 || h.hitSoft18 || (h.isDoubled && !h.doubleSoft && h.doubleTotal === 8)
           ).length,
+          sideWinCount: sideWinBreakdown.matchDealer,
+          sideWin: sideWinBreakdown.matchDealer > 0,
         }
       : {
           bjHardStand: heistWins.filter(
             (h) => dealerBust && h.stoodTotal >= 12 && h.stoodTotal <= 16 && !h.stoodSoft
           ).length,
+          bjNatural: heistWins.filter((h) => h.outcome === 'bj' && !h.isSplit).length,
           bjDoubleSplit: heistWins.filter((h) => h.isDoubled || h.isSplit).length,
-          bjSubDouble: heistWins.filter(
-            (h) =>
-              (h.isDoubled && !h.doubleSoft && h.doubleTotal >= 4 && h.doubleTotal <= 8) ||
-              (h.isDoubled && h.doubleSoft && h.doubleTotal >= 18 && h.doubleTotal <= 20 && [9, 10, 11].includes(upValue))
-          ).length,
-          bjSubSplit: heistWins.filter(
-            (h) => h.isSplit && ['10', 'J', 'Q', 'K', '5', '4'].includes(h.splitRank) && upValue >= 7
-          ).length,
+          bjSubDouble: bjDoubleActions,
+          bjSubSplit: bjSplitActions,
+          bjSubActions: bjDoubleActions + bjSplitActions,
+          sideWinCount: sideWinBreakdown.total,
+          sideWin: sideWinBreakdown.total > 0,
+          sideRare: sideWinBreakdown.rare,
         };
     updateSessionStats(netProfit, finalBal, {
       checkBust: true,
@@ -13284,25 +13340,13 @@ export default function CasinoGames() {
           >
             <Home size={16} /> Home
           </Link>
-          {challengeMode ? (
+          {!heistMode && challengeMode && (
             <button
               type="button"
               onClick={openChallengesPanel}
               className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
             >
               Switch Challenge
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setShowTableGamesMenu(false);
-                setShowOtherGamesMenu(false);
-                setShowGameSelector(true);
-              }}
-              className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
-            >
-              Switch Game
             </button>
           )}
 

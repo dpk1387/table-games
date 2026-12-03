@@ -1,5 +1,5 @@
 import { Key } from '@/lib/shortcut';
-import { parseBetInput } from '@/lib/casino/bets';
+import { parseBetInput, roundUnits } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView, create4DeckShoe, create6DeckShoe, create8DeckShoe, calculateHandTotal, getHiLoCountValue } from '@/lib/casino/cards';
 import {
@@ -40,6 +40,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [dealerCards, setDealerCards] = useState([]);
   const [stake, setStake] = useState(0);
   const [doublesUsed, setDoublesUsed] = useState(0);
+  const doublesUsedRef = useRef(0);
   const ddAfterHitRef = useRef(false);
   const ddInRangeRef = useRef(false);
   const ddHardMidRef = useRef(0);
@@ -79,7 +80,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setOfferedSides(isDdmSidesChallenge ? ['housemoney', 'push22'] : pickDdmSideBets());
     setLastBets({ wager: 0, sides: { push22: 0, matchmaker: 0, war: 0, housemoney: 0 } });
     setError('');
-  }, [currentBjTier, isDdmSidesChallenge]);
+  }, [currentBjTier?.id, currentBjTier?.minBet, currentBjTier?.maxBet, isDdmSidesChallenge]);
 
   useEffect(() => {
     if (isDdmSidesChallenge) {
@@ -133,7 +134,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
     if (phase !== 'betting') return;
     if (selectedChip === 'clear') return applyMainWager(0);
     if (selectedChip === 'max') return applyMainWager(currentBjTier.maxBet);
-    const base = wager === 0 && selectedChip < currentBjTier.minBet ? currentBjTier.minBet : wager + selectedChip;
+    // A 0.25 chip must never leave the main bet below the table minimum.
+    const base = Math.max(currentBjTier.minBet, wager + selectedChip);
     applyMainWager(base);
   };
 
@@ -195,7 +197,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     if (push22Entry && push22Entry.bet > 0) {
       const p = evaluateDdmPush22(finalDealerCards, opts);
       push22Win = Boolean(p.win);
-      push22Net = p.win ? Math.round(push22Entry.bet * p.multiplier) : -push22Entry.bet;
+      push22Net = p.win ? roundUnits(push22Entry.bet * p.multiplier) : -push22Entry.bet;
       push22Label = p.win ? `Push 22 (${p.multiplier}:1)` : `Push 22 — dealer ${p.total}`;
     }
 
@@ -203,13 +205,22 @@ export default function DoubleDownMadnessGame({ ctx }) {
     const sideNet = oneshotSideNet + push22Net + insuranceNet;
     const net = mainNet + sideNet;
 
-    const heist = mainNet > 0
-      ? {
-          ddmDoubles: doublesUsed,
-          ddmMidDouble: ddHardMidRef.current,
-          ddmSubDouble: ddRiskRef.current + ddHardVsTenRef.current,
-        }
-      : {};
+    const sideWins = stateRef.current.sideResults.filter((r) => r.win).length + (push22Win ? 1 : 0);
+    const sideRareWin = stateRef.current.sideResults.some((r) => r.win && (r.multiplier || 0) >= 12);
+    const nextDoublesCount = doublesUsedRef.current;
+    const heist = {
+      sideWinCount: sideWins,
+      sideWin: sideWins > 0,
+      sideRare: sideRareWin,
+      ...(mainNet > 0
+        ? {
+            ddmDoubles: nextDoublesCount,
+            ddmMidDouble: ddHardMidRef.current,
+            ddmSubDouble: ddRiskRef.current + ddHardVsTenRef.current,
+            ddmRedouble: nextDoublesCount >= 2 && [19, 20, 21].includes(calculateHandTotal(finalDealerCards).total) ? 1 : 0,
+          }
+        : {}),
+    };
     recordRound(net, mainNet, sideNet, heist);
     {
       const dInfo = calculateHandTotal(finalDealerCards);
@@ -218,7 +229,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
 
       trackChallenge?.({
         won: mainNet > 0,
-        doublesUsed,
+        doublesUsed: nextDoublesCount,
         doubledAfterHit: ddAfterHitRef.current,
         doubledInRange: ddInRangeRef.current,
         houseMoneyWin: Boolean(hmWon),
@@ -285,10 +296,10 @@ export default function DoubleDownMadnessGame({ ctx }) {
       }
       const res = evaluateDdmSideBet(key, playerCard, dealerUp, opts);
       if (key === 'housemoney' && res.win) {
-        results.push({ key, bet, win: true, multiplier: res.multiplier, label: res.label, net: 0, pending: true, winAmount: Math.round(bet * res.multiplier) });
+        results.push({ key, bet, win: true, multiplier: res.multiplier, label: res.label, net: 0, pending: true, winAmount: roundUnits(bet * res.multiplier) });
         return;
       }
-      results.push({ key, bet, win: res.win, multiplier: res.multiplier, label: res.label, net: res.win ? Math.round(bet * res.multiplier) : -bet });
+      results.push({ key, bet, win: res.win, multiplier: res.multiplier, label: res.label, net: res.win ? roundUnits(bet * res.multiplier) : -bet });
     });
     return results;
   };
@@ -321,6 +332,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setLastBets({ wager: base, sides: { ...sides } });
     setStake(base);
     setDoublesUsed(0);
+    doublesUsedRef.current = 0;
     ddAfterHitRef.current = false;
     ddInRangeRef.current = false;
     ddHardMidRef.current = 0;
@@ -457,7 +469,9 @@ export default function DoubleDownMadnessGame({ ctx }) {
       const next = [...playerCards, draw()];
       setStake(nextStake);
       stateRef.current.stake = nextStake;
-      setDoublesUsed(doublesUsed + 1);
+      const nextDoubles = doublesUsedRef.current + 1;
+      doublesUsedRef.current = nextDoubles;
+      setDoublesUsed(nextDoubles);
       if (playerCards.length > 1) ddAfterHitRef.current = true;
       // "Sweet Spot" counts a double taken on hard 9-11 or soft 12-18.
       if ((!info.isSoft && info.total >= 9 && info.total <= 11) || (info.isSoft && info.total >= 12 && info.total <= 18)) {
@@ -564,7 +578,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const dealerShownTotal = dealerCards.length > 1 ? dealerInfo.total : 0;
 
   return (
-    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
+    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#3a3f46] via-[#2e3339] to-[#1c2025] border-4 sm:border-8 border-[#565d66] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
       {/* FELT HEADER */}
       <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
         <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.2em] text-xs sm:text-base uppercase drop-shadow-md">
@@ -814,7 +828,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                         ) : res.deferred ? (
                           <span className="text-slate-400 font-mono">open</span>
                         ) : res.win ? (
-                          <span className="text-amber-300 font-black">+{money(Math.round(bet * res.multiplier))}</span>
+                          <span className="text-amber-300 font-black">+{money(roundUnits(bet * res.multiplier))}</span>
                         ) : (
                           <span className="text-rose-400 font-bold">-{money(bet)}</span>
                         )}

@@ -1,5 +1,6 @@
 import { calculateHandTotal } from './cards';
 import { best4CardHand } from './crazy4poker';
+import { roundUnits } from './bets';
 
 // Four-card poker hand made from both starting hands (settled before the switch).
 const SUPER_MATCH_PAYS = {
@@ -61,8 +62,8 @@ export function settleSwitchHand({
   const notes = [];
 
   if (hand.isSurrendered) {
-    notes.push(`Surrender: -${format(Math.round(stake / 2))}`);
-    return { net: -Math.round(stake / 2), payout: Math.round(stake / 2), notes, outcome: 'SURRENDER' };
+    notes.push(`Surrender: -${format(roundUnits(stake / 2))}`);
+    return { net: -roundUnits(stake / 2), payout: roundUnits(stake / 2), notes, outcome: 'SURRENDER' };
   }
   if (info.isBust) {
     notes.push(`Bust: -${format(stake)}`);
@@ -73,7 +74,7 @@ export function settleSwitchHand({
       notes.push('Blackjack pushes dealer Blackjack');
       return { net: 0, payout: stake, notes, outcome: 'PUSH' };
     }
-    const payout = Math.round(stake * bjReturn);
+    const payout = roundUnits(stake * bjReturn);
     notes.push(`Blackjack: +${format(payout - stake)}`);
     return { net: payout - stake, payout, notes, outcome: 'BLACKJACK' };
   }

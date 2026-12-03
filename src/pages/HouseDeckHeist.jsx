@@ -113,13 +113,20 @@ function CardBack({ color }) {
 }
 
 function CardFace({ card, run }) {
+  const rank = card.rank || String(card.id || '').slice(0, -1);
+  const suit = card.suit || String(card.id || '').slice(-1);
   return (
-    <div className="flex h-full flex-col justify-between rounded-lg border border-white/20 bg-slate-900/80 p-2">
-      <span className={`text-lg font-bold leading-none ${SUIT_TEXT[card.suit]}`}>{card.id}</span>
-      <div className="text-[10px] leading-tight text-white/70">
-        {card.kind === 'vault' ? 'Vault Boss' : card.kind === 'perk' ? 'Perk' : 'Curse'}
+    <div className="flex h-full flex-col rounded-lg border border-white/20 bg-slate-900/80 p-2">
+      <div className="flex h-1/2 items-center justify-center gap-1 border-b border-white/10">
+        <span className={`text-lg font-black leading-none ${SUIT_TEXT[suit] || 'text-white'}`}>{rank}</span>
+        <span className={`text-lg leading-none ${SUIT_TEXT[suit] || 'text-white'}`}>{suit}</span>
       </div>
-      <div className="text-[9px] leading-tight text-white/40">{heistEffectForCard(card, run)}</div>
+      <div className="flex h-1/2 flex-col justify-center pt-1">
+        <span className="text-[9px] uppercase tracking-wide text-white/40">
+          {card.kind === 'vault' ? 'Vault Boss' : card.kind === 'perk' ? 'Perk' : 'Curse'}
+        </span>
+        <span className="text-[9px] leading-tight text-white/60">{heistEffectForCard(card, run)}</span>
+      </div>
     </div>
   );
 }
@@ -130,7 +137,7 @@ function SlotBlock({ run, gameKey, slot, onPeek, onPlay, disabled }) {
   if (!progress || !g) return null;
   const block = progress.slots[slot];
   const card = heistCardForSlot(run, gameKey, slot);
-  const revealed = block.revealed;
+  const revealed = block.revealed || g.faceUp === slot;
   const complete = block.readyCount;
   const cost = heistPeekCost(run, gameKey);
   return (

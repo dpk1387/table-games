@@ -52,13 +52,13 @@ export const HEIST_OBJECTIVES = {
   /* ---------------- Spades wing — blackjack & variants ---------------- */
   blackjack: {
     a: count('Win 70 hands by standing on Hard 12–16 against a dealer bust', 70, (e) => e.bjHardStand),
-    b: count('Hit 12 Natural Blackjacks (suited Ace + Jack of Spades counts as 2)', 12, (e) => num(e.bjNatural)),
+    b: points('Hit 12 Natural Blackjacks (suited Ace + Jack of Spades counts as 2)', 12, (e) => num(e.bjNatural)),
     c: sideBet('Win 35 payouts across the featured side bets for this run', 35, { rare: (e) => e.sideRare }),
-    d: count('Win 12 hands doubling a hard 4–8 or a soft 18–20 vs 9/10/A, or splitting 10s, 5s or 4s vs 7–A', 12, (e) => e.bjSubDouble || e.bjSubSplit),
+    d: points('Win 15 qualifying doubles or splits: hard 4–8, soft 18–20 vs 9/10/A, 10s, 5s, or 4s vs 7–A', 15, (e) => num(e.bjSubActions)),
   },
   freebet: {
-    a: count('Win 65 hands using at least 1 Free Bet token (2+ tokens counts as 2)', 65, (e) => num(e.fbTwoTokens)),
-    b: count('Win 10 token hands where the dealer finishes with 20 or 21', 10, (e) => e.fbDealer1922),
+    a: points('Win 65 hands using at least 1 Free Bet token (2+ tokens counts as 2)', 65, (e) => num(e.fbTwoTokens)),
+    b: count('Win 10 token hands where the dealer finishes with 19, 20 or 21', 10, (e) => e.fbDealer1922),
     c: sideBet('Win 30 Pot of Gold or TriLux payouts', 30, { rare: (e) => e.sideRare }),
     d: count('Win 12 token hands with a free double on hard 11 vs Ace, or by hitting hard 17 / soft 19', 12, (e) => e.fbSub),
   },
@@ -69,10 +69,10 @@ export const HEIST_OBJECTIVES = {
     d: count('Win 10 hands by hitting Hard 17 or Soft 18, or doubling Hard 8 against a dealer 7–A', 10, (e) => e.spSub),
   },
   blackjackswitch: {
-    a: count('Win 75 individual hands after switching your top cards', 75, (e) => num(e.swSwitchedWins)),
-    b: count('Sweep both hands 8 times where at least one hand hits 21', 8, (e) => num(e.swSweep21)),
+    a: points('Win 75 individual hands after switching your top cards', 75, (e) => num(e.swSwitchedWins)),
+    b: points('Sweep both hands 8 times where at least one hand hits 21', 8, (e) => num(e.swSweep21)),
     c: sideBet('Win 22 Push 22 side-bet payouts', 22, { rare: (e) => e.sideRare }),
-    d: count('Win 12 individual hands after switching a 19 or 20 into a 12–16 rescue (values must really move)', 12, (e) => e.swSubRescue),
+    d: points('Win 12 individual hands after switching a 19 or 20 into a 12–16 rescue (values must really move)', 12, (e) => num(e.swSubRescue)),
   },
   doubledownmadness: {
     a: points('Execute 95 winning Double Downs (doubling twice counts as 2, three or more times counts as 3)', 95, (e) => num(e.ddmDoubles)),

@@ -1,7 +1,7 @@
 import { GAME_KEYS, normalizeGameStats } from '@/lib/casinoSessionStore';
 
 const UNIFIED_TABLE_TIERS = [
-  { id: 'micro', name: 'Micro Stakes', minBet: 1, maxBet: 100, unlock: 0, chips: [0.25, 1, 5, 25] },
+  { id: 'micro', name: 'Micro Stakes', minBet: 1, maxBet: 100, unlock: 0, chips: [1, 5, 25] },
   { id: 'low', name: 'Low Stakes', minBet: 10, maxBet: 1000, unlock: 10, chips: [0.25, 1, 5, 25, 100, 500] },
   { id: 'mid', name: 'Mid Stakes', minBet: 75, maxBet: 7500, unlock: 75, chips: [0.25, 1, 5, 25, 100, 500, 2000] },
   { id: 'high', name: 'High Stakes', minBet: 500, maxBet: 50000, unlock: 500, chips: [1, 5, 25, 100, 500, 2000, 10000] },

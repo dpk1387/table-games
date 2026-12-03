@@ -33,6 +33,7 @@ export default function BlackjackSwitchGame({ ctx }) {
   const switchedRef = useRef(false);
   const dealtRef = useRef(null);
   const [superResult, setSuperResult] = useState(null);
+  const [push22Result, setPush22Result] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [lastBets, setLastBets] = useState({ wager: 0, superBet: 0, push22Bet: 0 });
@@ -55,7 +56,7 @@ export default function BlackjackSwitchGame({ ctx }) {
     setPush22Text('0');
     setLastBets({ wager: 0, superBet: 0, push22Bet: 0 });
     setError('');
-  }, [currentBjTier]);
+  }, [currentBjTier?.id, currentBjTier?.minBet, currentBjTier?.maxBet]);
 
   const draw = useCallback(() => {
     const decks = isUnfair && !isAdvantage ? 8 : 6;
@@ -108,7 +109,8 @@ export default function BlackjackSwitchGame({ ctx }) {
       applyMainWager(currentBjTier.maxBet);
       return;
     }
-    const base = wager === 0 && selectedChip < currentBjTier.minBet ? currentBjTier.minBet : wager + selectedChip;
+    // A 0.25 chip must never leave the main bet below the table minimum.
+    const base = Math.max(currentBjTier.minBet, wager + selectedChip);
     applyMainWager(base);
   };
 
@@ -294,13 +296,17 @@ export default function BlackjackSwitchGame({ ctx }) {
     const mainNet = results.reduce((sum, r) => sum + r.net, 0);
     const superNet = superResult?.win ? superBet * superResult.multiplier : superBet > 0 ? -superBet : 0;
     const push = evaluatePush22(finalDealer, push22Bet);
+    setPush22Result({ ...push, bet: push22Bet });
     const pushNet = push22Bet > 0 ? (push.win ? push22Bet * push.multiplier : -push22Bet) : 0;
     const net = mainNet + superNet + pushNet;
     // HEIST: switched-card and sweep telemetry for Objectives A/B/C.
     const heist = {};
+    heist.sideWinCount = push.win ? 1 : 0;
+    heist.sideWin = Boolean(push.win);
+    heist.swSweep = results.every((r) => r.outcome === 'WIN' || r.outcome === 'BLACKJACK') ? 1 : 0;
+    heist.swSweep21 = heist.swSweep && finalHands.some((h) => calculateHandTotal(h.cards).total === 21) ? 1 : 0;
     if (switchedRef.current) {
       heist.swSwitchedWins = finalHands.filter((h, i) => ['WIN', 'BLACKJACK'].includes(results[i]?.outcome)).length;
-      heist.swSweep = results.every((r) => r.outcome === 'WIN' || r.outcome === 'BLACKJACK') ? 1 : 0;
       const dealt = dealtRef.current || [];
       if (finalHands.length === 2 && dealt.length === 2) {
         const cardValue = (card) => {
@@ -323,7 +329,7 @@ export default function BlackjackSwitchGame({ ctx }) {
               pre[other].total <= 20
             );
           });
-          if (rescued.length) heist.swSubRescue = 1;
+          if (rescued.length) heist.swSubRescue = rescued.length;
         }
       }
     }
@@ -493,6 +499,7 @@ export default function BlackjackSwitchGame({ ctx }) {
     setDealerCards([]);
     setSummary(null);
     setSuperResult(null);
+    setPush22Result(null);
     setHasSwitched(false);
     setActiveHand(0);
     setWager(lastBets.wager);
@@ -588,7 +595,7 @@ export default function BlackjackSwitchGame({ ctx }) {
           <div className="space-y-1.5 animate-fade-in">
             <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
               {dealerCards.map((c, i) => (
-                <CardView key={i} card={c} />
+                <CardView key={`${c?.rank || 'x'}${c?.suit || ''}-${i}`} card={c} />
               ))}
             </div>
             <div className="text-xs font-mono font-black text-amber-300">
@@ -931,6 +938,13 @@ export default function BlackjackSwitchGame({ ctx }) {
               {phase === 'settled' && superResult && (
                 <span className="block text-[10px] font-mono text-fuchsia-300 mt-0.5">
                   Super Match: {superResult.win ? superResult.label : `${superResult.label} — no pay`}
+                </span>
+              )}
+              {phase === 'settled' && push22Result?.bet > 0 && (
+                <span className="block text-[10px] font-mono text-cyan-300 mt-0.5">
+                  Push 22: {push22Result.win
+                    ? `${push22Result.label || 'Dealer 22'} +${money(push22Result.bet * push22Result.multiplier)}`
+                    : `Dealer ${push22Result.total ?? 'no 22'} — no pay`}
                 </span>
               )}
             </div>
