@@ -373,9 +373,25 @@ export default function CasinoHoldemGame({ ctx }) {
 
       {/* Betting layout */}
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 bg-black/35 border border-stone-700/70 rounded-2xl px-3 py-2 z-10">
-        <div className="flex items-center gap-3 sm:gap-5">
-          {betCircle('ante', 'Ante', `min ${money(currentChTier.minBet)}`, 'text-orange-300')}
+        <div className="flex flex-col items-center gap-2">
+          {/* Live-table triangle: AA Bonus sits above and between the Ante and Play spots. */}
           {betCircle('aa', 'AA Bonus', isRigged ? 'required' : 'pair of Aces+', 'text-amber-200')}
+          <div className="flex items-center gap-3 sm:gap-5">
+            {betCircle('ante', 'Ante', `min ${money(currentChTier.minBet)}`, 'text-orange-300')}
+            <div className="flex flex-col items-center gap-1">
+              <div className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 flex flex-col items-center justify-center gap-1 shadow-lg ${
+                stage === 'decision'
+                  ? 'bg-emerald-500/15 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
+                  : 'bg-black/40 border-stone-600/80'
+              }`}>
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-300">Play</span>
+                <span className="font-mono font-black text-white text-xs">{stage === 'showdown' ? '—' : money(callCost)}</span>
+                <span className="text-[8px] font-mono uppercase tracking-wide text-stone-300/80 text-center px-1">
+                  {stage === 'betting' ? `${callMult}x ante to call` : stage === 'decision' ? 'call or fold' : 'settled'}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col items-center gap-1.5">
