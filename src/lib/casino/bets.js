@@ -1,3 +1,9 @@
+// All casino money is settled in quarter units; bets and payouts never leave a
+// fraction that is not a multiple of 0.25.
+function roundUnits(value) {
+  return Math.round((Number(value) || 0) * 4) / 4;
+}
+
 function parseBetInput(str) {
   if (typeof str === 'number') return Math.round(str);
   if (!str) return 0;
@@ -34,18 +40,18 @@ function lcm(a, b) {
 }
 
 function adjustBetToConstraints(rawAmount, { minBet = 1, maxBet = Infinity, step = 1, maxBankroll = Infinity } = {}) {
-  const num = Math.max(0, Math.round(Number(rawAmount) || 0));
+  const num = Math.max(0, roundUnits(rawAmount));
   if (num <= 0) return 0;
-  const safeStep = Math.max(1, Math.round(step));
+  const safeStep = Math.max(0.25, roundUnits(step));
   const effectiveMax = Math.min(maxBet, Math.max(0, maxBankroll));
   if (effectiveMax <= 0) return 0;
 
-  let rounded = Math.round(num / safeStep) * safeStep;
+  let rounded = roundUnits(Math.round(num / safeStep) * safeStep);
   if (rounded < minBet) {
-    rounded = Math.ceil(minBet / safeStep) * safeStep;
+    rounded = roundUnits(Math.ceil(minBet / safeStep) * safeStep);
   }
   if (rounded > effectiveMax) {
-    rounded = Math.floor(effectiveMax / safeStep) * safeStep;
+    rounded = roundUnits(Math.floor(effectiveMax / safeStep) * safeStep);
   }
   return Math.max(0, rounded);
 }
@@ -60,4 +66,4 @@ function sideBetCap(tier, pct) {
   return Math.max(floor, Math.min(tier.maxBet || max, max));
 }
 
-export { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap };
+export { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap };

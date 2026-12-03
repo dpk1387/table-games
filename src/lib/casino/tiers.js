@@ -1,10 +1,10 @@
 import { GAME_KEYS, normalizeGameStats } from '@/lib/casinoSessionStore';
 
 const UNIFIED_TABLE_TIERS = [
-  { id: 'micro', name: 'Micro Stakes', minBet: 1, maxBet: 100, unlock: 0, chips: [1, 5, 25] },
-  { id: 'low', name: 'Low Stakes', minBet: 10, maxBet: 1000, unlock: 10, chips: [1, 5, 25, 100, 500] },
-  { id: 'mid', name: 'Mid Stakes', minBet: 75, maxBet: 7500, unlock: 75, chips: [5, 25, 100, 500, 2000] },
-  { id: 'high', name: 'High Stakes', minBet: 500, maxBet: 50000, unlock: 500, chips: [100, 500, 2000, 10000] },
+  { id: 'micro', name: 'Micro Stakes', minBet: 1, maxBet: 100, unlock: 0, chips: [0.25, 1, 5, 25] },
+  { id: 'low', name: 'Low Stakes', minBet: 10, maxBet: 1000, unlock: 10, chips: [0.25, 1, 5, 25, 100, 500] },
+  { id: 'mid', name: 'Mid Stakes', minBet: 75, maxBet: 7500, unlock: 75, chips: [0.25, 1, 5, 25, 100, 500, 2000] },
+  { id: 'high', name: 'High Stakes', minBet: 500, maxBet: 50000, unlock: 500, chips: [1, 5, 25, 100, 500, 2000, 10000] },
   { id: 'super', name: 'Super High Stakes', minBet: 4000, maxBet: 400000, unlock: 4000, chips: [500, 2000, 10000, 50000, 200000] },
   { id: 'ultra', name: 'Ultra High Stakes', minBet: 30000, maxBet: 3000000, unlock: 30000, chips: [5000, 25000, 100000, 500000, 1000000] },
   { id: 'whale', name: 'Whale Stakes', minBet: 200000, maxBet: 20000000, unlock: 200000, chips: [25000, 100000, 500000, 2000000, 10000000] },

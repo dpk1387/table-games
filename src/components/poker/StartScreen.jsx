@@ -176,7 +176,7 @@ export default function StartScreen() {
               </span>
             </div>
             <span className="text-xs text-amber-200/70 block mt-0.5">
-              All 21 games, one 2,500-unit bankroll · Collect 52 perk, curse and vault cards
+              20 random games, one 2,500-unit bankroll · Collect 40 perk and curse cards, then the 12-card vault
             </span>
           </div>
           <span className="hidden sm:block text-2xl text-amber-400/70 group-hover:text-amber-300">→</span>

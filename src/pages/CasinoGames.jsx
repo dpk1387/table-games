@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
-import { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
+import { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4QueensUpMultiplier, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
@@ -505,7 +505,7 @@ export default function CasinoGames() {
     { checkBust = false, incrementRound = true, mainNetDelta = /** @type {number | null} */ (null), sideNetDelta = 0, gameKey = activeGame, heistEvent = null } = {}
   ) => {
     if (heistRun) {
-      const net = Math.round(netProfit || 0);
+      const net = roundUnits(netProfit || 0);
       if (!incrementRound) {
         // Wagers placed inside a round move the bankroll but never count as a round.
         heistPendingRef.current += net;
@@ -537,8 +537,8 @@ export default function CasinoGames() {
       setChallengeRuns((prev) => {
         const run = prev[activeChallengeId];
         if (!run) return prev;
-        const roundedNet = Math.round(netProfit || 0);
-        const roundedBankroll = Math.max(0, Math.round(newBankroll || 0));
+        const roundedNet = roundUnits(netProfit || 0);
+        const roundedBankroll = Math.max(0, roundUnits(newBankroll || 0));
         const rounds = incrementRound ? (run.roundsPlayed || 0) + 1 : (run.roundsPlayed || 0);
         const bigWin = incrementRound
           ? Math.max(run.biggestWin || 0, roundedNet > 0 ? roundedNet : 0)
@@ -547,8 +547,8 @@ export default function CasinoGames() {
           ? Math.max(run.biggestLoss || 0, roundedNet < 0 ? Math.abs(roundedNet) : 0)
           : (run.biggestLoss || 0);
         const peak = Math.max(run.peakBankroll || run.initialBankroll || CHALLENGE_UNIT, roundedBankroll);
-        const sDelta = Math.round(sideNetDelta || 0);
-        const mDelta = mainNetDelta !== null ? Math.round(mainNetDelta) : roundedNet - sDelta;
+        const sDelta = roundUnits(sideNetDelta || 0);
+        const mDelta = mainNetDelta !== null ? roundUnits(mainNetDelta) : roundUnits(roundedNet - sDelta);
         const nextGameStats = incrementRound
           ? addGameStatDelta(run.gameStats, gameKey, mDelta, sDelta, 1)
           : normalizeGameStats(run.gameStats);
@@ -620,8 +620,8 @@ export default function CasinoGames() {
 
       const updated = prev.map((s) => {
         if (s.id === activeSessionId) {
-          const roundedNet = Math.round(netProfit || 0);
-          const roundedBankroll = Math.max(0, Math.round(newBankroll || 0));
+          const roundedNet = roundUnits(netProfit || 0);
+          const roundedBankroll = Math.max(0, roundUnits(newBankroll || 0));
           const rounds = incrementRound ? (s.roundsPlayed || 0) + 1 : (s.roundsPlayed || 0);
           const bigWin = incrementRound
             ? Math.max(s.biggestWin || 0, roundedNet > 0 ? roundedNet : 0)
@@ -630,8 +630,8 @@ export default function CasinoGames() {
             ? Math.max(s.biggestLoss || 0, roundedNet < 0 ? Math.abs(roundedNet) : 0)
             : (s.biggestLoss || 0);
           const peak = Math.max(s.peakBankroll || s.initialBankroll || DEFAULT_STARTING_BANKROLL, roundedBankroll);
-          const sDelta = Math.round(sideNetDelta || 0);
-          const mDelta = mainNetDelta !== null ? Math.round(mainNetDelta) : roundedNet - sDelta;
+          const sDelta = roundUnits(sideNetDelta || 0);
+          const mDelta = mainNetDelta !== null ? roundUnits(mainNetDelta) : roundUnits(roundedNet - sDelta);
           const nextGameStats = incrementRound
             ? addGameStatDelta(s.gameStats, gameKey, mDelta, sDelta, 1)
             : normalizeGameStats(s.gameStats);
@@ -9921,7 +9921,9 @@ export default function CasinoGames() {
   };
 
   const handleToggleAutoplay = (gameKey) => {
-    if (heistMode) return;
+    // Heist runs are hand-played except for the five games that also allow
+    // challenge autoplay; solo sessions always play every round by hand.
+    if (heistMode && !['roulette', 'craps', 'sicbo', 'baccarat', 'casinowar'].includes(gameKey)) return;
     if (autoplayGame === gameKey) {
       setAutoplayGame(null);
       return;

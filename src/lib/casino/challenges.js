@@ -8,7 +8,7 @@ export const ACTIVE_CHALLENGE_RUN_KEY = 'casino_active_challenge_id_v1';
 // Challenge tables run on an isolated bankroll counted in units: one unit is one
 // chip on screen, and every wager is capped between one and five units.
 export const CHALLENGE_UNIT = 1;
-export const CHALLENGE_MIN_BET = 1;
+export const CHALLENGE_MIN_BET = 0.25;
 export const CHALLENGE_MAX_BET = 5;
 
 const UP_CARDS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];

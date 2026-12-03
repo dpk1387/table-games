@@ -1,60 +1,60 @@
 ---
 title: "The House Deck Heist"
-description: "The endgame challenge: 52 cards, a random 21-game deck, one run."
+description: "The endgame challenge: 52 cards, a random 20-game deck, one run."
 ---
 
 # The House Deck Heist
 
-The House Deck Heist is the app's endgame run. You start with **2,500 units** and one job: take all **52 cards** off the house deck by finishing the objectives hidden behind them. There are no sessions, no autoplay and no game hopping mid-round — every wager comes from the same shrinking bankroll.
+The House Deck Heist is the app's endgame run. You start with **2,500 units** and one job: take all **52 cards** off the house deck by finishing the objectives hidden behind them. There are no sessions and no game hopping mid-round — every wager comes from the same shrinking bankroll.
 
 You start a run from the **Heist** banner on the start screen (or `/heist`). The run saves automatically, so you can close the app and pick it up later.
 
 ## The rules of the run
 
 * **Bankroll:** 2,500 units at the start. If it reaches zero, the run is over and the house keeps the deck.
-* **Bet limits:** main bets are **1–5 units** at all times, side bets are capped at 1 unit. Cards you unlock change these limits, in both directions.
-* **No sessions, no autoplay.** Every round you play is a heist round, reported straight into the run.
+* **Bet limits:** main bets start at **1–10 units**, side bets are capped below the main limit. Cards you unlock change these limits, in both directions. Autoplay is only offered in the five games that support it in challenge mode — roulette, craps, Sic Bo, baccarat and Casino War — and every other heist game is played by hand.
+* **No sessions.** Every round you play is a heist round, reported straight into the run.
 * **Each game reports its own rounds,** including pushes, so the run's counters, wings and best result stay accurate across every game in the deck.
 * Finish every card — the full 52 — and the run is won.
 
 ## How the deck works
 
-Every run deals **21 games drawn at random from the full game catalogue**, so no two runs look alike. The dealt games are then split across four wings, one per suit:
+Every run deals **20 games drawn at random from the full game catalogue (40 cards)**, so no two runs look alike. The dealt games are then split across four wings, one per suit:
 
 | Wing | Suit | Games |
 | --- | --- | --- |
-| Spades Wing | ♠ Spades | Six of the dealt games |
+| Spades Wing | ♠ Spades | Five of the dealt games |
 | Hearts Wing | ♥ Hearts | Five of the dealt games |
 | Clubs Wing | ♣ Clubs | Five of the dealt games |
 | Diamonds Wing | ♦ Diamonds | Five of the dealt games |
 
 Which game lands in which wing is shuffled too, so a game that lived in a generous wing last run can sit behind a punishing one this time.
 
-Each game owns **two cards**: one **Perk** (blue) and one **Curse** (red). The assignment is shuffled for every run, so the same game can be a gift in one run and a tax in the next. One of the two cards starts **face up** — you always know one half of a game's fate. The other stays face down.
+Each game owns **two cards**: one **Perk** (2–6) and one **Curse** (7–J). The assignment is shuffled for every run, so the same game can be a gift in one run and a tax in the next. Both cards start **face down**, and nothing on screen tells you which pair is the Perk and which is the Curse.
 
 ### Peeking
 
-A face-down card can be peeked at for **50 units**, taken straight out of the bankroll. The spend is tracked for the run so you can see how much information cost you. Peeking only reveals the card — the objective still has to be beaten.
+A face-down card can be peeked at for **50 units**, and the price rises **5 units for every peek you have already bought**. A run allows at most **six bought cards**, and the spend is tracked so you can see how much information cost you. Peeking only reveals the card and its two hidden objectives — they still have to be beaten.
 
 ### Objectives
 
-Every game in the run holds **two cards**, and each of them is locked behind its own objectives:
+Every game in the run holds **two cards** and shows **four objectives, labelled only A, B, C and D**. The four are split into **two pairs**, and each pair unlocks one card — you must complete **both** objectives in a pair to open its card. You are never told which objective sits in which pair, and you are not told which pair is the Perk and which is the Curse.
 
 | Lock | Objectives you must finish |
 | --- | --- |
-| **Card Slot 1** (combo lock) | Objective A **and** Objective B |
-| **Card Slot 2** (solo lock) | Objective C on its own |
+| **Card Slot 1** | Both objectives of its hidden pair |
+| **Card Slot 2** | Both objectives of its hidden pair |
 
 Opening a card **unlocks** it, which does two things:
 
 1. Its effect applies for the rest of the run (in its wing, or across all four for the master cards).
 2. It counts toward the vault.
 
-Objectives are grinds by design — for example "win 75 hands standing on a hard 12–16 against a bust card", or "sweep both hands 100 times". The HUD for the game you are playing shows three separate progress bars: A and B grouped under *Card Slot 1 — Complete A + B to unlock*, and C under *Card Slot 2 — Complete C to unlock*.
+Objectives are grinds by design: a grind objective, a low-count objective that needs more luck, a side-bet objective and a suboptimal-play objective. The HUD for the active game shows **four separate progress bars — A, B, C and D** — and the card slots show only how many of their two hidden objectives are complete.
 
 ### Perk or curse? The coin flip
 
-At the start of a run the house flips a coin for every game. In half of the games Card Slot 1 holds the Perk and Card Slot 2 holds the Curse; in the other half it is the reverse. You are not told which is which — a face-down card shows only its back colour and suit, and one peek per card costs 50 units.
+At the start of a run the house flips a coin for every game. In half of the games Card Slot 1 holds the Perk and Card Slot 2 holds the Curse; in the other half it is the reverse. You are not told which is which — a face-down card shows only its back colour and suit, and each paid peek raises the price of the next.
 
 ## Perks and curses
 
@@ -91,15 +91,19 @@ Two Aces sit in the deck and touch every wing:
 
 ## The Endgame Vault
 
-Once **38 of the 42 game cards** are unlocked, the Vault opens and the ten boss cards come into play: the four Queens, the four Kings, A♠ and A♣.
+Once **36 of the 40 game cards** are unlocked, the Vault opens and its **twelve boss cards** come into play: the four Queens, the four Kings, and the four Aces. Boss cards unlock in tiers — all four Queens first, then the four Kings, and the Aces once 48 of the 52 cards are home. At any time you work on **two selected vault cards**.
 
-* **Q (one per wing)** — The Four-Wing Rotation: 150 main-hand wins in that wing, in a fixed Spades → Hearts → Clubs → Diamonds order.
+* **Q (one per wing)** — The Four-Wing Rotation: 150 main-hand wins in that suit's wing.
 * **K (one per wing)** — The High-Stakes Climb: climb +100 units in that wing. The climb resets if the bankroll falls 150 units below where the attempt started.
 * **A♠ — The Endurance Check:** 500 consecutive rounds across 10+ different games without the bankroll dropping below 500.
-* **A♣ — The Final Clutch:** win 50 hands at the maximum table limit, across 5+ different games.
+* **A♥ — The Long-Shot Requiem:** three wins paying 35:1 or more.
+* **A♣ — The Side-Quest Finale:** 30 side-bet or combo wins across at least 8 games.
+* **A♦ — The Final Ratchet:** 12 suboptimal-objective (D) wins across 6 games at the maximum main bet with no bankroll loss.
 
-The two Aces only unlock once every other card is secured, and winning the run means holding all 52.
+The Aces only open once the Queens and Kings are home and 48 of the 52 cards are unlocked. Winning the run means holding all 52.
 
 ## What you keep
+
+Bankroll, bets and every payout are settled in **quarter units (0.25)**, so side bets can go as low as 0.25 and a surrender can never leave you paying nothing. The chip row always includes a **0.25 chip**, alongside 1, 2 and 5.
 
 The run saves its current state, so leaving a table never costs progress. Your best marks — most cards, most rounds, runs won — are kept separately and shown on the heist screen, and abandoning a run starts a fresh shuffle without erasing those records.
