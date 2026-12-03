@@ -1,0 +1,103 @@
+---
+title: "Casino Hold'em"
+description: "Two-card Hold'em against the dealer with one fold-or-call decision, an automatic Ante Bonus and the flop-only AA Bonus side bet."
+---
+
+Casino Hold'em is heads-up Texas Hold'em against the dealer: you each receive **two hole cards**, five **community cards** are shared, and the best five-card hand wins. There is only one decision — **fold or call** — so every round is decided in a few seconds.
+
+The felt follows the live table: the **Ante** and **Play** circles sit on the bottom row with the **AA Bonus** between and above them, so the three spots form a triangle. Before the deal you stake the Ante (and the optional AA Bonus); the **Play** circle shows the Call amount, and the Call button puts that amount in play.
+
+## How to Play
+
+<Steps>
+  <Step title="Place Bets">
+    Place an **Ante** from the table minimum up to the table maximum, and optionally add the **AA Bonus** side bet up to the size of your Ante. One 52-card deck is shuffled for every hand.
+  </Step>
+  <Step title="Deal & Flop">
+    You and the dealer each get two hole cards; the dealer's two stay face down. Three community cards — the flop — are dealt face up.
+  </Step>
+  <Step title="Fold or Call">
+    Fold (`F`) to lose the Ante, or Call (`C`) for **2× the Ante** (**3×** on Rigged tables) to stay in the hand.
+  </Step>
+  <Step title="Turn & River">
+    The last two community cards are revealed. Each side now makes the best five-card hand from its two hole cards plus all five board cards.
+  </Step>
+  <Step title="Showdown">
+    Beat a qualifying dealer and the Call pays `1:1` while the Ante pays the **Ante Bonus**. If the dealer does not qualify, the Ante pays `1:1` and the Call pushes.
+  </Step>
+</Steps>
+
+## Qualification, Call Cost & Ties
+
+| House Mode | Dealer qualifies with | Call | Ties |
+| :--- | :--- | :--- | :--- |
+| **Advantage** | Always | `2×` Ante | Ante paid as a win, Call pushes |
+| **Fair** | Pair of `4`s or better | `2×` Ante | Both bets push |
+| **Unfair** | Pair of `8`s or better | `2×` Ante | Ante pushes, half the Call is lost |
+| **Rigged** | Pair of `J`s or better | `3×` Ante | Dealer wins both bets |
+
+## Ante Bonus
+
+Paid on the Ante whenever you win against a qualifying dealer (and on a tie in Advantage mode). A straight or better always pays at least `1:1`.
+
+| Hand | Fair | Unfair | Rigged |
+| :--- | :--- | :--- | :--- |
+| **Royal Flush** | `100:1` | `50:1` | `25:1` |
+| **Straight Flush** | `20:1` | `15:1` | `10:1` |
+| **Four of a Kind** | `10:1` | `8:1` | `5:1` |
+| **Full House** | `3:1` | `2:1` | `1:1` |
+| **Flush** | `2:1` | `1:1` | `1:1` |
+| **Straight or less** | `1:1` | `1:1` | `1:1` |
+
+*Advantage mode uses the Fair column.*
+
+## AA Bonus (Flop Only)
+
+The AA Bonus is a separate side bet on **your two hole cards plus the three flop cards**. The turn and river never improve it, and it settles whether you win, lose or fold.
+
+| Hand (Hole Cards + Flop) | Payout |
+| :--- | :--- |
+| **Royal Flush** | `100:1` |
+| **Straight Flush** | `50:1` |
+| **Four of a Kind** | `40:1` |
+| **Full House** | `30:1` |
+| **Flush** | `20:1` |
+| **Trips / Two Pair / Pair of Aces** | `7:1` (`5:1` Unfair) |
+
+*The AA Bonus may not exceed your Ante. On Rigged tables it is mandatory and locked to the Ante.*
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `D` | Deal |
+| `C` | Call |
+| `F` | Fold |
+| `N` | Next hand |
+| `R` | Rebet the previous wagers |
+
+<Note>
+  Casino Hold'em has no Autoplay. Bets carry over from hand to hand, so you only change what needs to change.
+</Note>
+
+## House Rule Modes
+
+### Advantage
+
+- **Dealer Always Qualifies**: every hand reaches a showdown, so the Ante Bonus is live on every win.
+- **Ties Pay the Ante**: a tie pays the Ante as a win at its Ante Bonus rate and pushes the Call.
+- **Fair Ante Bonus**: the `100:1` Royal Flush paytable applies.
+
+### Unfair
+
+- **Pair of `8`s Qualifies**: two ranks higher than Fair.
+- **Ties Cost Half the Call**: the Ante pushes and `1×` the Ante (half the Call) is lost.
+- **Trimmed Paytables**: Royal Flush `50:1` with a `5:1` AA Bonus on trips or worse.
+- **Chip Buttons**: `1`, `5`, `25` and `100`.
+
+### Rigged
+
+- **Pair of `J`s Qualifies** and the dealer wins every tie, taking both the Ante and the Call.
+- **Call Costs `3×` the Ante**.
+- **AA Bonus Is Mandatory** and always equal to the Ante.
+- **Trimmed Paytables**: Royal Flush `25:1` on the Ante Bonus.

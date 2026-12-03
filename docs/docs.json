@@ -39,6 +39,7 @@
             "group": "Poker Games",
             "pages": [
               "gameplay/poker-games/ultimate-texas-holdem",
+              "gameplay/poker-games/casino-holdem",
               "gameplay/poker-games/three-card-poker",
               "gameplay/poker-games/caribbean-stud",
               "gameplay/poker-games/crazy-4-poker",
@@ -55,6 +56,7 @@
             "pages": [
               "gameplay/blackjack-games/free-bet-blackjack",
               "gameplay/blackjack-games/spanish-21",
+              "gameplay/blackjack-games/power-blackjack",
               "gameplay/blackjack-games/blackjack-switch",
               "gameplay/blackjack-games/double-down-madness"
             ]
