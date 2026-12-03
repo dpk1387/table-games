@@ -7521,7 +7521,7 @@ export default function CasinoGames() {
     } else {
       // Only the standard blackjack side bets: the game-specific ones belong to
       // Spanish 21 (Match the Dealer) and Free Bet (Pot of Gold, TriLux).
-      const standard = BJ_SIDE_BET_DEFINITIONS.filter((s) => !['matchDealer', 'potOfGold', 'triLux'].includes(s.id));
+      const standard = BJ_SIDE_BET_DEFINITIONS.filter((s) => !['matchDealer', 'potOfGold', 'triLux', 'anyPair', 'hot3', 'bustIt'].includes(s.id));
       const shuffle = [...standard].sort(() => 0.5 - Math.random());
       const count = Math.random() > 0.5 ? 3 : 2;
       setActiveSideBetTypes(shuffle.slice(0, count).map((s) => s.id));
@@ -11798,6 +11798,21 @@ export default function CasinoGames() {
                     </ul>
                   </div>
                 )}
+                {isPowerBj && (
+                  <div className="bg-[#1a0a2e] p-3.5 rounded-xl border-2 border-violet-500/70 space-y-1.5">
+                    <div className="text-violet-300 font-bold text-sm uppercase tracking-wide">Power Blackjack Rules</div>
+                    <ul className="list-disc pl-4 text-[11px] text-violet-100/90 space-y-1">
+                      <li><strong>Deck:</strong> 8 decks with {isRigged ? 'all 7s, 8s, 9s and 10s' : isUnfair ? 'all 8s, 9s and 10s' : 'all 9s and 10s'} removed ({powerCardsPerDeck} cards per deck, 352 total in Fair). Dealer {isUnfair ? 'hits soft 17' : 'stands on all 17s'}.</li>
+                      <li><strong>Initial deal:</strong> You get 2 cards face up; the dealer gets 1 upcard and 1 hole card. The dealer peeks for Blackjack on an Ace or any 10-value upcard.</li>
+                      <li><strong>Power Down:</strong> Double 2x, Triple 3x, or Quadruple 4x on any initial two cards (adds 1x, 2x or 3x your original bet). You receive exactly one final card and stand{isUnfair || isRigged ? ' 3x/4x restrictions apply' : ''}.{isUnfair ? ' No quadruple down in Unfair.' : ''}</li>
+                      <li><strong>Split:</strong> Split any two cards of the same value, including mixed 10-value cards (J-K). One split per hand. Split Aces get one card each, cannot hit or power down, and a 10-value card makes 21, not a natural.{isUnfair ? ' No resplitting Aces.' : ''}{isRigged ? ' No multipliers after a split.' : ''}</li>
+                      <li><strong>Surrender:</strong> Not offered.</li>
+                      <li><strong>Insurance / Even Money:</strong> 2:1.</li>
+                      <li><strong>Payouts:</strong> Natural Blackjack pays {isRigged ? '1:1' : isUnfair ? '6:5' : '3:2'}. Winning hands pay 1:1 on the full power wager. Ties push all wagers{isRigged ? '; the dealer wins ties in Rigged mode' : ''}.</li>
+                      <li><strong>Side bets:</strong> 2 or 3 random side bets are offered each shoe from Any Pair, 21+3, Hot 3 and Bust It. Any Pair settles after your first two cards; Hot 3 and 21+3 use the dealer upcard; Bust It settles after the dealer plays out.</li>
+                    </ul>
+                  </div>
+                )}
                 {isFreeBet && (
                   <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
                     <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">Free Bet Blackjack Rules</div>
@@ -11825,6 +11840,8 @@ export default function CasinoGames() {
                     )}
                   </div>
                 )}
+                {!isPowerBj && (
+                <>
                 {/* 1. HOW TO PLAY */}
                 <div className="bg-[#06180c] p-3.5 rounded-xl border border-emerald-700/60 space-y-2">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
@@ -11879,6 +11896,8 @@ export default function CasinoGames() {
                       : 'H17 · 3:2 Blackjack · Dealer 22 Pushes · Free Doubles & Splits')
                     : isRigged ? 'H17 · Dealer 22 Pushes Non-Busted · No DAS · Double 10/11 Only' : isAdvantage ? 'S17 · 3:2 Blackjack · Live Hi-Lo Count · 5-Card Charlie' : isUnfair ? 'H17 · 6:5 Blackjack' : 'S17 · 3:2 Blackjack · Full DAS'}</div>
                 </div>
+                </>
+                )}
               </div>
             ) : activeGame === 'blackjackswitch' ? (
               <div className="space-y-3.5 text-xs">
@@ -12548,7 +12567,78 @@ export default function CasinoGames() {
               </span>
             </div>
 
-            {activeGame === 'keno' ? (
+            {isPowerBj ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">1. Main Hand</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-violet-300">Natural Blackjack:</strong> {isRigged ? '1:1' : isUnfair ? '6:5 (Unfair)' : '3:2'}</li>
+                    <li><strong className="text-violet-300">Regular Winning Hand:</strong> 1:1 on the full 1x/2x/3x/4x wager</li>
+                    <li><strong className="text-violet-300">Insurance / Even Money:</strong> 2:1 / 1:1</li>
+                    <li><strong className="text-violet-300">Tie:</strong> All wagers push{isRigged ? '; the dealer wins ties in Rigged mode' : ''}</li>
+                    <li><strong className="text-violet-300">Surrender:</strong> Not offered</li>
+                    <li><strong className="text-violet-300">Dealer:</strong> {isUnfair ? 'Hits soft 17' : 'Stands on all 17s'} · Dealer 22 {isRigged ? 'pushes and Bust It loses' : 'busts'} in Rigged</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">2. Power Down &amp; Split</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-violet-300">Double 2x · Triple 3x · Quadruple 4x:</strong> Any initial two cards; one final card then stand{isUnfair ? ' (no 4x in Unfair)' : ''}{isRigged ? ' (2x/3x on hard 9–11 only)' : ''}</li>
+                    <li><strong className="text-violet-300">Split:</strong> Same value, including mixed 10-value cards; one split per hand</li>
+                    <li><strong className="text-violet-300">Split Aces:</strong> One card only, no power down; 21 pays 1:1, not a natural</li>
+                    <li><strong className="text-violet-300">Deck:</strong> {isRigged ? '36 cards per deck (7s–10s removed)' : isUnfair ? '40 cards per deck (8s–10s removed)' : '44 cards per deck (9s &amp; 10s removed)'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">3. Any Pair (settles on initial 2 cards)</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-violet-300">Suited Pair (exact rank):</strong> 25:1</li>
+                    <li><strong className="text-violet-300">Unsuited Pair (exact rank):</strong> 8:1</li>
+                    <li><strong className="text-violet-300">Note:</strong> Mixed 10-value cards (J-K) are not a pair.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">4. 21+3 (your 2 cards + dealer upcard)</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-violet-300">Suited Trips:</strong> 100:1</li>
+                    <li><strong className="text-violet-300">Straight Flush:</strong> 40:1</li>
+                    <li><strong className="text-violet-300">Three of a Kind:</strong> 30:1</li>
+                    <li><strong className="text-violet-300">Straight:</strong> 10:1</li>
+                    <li><strong className="text-violet-300">Flush:</strong> 5:1</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">5. Hot 3 (your 2 cards + dealer upcard)</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-violet-300">7-7-7:</strong> 100:1</li>
+                    <li><strong className="text-violet-300">Suited 21:</strong> 20:1</li>
+                    <li><strong className="text-violet-300">Unsuited 21:</strong> 4:1</li>
+                    <li><strong className="text-violet-300">Total 20:</strong> 2:1</li>
+                    <li><strong className="text-violet-300">Total 19:</strong> 1:1</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 space-y-1.5">
+                  <div className="text-violet-300 font-bold text-sm">6. Bust It (dealer final hand)</div>
+                  <ul className="text-violet-100 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-violet-300">3 cards:</strong> 1:1 · <strong className="text-violet-300">4 cards:</strong> 2:1 · <strong className="text-violet-300">5 cards:</strong> 9:1</li>
+                    <li><strong className="text-violet-300">6 cards:</strong> 50:1 · <strong className="text-violet-300">7 cards:</strong> 100:1 · <strong className="text-violet-300">8+ cards:</strong> 250:1</li>
+                    <li><strong className="text-violet-300">Note:</strong> The dealer still draws out their hand when a Bust It bet is active{isRigged ? '; in Rigged mode a dealer 22 is a push and Bust It loses' : ''}.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#170a2b] p-3 rounded-xl border border-violet-700/60 font-mono space-y-1">
+                  <div className="text-violet-300 font-bold text-xs">{currentBjTier.name} ({money(currentBjTier.minBet)}-{money(currentBjTier.maxBet)})</div>
+                  <div>Min Main Bet: <span className="text-amber-400 font-bold">{money(currentBjTier.minBet)}</span> · Max: <span className="text-amber-400 font-bold">{money(currentBjTier.maxBet)}</span></div>
+                  <div>Side bets offered: <span className="text-violet-300 font-bold">2 or 3 random each shoe</span></div>
+                  <div>Deck: <span className="text-emerald-300 font-bold">{isRigged ? '8 decks · 36 cards each' : isUnfair ? '8 decks · 40 cards each' : '8 decks · 44 cards each'}</span></div>
+                </div>
+              </div>
+            ) : activeGame === 'keno' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#150826] p-3 rounded-xl border border-violet-700/60 space-y-2 overflow-x-auto">
                   <div className="flex items-center justify-between gap-2">
@@ -13686,6 +13776,8 @@ export default function CasinoGames() {
                       ? 'Spanish 21'
                       : isFreeBet
                       ? 'Free Bet Blackjack'
+                      : isPowerBj
+                      ? 'Power Blackjack'
                       : 'Blackjack'}
                   </span>
                   <span className="text-[11px] sm:text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-lg border border-emerald-700/60">
