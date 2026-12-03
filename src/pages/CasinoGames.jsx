@@ -9116,7 +9116,7 @@ export default function CasinoGames() {
       incrementRound: true,
       mainNetDelta,
       sideNetDelta,
-      gameKey: isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : 'blackjack',
+      gameKey: isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : isPowerBj ? 'powerblackjack' : 'blackjack',
     });
     if (heistMode) {
       heist.recordRound(isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : 'blackjack', {
@@ -11084,12 +11084,12 @@ export default function CasinoGames() {
                     accent: 'violet',
                     badge: isAdvantage ? '44-Card' : isUnfair ? '40-Card' : '8-Deck',
                     blurb: isRigged
-                      ? '7s–10s Removed · 2x/3x on Hard 9–11 · Natural BJ 1:1 · Any Pair + Hot 3 + Bust It.'
+                      ? '7s–10s Removed · 2x/3x on Hard 9–11 · Natural BJ 1:1 · 2–3 Random Side Bets.'
                       : isUnfair
                       ? '8s–10s Removed · H17 · No 4x · No Multipliers After Split · Natural BJ 6:5.'
                       : isAdvantage
-                      ? '44-Card Decks · S17 · 2x–4x Down on Any Two Cards · Any Pair + Hot 3 + Bust It.'
-                      : '9s & 10s Removed · 2x–4x Down on Any Two Cards · One Split · Any Pair + Hot 3 + Bust It.',
+                      ? '44-Card Decks · S17 · 2x–4x Down on Any Two Cards · 2–3 Random Side Bets.'
+                      : '9s & 10s Removed · 2x–4x Down on Any Two Cards · One Split · 2–3 Random Side Bets.',
                   },
                   {
                     key: 'doubledownmadness',
@@ -13969,6 +13969,14 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Longest Flush Wins · Jack-High Qualifies · 5-Card 2x · 6/7-Card 2x · Bonuses'
                     : 'Longest Flush Wins · Dealer Qualifies on 3-Card 9-High · 5-Card 2x · 6/7-Card 3x · Bonuses')
+                : isPowerBj
+                ? (isAdvantage
+                    ? '44-Card Shoe · No Cut Card · S17 · 3:2 BJ · 2x–4x Down · Hi-Lo Count'
+                    : isRigged
+                    ? '36-Card Shoe (7s–10s Removed) · S17 · 1:1 BJ · 2x/3x on Hard 9–11 · 2–3 Side Bets'
+                    : isUnfair
+                    ? '40-Card Shoe (8s–10s Removed) · H17 · 6:5 BJ · No 4x · 2–3 Side Bets'
+                    : '44-Card Shoe (9s & 10s Removed) · S17 · 3:2 BJ · 2x–4x Down · 2–3 Side Bets')
                 : (isAdvantage ? 'Ante & Play 1:1 (Q-High Qualifies) · One Dealer Card Exposed · Pair Plus · 6-Card Bonus' : isRigged
                     ? 'Ante & Play 1:1 (K-High Qualifies) · Ante Bonus · Pair Plus (30:1) · 6-Card Bonus (500:1)'
                     : 'Ante & Play 1:1 (Q-High Qualifies) · Ante Bonus · Pair Plus · 6-Card Bonus')}
