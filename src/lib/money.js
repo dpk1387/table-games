@@ -4,20 +4,21 @@
 // stake tier, because a Micro Stakes table never needs a "1.2K" label while a God
 // Stakes table would be unreadable with nine digits.
 
-const PLAIN = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+// Betting now settles in quarter units, so plain amounts keep up to two decimals.
+const PLAIN_QUARTERS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 function trimZeros(str) {
   return str.includes('.') ? str.replace(/\.?0+$/, '') : str;
 }
 
 function plain(abs) {
-  return PLAIN.format(abs);
+  return PLAIN_QUARTERS.format(abs);
 }
 
 /** Bankrolls: never abbreviated. */
 export function formatBankroll(val) {
-  const num = Math.round(Number(val) || 0);
-  return PLAIN.format(num);
+  const num = Number(val) || 0;
+  return PLAIN_QUARTERS.format(num);
 }
 
 function compact(abs, unit, maxDecimals) {
@@ -34,7 +35,7 @@ function compact(abs, unit, maxDecimals) {
  * god            10M, and 1B at exactly 1,000,000,000
  */
 export function formatBetAmount(val, tierId) {
-  const num = Math.round(Number(val) || 0);
+  const num = Number(val) || 0;
   const abs = Math.abs(num);
   const sign = num < 0 ? '-' : '';
 

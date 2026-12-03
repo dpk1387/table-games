@@ -9921,9 +9921,9 @@ export default function CasinoGames() {
   };
 
   const handleToggleAutoplay = (gameKey) => {
-    // Heist runs are hand-played except for the five games that also allow
-    // challenge autoplay; solo sessions always play every round by hand.
-    if (heistMode && !['roulette', 'craps', 'sicbo', 'baccarat', 'casinowar'].includes(gameKey)) return;
+    // Heist and challenge runs only allow autoplay in the five supported games.
+    // Solo sessions keep autoplay for every game that supports it.
+    if ((heistMode || challengeMode) && !['roulette', 'craps', 'sicbo', 'baccarat', 'casinowar'].includes(gameKey)) return;
     if (autoplayGame === gameKey) {
       setAutoplayGame(null);
       return;
