@@ -4,9 +4,10 @@ import { BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
 import { Trash2 } from 'lucide-react';
 
-export default function BlackjackTable({ ctx, variant }) {
+export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' }) {
   const theme = variant.theme;
-  const { activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const { activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handlePowerDown, powerDownAllowed, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
+  const isPower = gameMode === 'powerblackjack';
 
   const freeDoubleAvailable = !!variant.isFreeDouble?.(activeHand, activeHandInfo);
   const freeSplitAvailable = !!variant.isFreeSplit?.(activeHand);
@@ -532,20 +533,37 @@ export default function BlackjackTable({ ctx, variant }) {
                     Stand <Key>S</Key>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleDouble}
-                    disabled={isActionPending || activeHand.isFinished || !!variant.doubleBlocked?.(activeHand, activeHandInfo) || (freeDoubleAvailable ? false : activeHand.bet > bankroll)}
-                    className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
-                  >
-                    {freeDoubleAvailable ? 'Free Double' : `Double (${money(activeHand.bet)})`} <Key>D</Key>
-                  </button>
+                  {isPower ? (
+                    <>
+                      {[2, 3, 4].map((mult) => (
+                        <button
+                          key={mult}
+                          type="button"
+                          onClick={() => handlePowerDown?.(mult)}
+                          disabled={isActionPending || !powerDownAllowed?.(activeHand, mult)}
+                          className="px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs shadow cursor-pointer transition-transform active:scale-95"
+                          title={mult === 4 && isUnfair ? 'Quadruple Down is disabled under Unfair House Rules' : undefined}
+                        >
+                          {`${mult}x Down`} <Key>{mult === 2 ? 'D/2' : mult === 3 ? 'T/3' : 'Q/4'}</Key>
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleDouble}
+                      disabled={isActionPending || activeHand.isFinished || !!variant.doubleBlocked?.(activeHand, activeHandInfo) || (freeDoubleAvailable ? false : activeHand.bet > bankroll)}
+                      className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
+                    >
+                      {freeDoubleAvailable ? 'Free Double' : `Double (${money(activeHand.bet)})`} <Key>D</Key>
+                    </button>
+                  )}
 
-                  {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (
+                  {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (!isPower || !activeHand.isSplit) && (
                     <button
                       type="button"
                       onClick={handleSplit}
-                      disabled={isActionPending || activeHand.isFinished || (freeSplitAvailable ? false : activeHand.bet > bankroll) || (activeSlot && activeSlot.hands.length >= 4) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
+                      disabled={isActionPending || activeHand.isFinished || (freeSplitAvailable ? false : activeHand.bet > bankroll) || (activeSlot && activeSlot.hands.length >= (isPower ? 2 : 4)) || (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A')}
                       className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer transition-transform active:scale-95"
                     >
                       {freeSplitAvailable ? 'Free Split' : `Split (${money(activeHand.bet)})`} <Key>P</Key>
