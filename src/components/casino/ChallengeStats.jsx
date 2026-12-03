@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { RotateCcw, X, History } from 'lucide-react';
 import {
   clearChallengeProgressById,
@@ -53,6 +53,8 @@ function StatCard({ label, value, hint, className = '' }) {
 
 export default function ChallengeStats({ item, bankroll, onResetGame, onClose }) {
   const [state, setState] = useState(() => loadChallengeState());
+  const [confirmReset, setConfirmReset] = useState(false);
+  const resetLock = useRef(false);
   const refreshed = getChallengeById(state, item.id);
   const current = refreshed || { ...item };
   const accent = accentOf(current.accent);
@@ -64,11 +66,26 @@ export default function ChallengeStats({ item, bankroll, onResetGame, onClose })
   const isWarCards = current.id === 'war-cards';
   const history = Array.isArray(current.history) ? current.history : [];
 
-  const resetProgress = () => {
+  const hasProgress = (current.done || 0) > 0;
+  const requestReset = () => {
+    if (resetLock.current) return;
+    if (hasProgress) {
+      setConfirmReset(true);
+      return;
+    }
+    doReset();
+  };
+  const doReset = () => {
+    if (resetLock.current) return;
+    resetLock.current = true;
+    setConfirmReset(false);
     const next = clearChallengeProgressById(state, current.id);
     saveChallengeState(next);
     setState(next);
     onResetGame?.(current.gameKey, current.id);
+    setTimeout(() => {
+      resetLock.current = false;
+    }, 800);
   };
 
   return (
@@ -87,13 +104,33 @@ export default function ChallengeStats({ item, bankroll, onResetGame, onClose })
             <p className="text-[11px] text-white/60 leading-snug">{current.detail}</p>
           </div>
           <div className="shrink-0 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={resetProgress}
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-500/60 text-red-300 text-[10px] font-bold hover:bg-red-500/10 cursor-pointer"
-            >
-              <RotateCcw size={12} /> Reset Progress
-            </button>
+            {confirmReset ? (
+              <span className="hidden sm:flex items-center gap-1">
+                <span className="text-[10px] font-bold text-red-200">Erase {current.done} completed?</span>
+                <button
+                  type="button"
+                  onClick={doReset}
+                  className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[10px] font-black hover:bg-red-500 cursor-pointer"
+                >
+                  Yes, reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-2.5 py-1.5 rounded-lg border border-white/20 text-white/70 text-[10px] font-bold hover:bg-white/10 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={requestReset}
+                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-500/60 text-red-300 text-[10px] font-bold hover:bg-red-500/10 cursor-pointer"
+              >
+                <RotateCcw size={12} /> Reset Progress
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -270,13 +307,32 @@ export default function ChallengeStats({ item, bankroll, onResetGame, onClose })
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={resetProgress}
-          className="sm:hidden w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-red-500/60 text-red-300 text-xs font-bold hover:bg-red-500/10 cursor-pointer"
-        >
-          <RotateCcw size={14} /> Reset Progress
-        </button>
+        {confirmReset ? (
+          <div className="sm:hidden grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={doReset}
+              className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-red-600 text-white text-xs font-black cursor-pointer"
+            >
+              Yes, reset ({current.done} done)
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-white/20 text-white/70 text-xs font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={requestReset}
+            className="sm:hidden w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-red-500/60 text-red-300 text-xs font-bold hover:bg-red-500/10 cursor-pointer"
+          >
+            <RotateCcw size={14} /> Reset Progress
+          </button>
+        )}
       </div>
     </div>
   );

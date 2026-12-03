@@ -23,9 +23,9 @@ function readRun() {
     const raw = localStorage.getItem(RUN_KEY);
     const run = raw ? JSON.parse(raw) : null;
     if (!run) return null;
-    // Runs saved before the three-objective slots keep their cards and bankroll,
-    // but their old two-bar counters no longer describe the new objectives.
-    if (run.version !== 2) return { ...run, version: 2, progress: {} };
+    // The four-objective, wing-deck run is version 4. Older saves cannot be
+    // mapped onto its ranks and hidden pairs, so they start over cleanly.
+    if (run.version !== 4) return null;
     return run;
   } catch {
     return null;

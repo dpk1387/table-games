@@ -38,7 +38,7 @@ import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS,
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
 import { getHeistRun, setHeistRun, subscribeHeist } from '@/lib/casino/heistStore';
-import { applyHeistRound, clampBankroll, heistGame, heistGameProgress, heistLimitsForGame, isHeistGameInRun } from '@/lib/casino/houseDeckHeist';
+import { HEIST_WINGS, applyHeistRound, clampBankroll, getHeistEffects, heistCardCount, heistGame, heistGameProgress, heistLimitsForGame, heistPeekCost, isHeistGameInRun } from '@/lib/casino/houseDeckHeist';
 import { UTH_TRASH_HANDS } from '@/lib/casino/houseDeckHeistObjectives';
 import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, Layers, Plus, Edit2, Check, AlertTriangle, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
 
@@ -386,10 +386,11 @@ const dealOneByOne = (cards, setCards, done) => {
 export default function CasinoGames() {
   const navigate = useNavigate();
   // The heist table is opened from /heist with ?heist=<gameKey> and shares one run bankroll.
-  const [heistEntryGame] = useState(() => {
-    const requested = new URLSearchParams(window.location.search).get('heist');
-    return requested && requested !== '1' ? requested : null;
-  });
+  // Read the query reactively: the page stays mounted while the heist switches tables,
+  // so a useState initializer would keep sending every Play click back to the first game.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const heistRequest = searchParams.get('heist');
+  const heistEntryGame = heistRequest && heistRequest !== '1' ? heistRequest : null;
   const [heistRuns, setHeistRuns] = useState(() => getHeistRun());
   useEffect(() => subscribeHeist(() => setHeistRuns(getHeistRun())), []);
   const heistRun = heistEntryGame && heistRuns && heistRuns.status === 'active' && isHeistGameInRun(heistRuns, heistEntryGame) ? heistRuns : null;
@@ -420,7 +421,7 @@ export default function CasinoGames() {
     ? challengeRuns[activeChallengeId]
     : null;
   const challengeSession = activeChallengeRun;
-  const challengeMode = Boolean(activeChallengeRun);
+  const challengeMode = Boolean(activeChallengeRun) && !heistMode;
 
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const hasSession = sessions.length > 0;
@@ -524,10 +525,21 @@ export default function CasinoGames() {
       const push = net === 0;
       const next = applyHeistRound(base, resolvedGame, {
         net,
+        mainNet,
+        sideNet,
         win,
         push,
         clutch: win && net >= heistLimitsForGame(base, resolvedGame).maxMain,
-        events: [{ win, push, loss: !win && !push, net, sideWin: sideNet > 0, ...(heistEvent || {}) }],
+        events: [
+          {
+            ...(heistEvent || {}),
+            win: heistEvent?.win ?? win,
+            push: heistEvent?.push ?? push,
+            loss: heistEvent?.loss ?? (!win && !push),
+            net,
+            sideWin: Boolean(heistEvent?.sideWin) || sideNet > 0,
+          },
+        ],
       });
       setHeistRun(next);
       if (next.status !== 'active') navigate('/heist');
@@ -866,6 +878,7 @@ export default function CasinoGames() {
 
   // MODALS
   const [showBettingLimitsModal, setShowBettingLimitsModal] = useState(false);
+  const [showModifiersModal, setShowModifiersModal] = useState(false);
   const [showSideBetRulesModal, setShowSideBetRulesModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [showChallengesPanel, setShowChallengesPanel] = useState(false);
@@ -881,7 +894,6 @@ export default function CasinoGames() {
     clearTimeout(challengeNoticeTimer.current);
     challengeNoticeTimer.current = setTimeout(() => setChallengeNotice(''), 2600);
   };
-  const [searchParams, setSearchParams] = useSearchParams();
   // Deep link from the start screen: /casino?challenges=1 opens the challenge list.
   const openChallengesPanel = () => {
     setShowSessionModal(false);
@@ -980,12 +992,15 @@ export default function CasinoGames() {
   };
   const heistTableTier = () => {
     const limits = heistLimitsForGame(heistRun, heistEntryGame);
+    const minBet = limits.minMain * CHALLENGE_UNIT;
     const maxBet = Math.max(limits.minMain, limits.maxMain) * CHALLENGE_UNIT;
     return {
       ...CHALLENGE_TABLE,
-      minBet: limits.minMain * CHALLENGE_UNIT,
+      minBet,
       maxBet,
-      chips: CHALLENGE_TABLE.chips.filter((chip) => chip <= maxBet),
+      sideCap: limits.sideCap * CHALLENGE_UNIT,
+      // Chips outside the wing's current floor/ceiling would let a curse be ignored.
+      chips: [0.25 * CHALLENGE_UNIT, ...CHALLENGE_TABLE.chips].filter((chip) => chip >= minBet && chip <= maxBet),
     };
   };
   const challengeTableTier = (tier) => (heistMode ? heistTableTier() : challengeMode ? { ...CHALLENGE_TABLE } : tier);
@@ -11328,6 +11343,64 @@ export default function CasinoGames() {
       )}
 
       {/* RULES & LIMITS MODAL POPUP */}
+      {showModifiersModal && heistMode && (() => {
+        const game = heistGame(heistRun, heistEntryGame);
+        const effects = getHeistEffects(heistRun);
+        const wing = effects.wings[game?.wing];
+        const limits = heistLimitsForGame(heistRun, heistEntryGame);
+        const cards = [...(wing?.perks || []), ...(wing?.curses || [])];
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+            <div className="bg-[#0c2214] border-2 border-amber-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto text-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowModifiersModal(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+              <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
+                <Sparkles size={20} />
+                <span>Modifiers · {HEIST_WINGS[game?.wing]?.label || 'This Wing'}</span>
+              </div>
+              <p className="text-[11px] text-amber-200/80">
+                Every unlocked card in this wing applies to {game?.name || 'this game'} right now. Curses are marked in red.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-xl border border-amber-400/40 bg-black/25 p-3 text-[11px]">
+                  <div className="font-black uppercase tracking-wide text-amber-300">Table limits in effect</div>
+                  <div className="mt-1 text-emerald-100/90">Main bet: {limits.minMain}–{limits.maxMain} units</div>
+                  <div className="text-emerald-100/90">Side-bet cap: {limits.sideCap} units</div>
+                  <div className="text-emerald-100/90">Peek cost: {heistPeekCost(heistRun, heistEntryGame)} units</div>
+                  <div className="mt-1 text-emerald-200/70">
+                    {limits.accelerate ? 'Progress Accelerator active · ' : ''}
+                    {limits.sideShield ? 'Losing side bets refund 0.25 · ' : ''}
+                    {limits.pushProtection ? 'Every 10th main-bet loss is a push · ' : ''}
+                    {limits.rake ? '5% rake on main wins of 2+ units · ' : ''}
+                    {limits.friction ? 'Rare-bonus multipliers frozen at +1 · ' : ''}
+                    {limits.quarantine ? 'Wing Quarantine: 50 rounds before switching · ' : ''}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/25 p-3 text-[11px]">
+                  <div className="font-black uppercase tracking-wide text-white/70">Cards unlocked here</div>
+                  {cards.length === 0 && <div className="mt-1 text-white/40">No cards unlocked in this wing yet.</div>}
+                  <div className="mt-1 space-y-1.5">
+                    {cards.map((effect) => (
+                      <div key={effect.cardId}>
+                        <span className={`font-black ${effect.id && wing.curses.some((c) => c.cardId === effect.cardId) ? 'text-rose-300' : 'text-sky-300'}`}>
+                          {effect.cardId} · {effect.name}
+                        </span>
+                        <p className="text-emerald-100/80">{effect.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {showBettingLimitsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
           <div className="bg-[#0c2214] border-2 border-amber-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto text-slate-200">
@@ -11342,13 +11415,49 @@ export default function CasinoGames() {
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <Info size={20} />
               <span>
-                {challengeMode
-                  ? `Challenge Rules & Limits: ${activeChallengeRun.challengeName || activeChallengeRun.name}`
-                  : `Rules & Limits: ${GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}`}
+                {heistMode
+                  ? `Heist Objectives: ${heistGame(heistRun, heistEntryGame)?.name || 'This Game'}`
+                  : challengeMode
+                    ? `Challenge Rules & Limits: ${activeChallengeRun.challengeName || activeChallengeRun.name}`
+                    : `Rules & Limits: ${GAME_DISPLAY_NAMES[activeGame] || 'Game Guide'}`}
               </span>
             </div>
 
-            {challengeMode ? (
+            {heistMode ? (
+              (() => {
+                const progress = heistGameProgress(heistRun, heistEntryGame);
+                if (!progress) return null;
+                const slot = (title, keys) => (
+                  <div className="bg-[#06180c] p-3.5 rounded-xl border border-amber-500/60 space-y-1.5">
+                    <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">{title}</div>
+                    {keys.map((key) => {
+                      const objective = progress.objectives[key];
+                      if (!objective) return null;
+                      return (
+                        <div key={key} className="rounded-lg bg-black/30 px-2.5 py-2">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[11px] font-black text-amber-200">Objective {key.toUpperCase()}</span>
+                            <span className="font-mono text-[10px] text-amber-300/80">
+                              {objective.value} / {objective.target}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-emerald-100/90">{objective.text}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+                return (
+                  <div className="space-y-3.5 text-xs">
+                    <p className="text-[11px] text-amber-200/80">
+                      Only these objective rules count toward this run&apos;s cards. Standard game rules still apply at the table.
+                    </p>
+                    {slot('Card Slot 1 · Objectives A + B', ['a', 'b'])}
+                    {slot('Card Slot 2 · Objectives C + D', ['c', 'd'])}
+                  </div>
+                );
+              })()
+            ) : challengeMode ? (
               <div className="space-y-3.5 text-xs">
                 <div className="bg-[#06180c] p-3.5 rounded-xl border border-amber-500/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">
@@ -13408,61 +13517,63 @@ export default function CasinoGames() {
             </button>
           )}
 
-          {/* Table Tier Selector */}
-          <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
-            <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
-            <select
-              value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
-              onChange={(e) => {
-                if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness') setBjTierId(e.target.value);
-                else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
-                else if (activeGame === 'craps') setCrapsTierId(e.target.value);
-                else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
-                else if (activeGame === 'ultimateth') setUthTierId(e.target.value);
-                else if (activeGame === 'videopoker') setVpTierId(e.target.value);
-                else if (activeGame === 'paigow') setPgTierId(e.target.value);
-                else if (activeGame === 'mississippistud') setMsTierId(e.target.value);
-                else if (activeGame === 'letitride') setLirTierId(e.target.value);
-                else if (activeGame === 'sicbo') setSicboTierId(e.target.value);
-                else if (activeGame === 'keno') setKenoTierId(e.target.value);
-                else setTcpTierId(e.target.value);
-              }}
-              disabled={
-                ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
-                (activeGame === 'blackjackswitch' && bjSwitchPhase !== 'betting') ||
-                (activeGame === 'doubledownmadness' && ddmPhase !== 'betting') ||
-                (activeGame === 'roulette' && rouletteSpinning) ||
-                (activeGame === 'baccarat' && baccaratDealing) ||
-                (activeGame === 'craps' && crapsRolling) ||
-                (activeGame === 'ultimateth' && (uthDealing || uthStage !== 'betting')) ||
-                (activeGame === 'threecard' && (tcpDealing || tcpStage !== 'betting')) ||
-                (activeGame === 'caribbeanstud' && (cspDealing || cspStage !== 'betting')) ||
-                (activeGame === 'crazy4poker' && (c4Dealing || c4Stage !== 'betting')) ||
-                (activeGame === 'highcardflush' && (hcfDealing || hcfStage !== 'betting')) ||
-                (activeGame === 'casinowar' && (warDealing || warStage !== 'betting')) ||
-                (activeGame === 'videopoker' && (vpDealing || vpStage === 'hold')) ||
-                (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting')) ||
-                (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting')) ||
-                (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting')) ||
-                (activeGame === 'sicbo' && sicboRolling) ||
-                (activeGame === 'djwild' && (djDealing || djStage !== 'betting')) ||
-                (activeGame === 'keno' && (kenoDrawing || kenoAutoplayMode !== 'none'))
-              }
-              className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
-            >
-              {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
-                const isUnlocked = bankroll >= tier.unlock;
-                return (
-                  <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
-                    {activeGame === 'videopoker'
-                      ? `${tier.name} (Coin: ${formatBetAmount(tier.coinValue, tier.id)})`
-                      : `${tier.name} (${formatStakeRange(tier.minBet, tier.maxBet, tier.id)})`}
-                    {!isUnlocked ? ' 🔒' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+          {/* Stakes are fixed in challenge and heist runs. */}
+          {!challengeMode && !heistMode && (
+            <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
+              <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
+              <select
+                value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
+                onChange={(e) => {
+                  if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness') setBjTierId(e.target.value);
+                  else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
+                  else if (activeGame === 'craps') setCrapsTierId(e.target.value);
+                  else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
+                  else if (activeGame === 'ultimateth') setUthTierId(e.target.value);
+                  else if (activeGame === 'videopoker') setVpTierId(e.target.value);
+                  else if (activeGame === 'paigow') setPgTierId(e.target.value);
+                  else if (activeGame === 'mississippistud') setMsTierId(e.target.value);
+                  else if (activeGame === 'letitride') setLirTierId(e.target.value);
+                  else if (activeGame === 'sicbo') setSicboTierId(e.target.value);
+                  else if (activeGame === 'keno') setKenoTierId(e.target.value);
+                  else setTcpTierId(e.target.value);
+                }}
+                disabled={
+                  ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
+                  (activeGame === 'blackjackswitch' && bjSwitchPhase !== 'betting') ||
+                  (activeGame === 'doubledownmadness' && ddmPhase !== 'betting') ||
+                  (activeGame === 'roulette' && rouletteSpinning) ||
+                  (activeGame === 'baccarat' && baccaratDealing) ||
+                  (activeGame === 'craps' && crapsRolling) ||
+                  (activeGame === 'ultimateth' && (uthDealing || uthStage !== 'betting')) ||
+                  (activeGame === 'threecard' && (tcpDealing || tcpStage !== 'betting')) ||
+                  (activeGame === 'caribbeanstud' && (cspDealing || cspStage !== 'betting')) ||
+                  (activeGame === 'crazy4poker' && (c4Dealing || c4Stage !== 'betting')) ||
+                  (activeGame === 'highcardflush' && (hcfDealing || hcfStage !== 'betting')) ||
+                  (activeGame === 'casinowar' && (warDealing || warStage !== 'betting')) ||
+                  (activeGame === 'videopoker' && (vpDealing || vpStage === 'hold')) ||
+                  (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting')) ||
+                  (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting')) ||
+                  (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting')) ||
+                  (activeGame === 'sicbo' && sicboRolling) ||
+                  (activeGame === 'djwild' && (djDealing || djStage !== 'betting')) ||
+                  (activeGame === 'keno' && (kenoDrawing || kenoAutoplayMode !== 'none'))
+                }
+                className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
+              >
+                {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
+                  const isUnlocked = bankroll >= tier.unlock;
+                  return (
+                    <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
+                      {activeGame === 'videopoker'
+                        ? `${tier.name} (Coin: ${formatBetAmount(tier.coinValue, tier.id)})`
+                        : `${tier.name} (${formatStakeRange(tier.minBet, tier.maxBet, tier.id)})`}
+                      {!isUnlocked ? ' 🔒' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
 
           {/* Challenges / Progress */}
           {heistMode ? (
@@ -13491,6 +13602,16 @@ export default function CasinoGames() {
               className="px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-bold text-xs flex items-center gap-1 cursor-pointer"
             >
               <Trophy size={14} /> Challenges
+            </button>
+          )}
+
+          {heistMode && (
+            <button
+              type="button"
+              onClick={() => setShowModifiersModal(true)}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-950 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
+            >
+              <Sparkles size={14} /> Modifiers
             </button>
           )}
 
@@ -13583,7 +13704,7 @@ export default function CasinoGames() {
                 Bankroll: {(heistRun.bankroll || 0).toLocaleString()} units
               </span>
               <span className="text-amber-200/70">Round {heistRun.rounds || 0}</span>
-              <span className="text-amber-200/70">Cards {(heistRun.unlocked || []).length}/52</span>
+              <span className="text-amber-200/70">Cards {heistCardCount(heistRun)}/40</span>
               <span className="text-amber-200/70">
                 Bets {heistLimits?.minMain ?? 1}-{heistLimits?.maxMain ?? 5} units
               </span>
@@ -13634,9 +13755,12 @@ export default function CasinoGames() {
                 </div>
                 <div className="rounded-lg border border-amber-400/30 bg-black/20 px-2 py-1.5">
                   <div className="mb-1 text-[9px] font-black uppercase tracking-wide text-amber-300">
-                    Card Slot 2 · Complete C to unlock
+                    Card Slot 2 · Complete C + D to unlock
                   </div>
-                  {bar('c')}
+                  <div className="flex flex-col gap-1.5">
+                    {bar('c')}
+                    {bar('d')}
+                  </div>
                   {heistEntryGame === 'ultimateth' ? (
                     <div className="mt-1.5 grid grid-cols-10 gap-1">
                       {UTH_TRASH_HANDS.map((hand) => (

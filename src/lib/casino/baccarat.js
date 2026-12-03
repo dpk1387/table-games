@@ -55,7 +55,7 @@ const BACCARAT_SIDE_BET_MAX_PCT = {
 
 function getBaccaratSideBetMax(sideKey, tier) {
   if (!tier) return 0;
-  if (sideKey === 'coverAll') return tier.maxBet;
+  if (sideKey === 'coverAll') return tier.sideCap != null ? Math.min(tier.sideCap, tier.maxBet) : tier.maxBet;
   const pct = BACCARAT_SIDE_BET_MAX_PCT[sideKey];
   if (!pct) return tier.maxBet;
   return sideBetCap(tier, pct);

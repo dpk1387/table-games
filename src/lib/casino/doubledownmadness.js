@@ -50,7 +50,8 @@ export const pickDdmSideBets = (rng = Math.random) => {
 
 export const ddmSideBetMax = (key, tier) => {
   if (!tier) return 0;
-  return key === 'war' ? tier.maxBet : sideBetCap(tier, 25);
+  if (key === 'war') return tier.sideCap != null ? Math.min(tier.sideCap, tier.maxBet) : tier.maxBet;
+  return sideBetCap(tier, 25);
 };
 
 export function evaluateDdmMatchmaker(playerCard, dealerCard, opts = {}) {

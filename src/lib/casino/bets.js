@@ -62,6 +62,8 @@ function sideBetCap(tier, pct) {
   if (!tier) return 0;
   // Floor so a cap never exceeds the stated share of the table maximum.
   const max = Math.floor(((tier.maxBet || 0) * pct) / 100);
+  // A heist curse can impose an absolute side-bet ceiling below the table minimum.
+  if (tier.sideCap != null) return Math.max(0, Math.min(tier.sideCap, max || tier.sideCap));
   const floor = tier.minBet || 1;
   return Math.max(floor, Math.min(tier.maxBet || max, max));
 }

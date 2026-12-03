@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   HEIST_ALL_CARDS,
@@ -8,7 +8,9 @@ import {
   HEIST_VAULT_UNLOCK_AT,
   HEIST_WINGS,
   countUnlockedGameCards,
+  canEnterHeistGame,
   createHeistRun,
+  enterHeistGame,
   getHeistCard,
   getHeistEffects,
   heistCardForSlot,
@@ -16,7 +18,6 @@ import {
   heistGameProgress,
   heistGames,
   heistLimitsForGame,
-  heistPairForObjective,
   heistPairsFor,
   heistPeekCost,
   heistPeekRemaining,
@@ -131,13 +132,15 @@ function SlotBlock({ run, gameKey, slot, onPeek, onPlay, disabled }) {
   const card = heistCardForSlot(run, gameKey, slot);
   const revealed = block.revealed;
   const complete = block.readyCount;
-  const cost = heistPeekCost(run);
+  const cost = heistPeekCost(run, gameKey);
   return (
     <div className={`rounded-xl border p-2.5 ${block.opened ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-white/10 bg-black/20'}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">Card Slot {slot === 'a' ? 1 : 2}</div>
-          <div className="text-[10px] text-white/50">{complete} / 2 hidden objectives complete</div>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
+            Card Slot {slot === 'a' ? 1 : 2} · {(heistPairsFor(run, gameKey)?.[slot] || []).map((key) => key.toUpperCase()).join(' + ')}
+          </div>
+          <div className="text-[10px] text-white/50">{complete} / 2 objectives complete</div>
         </div>
         {block.opened ? (
           <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">Unlocked</span>
@@ -156,11 +159,11 @@ function SlotBlock({ run, gameKey, slot, onPeek, onPlay, disabled }) {
       <div className="mt-2 h-16">
         {revealed ? <CardFace card={card} run={run} /> : <CardBack color={card?.kind === 'curse' ? 'red' : 'blue'} />}
       </div>
-      {revealed && (
-        <div className="mt-1.5 text-[10px] text-white/60">
-          Hidden pair: {(heistPairsFor(run, gameKey)?.[slot] || []).map((key) => key.toUpperCase()).join(' + ')}
-        </div>
-      )}
+      <div className="mt-1.5 space-y-1">
+        {(heistPairsFor(run, gameKey)?.[slot] || []).map((key) => (
+          <ObjectiveLine key={key} label={key.toUpperCase()} objective={progress.objectives[key]} gameKey={gameKey} />
+        ))}
+      </div>
       {block.opened && (
         <div className="mt-1 text-[10px] text-white/50">Pair proved out — card secured.</div>
       )}
@@ -188,7 +191,6 @@ function GameRow({ run, game, onPlay, onPeek }) {
         <LimitPill label="Min" value={limits.minMain} />
         <LimitPill label="Max" value={limits.maxMain} />
         <LimitPill label="Side cap" value={limits.sideCap} />
-        {limits.lockdown && <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200">Perks disabled</span>}
       </div>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
         <SlotBlock run={run} gameKey={game.key} slot="a" onPeek={onPeek} disabled={false} />
@@ -213,11 +215,6 @@ function WingPanel({ run, wingKey, onPlay, onPeek }) {
         {games.map((game) => (
           <div key={game.key} className="rounded-xl border border-white/10 bg-black/20 p-2">
             <GameRow run={run} game={game} onPlay={onPlay} onPeek={onPeek} />
-            <div className="mt-1">
-              {OBJECTIVE_KEYS.map((key) => (
-                <ObjectiveLine key={key} label={key.toUpperCase()} objective={heistGameProgress(run, game.key)?.objectives[key]} gameKey={game.key} />
-              ))}
-            </div>
           </div>
         ))}
       </div>
@@ -244,18 +241,17 @@ function ActiveModifiers({ run }) {
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {wing.perks.length === 0 && wing.curses.length === 0 && <span className="text-[10px] text-white/30">No cards unlocked yet</span>}
-                {wing.perks.map((id) => (
-                  <span key={id} className={`rounded-full px-2 py-0.5 text-[10px] ${wing.perksDisabled ? 'bg-white/10 text-white/40 line-through' : 'bg-sky-500/20 text-sky-200'}`} title={heistEffectForCard(getHeistCard(id), run)}>
-                    {id}
+                {wing.perks.map((effect) => (
+                  <span key={effect.cardId} className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] text-sky-200" title={effect.text}>
+                    {effect.cardId} · {effect.name}
                   </span>
                 ))}
-                {wing.curses.map((id) => (
-                  <span key={id} className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200" title={heistEffectForCard(getHeistCard(id), run)}>
-                    {id}
+                {wing.curses.map((effect) => (
+                  <span key={effect.cardId} className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200" title={effect.text}>
+                    {effect.cardId} · {effect.name}
                   </span>
                 ))}
               </div>
-              {wing.lockdown && !run.vault.open && <div className="mt-1 text-[10px] font-semibold text-rose-300">Wing locked down — perks disabled</div>}
             </div>
           );
         })}
@@ -334,6 +330,8 @@ export default function HouseDeckHeist() {
   const best = getHeistBest();
   const navigate = useNavigate();
   const [wing, setWing] = useState('spades');
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const restartLock = useRef(false);
   const finishedRef = useState(() => ({ done: false }))[0];
 
   const gameCards = run ? countUnlockedGameCards(run) : 0;
@@ -365,7 +363,7 @@ export default function HouseDeckHeist() {
           <ul className="mt-6 space-y-2 text-sm text-white/70">
             <li>• {HEIST_GAME_COUNT} random games, two cards each: 20 Perks (2–6) and 20 Curses (7–J).</li>
             <li>• 12 Vault boss cards (Q, K, A) reveal once {HEIST_VAULT_UNLOCK_AT} game cards are unlocked; Aces wait for 48/52.</li>
-            <li>• Autoplay is disabled — every round is played by hand.</li>
+            <li>• Autoplay is limited to roulette, craps, Sic Bo, baccarat and Casino War — every other game is played by hand.</li>
             <li>• Bankroll hits zero and the run is over. Best progress is kept as cards collected.</li>
           </ul>
           <button
@@ -388,11 +386,41 @@ export default function HouseDeckHeist() {
     );
   }
 
-  const play = (gameKey) => navigate(`/casino?heist=${gameKey}`);
-  const startNewRun = () => {
+  const runGame = (gameKey) => {
+    const gate = canEnterHeistGame(run, gameKey);
+    if (!gate.ok) {
+      // eslint-disable-next-line no-alert
+      window.alert(gate.reason);
+      return;
+    }
+    const entered = enterHeistGame(run, gameKey);
+    if (entered !== run) setHeistRun(entered);
+    navigate(`/casino?heist=${gameKey}`);
+  };
+  const runHasProgress = () => {
+    const collected = countUnlockedGameCards(run) + run.unlocked.filter((id) => getHeistCard(id)?.kind === 'vault').length;
+    const started = Object.values(run.progress || {}).some((game) =>
+      Object.values(game || {}).some((objective) => (objective?.value || 0) > 0)
+    );
+    return collected > 0 || started || run.rounds > 0;
+  };
+  const restartRun = () => {
+    if (!runHasProgress()) {
+      doRestartRun();
+      return;
+    }
+    setConfirmRestart(true);
+  };
+  const doRestartRun = () => {
+    if (restartLock.current) return;
+    restartLock.current = true;
+    setConfirmRestart(false);
     clearHeistRun();
     finishedRef.done = false;
     setHeistRun(createHeistRun());
+    setTimeout(() => {
+      restartLock.current = false;
+    }, 800);
   };
   const peek = (gameKey, slot) => {
     const result = peekHeistCard(run, gameKey, slot);
@@ -434,7 +462,7 @@ export default function HouseDeckHeist() {
             <Stat label="Rounds played" value={run.rounds.toLocaleString()} />
             <Stat label="Bankroll" value={formatUnits(run.bankroll)} />
           </div>
-          <button type="button" onClick={startNewRun} className="mt-8 rounded-xl bg-amber-400 px-6 py-3 text-sm font-black uppercase tracking-wide text-slate-900 hover:bg-amber-300">
+          <button type="button" onClick={restartRun} className="mt-8 rounded-xl bg-amber-400 px-6 py-3 text-sm font-black uppercase tracking-wide text-slate-900 hover:bg-amber-300">
             Start a new run
           </button>
         </div>
@@ -465,7 +493,7 @@ export default function HouseDeckHeist() {
             </div>
             <div>
               <div className="text-white/40">Peeks left</div>
-              <div className="text-base font-bold">{heistPeekRemaining(run)} <span className="text-white/40">· {heistPeekCost(run)} each</span></div>
+              <div className="text-base font-bold">{heistPeekRemaining(run)} <span className="text-white/40">· {heistPeekCost(run, heistGames(run)[0]?.key)} each</span></div>
             </div>
           </div>
         </div>
@@ -492,15 +520,37 @@ export default function HouseDeckHeist() {
         </div>
 
         <div className="mt-4">
-          <WingPanel run={run} wingKey={wing} onPlay={play} onPeek={peek} />
+          <WingPanel run={run} wingKey={wing} onPlay={runGame} onPeek={peek} />
         </div>
 
         <VaultPanel run={run} onSelect={selectVaultCard} />
 
-        <div className="mt-6 flex justify-end">
-          <button type="button" onClick={startNewRun} className="rounded-lg border border-rose-400/40 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/10">
-            Abandon run and start over
-          </button>
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+          {confirmRestart ? (
+            <>
+              <span className="text-xs font-semibold text-rose-200">
+                Erase this run, its cards and every objective completed?
+              </span>
+              <button
+                type="button"
+                onClick={doRestartRun}
+                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-black text-white hover:bg-rose-500"
+              >
+                Yes, erase run
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRestart(false)}
+                className="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={restartRun} className="rounded-lg border border-rose-400/40 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/10">
+              Abandon run and start over
+            </button>
+          )}
         </div>
       </div>
     </div>
