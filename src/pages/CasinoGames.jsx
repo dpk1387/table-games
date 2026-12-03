@@ -8489,12 +8489,7 @@ export default function CasinoGames() {
 
   const handlePowerDown = (multiplier) => {
     if (gamePhase !== 'player_turn' || !activeHand || isActionPending) return;
-    if (!powerDownAllowed(activeHand, multiplier)) {
-      if (isUnfair && activeHand?.isSplit) setDealError('Multipliers are not allowed after a split under Unfair House Rules.');
-      else if (isRigged) setDealError('Rigged mode only allows 2x/3x on hard 9-11.');
-      else if (activeHand?.cards?.length !== 2) setDealError('Power downs are only available on your first two cards.');
-      return;
-    }
+    if (!powerDownAllowed(activeHand, multiplier)) return;
     const extraBet = activeHand.bet * (multiplier - 1);
     const curSlotIdx = activeSlotIdx;
     const curHandIdx = activeHandIdx;
@@ -8654,10 +8649,7 @@ export default function CasinoGames() {
     if (gamePhase !== 'player_turn' || !activeHand || activeHand.isFinished || isActionPending) return;
     if (activeHand.cards.length !== 2) return;
     if (!canSplitCards(activeHand.cards[0], activeHand.cards[1])) return;
-    if (isPowerBj && activeHand.isSplit) {
-      setDealError('Only one split is allowed per hand in Power Blackjack.');
-      return;
-    }
+    if (isPowerBj && activeHand.isSplit) return;
     if (activeSlot && activeSlot.hands.length >= (isPowerBj ? 2 : 4)) return;
     if (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A') {
       setDealError('Resplitting Aces is not allowed under Unfair House Rules.');
@@ -8986,6 +8978,12 @@ export default function CasinoGames() {
         sideResults: {
           ...slot.sideResults,
           buster: busterEval,
+          // Bust It pays off the dealer's final drawing sequence, so its result is
+          // only known here; leaving the deal-time "pending" marker made a winning
+          // Bust It wager show as a loss in the side-bet panel.
+          ...(isPowerBj && (slot.sideWagers?.bustIt || 0) > 0
+            ? { bustIt: evaluatePowerBustIt(finalDealerCards) }
+            : {}),
           ...(potOfGoldEval ? { potOfGold: potOfGoldEval } : {}),
         },
         hands: settledHands,
@@ -9068,7 +9066,7 @@ export default function CasinoGames() {
     const sideWinBreakdown = settledSlots.reduce(
       (acc, slot) => {
         const sw = slot.sideWagers || {};
-        ['pairs', 'twentyOne', 'sevens', 'luckyLucky', 'triLux', 'buster', 'potOfGold'].forEach((key) => {
+        ['pairs', 'twentyOne', 'sevens', 'luckyLucky', 'triLux', 'buster', 'potOfGold', 'bustIt'].forEach((key) => {
           if ((sw[key] || 0) > 0 && slot.sideResults?.[key]?.win) {
             acc.total += 1;
             if ((slot.sideResults[key].multiplier || 0) >= 40) acc.rare = true;
@@ -13768,6 +13766,15 @@ export default function CasinoGames() {
           >
             <Home size={16} /> Home
           </Link>
+          {!heistMode && !challengeMode && (
+            <button
+              type="button"
+              onClick={() => setShowGameSelector(true)}
+              className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 transition-colors shadow flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+            >
+              <Layers size={16} /> Switch Game
+            </button>
+          )}
           {!heistMode && challengeMode && (
             <button
               type="button"

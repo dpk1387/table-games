@@ -30,6 +30,7 @@ export default function CasinoHoldemGame({ ctx }) {
   const [inputTexts, setInputTexts] = useState({ ante: '0', aa: '0' });
   const [lastBets, setLastBets] = useState({ ante: 0, aa: 0 });
   const [stage, setStage] = useState('betting'); // betting | decision | showdown
+  const [dealing, setDealing] = useState(false);
   const [playerCards, setPlayerCards] = useState(/** @type {any[]} */ ([]));
   const [dealerCards, setDealerCards] = useState(/** @type {any[]} */ ([]));
   const [communityCards, setCommunityCards] = useState(/** @type {any[]} */ ([]));
@@ -74,7 +75,7 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const setAnte = (raw) => {
-    if (stage !== 'betting') return;
+    if (stage !== 'betting' || dealing) return;
     const next = clampAnte(raw);
     const room = Math.max(0, roundUnits(bankroll - next - roundUnits(next * callMult)));
     const aa = isRigged ? next : Math.min(betsRef.current.aa, next, room);
@@ -83,7 +84,7 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const setAa = (raw) => {
-    if (stage !== 'betting' || isRigged) return;
+    if (stage !== 'betting' || isRigged || dealing) return;
     const ante = betsRef.current.ante;
     const room = Math.max(0, Math.min(ante, roundUnits(bankroll - ante - roundUnits(ante * callMult))));
     let next = roundUnits(Math.max(0, raw));
@@ -102,13 +103,13 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const clearBet = (target) => {
-    if (stage !== 'betting') return;
+    if (stage !== 'betting' || dealing) return;
     if (target === 'ante') setAnte(0);
     else setAa(0);
   };
 
   const addChip = (target) => {
-    if (stage !== 'betting') return;
+    if (stage !== 'betting' || dealing) return;
     if (selectedChip === 'clear') {
       clearBet(target);
       return;
@@ -123,7 +124,7 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const handleClearAll = () => {
-    if (stage !== 'betting') return;
+    if (stage !== 'betting' || dealing) return;
     commitBets({ ante: 0, aa: 0 });
     setError('');
   };
@@ -149,7 +150,7 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const handleDeal = () => {
-    if (stage !== 'betting') return;
+    if (stage !== 'betting' || dealing) return;
     const { ante, aa } = betsRef.current;
     if (ante <= 0) {
       setError('Place an Ante bet to deal.');
@@ -169,12 +170,29 @@ export default function CasinoHoldemGame({ ctx }) {
     const player = deck.splice(0, 2);
     const dealer = deck.splice(0, 2).map((card) => ({ ...card, hidden: true }));
     const board = deck.splice(0, 5).map((card, idx) => (idx < 3 ? card : { ...card, hidden: true }));
-    setPlayerCards(player);
-    setDealerCards(dealer);
-    setCommunityCards(board);
+    setPlayerCards([]);
+    setDealerCards([]);
+    setCommunityCards([]);
     setLastBets({ ante, aa });
     setResultBanner(null);
-    setStage('decision');
+    setDealing(true);
+    // Deal one card at a time: player, dealer, player, dealer, then the flop.
+    const steps = [
+      () => setPlayerCards([player[0]]),
+      () => setDealerCards([dealer[0]]),
+      () => setPlayerCards([player[0], player[1]]),
+      () => setDealerCards([dealer[0], dealer[1]]),
+      () => setCommunityCards([board[0]]),
+      () => setCommunityCards([board[0], board[1]]),
+      () => setCommunityCards(board),
+    ];
+    steps.forEach((step, idx) => {
+      timersRef.current.push(setTimeout(step, 140 * (idx + 1)));
+    });
+    timersRef.current.push(setTimeout(() => {
+      setDealing(false);
+      setStage('decision');
+    }, 140 * (steps.length + 1)));
   };
 
   const handleCall = () => {
@@ -221,6 +239,9 @@ export default function CasinoHoldemGame({ ctx }) {
       aa = 0;
     }
     commitBets({ ante, aa });
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    setDealing(false);
     setPlayerCards([]);
     setDealerCards([]);
     setCommunityCards([]);
@@ -235,6 +256,9 @@ export default function CasinoHoldemGame({ ctx }) {
     const aa = isRigged ? ante : Math.min(lastBets.aa, ante);
     if (ante <= 0) return;
     commitBets({ ante, aa });
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    setDealing(false);
     setStage('betting');
     setResultBanner(null);
     setError('');
@@ -287,7 +311,7 @@ export default function CasinoHoldemGame({ ctx }) {
   const betCircle = (target, label, hint, accent, hoverRing) => {
     const value = bets[target] || 0;
     const locked = target === 'aa' && isRigged;
-    const armed = stage === 'betting' && !locked;
+    const armed = stage === 'betting' && !dealing && !locked;
     return (
       <div
         onClick={() => armed && addChip(target)}
@@ -329,12 +353,14 @@ export default function CasinoHoldemGame({ ctx }) {
     );
   };
 
-  const cardRow = (cards, prefix, count, size = 'small') =>
-    Array.from({ length: count }, (_, idx) => (
-      cards[idx]
-        ? <CardView key={`${prefix}-${idx}`} card={cards[idx]} size={size} />
-        : <CardSlot key={`${prefix}-slot-${idx}`} size={size} />
-    ));
+  const cardRow = (cards, prefix, count, size = 'small', animate = false) =>
+    Array.from({ length: count }, (_, idx) => {
+      if (!cards[idx]) return <CardSlot key={`${prefix}-slot-${idx}`} size={size} />;
+      const card = <CardView card={cards[idx]} size={size} />;
+      return animate
+        ? <div key={`${prefix}-${idx}`} className="animate-fade-in">{card}</div>
+        : <React.Fragment key={`${prefix}-${idx}`}>{card}</React.Fragment>;
+    });
 
   return (
     <div className="max-w-6xl mx-auto w-full my-1 sm:my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#211d19] via-[#17130f] to-[#0d0a08] border-4 sm:border-8 border-stone-700 shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2 sm:p-3 flex flex-col gap-2 relative overflow-hidden text-white font-sans">
@@ -359,7 +385,7 @@ export default function CasinoHoldemGame({ ctx }) {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5">{cardRow(dealerCards, 'ch-d', 2)}</div>
+          <div className="flex items-center gap-1.5">{cardRow(dealerCards, 'ch-d', 2, 'small', true)}</div>
         </div>
 
         <div className="hidden md:block w-px h-12 bg-stone-700/60" />
@@ -369,7 +395,7 @@ export default function CasinoHoldemGame({ ctx }) {
             <span>Community</span>
             <span className="font-mono normal-case tracking-normal">Flop · Turn · River</span>
           </div>
-          <div className="flex items-center gap-1.5">{cardRow(communityCards, 'ch-c', 5)}</div>
+          <div className="flex items-center gap-1.5">{cardRow(communityCards, 'ch-c', 5, 'small', true)}</div>
         </div>
       </div>
 
@@ -439,7 +465,7 @@ export default function CasinoHoldemGame({ ctx }) {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">{cardRow(playerCards, 'ch-p', 2, 'normal')}</div>
+            <div className="flex items-center gap-1.5">{cardRow(playerCards, 'ch-p', 2, 'normal', true)}</div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-2.5 py-2 rounded-xl border border-stone-700/80">
@@ -504,15 +530,15 @@ export default function CasinoHoldemGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleDeal}
-                    disabled={bets.ante <= 0}
+                    disabled={bets.ante <= 0 || dealing}
                     className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                      bets.ante <= 0
+                      bets.ante <= 0 || dealing
                         ? 'bg-stone-800 text-stone-500 border border-stone-700 cursor-not-allowed'
                         : 'bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 hover:brightness-110 text-stone-950 active:scale-95'
                     }`}
                   >
                     <Play size={14} />
-                    <span>Deal</span>
+                    <span>{dealing ? 'Dealing…' : 'Deal'}</span>
                   </button>
                 </div>
               </>

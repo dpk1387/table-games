@@ -11,6 +11,17 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
 
   const freeDoubleAvailable = !!variant.isFreeDouble?.(activeHand, activeHandInfo);
   const freeSplitAvailable = !!variant.isFreeSplit?.(activeHand);
+  // Power Blackjack hides Split and the Power Down buttons the moment the rules
+  // forbid them, rather than leaving a disabled button that explains itself.
+  const powerSplitAllowed =
+    Boolean(activeHand) &&
+    activeHand.cards.length === 2 &&
+    canSplitCards(activeHand.cards[0], activeHand.cards[1]) &&
+    !activeHand.isSplit &&
+    !activeHand.isDoubled &&
+    !activeHand.isFinished &&
+    !(activeSlot && activeSlot.hands.length >= 2) &&
+    (freeSplitAvailable || activeHand.bet <= bankroll);
 
   return (
         <div className={`max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden border-4 sm:border-8 ${theme.felt}`}>
@@ -540,16 +551,17 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                   {isPower ? (
                     <>
                       {[2, 3, 4].map((mult) => (
-                        <button
-                          key={mult}
-                          type="button"
-                          onClick={() => handlePowerDown?.(mult)}
-                          disabled={isActionPending || !powerDownAllowed?.(activeHand, mult)}
-                          className="px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs shadow cursor-pointer transition-transform active:scale-95"
-                          title={mult === 4 && isUnfair ? 'Quadruple Down is disabled under Unfair House Rules' : undefined}
-                        >
-                          {`${mult}x Down`} <Key>{mult === 2 ? 'D/2' : mult === 3 ? 'T/3' : 'Q/4'}</Key>
-                        </button>
+                        powerDownAllowed?.(activeHand, mult) && (
+                          <button
+                            key={mult}
+                            type="button"
+                            onClick={() => handlePowerDown?.(mult)}
+                            disabled={isActionPending || activeHand.isFinished}
+                            className="px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-extrabold text-xs shadow cursor-pointer transition-transform active:scale-95"
+                          >
+                            {`${mult}x Down`} <Key>{mult === 2 ? 'D/2' : mult === 3 ? 'T/3' : 'Q/4'}</Key>
+                          </button>
+                        )
                       ))}
                     </>
                   ) : (
@@ -563,7 +575,9 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                     </button>
                   )}
 
-                  {activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1]) && (!isPower || !activeHand.isSplit) && (
+                  {(isPower
+                    ? powerSplitAllowed
+                    : activeHand.cards.length === 2 && canSplitCards(activeHand.cards[0], activeHand.cards[1])) && (
                     <button
                       type="button"
                       onClick={handleSplit}
