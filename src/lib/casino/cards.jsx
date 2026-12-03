@@ -83,6 +83,32 @@ function createSpanish21Shoe(decks = 6, addTenSpades = false) {
   return deck;
 }
 
+// Power Blackjack strips every 9 and 10 from the shoe. Unfair removes 8s too,
+// and Rigged removes 7s, 8s, 9s and 10s.
+function createPowerBlackjackShoe(houseRulesMode = 'fair') {
+  const suits = ['s', 'h', 'd', 'c'];
+  const removed = houseRulesMode === 'rigged'
+    ? ['7', '8', '9', '10']
+    : houseRulesMode === 'unfair'
+    ? ['8', '9', '10']
+    : ['9', '10'];
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+    .filter((rank) => !removed.includes(rank));
+  const deck = [];
+  for (let d = 0; d < 8; d++) {
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push({ rank: r, suit: s, id: `pb-${d}-${s}-${r}-${Math.random()}` });
+      }
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 function create8DeckShoe() {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
@@ -219,4 +245,4 @@ function CardSlot({ size = 'normal', sideways = false }) {
   return <div className={`${dims} rounded-xl border-2 border-dashed border-white/15 bg-black/10`} aria-hidden="true" />;
 }
 
-export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView, CardSlot };
+export { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, createPowerBlackjackShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView, CardSlot };
