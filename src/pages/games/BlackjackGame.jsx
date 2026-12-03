@@ -21,13 +21,35 @@ const theme = {
   button: 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200',
 };
 
+const powerTheme = {
+  ...theme,
+  felt: 'bg-gradient-to-b from-[#3b165e] via-[#281040] to-[#12061f] border-[#6d3aa3]',
+  arc: 'border-violet-400/30',
+  subText: 'text-violet-200',
+  slotActive: 'border-violet-400 bg-[#2a1045] ring-4 ring-violet-400/40 shadow-[0_0_30px_rgba(167,139,250,0.35)]',
+  slotLive: 'border-violet-600/80 bg-[#201035]',
+  slotIdle: 'border-violet-800/50 bg-[#150a23]/80',
+  divider: 'border-violet-800/60',
+  accent: 'text-violet-300',
+  sideSpot: 'bg-[#1c0d30]',
+  sideLabel: 'text-violet-400',
+  mainSpot: 'bg-gradient-to-b from-[#341552] to-[#1a0a2b]',
+  hint: 'text-violet-300/80',
+  cell: 'bg-[#220f38] border-violet-700/60',
+  panel: 'bg-[#150923] border border-violet-700/60',
+  splitItem: 'bg-[#22103a] rounded-lg px-2 py-1 border border-violet-800/60',
+  bar: 'bg-[#160a26] border-violet-700/80',
+  chipOff: 'bg-[#241038] hover:bg-[#30154a] text-violet-200 border-violet-700',
+  button: 'bg-violet-900 hover:bg-violet-800 text-violet-200',
+};
+
 export default function BlackjackGame({ ctx, gameMode = 'blackjack' }) {
   const { isRigged, isUnfair, powerDealerHitsSoft17 } = ctx;
   const isPower = gameMode === 'powerblackjack';
 
   const variant = isPower
     ? {
-        theme,
+        theme: powerTheme,
         title: isRigged ? 'BLACKJACK PAYS 1 TO 1' : isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2',
         subtitle: isRigged
           ? '7s–10s REMOVED · 2x/3x ON HARD 9–11 · PUSH ON NO BUST IT'

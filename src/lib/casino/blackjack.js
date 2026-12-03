@@ -278,6 +278,10 @@ const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'potOfGold', name: 'Pot of Gold', label: '300:1' },
   { id: 'triLux', name: 'TriLux', label: '9:1' },
   { id: 'matchDealer', name: 'Match Dealer', label: '4/9' },
+  // Power Blackjack: two or three of these are offered at random each shoe.
+  { id: 'anyPair', name: 'Any Pair', label: '25:1' },
+  { id: 'hot3', name: 'Hot 3', label: '100:1' },
+  { id: 'bustIt', name: 'Bust It', label: '250:1' },
 ];
 
 export { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, evaluatePowerAnyPair, evaluateHot3, evaluatePowerBustIt, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };
