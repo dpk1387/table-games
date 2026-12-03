@@ -78,3 +78,18 @@ test('21+3 straights respect the removed 9s and 10s', () => {
   // 8-J-Q is not a straight: 9 and 10 are not in the Power shoe.
   assert.equal(evaluate21Plus3(...hand(['8', 's'], ['J', 'h'], ['Q', 'c'])).win, false);
 });
+
+test("Power Blackjack settles into its own session stats bucket", async () => {
+  const { GAME_KEYS, createEmptyGameStats, addGameStatDelta, appendGameHistory } = await import(
+    '../src/lib/casinoSessionStore.js'
+  );
+  assert.ok(GAME_KEYS.includes('powerblackjack'), 'powerblackjack must be a session game key');
+  assert.ok(createEmptyGameStats().powerblackjack, 'empty stats must include a powerblackjack bucket');
+
+  const listed = addGameStatDelta(createEmptyGameStats(), 'powerblackjack', 40, -5, 1);
+  assert.deepEqual(listed.powerblackjack, { rounds: 1, mainNet: 40, sideNet: -5, totalNet: 35 });
+  assert.equal(listed.blackjack.rounds, 0);
+
+  const history = appendGameHistory({}, 'powerblackjack', [35]);
+  assert.deepEqual(history.powerblackjack, [35]);
+});
