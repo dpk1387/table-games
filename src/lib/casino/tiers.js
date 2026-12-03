@@ -47,6 +47,7 @@ const GAME_DISPLAY_NAMES = {
   ultimateth: 'Ultimate TH',
   threecard: '3 Card Poker',
   caribbeanstud: 'Caribbean Stud',
+  casinoholdem: "Casino Hold'em",
   crazy4poker: 'Crazy 4 Poker',
   highcardflush: 'High Card Flush',
   djwild: 'DJ Wild Poker',

@@ -103,6 +103,7 @@ import CasinoWarGame from './games/CasinoWarGame';
 import DjWildPokerGame from './games/DjWildPokerGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
 import DoubleDownMadnessGame from './games/DoubleDownMadnessGame';
+import CasinoHoldemGame from './games/CasinoHoldemGame';
 import { ddmRules } from '@/lib/casino/doubledownmadness';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
@@ -174,6 +175,10 @@ const ADVANTAGE_RULES_BY_GAME = {
   caribbeanstud: [
     'Two dealer cards are exposed before you act instead of one.',
     'The dealer qualifies with any Ace-high or better.',
+  ],
+  casinoholdem: [
+    'The dealer always qualifies, so the Ante and Call bets are always decided by the hands.',
+    'If you tie the dealer, the Ante is paid as a win and the Call bet pushes.',
   ],
   crazy4poker: [
     'On DiamondZ, finishing with exactly 3 diamonds pushes if at least one of them is the Ace or King of Diamonds.',
@@ -376,6 +381,7 @@ const GAME_MENU_ACCENTS = {
   blue: { active: 'border-blue-400 bg-gradient-to-br from-[#12204f] to-[#070f2b]', idle: 'border-blue-800 bg-[#0a1330] hover:border-blue-400', name: 'group-hover:text-blue-300', cta: 'text-blue-300' },
   tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#08302a] to-[#04120f]', idle: 'border-teal-700 bg-[#05211d] hover:border-teal-400', name: 'group-hover:text-teal-200', cta: 'text-teal-200' },
   slate: { active: 'border-slate-300 bg-gradient-to-br from-[#33373b] to-[#1b1e21]', idle: 'border-slate-700 bg-[#202326] hover:border-slate-300', name: 'group-hover:text-slate-200', cta: 'text-slate-300' },
+  stone: { active: 'border-orange-300/80 bg-gradient-to-br from-[#2e241c] to-[#17110d]', idle: 'border-stone-700 bg-[#1b1511] hover:border-orange-300/80', name: 'group-hover:text-orange-200', cta: 'text-orange-200' },
 };
 GAME_MENU_ACCENTS.amberDark = GAME_MENU_ACCENTS.amber;
 
@@ -434,6 +440,7 @@ export default function CasinoGames() {
   const houseRulesMode = (challengeMode || heistMode) ? 'fair' : (currentSession?.houseRulesMode || 'fair');
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
+  const casinoHoldemCallMult = isRigged ? 3 : 2;
   const isUnfair = houseRulesMode === 'unfair' || isRigged;
   const isCraplessCraps = isUnfair && !isRigged;
   const [activeGame, setActiveGame] = useState('blackjack'); // synced from the session by the effect below
@@ -1441,6 +1448,7 @@ export default function CasinoGames() {
     : activeGame === 'keno' ? currentKenoTier
     : activeGame === 'letitride' ? currentLirTier
     : activeGame === 'caribbeanstud' ? currentCspTier
+    : activeGame === 'casinoholdem' ? currentTcpTier
     : activeGame === 'crazy4poker' ? currentC4Tier
     : activeGame === 'highcardflush' ? currentHcfTier
     : activeGame === 'djwild' ? currentDjTier
@@ -10807,6 +10815,19 @@ export default function CasinoGames() {
                       : 'A-K Qualifies · Raise 2x · Royal 100:1.',
                   },
                   {
+                    key: 'casinoholdem',
+                    name: "Casino Hold'em",
+                    accent: 'stone',
+                    badge: '52-Cards',
+                    blurb: isAdvantage
+                      ? 'Dealer Always Qualifies · Tie Pays Ante · Call 2x.'
+                      : isRigged
+                      ? 'Jacks+ Qualifies · Call 3x · Dealer Wins Ties · AA Required.'
+                      : isUnfair
+                      ? '8s+ Qualifies · Tie Loses Half Call · Royal 50:1.'
+                      : 'Pair of 4s+ Qualifies · Fold or Call 2x · AA Bonus.',
+                  },
+                  {
                     key: 'crazy4poker',
                     name: 'Crazy 4 Poker',
                     accent: 'pink',
@@ -12219,6 +12240,59 @@ export default function CasinoGames() {
                   <div>Dealer Qualifies: <span className="text-teal-300 font-bold">{isAdvantage ? 'Ace-High+' : isRigged ? 'Pair+' : 'Ace-King High+'}</span></div>
                 </div>
               </div>
+            ) : activeGame === 'casinoholdem' ? (
+              <div className="space-y-3.5 text-xs">
+                <div className="bg-[#2a2014] p-3.5 rounded-xl border border-orange-700/60 space-y-2">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-orange-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Bets:</strong> Place an Ante and optionally add the AA Bonus side bet.</li>
+                    <li><strong>Deal &amp; Flop:</strong> You and the dealer each receive two hole cards; three community cards are dealt face up.</li>
+                    <li><strong>Fold or Call <Key>C</Key>:</strong> Fold to forfeit the Ante and AA Bonus, or call by wagering <strong>{casinoHoldemCallMult}x</strong> the Ante.</li>
+                    <li><strong>Turn, River &amp; Showdown:</strong> The final two community cards are revealed. Both sides make the best five-card hand from their two hole cards and the five board cards.</li>
+                    <li><strong>Dealer Qualifies:</strong> {isAdvantage ? 'always' : isRigged ? 'Pair of Jacks or better' : isUnfair ? 'Pair of 8s or better' : 'Pair of 4s or better'}. If the dealer does not qualify, the Ante pays 1:1 and the Call pushes{isRigged ? ' (a non-qualifying dealer still wins ties)' : ''}.</li>
+                    <li><strong>Showdown Win:</strong> Beat a qualifying dealer to win 1:1 on the Call and the Ante Bonus below on the Ante{isAdvantage ? '; a tie pays the Ante as a win and pushes the Call' : isRigged ? '; the dealer wins every tie' : isUnfair ? '; a tie loses half the Call (1x Ante)' : '; a tie pushes both bets'}.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-[#2a2014] p-3.5 rounded-xl border border-orange-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">2. Spots &amp; Side Bets</div>
+                  <ul className="text-orange-200/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante:</strong> Mandatory opening wager; pays the Ante Bonus on a qualifying win.</li>
+                    <li><strong className="text-amber-300">Call ({casinoHoldemCallMult}x):</strong> Action bet to stay in the hand; pays 1:1 when you beat the dealer.</li>
+                    <li><strong className="text-amber-300">AA Bonus:</strong> Optional side bet on your two hole cards plus the three flop cards only (pair of Aces or better){isRigged ? '. Rigged tables require it every hand' : ''}.</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#2a2014] p-3.5 rounded-xl border border-orange-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">3. Ante Bonus Paytable</div>
+                  <ul className="text-orange-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-amber-300">Royal Flush:</strong> {isAdvantage ? '50:1' : isRigged ? '25:1' : isUnfair ? '50:1' : '100:1'}</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> {isAdvantage ? '15:1' : isRigged ? '10:1' : isUnfair ? '15:1' : '20:1'}</li>
+                    <li><strong className="text-amber-300">Four of a Kind:</strong> {isAdvantage ? '8:1' : isRigged ? '5:1' : isUnfair ? '8:1' : '10:1'}</li>
+                    <li><strong className="text-amber-300">Full House:</strong> {isAdvantage ? '2:1' : isRigged ? '1:1' : isUnfair ? '2:1' : '3:1'}</li>
+                    <li><strong className="text-amber-300">Flush:</strong> {isRigged ? '1:1' : isUnfair ? '1:1' : '2:1'}</li>
+                    <li><strong className="text-amber-300">Straight or less:</strong> {isRigged ? '1:1' : '1:1'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#2a2014] p-3.5 rounded-xl border border-orange-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm uppercase tracking-wide">4. AA Bonus Paytable (Flop Only)</div>
+                  <ul className="text-orange-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-amber-300">Royal Flush:</strong> 100:1</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> 50:1</li>
+                    <li><strong className="text-amber-300">Four of a Kind:</strong> 40:1</li>
+                    <li><strong className="text-amber-300">Full House:</strong> 30:1</li>
+                    <li><strong className="text-amber-300">Flush:</strong> 20:1</li>
+                    <li><strong className="text-amber-300">Trips / Two Pair / Pair of Aces:</strong> {isUnfair ? '5:1' : '7:1'}</li>
+                  </ul>
+                </div>
+
+                <div className="bg-[#2a2014] p-3 rounded-xl border border-orange-700/60 font-mono space-y-1">
+                  <div className="text-orange-300 font-bold text-xs">{currentTcpTier.name} ({money(currentTcpTier.minBet)}–{money(currentTcpTier.maxBet)})</div>
+                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentTcpTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentTcpTier.maxBet)}</span> · AA Bonus Max: <span className="text-amber-400 font-bold">{money(currentTcpTier.maxBet)}</span></div>
+                  <div>Dealer Qualifies: <span className="text-orange-300 font-bold">{isAdvantage ? 'Always' : isRigged ? 'Jacks+' : isUnfair ? '8s+' : '4s+'}</span> · Call: <span className="text-orange-300 font-bold">{casinoHoldemCallMult}x Ante</span></div>
+                </div>
+              </div>
             ) : activeGame === 'crazy4poker' ? (
               <div className="space-y-3.5 text-xs">
                 <div className="bg-[#071f20] p-3.5 rounded-xl border border-teal-700/60 space-y-2">
@@ -12613,6 +12687,33 @@ export default function CasinoGames() {
                   </ul>
                   <p className="text-[10px] text-teal-300/70 font-mono">
                     Any winning Pair or High Card pays 1:1 on a qualifying Raise win.
+                  </p>
+                </div>
+              </div>
+            ) : activeGame === 'casinoholdem' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#2a2014] p-3 rounded-xl border border-orange-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">1. Ante, Call &amp; Showdown</div>
+                  <ul className="text-orange-200 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-amber-300">Ante:</strong> Placed before the deal; pays the Ante Bonus on a qualifying win.</li>
+                    <li><strong className="text-amber-300">Call:</strong> {casinoHoldemCallMult}x the Ante to stay in. Fold and the Ante and AA Bonus are lost.</li>
+                    <li><strong className="text-amber-300">Dealer Qualifies:</strong> {isAdvantage ? 'always' : isRigged ? 'Pair of Jacks or better' : isUnfair ? 'Pair of 8s or better' : 'Pair of 4s or better'}.</li>
+                    <li><strong className="text-amber-300">No Qualify:</strong> Ante pays 1:1 and the Call pushes{isRigged ? ' (a non-qualifying dealer still wins ties)' : ''}.</li>
+                    <li><strong className="text-amber-300">Showdown:</strong> Ante pays 1:1; the Call pays 1:1. Ties: {isAdvantage ? 'Ante paid as a win, Call pushes' : isRigged ? 'dealer wins all ties' : isUnfair ? 'Call loses half (1x Ante)' : 'both bets push'}.</li>
+                  </ul>
+                </div>
+                <div className="bg-[#2a2014] p-3 rounded-xl border border-orange-700/60 space-y-1.5">
+                  <div className="text-amber-300 font-bold text-sm">2. AA Bonus (Flop Only)</div>
+                  <ul className="text-orange-200 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-amber-300">Royal Flush:</strong> 100:1</li>
+                    <li><strong className="text-amber-300">Straight Flush:</strong> 50:1</li>
+                    <li><strong className="text-amber-300">Four of a Kind:</strong> 40:1</li>
+                    <li><strong className="text-amber-300">Full House:</strong> 30:1</li>
+                    <li><strong className="text-amber-300">Flush:</strong> 20:1</li>
+                    <li><strong className="text-amber-300">Trips / Two Pair / Pair of Aces:</strong> {isUnfair ? '5:1' : '7:1'}</li>
+                  </ul>
+                  <p className="text-[10px] text-orange-300/70 font-mono">
+                    Your two hole cards plus the three flop cards only. {isRigged ? 'Required on every hand at rigged tables.' : 'Optional side bet.'}
                   </p>
                 </div>
               </div>
@@ -13471,6 +13572,8 @@ export default function CasinoGames() {
                 <span>Ultimate Texas Hold 'Em</span>
               ) : activeGame === 'caribbeanstud' ? (
                 <span>Caribbean Stud Poker</span>
+              ) : activeGame === 'casinoholdem' ? (
+                <span>Casino Hold&apos;em</span>
               ) : activeGame === 'crazy4poker' ? (
                 <span>Crazy 4 Poker</span>
               ) : activeGame === 'blackjackswitch' ? (
@@ -13568,6 +13671,12 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 70:1)'
                     : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1')
+                : activeGame === 'casinoholdem'
+                ? (isAdvantage ? 'Dealer Always Qualifies · Tie Pays Ante · Call 2x · AA Bonus' : isRigged
+                    ? 'Jacks+ Qualifies · Call 3x · Dealer Wins Ties · AA Bonus Required'
+                    : isUnfair
+                    ? '8s+ Qualifies · Call 2x · Tie Loses Half Call · AA Bonus'
+                    : 'Pair of 4s+ Qualifies · Fold or Call 2x · AA Bonus')
                 : activeGame === 'crazy4poker'
                 ? (isRigged
                     ? 'Ante + Super Bonus + Queens Up + DiamondZ (For 1) · Ace-High Qualifies · Play 2x Max'
@@ -13856,6 +13965,11 @@ export default function CasinoGames() {
         <ThreeCardPokerGame ctx={{ bankroll, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPlay, isAdvantage, isRigged, isUnfair, money, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
+      ) : activeGame === 'casinoholdem' ? (
+        <CasinoHoldemGame ctx={{ bankroll, currentChTier: currentTcpTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta }) => {
+          const newBal = Math.max(0, roundUnits(bankroll + netProfit));
+          updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta, gameKey: 'casinoholdem' });
+        } }} />
       ) : activeGame === 'crazy4poker' ? (
         <Crazy4PokerGame ctx={{ bankroll, c4Bets, c4DealerCards, c4Dealing, c4Error, c4InputTexts, c4LastBets, c4PlayerCards, c4ResultBanner, c4SelectedChip, c4Stage, currentC4Tier, handleAddC4Chip, handleClearAllC4Bets, handleClearC4Bet, handleC4Fold, handleC4InputBlur, handleC4InputChange, handleC4Play, handleC4PlayInputBlur, handleC4PlayInputChange, handleDealC4, handleNextC4Hand, handleRebetC4, isAdvantage, isRigged, isUnfair, money, setC4SelectedChip }} />
       ) : activeGame === 'casinowar' ? (
