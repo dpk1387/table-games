@@ -133,13 +133,13 @@ export function isHeistGameInRun(run, gameKey) {
   return Boolean(run?.games?.[gameKey]);
 }
 
+/**
+ * Base cards are seeded cross-suit: a card found on a Spades table can be a
+ * Hearts card and buff or curse the Hearts Wing. The suit always names the
+ * wing the card affects, never the table that dropped it.
+ */
 export function heistWingForCard(run, card) {
   if (!card) return null;
-  if (card.kind === 'vault') return HEIST_SUIT_TO_WING[card.suit] || null;
-  for (const game of heistGames(run)) {
-    const g = run?.games?.[game.key];
-    if (g && (g.perkCardId === card.id || g.curseCardId === card.id)) return game.wing;
-  }
   return HEIST_SUIT_TO_WING[card.suit] || null;
 }
 
@@ -323,22 +323,71 @@ function dealWingCards(rand) {
   return out;
 }
 
+/**
+ * Deals each wing ten base cards: five of its native suit and five foreign
+ * suits, one card per rank 2-J. Every game then receives one perk and one curse
+ * from its wing's ten, split into two hidden objective pairs.
+ */
+function dealWingHands(rand) {
+  // One card of every rank per wing. Each rank sends exactly two suits to their
+  // native wing and the other two to foreign wings, with every wing receiving
+  // its own suit on exactly five ranks. That gives each wing five native and
+  // five foreign cards, so cross-suit cards change which wing they affect
+  // without changing the five perks / five curses per wing.
+  const hands = Object.fromEntries(WING_ORDER.map((wing) => [wing, []]));
+  const wingSuit = { spades: '♠', hearts: '♥', clubs: '♣', diamonds: '♦' };
+  // Five rounds of two disjoint pairs give ten pairs in which every wing appears
+  // exactly five times.
+  const nativePairs = [];
+  for (let round = 0; round < 5; round += 1) {
+    const order = shuffle(WING_ORDER, rand);
+    nativePairs.push([order[0], order[1]], [order[2], order[3]]);
+  }
+  const pairsForRanks = shuffle(nativePairs, rand);
+  [...PERK_RANKS_ALL, ...CURSE_RANKS_ALL].forEach((rank, rankIndex) => {
+    const nativeWings = pairsForRanks[rankIndex];
+    const foreignWings = WING_ORDER.filter((wing) => !nativeWings.includes(wing));
+    nativeWings.forEach((wing) => hands[wing].push(`${rank}${wingSuit[wing]}`));
+    // A foreign card must not land on its own suit, so each wing takes the suit
+    // of the next foreign wing (a swap here, since only two wings are foreign).
+    foreignWings.forEach((wing, index) => {
+      const donor = foreignWings[(index + 1) % foreignWings.length];
+      hands[wing].push(`${rank}${wingSuit[donor]}`);
+    });
+  });
+  for (const wing of WING_ORDER) {
+    const cards = hands[wing];
+    const perks = shuffle(cards.filter((id) => PERK_RANKS_ALL.includes(id.replace(/[♠♥♣♦]/, ''))), rand);
+    const curses = shuffle(cards.filter((id) => CURSE_RANKS_ALL.includes(id.replace(/[♠♥♣♦]/, ''))), rand);
+    hands[wing] = shuffle(perks.map((perk, index) => [perk, curses[index]]), rand);
+  }
+  return hands;
+}
+
+function dealHiddenPairs(rand) {
+  const objectives = shuffle(['a', 'b', 'c', 'd'], rand);
+  return shuffle([objectives.slice(0, 2), objectives.slice(2)], rand).map((pair) => pair.sort());
+}
+
 export function createHeistRun(rand = Math.random) {
   const roster = pickHeistGames(rand);
   const wingCards = dealWingCards(rand);
+  const wingHands = dealWingHands(rand);
+  // Seven games open with one card face up, each from a different table.
+  const faceUpGames = new Set(shuffle(roster, rand).slice(0, 7).map((game) => game.key));
   const perWingIndex = { spades: 0, hearts: 0, clubs: 0, diamonds: 0 };
   const games = {};
   roster.forEach((game) => {
     const slot = perWingIndex[game.wing] || 0;
     perWingIndex[game.wing] = slot + 1;
-    const perkRank = PERK_RANKS_ALL[slot % PERK_RANKS_ALL.length];
-    const curseRank = CURSE_RANKS_ALL[slot % CURSE_RANKS_ALL.length];
+    const [perkCardId, curseCardId] = wingHands[game.wing][slot];
+    const pairs = dealHiddenPairs(rand);
     games[game.key] = {
-      perkCardId: `${perkRank}${HEIST_WINGS[game.wing].suit}`,
-      curseCardId: `${curseRank}${HEIST_WINGS[game.wing].suit}`,
+      perkCardId,
+      curseCardId,
       aIsPerk: rand() < 0.5,
-      pairs: { a: ['a', 'b'], b: ['c', 'd'] },
-      faceUp: rand() < 0.5 ? 'a' : 'b',
+      pairs: { a: pairs[0], b: pairs[1] },
+      faceUp: faceUpGames.has(game.key) ? (rand() < 0.5 ? 'a' : 'b') : null,
       peeked: {},
       revealed: {},
       unlocked: {},
@@ -346,7 +395,7 @@ export function createHeistRun(rand = Math.random) {
   });
   return {
     id: `heist_${Date.now()}_${Math.floor(rand() * 1e6)}`,
-    version: 4,
+    version: 5,
     createdAt: Date.now(),
     startingBankroll: HEIST_STARTING_BANKROLL,
     bankroll: HEIST_STARTING_BANKROLL,

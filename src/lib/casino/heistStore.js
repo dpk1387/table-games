@@ -23,9 +23,9 @@ function readRun() {
     const raw = localStorage.getItem(RUN_KEY);
     const run = raw ? JSON.parse(raw) : null;
     if (!run) return null;
-    // The four-objective, wing-deck run is version 4. Older saves cannot be
+    // The four-objective, wing-deck run is version 5. Older saves cannot be
     // mapped onto its ranks and hidden pairs, so they start over cleanly.
-    if (run.version !== 4) return null;
+    if (run.version !== 5) return null;
     return run;
   } catch {
     return null;

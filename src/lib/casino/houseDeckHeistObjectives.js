@@ -84,32 +84,37 @@ export const HEIST_OBJECTIVES = {
   /* ---------------- Hearts wing — table & dice games ---------------- */
   baccarat: {
     a: count('Win 75 3-card hands on Player or Banker', 75, (e) => e.bacThreeCard),
-    b: count('Win 8 Natural 9s on Player or Banker', 8, (e) => e.bacNatural9),
+    b: points('Win 8 Natural 9s on Player or Banker', 8, (e) => num(e.bacNatural9)),
     c: sideBet('Win 32 payouts across the featured side bets for this run', 32, { rare: (e) => e.sideRare }),
-    d: count('Win 12 hands on a Tie bet, or on Banker with an opposite Dragon Bonus', 12, (e) => e.bacSub),
+    d: count('Win 20 hands on a Tie, Player Pair or Banker Pair bet with no Player or Banker main bet', 20, (e) => e.bacSub),
   },
   roulette: {
     a: points('Win 50 inside bets (max 6 numbers covered per spin)', 50, (e) => Math.min(6, num(e.rouStraightWins))),
     b: custom('Hit a straight-up number in all 3 Dozens, 4 separate times', 4, (e, s) => {
       const bits = { 1: false, 2: false, 3: false, ...(s?.bits || {}) };
+      const straightCount = num(e?.rouStraightWins);
       for (const dozen of e?.rouDozenHits || []) if (bits[dozen] !== undefined) bits[dozen] = true;
-      if (bits[1] && bits[2] && bits[3]) return { add: 1, state: { bits: { 1: false, 2: false, 3: false } } };
-      return { add: 0, state: { bits } };
+      // A cycle cleared with one straight-up per spin is worth 2.
+      const minPerSpin = straightCount > 0 ? Math.min(s?.minPerSpin ?? 2, Math.min(2, straightCount)) : (s?.minPerSpin ?? 2);
+      if (bits[1] && bits[2] && bits[3]) {
+        return { add: minPerSpin === 1 ? 2 : 1, state: { bits: { 1: false, 2: false, 3: false }, minPerSpin: 2 } };
+      }
+      return { add: 0, state: { bits, minPerSpin } };
     }),
     c: count('Win 25 spins where you hit 2+ overlapping inside bets covering 6 numbers or fewer', 25, (e) => e.rouComboWin),
-    d: count('Win 10 spins on a lone 0/00/000 straight-up, or mash 5–6 unconnected straight-ups', 10, (e) => e.rouSub),
+    d: count('Win 12 spins on the basket bet with no other bets on the board (double-zero wheel)', 12, (e) => e.rouSub),
   },
   craps: {
     a: points('Establish and make 55 Pass Line or Come points', 55, (e) => num(e.crapsPointsMade)),
-    b: count('Roll 6 hot shooters making at least 3 Pass/Come points in one roll', 6, (e) => e.crapsHotShooter),
-    c: count("Win 28 Hardways, individual Horn components, or All Tall / All Small / Make 'Em All bets", 28, (e) => num(e.crapsPropWins)),
+    b: points("Roll 6 hot shooters making at least 3 Pass/Come points before sevening out (5+ points counts as 2)", 6, (e) => num(e.crapsHotShooter)),
+    c: points("Win 28 Hardways, Horn components or All Tall / All Small / Make 'Em All bets (2/12 Horn and Make 'Em All count as 2)", 28, (e) => num(e.crapsPropWins)),
     d: count("Win 12 rolls on the Don't Pass come-out, or an Any 7 during the point phase", 12, (e) => e.crapsSubDontPass),
   },
   sicbo: {
     a: points('Win 90 Big/Small bets', 90, (e) => num(e.sicBigSmallWins)),
-    b: count('Hit 8 exact Sum bets on 4, 5, 16 or 17', 8, (e) => num(e.sicSumWins)),
-    c: count('Win 25 rolls hitting at least 2 distinct bet categories', 25, (e) => e.sicCombo),
-    d: count('Win 10 rolls on both Big and Small alongside a Double/Triple, or a lone Sum 4/17', 10, (e) => e.sicSubRoll),
+    b: points('Hit 8 exact Sum bets on 4, 5, 16 or 17', 8, (e) => num(e.sicSumWins)),
+    c: points('Win 25 rolls hitting at least 2 distinct bet categories (3 categories or Any Triple counts as 2)', 25, (e) => num(e.sicCombo)),
+    d: count('Win 10 rolls on both Big and Small plus one Double/Triple, or a lone Sum 4 / 17', 10, (e) => e.sicSubRoll),
   },
 
   /* ---------------- Clubs wing — house-banked poker ---------------- */
@@ -183,9 +188,9 @@ export const HEIST_OBJECTIVES = {
   },
   casinowar: {
     a: count('Win 175 main hands (winning a War counts as 3)', 175, (e) => num(e.cwMainWin)),
-    b: count('Win 10 Wars tying on a Face Card J–A', 10, (e) => e.cwWarHigh),
+    b: count('Win 6 Wars that tie again on a 10, J, Q, K or A', 6, (e) => e.cwWarHigh),
     c: count('Win 25 momentum combos (3 main wins in a row, or a War on 10 or a Face Card)', 25, (e) => e.cwMomentum),
-    d: count('Win 5 Wars after tying on a 2, 3 or 4, or surrender a Face-Card tie 10 times', 5, (e) => e.cwSubWarLow),
+    d: points('Win 5 Wars after tying on a 2, 3 or 4 (each counts as 2), or surrender 10 times after tying on a 10–A', 10, (e) => num(e.cwSubWarLow)),
   },
 };
 

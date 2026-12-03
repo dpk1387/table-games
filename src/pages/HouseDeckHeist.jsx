@@ -15,8 +15,10 @@ import {
   getHeistEffects,
   heistCardForSlot,
   heistEffectForCard,
+  heistGame,
   heistGameProgress,
   heistGames,
+  heistWingForCard,
   heistLimitsForGame,
   heistPairsFor,
   heistPeekCost,
@@ -112,20 +114,25 @@ function CardBack({ color }) {
   );
 }
 
-function CardFace({ card, run }) {
+function CardFace({ card, run, gameName }) {
   const rank = card.rank || String(card.id || '').slice(0, -1);
   const suit = card.suit || String(card.id || '').slice(-1);
+  const wingKey = heistWingForCard(run, card);
+  const wing = wingKey ? HEIST_WINGS[wingKey] : null;
+  const effectText = heistEffectForCard(card, run);
+  const effect = wing ? effectText.replace(`${wing.label} — `, '') : effectText;
   return (
     <div className="flex h-full flex-col rounded-lg border border-white/20 bg-slate-900/80 p-2">
       <div className="flex h-1/2 items-center justify-center gap-1 border-b border-white/10">
         <span className={`text-lg font-black leading-none ${SUIT_TEXT[suit] || 'text-white'}`}>{rank}</span>
         <span className={`text-lg leading-none ${SUIT_TEXT[suit] || 'text-white'}`}>{suit}</span>
       </div>
-      <div className="flex h-1/2 flex-col justify-center pt-1">
-        <span className="text-[9px] uppercase tracking-wide text-white/40">
-          {card.kind === 'vault' ? 'Vault Boss' : card.kind === 'perk' ? 'Perk' : 'Curse'}
+      <div className="flex h-1/2 flex-col justify-center gap-0.5 pt-1">
+        <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-200/80">
+          {wing ? `${wing.suit} ${wing.short} Wing` : card.kind === 'vault' ? 'Vault Boss' : card.kind === 'perk' ? 'Perk' : 'Curse'}
         </span>
-        <span className="text-[9px] leading-tight text-white/60">{heistEffectForCard(card, run)}</span>
+        <span className="line-clamp-4 text-[9px] leading-tight text-white/70">{effect}</span>
+        {gameName && <span className="truncate text-[8px] text-white/40">From {gameName}</span>}
       </div>
     </div>
   );
@@ -140,12 +147,13 @@ function SlotBlock({ run, gameKey, slot, onPeek, onPlay, disabled }) {
   const revealed = block.revealed || g.faceUp === slot;
   const complete = block.readyCount;
   const cost = heistPeekCost(run, gameKey);
+  const pairLabel = (heistPairsFor(run, gameKey)?.[slot] || []).map((key) => key.toUpperCase()).join(' + ');
   return (
     <div className={`rounded-xl border p-2.5 ${block.opened ? 'border-emerald-400/40 bg-emerald-500/5' : 'border-white/10 bg-black/20'}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
-            Card Slot {slot === 'a' ? 1 : 2} · {(heistPairsFor(run, gameKey)?.[slot] || []).map((key) => key.toUpperCase()).join(' + ')}
+            Card Slot {slot === 'a' ? 1 : 2} · {block.opened ? pairLabel : 'hidden pair'}
           </div>
           <div className="text-[10px] text-white/50">{complete} / 2 objectives complete</div>
         </div>
@@ -157,19 +165,14 @@ function SlotBlock({ run, gameKey, slot, onPeek, onPlay, disabled }) {
             onClick={() => onPeek(gameKey, slot)}
             disabled={disabled || revealed || heistPeekRemaining(run) <= 0 || run.bankroll < cost}
             className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-white/80 hover:bg-white/20 disabled:opacity-40"
-            title={`Reveal this slot's card and hidden pair for ${cost} units`}
+            title={`Reveal this slot's card for ${cost} units`}
           >
             {revealed ? 'Face up' : `Peek ${cost}`}
           </button>
         )}
       </div>
-      <div className="mt-2 h-16">
-        {revealed ? <CardFace card={card} run={run} /> : <CardBack color={card?.kind === 'curse' ? 'red' : 'blue'} />}
-      </div>
-      <div className="mt-1.5 space-y-1">
-        {(heistPairsFor(run, gameKey)?.[slot] || []).map((key) => (
-          <ObjectiveLine key={key} label={key.toUpperCase()} objective={progress.objectives[key]} gameKey={gameKey} />
-        ))}
+      <div className="mt-2 h-20">
+        {revealed ? <CardFace card={card} run={run} gameName={heistGame(run, gameKey)?.name} /> : <CardBack color={card?.kind === 'curse' ? 'red' : 'blue'} />}
       </div>
       {block.opened && (
         <div className="mt-1 text-[10px] text-white/50">Pair proved out — card secured.</div>
@@ -202,6 +205,11 @@ function GameRow({ run, game, onPlay, onPeek }) {
       <div className="mt-2 grid gap-2 md:grid-cols-2">
         <SlotBlock run={run} gameKey={game.key} slot="a" onPeek={onPeek} disabled={false} />
         <SlotBlock run={run} gameKey={game.key} slot="b" onPeek={onPeek} disabled={false} />
+      </div>
+      <div className="mt-2 space-y-1 rounded-xl border border-white/10 bg-black/20 p-2">
+        {['a', 'b', 'c', 'd'].map((key) => (
+          <ObjectiveLine key={key} label={key.toUpperCase()} objective={progress.objectives[key]} gameKey={game.key} />
+        ))}
       </div>
     </div>
   );

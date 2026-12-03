@@ -1,9 +1,11 @@
 import { Key } from '@/lib/shortcut';
+import { formatBankroll } from '@/lib/money';
 import React from 'react';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
-  const { crapsBonusBetLive = false, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, isAdvantage, isRigged, isUnfair, money, setCrapsSelectedChip } = ctx;
+  const { crapsBonusBetLive = false, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, heistMode = false, isAdvantage, isRigged, isUnfair, money, setCrapsSelectedChip } = ctx;
+  const exactMoney = heistMode ? formatBankroll : money;
 
   const isCraplessCraps = isUnfair && !isRigged;
 
@@ -231,7 +233,7 @@ export default function CrapsGame({ ctx }) {
               <div className="text-base font-black flex items-center justify-center gap-2">
                 <span>Rolled {crapsResultBanner.d1} + {crapsResultBanner.d2} = <strong className="text-amber-300 font-mono text-lg">{crapsResultBanner.sum}</strong></span>
                 <span className="text-sm font-extrabold font-mono">
-                  ({crapsResultBanner.netProfit >= 0 ? `+${money(crapsResultBanner.netProfit)}` : `-${money(Math.abs(crapsResultBanner.netProfit))}`})
+                  ({crapsResultBanner.netProfit >= 0 ? `+${exactMoney(crapsResultBanner.netProfit)}` : `-${exactMoney(Math.abs(crapsResultBanner.netProfit))}`})
                 </span>
               </div>
               {crapsResultBanner.notes?.length > 0 && (

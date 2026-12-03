@@ -1070,6 +1070,7 @@ export default function CasinoGames() {
   const [crapsResultBanner, setCrapsResultBanner] = useState(/** @type {any} */ (null));
   const [crapsHistory, setCrapsHistory] = useState(/** @type {any[]} */ ([]));
   const [crapsShooterStreak, setCrapsShooterStreak] = useState(0);
+  const crapsShooterPointsRef = useRef(0);
   const [crapsPassHits, setCrapsPassHits] = useState(0);
   const [crapsDontPassHits, setCrapsDontPassHits] = useState(0);
   const [crapsError, setCrapsError] = useState('');
@@ -2197,8 +2198,8 @@ export default function CasinoGames() {
     const totalBet = Object.values(pBets).reduce((s, v) => s + (v || 0), 0);
     mainNet = Math.round(mainNet);
     sideNet = Math.round(sideNet);
-    const netProfit = Math.round(mainNet + sideNet);
-    const returns = Math.round(totalBet + netProfit);
+    const netProfit = roundUnits(mainNet + sideNet);
+    const returns = roundUnits(totalBet + netProfit);
 
     return { returns, nextBets, outcomeNotes, mainNet, sideNet, netProfit, bonusTrackerComplete };
   };
@@ -2313,7 +2314,7 @@ export default function CasinoGames() {
         nextHitsTracker.clear();
         setCrapsHitsTracker(new Set());
       }
-      const newBal = Math.max(0, bankroll + netProfit);
+      const newBal = Math.max(0, roundUnits(bankroll + netProfit));
       const nextPersistentSum = Object.values(res.nextBets).reduce((s, v) => s + v, 0);
       const survivingBets = nextPersistentSum <= newBal ? res.nextBets : {};
       const survivingBetSum = Object.values(survivingBets).reduce((s, v) => s + v, 0);
@@ -2328,6 +2329,26 @@ export default function CasinoGames() {
         recordChallenge(recordCrapsPointRoll, { pointBefore: crapsPoint, sum, passLineActive, madePoint });
         recordChallenge(recordCrapsComboRoll, { d1, d2, wonLineOrPlace, placeBetCount, pointBefore: crapsPoint });
       }
+      // HEIST: shooter points, prop wins and suboptimal-roll telemetry.
+      const crapsNotes = res.outcomeNotes || [];
+      const pointsThisRoll =
+        (crapsPoint !== null && sum === crapsPoint ? 1 : 0) + crapsNotes.filter((n) => n.includes('Come Win')).length;
+      crapsShooterPointsRef.current += pointsThisRoll;
+      const sevenOut = sum === 7 && crapsPoint !== null;
+      const hotShooter = sevenOut && crapsShooterPointsRef.current >= 3
+        ? (crapsShooterPointsRef.current >= 5 ? 2 : 1)
+        : 0;
+      if (sevenOut) crapsShooterPointsRef.current = 0;
+      const hardHits = crapsNotes.filter((n) => n.startsWith('Hard') && n.includes('Hit!')).length;
+      const hornHits = crapsNotes.filter((n) => n.startsWith('Horn Hit'));
+      const hornPoints = hornHits.reduce((total, n) => total + (n.includes(' 2 ') || n.includes(' 12 ') ? 2 : 1), 0);
+      const atsPoints = crapsNotes.filter((n) => n.includes('ALL SMALL HIT') || n.includes('ALL TALL HIT')).length
+        + crapsNotes.filter((n) => n.includes("MAKE 'EM ALL HIT")).length * 2;
+      const dontPassComeOut = (sum === 2 || sum === 3) && crapsNotes.some((n) => n.includes("Don't Pass Win"));
+      const sevenHedge =
+        crapsPoint !== null &&
+        (activeSoloBets.passLine || 0) > 0 &&
+        crapsNotes.some((n) => n.includes('Any 7 Hit'));
       updateSessionStats(netProfit, newBal, {
         checkBust: survivingBetSum === 0,
         incrementRound: true,
@@ -2335,12 +2356,11 @@ export default function CasinoGames() {
         sideNetDelta: res.sideNet,
         gameKey: 'craps',
         heistEvent: {
-          crapsPointsMade:
-            (crapsPoint !== null && sum === crapsPoint ? 1 : 0) +
-            (res.outcomeNotes || []).filter((n) => n.includes('Come Win')).length,
-          crapsComeOutWin: (res.outcomeNotes || []).some((n) => n.includes('Pass Line Win')),
-          crapsHardwayWins: (res.outcomeNotes || []).filter((n) => n.includes('Hit!') && n.startsWith('Hard')).length,
-          crapsSubDontPass: (res.outcomeNotes || []).some((n) => n.includes("Don't Pass Win")),
+          crapsPointsMade: pointsThisRoll,
+          crapsComeOutWin: crapsNotes.some((n) => n.includes('Pass Line Win')),
+          crapsHotShooter: hotShooter,
+          crapsPropWins: hardHits + hornPoints + atsPoints,
+          crapsSubDontPass: dontPassComeOut || sevenHedge,
         },
       });
 
@@ -4686,6 +4706,7 @@ export default function CasinoGames() {
   const warShoeRef = useRef(/** @type {any[]} */ ([]));
   const warCutRef = useRef(0);
   const warShoeDecksRef = useRef(0);
+  const warWinStreakRef = useRef(0);
 
   const drawWarShoeCard = () => {
     const deckCount = isUnfair || isRigged ? 8 : 6;
@@ -4781,8 +4802,16 @@ export default function CasinoGames() {
       wentToWar: res.wentToWar,
       warWon: res.warOutcome === 'win',
     });
-    // HEIST: Casino War tie-rank telemetry.
-    const cwTieValue = res.wentToWar ? warRankValue(playerCard?.rank) : 0;
+    // HEIST: Casino War momentum and tie-rank telemetry.
+    // warRankValue expects a card object; a bare rank string reads as 0.
+    const cwFirstTieValue = res.isTie ? warRankValue(playerCard) : 0;
+    const cwSecondTieValue = res.wentToWar ? warRankValue(warPlayer) : 0;
+    const cwSecondTieIsTie = res.wentToWar && cwSecondTieValue > 0 && cwSecondTieValue === warRankValue(warDealer);
+    const mainWin = (res.mainNet || 0) > 0;
+    warWinStreakRef.current = mainWin ? warWinStreakRef.current + 1 : 0;
+    const streakCombo = mainWin && warWinStreakRef.current % 3 === 0 ? 1 : 0;
+    const warTenPlus = res.warOutcome === 'win' && cwFirstTieValue >= 10 ? 1 : 0;
+    const faceSurrender = res.summaryText === 'SURRENDERED' && cwFirstTieValue >= 10 ? 1 : 0;
     updateSessionStats(res.netProfit, newBal, {
       checkBust: true,
       incrementRound: true,
@@ -4790,9 +4819,10 @@ export default function CasinoGames() {
       sideNetDelta: res.sideNet,
       gameKey: 'casinowar',
       heistEvent: {
-        cwMainWin: (res.mainNet || 0) > 0 && !res.wentToWar ? 1 : 0,
-        cwWarHigh: res.warOutcome === 'win' && cwTieValue >= 5 ? 1 : 0,
-        cwSubWarLow: res.warOutcome === 'win' && cwTieValue >= 2 && cwTieValue <= 4 ? 1 : 0,
+        cwMainWin: mainWin ? (res.wentToWar ? 3 : 1) : 0,
+        cwWarHigh: res.warOutcome === 'win' && cwSecondTieIsTie && cwSecondTieValue >= 10 ? 1 : 0,
+        cwMomentum: streakCombo + warTenPlus,
+        cwSubWarLow: res.warOutcome === 'win' && cwFirstTieValue >= 2 && cwFirstTieValue <= 4 ? 2 : faceSurrender,
       },
     });
     setWarResultBanner({
@@ -6470,6 +6500,10 @@ export default function CasinoGames() {
 
     const maxBet = currentSicboTier.maxBet;
     const existingBet = sicboBets.find((b) => b.key === key);
+    if (heistMode && !existingBet && sicboBets.filter((b) => (b.wager || 0) > 0).length >= 3) {
+      setSicboError('Heist rules: at most 3 place bets at a time.');
+      return;
+    }
     const currentWager = existingBet ? existingBet.wager : 0;
     const otherTotal = sicboBets.reduce((s, b) => s + b.wager, 0) - currentWager;
     const maxAvail = Math.max(0, bankroll - otherTotal);
@@ -6521,6 +6555,11 @@ export default function CasinoGames() {
   const handleDirectSicboBetChange = (bet, text) => {
     if (sicboRolling) return;
     setSicboError('');
+    const alreadyPlaced = sicboBets.some((b) => b.key === bet.key && (b.wager || 0) > 0);
+    if (heistMode && !alreadyPlaced && sicboBets.filter((b) => (b.wager || 0) > 0).length >= 3) {
+      setSicboError('Heist rules: at most 3 place bets at a time.');
+      return;
+    }
     setSicboInputTexts((prev) => ({ ...prev, [bet.key]: text }));
     const parsed = parseBetInput(text);
     const otherTotal = sicboBets.reduce((s, b) => s + b.wager, 0) - bet.wager;
@@ -6540,6 +6579,11 @@ export default function CasinoGames() {
   const handleDirectSicboBetBlur = (bet) => {
     if (sicboRolling) return;
     const existing = sicboBets.find((b) => b.key === bet.key);
+    if (heistMode && !(existing && existing.wager > 0) && sicboBets.filter((b) => (b.wager || 0) > 0).length >= 3) {
+      setSicboError('Heist rules: at most 3 place bets at a time.');
+      setSicboInputTexts((prev) => ({ ...prev, [bet.key]: '0' }));
+      return;
+    }
     const raw = parseBetInput(sicboInputTexts[bet.key] ?? (existing ? existing.wager : 0));
     const otherTotal = sicboBets.reduce((s, b) => s + b.wager, 0) - (existing ? existing.wager : 0);
     const adjusted = adjustBetToConstraints(raw, {
@@ -6676,8 +6720,25 @@ export default function CasinoGames() {
       const sicWon = normalizedBets.filter((b) =>
         evaluateSicBoBetOutcome(b, finalDice, isUnfair, isRigged, isAdvantage).win
       );
-      const sicSumWins = Math.min(2, sicWon.filter((b) => b.type === 'total').length);
-      const sicDominoWins = Math.min(2, sicWon.filter((b) => b.type === 'combo' || b.type === 'double').length);
+      const sicSumWins = Math.min(2, sicWon.filter((b) => b.type === 'total' && [4, 5, 16, 17].includes(Number(b.nums[0]))).length);
+      const categoryOf = (bet) => {
+        if (bet.type === 'total') return 'sum';
+        if (bet.type === 'big' || bet.type === 'small') return 'bigsmall';
+        if (bet.type === 'odd' || bet.type === 'even') return 'oddeven';
+        if (bet.type === 'combo') return 'domino';
+        if (bet.type === 'double') return 'double';
+        if (bet.type === 'triple' || bet.type === 'anytriple') return 'triple';
+        return 'single';
+      };
+      const sicCategories = new Set(sicWon.map(categoryOf));
+      const sicComboBonus = sicCategories.size >= 3 || (sicCategories.has('triple') && sicCategories.size >= 2) ? 2 : 1;
+      const placedBig = normalizedBets.some((b) => b.type === 'big');
+      const placedSmall = normalizedBets.some((b) => b.type === 'small');
+      const hitDoubleOrTriple = sicWon.some((b) => b.type === 'double' || b.type === 'triple' || b.type === 'anytriple');
+      // Big and Small can never both win on one roll, so check they were both bet, not both won.
+      const dBlitz = placedBig && placedSmall && hitDoubleOrTriple && netWin > 0;
+      const loneSum417 = normalizedBets.length === 1 && sicWon.length === 1
+        && sicWon[0].type === 'total' && [4, 17].includes(Number(sicWon[0].nums[0]));
       updateSessionStats(netWin, newBal, {
         checkBust: true,
         incrementRound: true,
@@ -6687,8 +6748,8 @@ export default function CasinoGames() {
         heistEvent: {
           sicSumWins,
           sicBigSmallWins: sicWon.filter((b) => b.type === 'big' || b.type === 'small').length,
-          sicDominoWins,
-          sicCombo: sicSumWins > 0 && sicDominoWins > 0 ? 1 : 0,
+          sicCombo: sicCategories.size >= 2 && normalizedBets.length <= 3 ? sicComboBonus : 0,
+          sicSubRoll: dBlitz || loneSum417 ? 1 : 0,
         },
       });
 
@@ -7428,6 +7489,11 @@ export default function CasinoGames() {
   // ROULETTE STATE
   // ==========================================
   const [rouletteBets, setRouletteBets] = useState(/** @type {any[]} */ ([]));
+  // HEIST: a straight-up number that wins is burned for the rest of the run.
+  const [rouletteBurnedNumbers, setRouletteBurnedNumbers] = useState(/** @type {string[]} */ ([]));
+  useEffect(() => {
+    if (heistMode) setRouletteBurnedNumbers([]);
+  }, [heistMode, heistRun?.id]);
   // Challenge runs start on the single-zero wheel and may switch wheels freely.
   const [rouletteWheel, setRouletteWheel] = useState(/** @type {'single'|'double'|'triple'} */ ('single'));
   const rouletteWheelNumbers =
@@ -7435,7 +7501,7 @@ export default function CasinoGames() {
   // The felt, the wheel and the straight-up payout all follow the same variant.
   const rouletteVariant = isAdvantage
     ? 'single'
-    : challengeMode
+    : challengeMode || heistMode
     ? rouletteWheel
     : isRigged
     ? 'triple'
@@ -9026,9 +9092,13 @@ export default function CasinoGames() {
       return;
     }
 
-    if (challengeMode && type === 'straight' && sortedNums.length === 1 && challengeWonNumbers.includes(String(sortedNums[0]))) {
-      setRouletteError('This number already hit its straight-up in this challenge.');
-      return;
+    if ((challengeMode || heistMode) && type === 'straight' && sortedNums.length === 1) {
+      const num = String(sortedNums[0]);
+      const locked = challengeMode ? challengeWonNumbers.includes(num) : rouletteBurnedNumbers.includes(num);
+      if (locked) {
+        setRouletteError('This number already hit its straight-up and is burned for the rest of the run.');
+        return;
+      }
     }
 
     const maxBet = getRouletteMaxBet(type);
@@ -9090,6 +9160,10 @@ export default function CasinoGames() {
     setRouletteError('');
     const key = getRouletteBetKey(type, label);
     const sortedNums = [...numbers].sort((a, b) => String(a).localeCompare(String(b)));
+    if (heistMode && type === 'straight' && sortedNums.length === 1 && rouletteBurnedNumbers.includes(String(sortedNums[0]))) {
+      setRouletteError('This number already hit its straight-up and is burned for the rest of the run.');
+      return;
+    }
     setRouletteInputTexts((prev) => ({ ...prev, [key]: text }));
 
     const parsed = parseBetInput(text);
@@ -9209,8 +9283,8 @@ export default function CasinoGames() {
       }
     });
 
-    const netWin = Math.round(totalPayout - totalWager);
-    const newBal = Math.round(startBankroll + netWin);
+    const netWin = roundUnits(totalPayout - totalWager);
+    const newBal = Math.max(0, roundUnits(startBankroll + netWin));
     recordChallenge(recordRouletteSpin, {
       number: winningNum,
       straightBets: normalizedBets.filter((b) => b.type === 'straight').flatMap((b) => b.numbers),
@@ -9227,8 +9301,22 @@ export default function CasinoGames() {
     const single = straightBets.length === 1 && straightBets[0].numbers.length === 1 ? String(straightBets[0].numbers[0]) : null;
     if (single && rouletteRepeatRef.current.number === single) rouletteRepeatRef.current.count += 1;
     else rouletteRepeatRef.current = { number: single, count: single ? 1 : 0 };
-    const zeroStraightWin = straightWins.some((b) => ['0', '00', '000'].includes(String(b.numbers[0])));
-    const repeatedStraightWin = Boolean(single) && rouletteRepeatRef.current.count >= 5;
+    const insideTypes = new Set(['straight', 'green', 'split', 'street', 'trio', 'corner', 'first4', 'basket', 'sixline']);
+    const insideBets = normalizedBets.filter((b) => insideTypes.has(b.type));
+    const winningInside = insideBets.filter((b) => b.numbers.map(String).includes(String(winningNum)));
+    const insideNumbersCovered = new Set(insideBets.flatMap((b) => b.numbers.map(String))).size;
+    const winningSets = winningInside.map((b) => new Set(b.numbers.map(String)));
+    const hasOverlap = winningSets.some((a, i) => winningSets.slice(i + 1).some((b) => [...a].some((n) => b.has(n))));
+    const rouComboWin = winningInside.length >= 2 && hasOverlap && insideNumbersCovered <= 6;
+    // HEIST D: only the double-zero basket, with no other wager on the board.
+    const rouBasketOnlyWin =
+      rouletteWheel === 'double' &&
+      normalizedBets.length === 1 && normalizedBets[0].type === 'basket' && normalizedBets[0].numbers.map(String).includes(String(winningNum));
+    if (heistMode && straightWins.length > 0) {
+      const burn = [...new Set(straightWins.flatMap((b) => b.numbers.map(String)))];
+      setRouletteBurnedNumbers((prev) => [...new Set([...prev, ...burn])]);
+      setRouletteBets((prev) => prev.filter((b) => !(b.type === 'straight' && b.numbers.map(String).some((n) => burn.includes(n)))));
+    }
     updateSessionStats(netWin, newBal, {
       checkBust: true,
       incrementRound: true,
@@ -9238,7 +9326,8 @@ export default function CasinoGames() {
       heistEvent: {
         rouStraightWins: straightWins.length,
         rouDozenHits,
-        rouSub: zeroStraightWin || repeatedStraightWin,
+        rouComboWin,
+        rouSub: rouBasketOnlyWin,
       },
     });
     setRouletteHistory((prev) => [winningNum, ...prev].slice(0, 18));
@@ -9259,8 +9348,9 @@ export default function CasinoGames() {
 
     const normalizedBets = normalizeRouletteBetsBeforeSpin();
     const totalWager = normalizedBets.reduce((s, b) => s + b.wager, 0);
-    if (totalWager < currentRouletteTier.minBet) {
-      setRouletteError(`Minimum total wager for this table tier is ${money(currentRouletteTier.minBet)}.`);
+    const minWager = heistMode ? Math.max(1, currentRouletteTier.minBet) : currentRouletteTier.minBet;
+    if (totalWager < minWager) {
+      setRouletteError(`Minimum total wager for this table tier is ${money(minWager)}.`);
       return;
     }
     if (totalWager > bankroll) {
@@ -9579,7 +9669,8 @@ export default function CasinoGames() {
     const totalSide = sumBaccaratSideBets(normSide);
     const totalAllBets = totalMain + totalSide;
 
-    if (totalMain < currentBaccaratTier.minBet) {
+    // Heist objective D needs side-bet-only hands, so the main-bet floor yields when a side bet is live.
+    if (totalMain < currentBaccaratTier.minBet && !(heistMode && totalSide > 0)) {
       setBaccaratError(`At least one main bet (Player, Banker, or Tie) must meet table minimum ${money(currentBaccaratTier.minBet)}`);
       return;
     }
@@ -9650,12 +9741,18 @@ export default function CasinoGames() {
           bacThreeCard:
             (winner === 'player' && (normMain.player || 0) > 0 && finalPCards.length === 3) ||
             (winner === 'banker' && (normMain.banker || 0) > 0 && finalBCards.length === 3),
+          bacNatural9:
+            winner === 'player' && pInit === 9 && (normMain.player || 0) > 0
+              ? bInit === 8 ? 2 : 1
+              : winner === 'banker' && bInit === 9 && (normMain.banker || 0) > 0
+                ? pInit === 8 ? 2 : 1
+                : 0,
           bacSub:
-            ((normMain.tie || 0) > 0 && winner === 'tie') ||
-            (netProfit > 0 &&
-              winner === 'banker' &&
-              (normMain.banker || 0) > 0 &&
-              ((normSide.playerPair || 0) > 0 || (normSide.playerDragon || 0) > 0)),
+            (normMain.player || 0) === 0 &&
+            (normMain.banker || 0) === 0 &&
+            ((winner === 'tie' && (normSide.tie || 0) > 0) ||
+              (pPair2 && (normSide.playerPair || 0) > 0) ||
+              (bPair2 && (normSide.bankerPair || 0) > 0)),
         },
       });
 
@@ -10620,7 +10717,7 @@ export default function CasinoGames() {
                 <Layers size={13} className="text-amber-400" />
                 <span>{heistMode ? 'The House Deck Heist:' : challengeMode ? 'Challenge:' : 'Session:'} <strong className="text-amber-300">{heistMode ? (heistGame(heistRun, heistEntryGame)?.name || 'Heist') : challengeMode ? activeChallengeRun?.name : (currentSession?.name || 'Active Session')}</strong></span>
                 <span>·</span>
-                <span>Bankroll: <strong className="text-emerald-300">{money(bankroll)}</strong></span>
+                <span>Bankroll: <strong className="text-emerald-300">{heistMode ? formatBankroll(bankroll) : money(bankroll)}</strong></span>
               </div>
               <h2 className="text-xl font-black text-amber-300">
                 Select Casino Game
@@ -11511,8 +11608,7 @@ export default function CasinoGames() {
                     <p className="text-[11px] text-amber-200/80">
                       Only these objective rules count toward this run&apos;s cards. Standard game rules still apply at the table.
                     </p>
-                    {slot('Card Slot 1 · Objectives A + B', ['a', 'b'])}
-                    {slot('Card Slot 2 · Objectives C + D', ['c', 'd'])}
+                    {slot('Heist Objectives', ['a', 'b', 'c', 'd'])}
                   </div>
                 );
               })()
@@ -13727,7 +13823,7 @@ export default function CasinoGames() {
             <Trophy size={14} className="text-amber-300" />
             <span>{activeChallengeRun.name}</span>
             <span className="font-mono text-amber-300">
-              Bankroll: {(activeChallengeRun.bankroll ?? 0).toLocaleString()} units
+              Bankroll: {formatBankroll(activeChallengeRun.bankroll ?? 0)} units
             </span>
             <span className="text-amber-200/70">Bets 1-{CHALLENGE_MAX_BET} units</span>
           </div>
@@ -13748,7 +13844,7 @@ export default function CasinoGames() {
               <Trophy size={14} className="text-amber-300" />
               <span>{heistGame(heistRun, heistEntryGame)?.name}</span>
               <span className="font-mono text-amber-300">
-                Bankroll: {(heistRun.bankroll || 0).toLocaleString()} units
+                Bankroll: {formatBankroll(heistRun.bankroll || 0)} units
               </span>
               <span className="text-amber-200/70">Round {heistRun.rounds || 0}</span>
               <span className="text-amber-200/70">Cards {heistCardCount(heistRun)}/40</span>
@@ -13792,18 +13888,12 @@ export default function CasinoGames() {
             return (
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-lg border border-amber-400/30 bg-black/20 px-2 py-1.5">
-                  <div className="mb-1 text-[9px] font-black uppercase tracking-wide text-amber-300">
-                    Card Slot 1 · Complete A + B to unlock
-                  </div>
                   <div className="flex flex-col gap-1.5">
                     {bar('a')}
                     {bar('b')}
                   </div>
                 </div>
                 <div className="rounded-lg border border-amber-400/30 bg-black/20 px-2 py-1.5">
-                  <div className="mb-1 text-[9px] font-black uppercase tracking-wide text-amber-300">
-                    Card Slot 2 · Complete C + D to unlock
-                  </div>
                   <div className="flex flex-col gap-1.5">
                     {bar('c')}
                     {bar('d')}
@@ -13838,11 +13928,11 @@ export default function CasinoGames() {
       ) : activeGame === 'doubledownmadness' ? (
         <DoubleDownMadnessGame ctx={{ activeChallengeId: activeChallengeRun?.challengeId || null, bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordDdmRound, payload) }} />
       ) : activeGame === 'roulette' ? (
-        <RouletteGame ctx={{ currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged, isUnfair, lastRouletteBets, money, onWheelTransitionEnd: finalizeRouletteSpin, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber }} />
+        <RouletteGame ctx={{ currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged, isUnfair, lastRouletteBets, money, onWheelTransitionEnd: finalizeRouletteSpin, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, challengeWonNumbers, heistMode, heistWonNumbers: rouletteBurnedNumbers, setRouletteSelectedChip, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
         <BaccaratGame ctx={{ baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isRigged, isUnfair, money, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
-        <CrapsGame ctx={{ crapsBonusBetLive, crapsBets, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentSession: activeStatsEntity, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, isAdvantage, isRigged, isUnfair, money, setCrapsBets, setCrapsError, setCrapsSelectedChip, syncCrapsInputTextsFromBets }} />
+        <CrapsGame ctx={{ crapsBonusBetLive, crapsBets, heistMode, crapsDontPassHits, crapsHistory, crapsHitsTracker, crapsInputTexts, crapsLastBets, crapsLastDice, crapsPassHits, crapsPoint, crapsResultBanner, crapsRolling, crapsSelectedChip, crapsShooterStreak, currentCrapsTier, currentSession: activeStatsEntity, handleAddCrapsBet, handleClearAllCrapsBets, handleClearSingleRollBets, handleCrapsInputBlur, handleCrapsInputChange, handleRebetCraps, handleRollCraps, isAdvantage, isRigged, isUnfair, money, setCrapsBets, setCrapsError, setCrapsSelectedChip, syncCrapsInputTextsFromBets }} />
       ) : activeGame === 'ultimateth' ? (
         <UltimateTexasHoldemGame ctx={{ bankroll, currentUthTier, handleAddUthChip, handleClearAllUthBets, handleDealUth, handleNextUthHand, handleRebetUth, handleUthFlopCheck, handleUthFlopPlay, handleUthTurnCheck, handleUthTurnPlay, handleUthInputBlur, handleUthInputChange, handleUthPreflopCheck, handleUthPreflopPlay, handleUthRiverFold, handleUthRiverPlay, isAdvantage, isRigged, isUnfair, money, setUthSelectedChip, uthBets, uthCardsRevealed, uthCommunityCards, uthDealerCards, uthDealerHandEval, uthDealerQualifies, uthDealing, uthError, uthInputTexts, uthLastBets, uthPlayerCards, uthResultBanner, uthSelectedChip, uthStage }} />
       ) : activeGame === 'threecard' ? (
