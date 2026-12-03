@@ -5,17 +5,6 @@ description: "Every release of Live Casino, newest first."
 
 # Version History
 
-## 1.9.0 — 2026-12-03 — Power Blackjack & Casino Hold'em
-
-* **New game: Power Blackjack** — 8 decks with every `9` and `10` removed (352 cards), played on a violet felt, where a **Power Down** of `2x`, `3x` or `4x` on any first two cards adds `1x`, `2x` or `3x` your bet and deals exactly one more card.
-* Two or three side bets are drawn from **Any Pair, 21+3, Hot 3 and Bust It** when a table opens, and Bust It pays by the dealer's bust card count up to `250:1` for eight or more cards.
-* **New game: Casino Hold'em** — two-card Hold'em against the dealer with a single fold-or-call decision for `2x` the Ante (`3x` on Rigged tables), an automatic Ante Bonus on a qualifying win and the **AA Bonus** settled on your hole cards plus the flop.
-* The Casino Hold'em felt matches the live table: **Ante** and **Play** on the bottom row with the **AA Bonus** between and above them, so the three spots form a triangle.
-* Both games ship in all four House Rule modes with their own paytables, and with their own shortcuts: `D`/`2`, `T`/`3` and `Q`/`4` for the Power Downs, and `D` deal, `C` call, `F` fold, `N` next hand and `R` rebet at Casino Hold'em.
-* The Power Down multiplier badge beside your hand total now shows the multiplier you took — `2x`, `3x` or `4x` — instead of always reading `2x`.
-* The floor is now **23 games**; the challenge and House Deck Heist line-ups are unchanged.
-* New docs pages for [Power Blackjack](/gameplay/blackjack-games/power-blackjack) and [Casino Hold'em](/gameplay/poker-games/casino-holdem).
-
 ## 1.8.0 — 2026-12-03 — The House Deck Heist
 
 * **New endgame mode: The House Deck Heist** — one run starting at 2,500 units across 20 random games (40 cards), played from the start-screen banner or `/heist`.
@@ -29,23 +18,29 @@ description: "Every release of Live Casino, newest first."
 * Every chip row now starts with a **0.25 chip** (0.25, 1, 2, 5), so side bets can be as low as 0.25 and surrendering can never cost you nothing.
 * New docs tab with the full heist rules.
 
+## 1.7.0 — 2026-12-02 — Challenges, Power Blackjack and Casino Hold'em
 
-## 1.7.0 — 2026-12-02 — Challenges, categories and eight new poker challenges
-
-* **Challenges**: solo goals you play from a start-screen card, the header or `/casino?challenges=1`, each on its own isolated bankroll with a stats page and a saved best result.
+* **Challenges**: solo goals you play from a start-screen card, the header or `/casino?challenges=1`, each on its own isolated bankroll with a stats page and a saved best result. A challenge never creates a session, so it never appears in the start screen's in-progress sessions, and starting a solo session opens that new session instead of dropping you back into the challenge you were playing.
 * Challenge bankrolls are counted in units, one chip on screen per unit, with wagers from 1 to 10 units and chip buttons for 1, 2 and 5.
+* The Challenges list opens on four category cards — **The Big Four**, **Poker Games**, **Blackjack Games** and **Luck Games** — each showing how many of its challenges are complete. Click one to see the full list for that category, and **All categories** takes you back.
 * Roulette's challenge greys out a straight-up number once it has been won, while splits, streets, corners and six-liners stay playable, and the triple-zero wheel gained an 11:1 green bet on 0, 00 and 000.
-* New docs section for challenges: one page per game that has one, grouped into The Big Four, Poker Games, Blackjack Games and Luck Games.
-* The Challenges list now opens on four category cards — **The Big Four**, **Poker Games**, **Blackjack Games** and **Luck Games** — each showing how many of its challenges are complete. Click one to see the full list for that category, and **All categories** takes you back.
-* **New challenge: Caribbean Stud — Qualify Conqueror.** On a 300-unit bankroll, beat a qualifying dealer with every rank from High Card to Full House, beat a non-qualifying dealer 25 times, and beat a qualifying dealer 25 times in total (57 completions).
-* **New challenge: Crazy 4 Poker — Raise & Rank Sweep.** On a 275-unit bankroll, win 20 hands on a full 3x Play raise, win with every 4-card rank from High Card to Four of a Kind, win 15 Queens Up bets and trigger the Super Bonus 5 times (47 completions).
-* **New challenges for 3 Card Poker — Ante Artist (51 goals) and Side Bet Specialist (19 goals).** Sweep every 3-card rank on the main Ante and Play bets, or take the Pair Plus and 6-Card Bonus route on a separate 250-unit bankroll.
-* **New challenge: DJ Wild Poker — Wild Rank Sweep.** On a 275-unit bankroll, win with every rank from three of a kind to five of a kind, split 25 main-hand wins between natural and wild hands, win 20 Trips bets, and land 3 Bad Beat payouts or 10 Blind bonuses of a straight or better (53 completions).
-* **New challenge: Face Up Pai Gow — Split & Sweep.** On a 150-unit bankroll, sweep both hands 20 times after splitting two pair, win with every back-hand rank, push on Ace High 5 times and win 15 Fortune Bonuses (47 completions).
-* **New challenge: Mississippi Stud — Street Sweeper.** On a 250-unit bankroll, hit every paytable rank from the pair push band to Full House, win 10 hands on full 3x raises and win 20 3 Card Bonuses (37 completions).
-* **New challenge: Let It Ride — Ride or Die.** On a 200-unit bankroll, win with every paying rank, win 15 hands with all three bets riding to the river and win 25 3 Card Bonuses (46 completions).
-* Playing a challenge no longer creates a session, so it never shows up in the start screen's in-progress sessions. Starting a solo session now always opens that new session instead of dropping you back into the challenge you were playing.
-* New docs pages for every challenge above, and the Challenges overview explains the category menu.
+* The poker room gets its own challenge ladders, one or two goals per game:
+* **Caribbean Stud — Qualify Conqueror.** On a 300-unit bankroll, beat a qualifying dealer with every rank from High Card to Full House, beat a non-qualifying dealer 25 times, and beat a qualifying dealer 25 times in total (57 completions).
+* **Crazy 4 Poker — Raise & Rank Sweep.** On a 275-unit bankroll, win 20 hands on a full 3x Play raise, win with every 4-card rank from High Card to Four of a Kind, win 15 Queens Up bets and trigger the Super Bonus 5 times (47 completions).
+* **3 Card Poker — Ante Artist.** On a 250-unit bankroll, sweep every 3-card rank on the main Ante and Play bets (51 completions).
+* **3 Card Poker — Side Bet Specialist.** On its own 250-unit bankroll, take the Pair Plus and 6-Card Bonus route (19 completions).
+* **DJ Wild Poker — Wild Rank Sweep.** On a 275-unit bankroll, win with every rank from three of a kind to five of a kind, split 25 main-hand wins between natural and wild hands, win 20 Trips bets, and land 3 Bad Beat payouts or 10 Blind bonuses of a straight or better (53 completions).
+* **Face Up Pai Gow — Split & Sweep.** On a 150-unit bankroll, sweep both hands 20 times after splitting two pair, win with every back-hand rank, push on Ace High 5 times and win 15 Fortune Bonuses (47 completions).
+* **Mississippi Stud — Street Sweeper.** On a 250-unit bankroll, hit every paytable rank from the pair push band to Full House, win 10 hands on full 3x raises and win 20 3 Card Bonuses (37 completions).
+* **Let It Ride — Ride or Die.** On a 200-unit bankroll, win with every paying rank, win 15 hands with all three bets riding to the river and win 25 3 Card Bonuses (46 completions).
+* **New game: Power Blackjack** — 8 decks with every `9` and `10` removed (352 cards), played on a violet felt, where a **Power Down** of `2x`, `3x` or `4x` on any first two cards adds `1x`, `2x` or `3x` your bet and deals exactly one more card.
+* Two or three side bets are drawn from **Any Pair, 21+3, Hot 3 and Bust It** when a Power Blackjack table opens, and Bust It pays by the dealer's bust card count up to `250:1` for eight or more cards.
+* **New game: Casino Hold'em** — two-card Hold'em against the dealer with a single fold-or-call decision for `2x` the Ante (`3x` on Rigged tables), an automatic Ante Bonus on a qualifying win and the **AA Bonus** settled on your hole cards plus the flop.
+* The Casino Hold'em felt matches the live table: **Ante** and **Play** on the bottom row with the **AA Bonus** between and above them, so the three spots form a triangle.
+* Both new games ship in all four House Rule modes with their own paytables and shortcuts: `D`/`2`, `T`/`3` and `Q`/`4` for the Power Downs, and `D` deal, `C` call, `F` fold, `N` next hand and `R` rebet at Casino Hold'em.
+* The Power Down multiplier badge beside your hand total shows the multiplier you took — `2x`, `3x` or `4x` — instead of always reading `2x`.
+* The floor is now **23 games**.
+* New docs: a page for every game that has a challenge, a Challenges overview that explains the category menu, and gameplay pages for [Power Blackjack](/gameplay/blackjack-games/power-blackjack) and [Casino Hold'em](/gameplay/poker-games/casino-holdem).
 
 ## 1.6.0 — 2026-11-30 — Double Down Madness
 
