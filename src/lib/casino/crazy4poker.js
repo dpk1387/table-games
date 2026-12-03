@@ -1,3 +1,5 @@
+import { roundUnits } from './bets';
+
 // Crazy 4 Poker: five cards each, the best four-card hand counts.
 // Ranking: High Card < Pair < Two Pair < Three of a Kind < Straight
 // < Flush < Straight Flush < Four of a Kind.
@@ -235,7 +237,7 @@ export function evaluateCrazy4({
   const queensMult = getCrazy4QueensUpMultiplier(pHand, isUnfairMode);
   if (queensUp > 0) {
     queensReturn = queensMult > 0 ? queensUp * (queensMult + 1) : 0;
-    notes.push(queensMult > 0 ? `Queens Up (${pHand.name}): +${format(Math.round(queensUp * queensMult))}` : `Queens Up: -${format(queensUp)}`);
+    notes.push(queensMult > 0 ? `Queens Up (${pHand.name}): +${format(roundUnits(queensUp * queensMult))}` : `Queens Up: -${format(queensUp)}`);
   }
 
   // DiamondZ counts diamonds across all 10 dealt cards, independent of fold/main hand.
@@ -246,9 +248,9 @@ export function evaluateCrazy4({
     isRigged: isRiggedMode,
   });
   if (diamondz > 0) {
-    diamondzReturn = Math.round(diamondz * diamondzEval.returnMultiplier);
+    diamondzReturn = roundUnits(diamondz * diamondzEval.returnMultiplier);
     if (diamondzEval.outcome === 'win') {
-      const profit = Math.round(diamondzReturn - diamondz);
+      const profit = roundUnits(diamondzReturn - diamondz);
       notes.push(`DiamondZ (${diamondzEval.count}♦): +${format(profit)}`);
     } else if (diamondzEval.outcome === 'push') {
       notes.push(`DiamondZ (${diamondzEval.count}♦ A/K): Push`);
@@ -263,7 +265,7 @@ export function evaluateCrazy4({
   const superMult = getCrazy4SuperBonusMultiplier(pHand, isUnfairMode);
   if (straightPlus && superMult > 0) {
     superReturn = superBonus * (superMult + 1);
-    notes.push(`Super Bonus (${pHand.isFourAces ? 'Four Aces' : pHand.name}): +${format(Math.round(superBonus * superMult))}`);
+    notes.push(`Super Bonus (${pHand.isFourAces ? 'Four Aces' : pHand.name}): +${format(roundUnits(superBonus * superMult))}`);
   } else if (isFold) {
     notes.push(`Super Bonus: -${format(superBonus)}`);
   } else if (!dealerQualifies) {
@@ -309,9 +311,9 @@ export function evaluateCrazy4({
 
   const mainInvested = ante + play;
   const sideInvested = superBonus + queensUp + diamondz;
-  const mainNet = Math.round(mainReturns - mainInvested);
-  const sideNet = Math.round(superReturn + queensReturn + diamondzReturn - sideInvested);
-  const returns = Math.round(mainReturns + superReturn + queensReturn + diamondzReturn);
+  const mainNet = roundUnits(mainReturns - mainInvested);
+  const sideNet = roundUnits(superReturn + queensReturn + diamondzReturn - sideInvested);
+  const returns = roundUnits(mainReturns + superReturn + queensReturn + diamondzReturn);
 
   return {
     pHand,
@@ -322,7 +324,7 @@ export function evaluateCrazy4({
     totalInvested: mainInvested + sideInvested,
     mainNet,
     sideNet,
-    netProfit: Math.round(returns - (mainInvested + sideInvested)),
+    netProfit: roundUnits(returns - (mainInvested + sideInvested)),
     maxPlayMultiplier: getCrazy4MaxPlayMultiplier(pHand, { isUnfair: isUnfairMode, isRigged: isRiggedMode }),
     notes,
     qualifyNote: dealerQualifies ? `Dealer: ${dHand.name}` : `Dealer: ${dHand.name} (No Qualify)`,

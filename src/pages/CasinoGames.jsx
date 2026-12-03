@@ -1540,23 +1540,22 @@ export default function CasinoGames() {
   };
 
   const getRestorableTcpBets = (prevBets, availBankroll) => {
-    const ante = Math.max(0, Math.round(prevBets?.ante || 0));
-    const pairPlus = Math.max(0, Math.round(prevBets?.pairPlus || 0));
-    const sixCard = Math.max(0, Math.round(prevBets?.sixCard || 0));
-    const needed = ante * 2 + pairPlus + sixCard;
-    if ((ante > 0 || pairPlus > 0 || sixCard > 0) && needed <= availBankroll) {
-      return {
-        bets: { ante, pairPlus, sixCard, play: 0 },
-        texts: {
-          ante: ante > 0 ? money(ante) : '0',
-          pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
-          sixCard: sixCard > 0 ? money(sixCard) : '0',
-        },
-      };
-    }
+    // Keep the last side bets across hands; shrink them only when the bankroll
+    // cannot cover them, instead of wiping the whole bet layout.
+    const room = Math.max(0, roundUnits(availBankroll));
+    const ante = Math.min(Math.max(0, roundUnits(prevBets?.ante || 0)), Math.floor((room / 2) * 4) / 4);
+    const pairPlus = Math.min(Math.max(0, roundUnits(prevBets?.pairPlus || 0)), Math.max(0, room - ante * 2));
+    const sixCard = Math.min(
+      Math.max(0, roundUnits(prevBets?.sixCard || 0)),
+      Math.max(0, room - ante * 2 - pairPlus),
+    );
     return {
-      bets: { ante: 0, pairPlus: 0, sixCard: 0, play: 0 },
-      texts: { ante: '0', pairPlus: '0', sixCard: '0' },
+      bets: { ante, pairPlus, sixCard, play: 0 },
+      texts: {
+        ante: ante > 0 ? money(ante) : '0',
+        pairPlus: pairPlus > 0 ? money(pairPlus) : '0',
+        sixCard: sixCard > 0 ? money(sixCard) : '0',
+      },
     };
   };
 
@@ -2982,6 +2981,7 @@ export default function CasinoGames() {
       gameKey: 'ultimateth',
       heistEvent: {
         uthCheckRaise: uthWon && ['flop', 'turn', 'river'].includes(raise.stage) ? 1 : 0,
+        uthFlushPlus: uthWon && ev.pHand.category >= 5 ? (ev.pHand.category >= 8 ? 2 : 1) : 0,
         uthFourX: uthWon && raise.stage === 'preflop' && raise.multiplier === 4 && !uthTrashHand ? 1 : 0,
         uthSubTrash: uthWon && raise.stage === 'preflop' && raise.multiplier === 4 && uthTrashHand ? 1 : 0,
       },
@@ -3339,7 +3339,8 @@ export default function CasinoGames() {
       heistEvent: {
         tcpBeatQualified: tcpWon && ev.dealerQualifies && tcpPlayable ? 1 : 0,
         tcpBonusWins,
-        tcpSubWeakRaise: tcpWon && ev.pHand.category === 0 && ev.pHand.highVal <= 10 ? 1 : 0,
+        tcpStraightTrips: tcpWon && ev.pHand.category >= 4 ? (ev.pHand.category >= 5 ? 2 : 1) : 0,
+        tcpSubWeakRaise: tcpWon && ev.pHand.category === 0 && (ev.pHand.tie?.[0] || 0) <= 11 ? 1 : 0,
       },
     });
     setTcpResultBanner({
@@ -3620,7 +3621,8 @@ export default function CasinoGames() {
       const newBal = Math.max(0, bankroll + res.netProfit);
       // HEIST: Caribbean Stud objective telemetry.
       const cspPlayed = !isFold && (bets.raise || 0) > 0;
-      const cspWon = cspPlayed && res.mainNet > 0 && res.dealerQualifies;
+      const cspWonNoQual = cspPlayed && res.mainNet > 0;
+      const cspWon = cspWonNoQual && res.dealerQualifies;
       const upKey = (dCards[0] || revealed[0])?.rank;
       const upValue = upKey === 'A' ? 14 : ['K', 'Q', 'J', '10'].includes(upKey) ? 10 : Number(upKey) || 0;
       updateSessionStats(res.netProfit, newBal, {
@@ -3630,10 +3632,15 @@ export default function CasinoGames() {
         sideNetDelta: res.sideNet,
         gameKey: 'caribbeanstud',
         heistEvent: {
-          cspBeatQualified: cspWon && res.pHand.category <= 1 ? 1 : 0,
-          cspBeatTwoPair: cspWon && res.pHand.category >= 2 ? 1 : 0,
+          cspBeatQualified: cspWon && (
+            res.pHand.category === 1 ||
+            res.pHand.category === 2 ||
+            (res.pHand.category === 0 && (res.pHand.tie?.[0] || 0) >= 14 && (res.pHand.tie?.[1] || 0) >= 13)
+          ) ? 1 : 0,
+          cspBeatTwoPair: cspWon && res.pHand.category >= 2 && res.dHand.category >= 2 ? 1 : 0,
+          cspTripsPlus: cspWon && res.pHand.category >= 3 ? 1 : 0,
           cspSubRaise:
-            cspWon && res.pHand.category === 0 && res.pHand.highVal <= 11 && upValue >= 7 && upValue <= 10 ? 1 : 0,
+            cspWonNoQual && res.pHand.category === 0 && (res.pHand.tie?.[0] || 0) <= 11 && upValue >= 7 && upValue <= 10 ? 1 : 0,
         },
       });
       setCspResultBanner({
@@ -4068,13 +4075,13 @@ export default function CasinoGames() {
 
   // Super Bonus is mandatory and always matches the Ante, so both move together.
   const applyC4Ante = React.useCallback((nextAnte) => {
-    const ante = Math.max(0, Math.round(nextAnte || 0));
+    const ante = Math.max(0, roundUnits(nextAnte || 0));
     setC4Bets((prev) => ({ ...prev, ante, superBonus: ante }));
     setC4InputTexts((prev) => ({ ...prev, ante: ante > 0 ? money(ante) : '0', superBonus: ante > 0 ? money(ante) : '0' }));
   }, [money]);
 
   const c4MaxAnte = () => {
-    const half = Math.floor((bankroll - (c4Bets.queensUp || 0) - (c4Bets.diamondz || 0)) / 2);
+    const half = roundUnits((bankroll - (c4Bets.queensUp || 0) - (c4Bets.diamondz || 0)) / 2);
     return Math.max(0, Math.min(currentC4Tier.maxBet, half));
   };
 
@@ -4160,9 +4167,9 @@ export default function CasinoGames() {
 
   const handleRebetC4 = () => {
     if (c4Dealing || c4Stage !== 'betting') return;
-    const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
-    const queensUp = Math.max(0, Math.min(Math.round(c4LastBets.queensUp || 0), Math.max(0, bankroll - ante * 2)));
-    const diamondz = Math.max(0, Math.min(Math.round(c4LastBets.diamondz || 0), Math.max(0, bankroll - ante * 2 - queensUp)));
+    const ante = Math.max(0, roundUnits(c4LastBets.ante || 0));
+    const queensUp = Math.max(0, Math.min(roundUnits(c4LastBets.queensUp || 0), Math.max(0, bankroll - ante * 2)));
+    const diamondz = Math.max(0, Math.min(roundUnits(c4LastBets.diamondz || 0), Math.max(0, bankroll - ante * 2 - queensUp)));
     if (ante <= 0 || ante * 2 + queensUp + diamondz > bankroll) {
       applyC4Ante(0);
       return;
@@ -4224,7 +4231,7 @@ export default function CasinoGames() {
     // HEIST: Crazy 4 raise-size telemetry.
     const c4Mult = (bets.ante || 0) > 0 ? Math.round((bets.play || 0) / bets.ante) : 0;
     const c4Won = !isFold && c4Mult > 0 && res.mainNet > 0;
-    const c4PairAces = res.pHand.category === 1 && (res.pHand.highVal || 0) >= 14;
+    const c4PairAces = res.pHand.category === 1 && (res.pHand.tie?.[0] || 0) >= 14;
     updateSessionStats(res.netProfit, newBal, {
       checkBust: true,
       incrementRound: true,
@@ -4232,9 +4239,9 @@ export default function CasinoGames() {
       sideNetDelta: res.sideNet,
       gameKey: 'crazy4poker',
       heistEvent: {
-        c4OneX: c4Won && c4Mult === 1 && (res.pHand.category >= 1 || (res.pHand.highVal || 0) >= 13) ? 1 : 0,
+        c4OneX: c4Won && c4Mult === 1 && (res.pHand.category >= 1 || (res.pHand.tie?.[0] || 0) >= 13) ? 1 : 0,
         c4ThreeX: c4Won && c4Mult >= 3 && (res.pHand.category >= 2 || c4PairAces) ? 1 : 0,
-        c4SubOneX: c4Won && c4Mult === 1 && res.pHand.category === 0 && (res.pHand.highVal || 0) <= 12 ? 1 : 0,
+        c4SubOneX: c4Won && c4Mult === 1 && res.pHand.category === 0 && (res.pHand.tie?.[0] || 0) <= 11 ? 1 : 0,
       },
     });
     setC4ResultBanner({
@@ -4386,22 +4393,23 @@ export default function CasinoGames() {
     setC4PlayerCards([]);
     setC4DealerCards([]);
     setC4Error('');
-    const ante = Math.max(0, Math.round(c4LastBets.ante || 0));
-    const queensUp = Math.max(0, Math.round(c4LastBets.queensUp || 0));
-    const diamondz = Math.max(0, Math.round(c4LastBets.diamondz || 0));
-    if (ante > 0 && ante * 2 + queensUp + diamondz <= bankroll) {
-      setC4Bets({ ante, superBonus: ante, queensUp, diamondz, play: 0 });
-      setC4InputTexts({
-        ante: money(ante),
-        superBonus: money(ante),
-        queensUp: queensUp > 0 ? money(queensUp) : '0',
-        diamondz: diamondz > 0 ? money(diamondz) : '0',
-        play: '0',
-      });
-    } else {
-      setC4Bets({ ante: 0, superBonus: 0, queensUp: 0, diamondz: 0, play: 0 });
-      setC4InputTexts({ ante: '0', superBonus: '0', queensUp: '0', diamondz: '0', play: '0' });
-    }
+    // Keep the last Ante and side bets across hands; shrink them only when the
+    // bankroll cannot cover them, instead of wiping the whole bet layout.
+    const room = Math.max(0, roundUnits(bankroll));
+    const ante = Math.min(Math.max(0, roundUnits(c4LastBets.ante || 0)), Math.floor((room / 2) * 4) / 4);
+    const queensUp = Math.min(Math.max(0, roundUnits(c4LastBets.queensUp || 0)), Math.max(0, room - ante * 2));
+    const diamondz = Math.min(
+      Math.max(0, roundUnits(c4LastBets.diamondz || 0)),
+      Math.max(0, room - ante * 2 - queensUp),
+    );
+    setC4Bets({ ante, superBonus: ante, queensUp, diamondz, play: 0 });
+    setC4InputTexts({
+      ante: ante > 0 ? money(ante) : '0',
+      superBonus: ante > 0 ? money(ante) : '0',
+      queensUp: queensUp > 0 ? money(queensUp) : '0',
+      diamondz: diamondz > 0 ? money(diamondz) : '0',
+      play: '0',
+    });
   };
 
   // ==========================================
@@ -4475,9 +4483,9 @@ export default function CasinoGames() {
 
   const handleRebetHcf = () => {
     if (hcfDealing || hcfStage !== 'betting') return;
-    const ante = Math.max(0, Math.round(hcfLastBets.ante || 0));
-    const flushBonus = Math.max(0, Math.round(hcfLastBets.flushBonus || 0));
-    const straightFlushBonus = Math.max(0, Math.round(hcfLastBets.straightFlushBonus || 0));
+    const ante = Math.max(0, roundUnits(hcfLastBets.ante || 0));
+    const flushBonus = Math.max(0, roundUnits(hcfLastBets.flushBonus || 0));
+    const straightFlushBonus = Math.max(0, roundUnits(hcfLastBets.straightFlushBonus || 0));
     if (ante <= 0 || ante + flushBonus + straightFlushBonus > bankroll) {
       setHcfError('Not enough bankroll to repeat the last bet.');
       return;
@@ -4520,8 +4528,8 @@ export default function CasinoGames() {
       gameKey: 'highcardflush',
       heistEvent: {
         hcfSmallFlush: hcfWon && (hcfLen === 3 || hcfLen === 4) ? 1 : 0,
-        hcfBigFlush: hcfWon && (hcfLen >= 5 || hcfSf >= 3) ? 1 : 0,
-        hcfSubRaise: hcfWon && hcfLen === 3 && (res.pHand.tie?.[0] || 0) <= 7 ? 1 : 0,
+        hcfBigFlush: hcfWon && (hcfLen >= 5 || hcfSf >= 3) ? (hcfLen >= 6 || hcfSf >= 4 ? 2 : 1) : 0,
+        hcfSubRaise: hcfWon && hcfLen === 3 && (res.pHand.tie?.[0] || 0) <= 8 ? 1 : 0,
       },
     });
     setHcfResultBanner({
@@ -4668,9 +4676,9 @@ export default function CasinoGames() {
     setHcfPlayerCards([]);
     setHcfDealerCards([]);
     setHcfError('');
-    const ante = Math.max(0, Math.round(hcfLastBets.ante || 0));
-    const flushBonus = Math.max(0, Math.round(hcfLastBets.flushBonus || 0));
-    const straightFlushBonus = Math.max(0, Math.round(hcfLastBets.straightFlushBonus || 0));
+    const ante = Math.max(0, roundUnits(hcfLastBets.ante || 0));
+    const flushBonus = Math.max(0, roundUnits(hcfLastBets.flushBonus || 0));
+    const straightFlushBonus = Math.max(0, roundUnits(hcfLastBets.straightFlushBonus || 0));
     if (ante > 0 && ante + flushBonus + straightFlushBonus <= bankroll) {
       setHcfBets({ ante, flushBonus, straightFlushBonus, raise: 0 });
       setHcfInputTexts({

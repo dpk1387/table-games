@@ -100,16 +100,17 @@ export default function HighCardFlushGame({ ctx }) {
             )}
           </div>
           <div className="flex items-center gap-1 sm:gap-1.5">
-            {hcfDealerCards.length > 0
-              ? hcfDealerCards.map((c, i) => (
-                  <div
-                    key={`hcf-d-${i}`}
-                    className={`rounded-lg ${dealerHand && c.suit === dealerHand.suit ? 'ring-2 ring-teal-400/80 bg-teal-400/10' : ''}`}
-                  >
-                    <CardView card={c} size="small" />
-                  </div>
-                ))
-              : [0, 1, 2, 3, 4, 5, 6].map((i) => <CardView key={`hcf-db-${i}`} card={{ hidden: true }} size="small" />)}
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+              const c = hcfDealerCards[i];
+              return (
+                <div
+                  key={`hcf-d-${i}`}
+                  className={`rounded-lg ${c && dealerHand && c.suit === dealerHand.suit ? 'ring-2 ring-teal-400/80 bg-teal-400/10' : ''}`}
+                >
+                  <CardView card={c || { hidden: true }} size="small" />
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -333,16 +334,17 @@ export default function HighCardFlushGame({ ctx }) {
               )}
             </div>
             <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
-              {hcfPlayerCards.length > 0
-                ? hcfPlayerCards.map((c, i) => (
-                    <span
-                      key={`hcf-p-${i}`}
-                      className={`rounded-lg ${flushSuit && c.suit === flushSuit ? 'ring-2 ring-amber-400/80 bg-amber-400/10' : ''}`}
-                    >
-                      <CardView card={c} size="small" />
-                    </span>
-                  ))
-                : [0, 1, 2, 3, 4, 5, 6].map((i) => <CardView key={`hcf-pb-${i}`} card={{ hidden: true }} size="small" />)}
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+                const c = hcfPlayerCards[i];
+                return (
+                  <span
+                    key={`hcf-p-${i}`}
+                    className={`rounded-lg ${c && flushSuit && c.suit === flushSuit ? 'ring-2 ring-amber-400/80 bg-amber-400/10' : ''}`}
+                  >
+                    <CardView card={c || { hidden: true }} size="small" />
+                  </span>
+                );
+              })}
             </div>
           </div>
 

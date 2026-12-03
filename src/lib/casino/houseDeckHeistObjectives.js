@@ -120,33 +120,33 @@ export const HEIST_OBJECTIVES = {
   /* ---------------- Clubs wing — house-banked poker ---------------- */
   ultimateth: {
     a: count('Win 75 hands by checking pre-flop and raising on the Flop or River', 75, (e) => e.uthCheckRaise),
-    b: count('Hit 6 Flushes or Full Houses+ at showdown', 6, (e) => num(e.uthFlushPlus)),
+    b: points('Make 10 Flushes or better at showdown (Straight Flush or Royal Flush counts as 2)', 10, (e) => num(e.uthFlushPlus)),
     c: sideBet('Win 28 Trips side-bet payouts', 28, { rare: (e) => e.sideRare }),
     d: count('Win 12 hands with a 4x Pre-Flop raise using a bottom-30% trash hand', 12, (e) => e.uthSubTrash),
   },
   threecard: {
     a: count('Beat a qualifying dealer 85 times with Q-6-4 or better', 85, (e) => e.tcpBeatQualified),
-    b: count('Hit 8 Straights or Three of a Kinds (Straight Flush counts as 3)', 8, (e) => num(e.tcpStraightTrips)),
+    b: points('Hit 8 Three of a Kinds or better (Straight Flush or Mini Royal counts as 2)', 8, (e) => num(e.tcpStraightTrips)),
     c: sideBet('Win 32 Pair Plus or 6 Card Bonus payouts', 32, { rare: (e) => e.sideRare }),
-    d: count('Beat a qualifying dealer 15 times after raising with 10-high or worse', 15, (e) => e.tcpSubWeakRaise),
+    d: count('Win 15 hands after raising with Jack-high or worse', 15, (e) => e.tcpSubWeakRaise),
   },
   caribbeanstud: {
-    a: count('Beat an AK+ dealer 70 times with One Pair or standard Ace-King high', 70, (e) => e.cspBeatQualified),
-    b: count('Beat an AK+ dealer 8 times with Three of a Kind or better', 8, (e) => num(e.cspTripsPlus)),
-    c: sideBet('Win 25 2x-raised showdowns against a qualifying dealer with Two Pair+ or an AK kicker battle', 25, { rare: (e) => e.sideRare }),
-    d: count('Beat a qualifying dealer 10 times after a 2x raise with Jack-high or worse against 7–10', 10, (e) => e.cspSubRaise),
+    a: count('Beat a qualifying dealer 70 times with Ace-King high, One Pair or Two Pair', 70, (e) => e.cspBeatQualified),
+    b: count('Beat the dealer 5 times when both hands are Two Pair or better', 5, (e) => e.cspBeatTwoPair),
+    c: count('Beat a qualifying dealer 8 times with Three of a Kind or better', 8, (e) => e.cspTripsPlus),
+    d: count('Win 10 hands after a 2x raise with Jack-high or worse against a 7–10 upcard', 10, (e) => e.cspSubRaise),
   },
   crazy4poker: {
     a: count('Win 95 hands with a standard 1x Play raise (King-high or better)', 95, (e) => e.c4OneX),
     b: count('Win 10 hands with a 3x Play raise (Pair of Aces or better)', 10, (e) => e.c4ThreeX),
     c: sideBet('Win 30 Queens Up or Diamondz payouts', 30, { rare: (e) => e.sideRare }),
-    d: count('Win 14 hands after a 1x Play raise with Queen-high or worse', 14, (e) => e.c4SubOneX),
+    d: count('Win 14 hands after a 1x Play raise with Jack-high or worse', 14, (e) => e.c4SubOneX),
   },
   highcardflush: {
     a: count('Win 85 hands with a standard 3-card or 4-card Flush', 85, (e) => e.hcfSmallFlush),
-    b: count('Win 8 hands with a 5-card or 6-card Flush (6-card or Straight Flush counts as 2)', 8, (e) => num(e.hcfBigFlush)),
-    c: sideBet('Win 22 Flush Bonus or Straight Flush Bonus payouts', 22, { rare: (e) => e.sideRare }),
-    d: count('Win 12 hands after raising with a 7-high (or lower) 3-card Flush', 12, (e) => e.hcfSubRaise),
+    b: points('Win 8 hands with a 5+ card Flush or Straight Flush (6+ card Flush or 4+ card Straight Flush counts as 2)', 8, (e) => num(e.hcfBigFlush)),
+    c: sideBet('Win 14 Flush Bonus or Straight Flush Bonus payouts', 14, { rare: (e) => e.sideRare }),
+    d: count('Win 12 hands after raising with an 8-high (or lower) 3-card Flush', 12, (e) => e.hcfSubRaise),
   },
 
   /* ---------------- Diamonds wing — stud, wild, pai gow, specialty ---------------- */
