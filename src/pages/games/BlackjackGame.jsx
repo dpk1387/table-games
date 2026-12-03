@@ -21,21 +21,37 @@ const theme = {
   button: 'bg-emerald-900 hover:bg-emerald-800 text-emerald-200',
 };
 
-export default function BlackjackGame({ ctx }) {
-  const { isRigged, isUnfair } = ctx;
+export default function BlackjackGame({ ctx, gameMode = 'blackjack' }) {
+  const { isRigged, isUnfair, powerDealerHitsSoft17 } = ctx;
+  const isPower = gameMode === 'powerblackjack';
 
-  const variant = {
-    theme,
-    title: isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2',
-    subtitle: isRigged
-      ? 'DEALER HITS SOFT 17 · PUSHES ON 22 · NO DAS · DOUBLE 10/11 ONLY · INSURANCE 2:1'
-      : isUnfair
-      ? 'DEALER DRAWS TO 16 AND HITS SOFT 17 · INSURANCE PAYS 2 TO 1'
-      : 'DEALER DRAWS TO 16 AND STANDS ON ALL 17S · INSURANCE PAYS 2 TO 1',
-    allowSurrender: true,
-    doubleBlocked: (hand, info) =>
-      hand.cards.length !== 2 || (isRigged && (hand.isSplit || (info?.total !== 10 && info?.total !== 11))),
-  };
+  const variant = isPower
+    ? {
+        theme,
+        title: isRigged ? 'BLACKJACK PAYS 1 TO 1' : isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2',
+        subtitle: isRigged
+          ? '7s–10s REMOVED · 2x/3x ON HARD 9–11 · PUSH ON NO BUST IT'
+          : isUnfair
+          ? '8s–10s REMOVED · DEALER HITS SOFT 17 · NO 4x · NO SPLIT MULTIPLIERS'
+          : '9s & 10s REMOVED · 2x/3x/4x DOWN ON ANY TWO CARDS · ONE SPLIT',
+        allowSurrender: false,
+        doubleBlocked: () => true,
+        powerDownOnly: true,
+      }
+    : {
+        theme,
+        title: isUnfair ? 'BLACKJACK PAYS 6 TO 5' : 'BLACKJACK PAYS 3 TO 2',
+        subtitle: isRigged
+          ? 'DEALER HITS SOFT 17 · PUSHES ON 22 · NO DAS · DOUBLE 10/11 ONLY · INSURANCE 2:1'
+          : isUnfair
+          ? 'DEALER DRAWS TO 16 AND HITS SOFT 17 · INSURANCE PAYS 2 TO 1'
+          : 'DEALER DRAWS TO 16 AND STANDS ON ALL 17S · INSURANCE PAYS 2 TO 1',
+        allowSurrender: true,
+        doubleBlocked: (hand, info) =>
+          hand.cards.length !== 2 || (isRigged && (hand.isSplit || (info?.total !== 10 && info?.total !== 11))),
+      };
 
-  return <BlackjackTable ctx={ctx} variant={variant} />;
+  if (isPower && powerDealerHitsSoft17) variant.subtitle = '8s–10s REMOVED · DEALER HITS SOFT 17 · NO 4x · NO SPLIT MULTIPLIERS';
+
+  return <BlackjackTable ctx={ctx} variant={variant} gameMode={gameMode} />;
 }

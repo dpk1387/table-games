@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
-import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
+import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, createPowerBlackjackShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
 import { evaluateCaribbeanStud, getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS, isCaribbeanDealerQualified } from '@/lib/casino/caribbeanstud';
 import { evaluateCrazy4, best4CardHand, getCrazy4MaxPlayMultiplier, getCrazy4SuperBonusPaytable, getCrazy4QueensUpPaytable, getCrazy4QueensUpMultiplier, getCrazy4DiamondzPaytable, CRAZY4_HAND_ROWS, CRAZY4_DIAMONDZ_ROWS } from '@/lib/casino/crazy4poker';
 import { getSuperMatchPays } from '@/lib/casino/blackjackswitch';
@@ -33,7 +33,7 @@ import {
   sumBaccaratSideBets,
   evaluateBaccaratRound,
 } from '@/lib/casino/baccarat';
-import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
+import { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, evaluatePowerAnyPair, evaluateHot3, evaluatePowerBustIt, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { SICBO_PIP_POSITIONS, SicBoDie, SICBO_TWO_DICE_COMBOS, SICBO_TOTAL_ODDS, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR, pickRandomKenoNumbers, draw20KenoNumbers, evaluateKenoOutcome } from '@/lib/casino/keno';
 import { CRAPS_BET_NAMES } from '@/lib/casino/craps';
@@ -373,6 +373,7 @@ const GAME_MENU_ACCENTS = {
   blue: { active: 'border-blue-400 bg-gradient-to-br from-[#12204f] to-[#070f2b]', idle: 'border-blue-800 bg-[#0a1330] hover:border-blue-400', name: 'group-hover:text-blue-300', cta: 'text-blue-300' },
   tealDark: { active: 'border-teal-400 bg-gradient-to-br from-[#08302a] to-[#04120f]', idle: 'border-teal-700 bg-[#05211d] hover:border-teal-400', name: 'group-hover:text-teal-200', cta: 'text-teal-200' },
   slate: { active: 'border-slate-300 bg-gradient-to-br from-[#33373b] to-[#1b1e21]', idle: 'border-slate-700 bg-[#202326] hover:border-slate-300', name: 'group-hover:text-slate-200', cta: 'text-slate-300' },
+  violet: { active: 'border-violet-300 bg-gradient-to-br from-[#2c1b45] to-[#140b22]', idle: 'border-violet-800 bg-[#1a1029] hover:border-violet-400', name: 'group-hover:text-violet-200', cta: 'text-violet-300' },
   stone: { active: 'border-orange-300/80 bg-gradient-to-br from-[#2e241c] to-[#17110d]', idle: 'border-stone-700 bg-[#1b1511] hover:border-orange-300/80', name: 'group-hover:text-orange-200', cta: 'text-orange-200' },
 };
 GAME_MENU_ACCENTS.amberDark = GAME_MENU_ACCENTS.amber;
@@ -446,6 +447,10 @@ export default function CasinoGames() {
   const isFreeBet = activeGame === 'freebet';
   // Spanish 21 reuses the blackjack table with 48-card decks and 21 bonuses.
   const isSpanish21 = activeGame === 'spanish21';
+  // Power Blackjack reuses the blackjack table with a power shoe and 2x-4x downs.
+  const isPowerBj = activeGame === 'powerblackjack';
+  const powerDealerHitsSoft17 = isPowerBj && isUnfair;
+  const powerCardsPerDeck = isRigged ? 36 : isUnfair ? 40 : 44;
 
   useEffect(() => {
     if (heistMode) {
@@ -7373,7 +7378,9 @@ export default function CasinoGames() {
   // ==========================================
   const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair));
   const makeBjShoe = () =>
-    isSpanish21
+    isPowerBj
+      ? createPowerBlackjackShoe(houseRulesMode)
+      : isSpanish21
       ? createSpanish21Shoe(houseRulesMode === 'unfair' ? 8 : 6, isAdvantage)
       : isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
   const bjShoeRef = useRef(makeBjShoe());
@@ -7398,16 +7405,16 @@ export default function CasinoGames() {
   const [lastWagers, setLastWagers] = useState([0, 0]);
 
   const [sideWagers, setSideWagers] = useState([
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
   ]);
   const [bjSideInputTexts, setBjSideInputTexts] = useState([
-    { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-    { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+    { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
+    { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
   ]);
   const [lastSideWagers, setLastSideWagers] = useState([
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
   ]);
 
   const [gamePhase, setGamePhase] = useState('betting');
@@ -7424,8 +7431,8 @@ export default function CasinoGames() {
   }, [isUnfair, isAdvantage, activeGame]);
 
   const [slots, setSlots] = useState(/** @type {any[]} */ ([
-    { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
-    { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
+    { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
+    { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
   ]));
 
   // Live Hi-Lo running count: every card counts once, when it becomes visible.
@@ -7447,7 +7454,7 @@ export default function CasinoGames() {
 
   // True count = running count divided by the decks still in the shoe.
   // Spanish 21 shoe decks hold 48 cards, so the true count must divide by 48.
-  const bjDecksRemaining = Math.max(0.5, Math.round((bjShoeCount / (isSpanish21 ? 48 : 52)) * 4) / 4);
+  const bjDecksRemaining = Math.max(0.5, Math.round((bjShoeCount / (isPowerBj ? powerCardsPerDeck : isSpanish21 ? 48 : 52)) * 4) / 4);
   const bjTrueCount = bjRunningCount / bjDecksRemaining;
 
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
@@ -7463,6 +7470,11 @@ export default function CasinoGames() {
       setActiveSideBetTypes(['matchDealer']);
     } else if (isFreeBet) {
       setActiveSideBetTypes(['potOfGold', 'triLux']);
+    } else if (isPowerBj) {
+      const power = ['anyPair', 'twentyOne', 'hot3', 'bustIt'];
+      const shuffle = [...power].sort(() => 0.5 - Math.random());
+      const count = Math.random() > 0.5 ? 3 : 2;
+      setActiveSideBetTypes(shuffle.slice(0, count));
     } else {
       // Only the standard blackjack side bets: the game-specific ones belong to
       // Spanish 21 (Match the Dealer) and Free Bet (Pot of Gold, TriLux).
@@ -7476,17 +7488,17 @@ export default function CasinoGames() {
     setWagers([0, 0]);
     setWagerInputTexts(['0', '0']);
     setSideWagers([
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setBjSideInputTexts([
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     setLastWagers([0, 0]);
     setLastSideWagers([
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     if (isFreeBet) {
       setSideWagers((prev) => prev.map((sw) => ({ ...sw, potOfGold: 0, triLux: 0 })));
@@ -7498,8 +7510,13 @@ export default function CasinoGames() {
       setBjSideInputTexts((prev) => prev.map((st) => ({ ...st, matchDealer: '0' })));
       setLastSideWagers((prev) => prev.map((sw) => ({ ...sw, matchDealer: 0 })));
     }
+    if (isPowerBj) {
+      setSideWagers((prev) => prev.map((sw) => ({ ...sw, anyPair: 0, hot3: 0, bustIt: 0 })));
+      setBjSideInputTexts((prev) => prev.map((st) => ({ ...st, anyPair: '0', hot3: '0', bustIt: '0' })));
+      setLastSideWagers((prev) => prev.map((sw) => ({ ...sw, anyPair: 0, hot3: 0, bustIt: 0 })));
+    }
     setDealError('');
-  }, [bjTierId, isFreeBet, isSpanish21]);
+  }, [bjTierId, isFreeBet, isSpanish21, isPowerBj]);
 
   // ==========================================
   // ROULETTE STATE
@@ -7704,7 +7721,7 @@ export default function CasinoGames() {
 
   const handleClickBjSideSpot = (slotIdx, type) => {
     if (gamePhase !== 'betting') return;
-    const sw0 = sideWagers[slotIdx] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const sw0 = sideWagers[slotIdx] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
     const sideMax = getBjSideBetLimit(type, slotIdx);
     const otherSideSum = getBjSideSum(sw0) - (sw0[type] || 0);
     const maxAvail = Math.max(0, bankroll - (wagers[slotIdx] || 0) - otherSideSum);
@@ -7771,16 +7788,16 @@ export default function CasinoGames() {
     setWagers([0, 0]);
     setWagerInputTexts(['0', '0']);
     setSideWagers([
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setBjSideInputTexts([
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     setSlots([
-      { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
-      { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
+      { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
+      { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
     ]);
     setDealerCards([]);
     setGamePhase('betting');
@@ -7963,8 +7980,8 @@ export default function CasinoGames() {
     if (gamePhase !== 'betting') return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? 0 : w)));
     setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? '0' : txt)));
-    setSideWagers((prev) => prev.map((sw, i) => (i === slotIdx ? { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 } : sw)));
-    setBjSideInputTexts((prev) => prev.map((st, i) => (i === slotIdx ? { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' } : st)));
+    setSideWagers((prev) => prev.map((sw, i) => (i === slotIdx ? { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 } : sw)));
+    setBjSideInputTexts((prev) => prev.map((st, i) => (i === slotIdx ? { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' } : st)));
     setDealError('');
   };
 
@@ -7973,12 +7990,12 @@ export default function CasinoGames() {
     setWagers([0, 0]);
     setWagerInputTexts(['0', '0']);
     setSideWagers([
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setBjSideInputTexts([
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     setDealError('');
   };
@@ -7986,7 +8003,7 @@ export default function CasinoGames() {
   const handleRebet = () => {
     if (gamePhase !== 'betting') return;
     const totalLastMain = lastWagers[0] || 0;
-    const sw0 = lastSideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const sw0 = lastSideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
     const totalLastSide = getBjSideSum(sw0);
     const totalLast = totalLastMain + totalLastSide;
     if (totalLast <= 0 || totalLast > bankroll) return;
@@ -7994,11 +8011,11 @@ export default function CasinoGames() {
     setWagerInputTexts([totalLastMain > 0 ? money(totalLastMain) : '0', '0']);
     setSideWagers([
       { ...sw0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setBjSideInputTexts([
       Object.fromEntries(Object.keys(sw0).map((k) => [k, (sw0[k] || 0) > 0 ? money(sw0[k]) : '0'])),
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     setDealError('');
   };
@@ -8006,7 +8023,7 @@ export default function CasinoGames() {
   const handleDoubleWagers = () => {
     if (gamePhase !== 'betting') return;
     const doubled0 = Math.min(currentBjTier.maxBet, (wagers[0] || 0) * 2);
-    const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
     const doubledSide0 = Object.fromEntries(
       Object.keys(sw0).map((k) => [
         k,
@@ -8019,11 +8036,11 @@ export default function CasinoGames() {
     setWagerInputTexts([doubled0 > 0 ? money(doubled0) : '0', '0']);
     setSideWagers([
       doubledSide0,
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setBjSideInputTexts([
       Object.fromEntries(Object.keys(doubledSide0).map((k) => [k, (doubledSide0[k] || 0) > 0 ? money(doubledSide0[k]) : '0'])),
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     setDealError('');
   };
@@ -8035,7 +8052,7 @@ export default function CasinoGames() {
 
   const normalizeBjBetsBeforeDeal = () => {
     const step = currentBjTier.chips[0];
-    const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const sw0 = sideWagers[0] || { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
     const normMain = adjustBetToConstraints(wagers[0] || 0, {
       minBet: currentBjTier.minBet,
       maxBet: currentBjTier.maxBet,
@@ -8043,7 +8060,7 @@ export default function CasinoGames() {
       maxBankroll: bankroll,
     });
     let remBankroll = Math.max(0, bankroll - normMain);
-    const normSide = { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+    const normSide = { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
     if (isFreeBet) {
       normSide.potOfGold = 0;
       normSide.triLux = 0;
@@ -8065,13 +8082,13 @@ export default function CasinoGames() {
     });
     setWagers([normMain, 0]);
     setWagerInputTexts([normMain > 0 ? money(normMain) : '0', '0']);
-    setSideWagers([normSide, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }]);
+    setSideWagers([normSide, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }]);
     // Mirror every wagered side bet into its input text, otherwise Free Bet's
     // Pot of Gold / TriLux show 0 while still being charged and paid.
     const textFor = (v) => (v > 0 ? money(v) : '0');
     setBjSideInputTexts([
       Object.fromEntries(Object.keys(normSide).map((k) => [k, textFor(normSide[k] || 0)])),
-      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0' },
+      { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     ]);
     return { mainW: normMain, sideW0: normSide };
   };
@@ -8103,7 +8120,7 @@ export default function CasinoGames() {
     setLastWagers([mainW, 0]);
     setLastSideWagers([
       { ...sideW0 },
-      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 },
+      { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
     ]);
     setDealError('');
 
@@ -8115,7 +8132,7 @@ export default function CasinoGames() {
 
     const newSlots = slots.map((s, idx) => {
       const slotMainW = idx === 0 ? mainW : 0;
-      const sideW = idx === 0 ? sideW0 : { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 };
+      const sideW = idx === 0 ? sideW0 : { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
 
       if (idx === 0 && slotMainW >= currentBjTier.minBet) {
         const card1 = drawBjCard();
@@ -8129,12 +8146,16 @@ export default function CasinoGames() {
         const matchDealerEval = sideW.matchDealer > 0
           ? evaluateMatchTheDealer([card1, card2], dCard1, { isUnfair, isRigged })
           : { win: false };
+        const anyPairEval = isPowerBj && sideW.anyPair > 0 ? evaluatePowerAnyPair(card1, card2) : { win: false };
+        const hot3Eval = isPowerBj && sideW.hot3 > 0 ? evaluateHot3(card1, card2, dCard1) : { win: false };
 
         if (pairsEval.win) sideWinsReturn += sideW.pairs * (pairsEval.multiplier + 1);
         if (twentyOneEval.win) sideWinsReturn += sideW.twentyOne * (twentyOneEval.multiplier + 1);
         if (sevensEval.win) sideWinsReturn += sideW.sevens * (sevensEval.multiplier + 1);
         if (luckyEval.win) sideWinsReturn += sideW.luckyLucky * (luckyEval.multiplier + 1);
         if (triLuxEval.win) sideWinsReturn += sideW.triLux * (triLuxEval.multiplier + 1);
+        if (anyPairEval.win) sideWinsReturn += sideW.anyPair * (anyPairEval.multiplier + 1);
+        if (hot3Eval.win) sideWinsReturn += sideW.hot3 * (hot3Eval.multiplier + 1);
 
         return {
           slotIndex: idx,
@@ -8151,6 +8172,9 @@ export default function CasinoGames() {
             matchDealer: matchDealerEval,
             potOfGold: { win: false, pending: true },
             buster: { win: false, pending: true },
+            anyPair: anyPairEval,
+            hot3: hot3Eval,
+            bustIt: { win: false, pending: true },
           },
           hands: [
             {
@@ -8169,7 +8193,7 @@ export default function CasinoGames() {
           ],
         };
       }
-      return { slotIndex: idx, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] };
+      return { slotIndex: idx, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] };
     });
 
     setActiveSlotIdx(0);
@@ -8446,7 +8470,69 @@ export default function CasinoGames() {
     advanceHand(updatedSlots, curSlotIdx, curHandIdx);
   };
 
+  // Power Blackjack allows a 2x, 3x or 4x down with one final card on any first
+  // two cards. Unfair removes multipliers after a split and caps doubles at 3x;
+  // Rigged only allows 2x/3x on hard 9-11.
+  const powerDownAllowed = (hand = activeHand, multiplier = 2) => {
+    if (!isPowerBj || !hand || hand.isFinished || hand.cards.length !== 2) return false;
+    if (hand.isSplit && hand.splitRank === 'A') return false;
+    if (isUnfair && hand.isSplit) return false;
+    if (multiplier === 4 && isUnfair) return false;
+    if (isRigged) {
+      const info = calculateHandTotal(hand.cards, hand.isSplit);
+      if (info.isSoft || ![9, 10, 11].includes(info.total)) return false;
+      if (multiplier === 4) return false;
+    }
+    const extra = hand.bet * (multiplier - 1);
+    return extra <= bankroll;
+  };
+
+  const handlePowerDown = (multiplier) => {
+    if (gamePhase !== 'player_turn' || !activeHand || isActionPending) return;
+    if (!powerDownAllowed(activeHand, multiplier)) {
+      if (isUnfair && activeHand?.isSplit) setDealError('Multipliers are not allowed after a split under Unfair House Rules.');
+      else if (isRigged) setDealError('Rigged mode only allows 2x/3x on hard 9-11.');
+      else if (activeHand?.cards?.length !== 2) setDealError('Power downs are only available on your first two cards.');
+      return;
+    }
+    const extraBet = activeHand.bet * (multiplier - 1);
+    const curSlotIdx = activeSlotIdx;
+    const curHandIdx = activeHandIdx;
+    const newCard = drawBjCard();
+    const newCards = [...activeHand.cards, newCard];
+
+    updateSessionStats(-extraBet, bankroll - extraBet, { checkBust: false, incrementRound: false });
+
+    const updatedSlots = slots.map((s, sIdx) => {
+      if (sIdx !== curSlotIdx) return s;
+      return {
+        ...s,
+        hands: s.hands.map((h, hIdx) =>
+          hIdx === curHandIdx
+            ? {
+                ...h,
+                cards: newCards,
+                bet: h.bet * multiplier,
+                isDoubled: true,
+                powerMultiplier: multiplier,
+                isFinished: true,
+              }
+            : h
+        ),
+      };
+    });
+
+    setSlots(updatedSlots);
+    setDealError('');
+    setIsActionPending(true);
+    setTimeout(() => {
+      setIsActionPending(false);
+      advanceHand(updatedSlots, curSlotIdx, curHandIdx);
+    }, 350);
+  };
+
   const handleDouble = () => {
+    if (isPowerBj) return;
     if (gamePhase !== 'player_turn' || !activeHand || activeHand.isFinished || isActionPending) return;
     if (isSpanish21 && isRigged && activeHand.cards.length !== 2) {
       setDealError('Double Down is only allowed on the first two cards in Rigged mode.');
@@ -8568,7 +8654,11 @@ export default function CasinoGames() {
     if (gamePhase !== 'player_turn' || !activeHand || activeHand.isFinished || isActionPending) return;
     if (activeHand.cards.length !== 2) return;
     if (!canSplitCards(activeHand.cards[0], activeHand.cards[1])) return;
-    if (activeSlot && activeSlot.hands.length >= 4) return;
+    if (isPowerBj && activeHand.isSplit) {
+      setDealError('Only one split is allowed per hand in Power Blackjack.');
+      return;
+    }
+    if (activeSlot && activeSlot.hands.length >= (isPowerBj ? 2 : 4)) return;
     if (isUnfair && activeHand.isSplit && activeHand.cards[0]?.rank === 'A') {
       setDealError('Resplitting Aces is not allowed under Unfair House Rules.');
       return;
@@ -8611,7 +8701,7 @@ export default function CasinoGames() {
       splitRank: pairRank,
       splitId,
       isSurrendered: false,
-      isFinished: infoA.total === 21,
+      isFinished: infoA.total === 21 || (isPowerBj && pairRank === 'A'),
       paidOut: false,
       outcome: null,
       payout: 0,
@@ -8650,7 +8740,7 @@ export default function CasinoGames() {
 
     setSlots(updatedSlots);
 
-    if (infoA.total === 21) {
+    if (infoA.total === 21 || infoB.total === 21 || (isPowerBj && pairRank === 'A')) {
       setIsActionPending(true);
       setTimeout(() => {
         setIsActionPending(false);
@@ -8674,14 +8764,18 @@ export default function CasinoGames() {
       })
     );
 
-    if (!hasLivePlayerHand) {
+    const powerBustItNeedsDealer = isPowerBj && currentSlots.some(
+      (s) => s.active && (s.sideWagers?.bustIt || 0) > 0
+    );
+
+    if (!hasLivePlayerHand && !powerBustItNeedsDealer) {
       settleGame(currentSlots, dCards);
       return;
     }
 
     const drawDealerLoop = () => {
       let info = calculateHandTotal(dCards);
-      const hitsSoft17 = isUnfair || isFreeBet || (isSpanish21 && !isAdvantage);
+      const hitsSoft17 = isPowerBj ? powerDealerHitsSoft17 : isUnfair || isFreeBet || (isSpanish21 && !isAdvantage);
       const shouldDealerHit = hitsSoft17
         ? (info.total < 17 || (info.total === 17 && info.isSoft))
         : (info.total < 17);
@@ -8703,17 +8797,37 @@ export default function CasinoGames() {
 
     const dealerInfo = calculateHandTotal(finalDealerCards);
     const dealerBJ = finalDealerCards.length === 2 && dealerInfo.total === 21;
-    const bjMultiplier = isUnfair ? 2.2 : 2.5;
+    const powerBustItLive = isPowerBj && finalSlots.some(
+      (slot) => slot.active && (slot.sideWagers?.bustIt || 0) > 0
+    );
+    // Bust It needs the dealer's complete drawing sequence even when every
+    // player hand has already finished or busted.
+    if (powerBustItLive && !dealerBJ && (
+      dealerInfo.total < 17 ||
+      (powerDealerHitsSoft17 && dealerInfo.total === 17 && dealerInfo.isSoft)
+    )) {
+      runDealerTurn(finalSlots);
+      return;
+    }
+    const bjMultiplier = isPowerBj
+      ? (isRigged ? 2 : isUnfair ? 2.2 : 2.5)
+      : isUnfair ? 2.2 : 2.5;
     // Free Bet Blackjack turns a dealer 22 bust into a push; Rigged adds 23 and
     // Advantage removes the rule entirely.
-    const dealerPushTotals = isFreeBet ? (isRigged ? [22, 23] : isAdvantage ? [] : [22]) : isRigged ? [22] : [];
-    const sideReturnFor = (sideWagers = {}, sideResults = {}, hands = []) => {
+    const dealerPushTotals = isPowerBj
+      ? []
+      : isFreeBet ? (isRigged ? [22, 23] : isAdvantage ? [] : [22]) : isRigged ? [22] : [];
+    const sideReturnFor = (sideWagers = {}, sideResults = {}, hands = [], dealerFinal = []) => {
       let total = 0;
-      ['pairs', 'twentyOne', 'sevens', 'luckyLucky', 'triLux'].forEach((key) => {
+      ['pairs', 'twentyOne', 'sevens', 'luckyLucky', 'triLux', 'anyPair', 'hot3'].forEach((key) => {
         if ((sideWagers[key] || 0) > 0 && sideResults[key]?.win) {
           total += sideWagers[key] * (sideResults[key].multiplier + 1);
         }
       });
+      if ((sideWagers.bustIt || 0) > 0) {
+        const bustIt = evaluatePowerBustIt(dealerFinal);
+        if (bustIt.win) total += sideWagers.bustIt * (bustIt.multiplier + 1);
+      }
       if ((sideWagers.matchDealer || 0) > 0 && sideResults.matchDealer?.win) {
         total += sideWagers.matchDealer * (sideResults.matchDealer.multiplier + 1);
       }
@@ -8741,7 +8855,7 @@ export default function CasinoGames() {
         sidePlaced += v;
       });
 
-      sideReturns += sideReturnFor(slot.sideWagers, slot.sideResults, slot.hands);
+      sideReturns += sideReturnFor(slot.sideWagers, slot.sideResults, slot.hands, finalDealerCards);
 
       if (slot.insuranceBet > 0 && dealerBJ) {
         sideReturns += Math.round(slot.insuranceBet * 3);
@@ -9057,8 +9171,8 @@ export default function CasinoGames() {
     setActiveHandIdx(0);
     setDealerCards([]);
     setSlots([
-      { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
-      { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0 }, hands: [] },
+      { slotIndex: 0, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
+      { slotIndex: 1, active: false, originalBet: 0, insuranceBet: 0, sideWagers: { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }, hands: [] },
     ]);
     setResultBanner(null);
     setDealError('');
@@ -10342,7 +10456,7 @@ export default function CasinoGames() {
       return;
     }
 
-    if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') {
+    if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || isPowerBj) {
       if (key === 'enter') {
         if (gamePhase === 'betting') {
           e.preventDefault();
@@ -10374,6 +10488,12 @@ export default function CasinoGames() {
         } else if (key === 's') {
           e.preventDefault();
           handleStand();
+        } else if (isPowerBj && (key === 'd' || key === '2' || key === 't' || key === '3' || key === 'q' || key === '4')) {
+          const mult = key === '3' || key === 't' ? 3 : key === '4' || key === 'q' ? 4 : 2;
+          if (powerDownAllowed?.(activeHand, mult)) {
+            e.preventDefault();
+            handlePowerDown?.(mult);
+          }
         } else if (key === 'd') {
           const doubleInfo = activeHand ? calculateHandTotal(activeHand.cards, activeHand.isSplit) : null;
           if (!(isRigged && (activeHand?.isSplit || (doubleInfo?.total !== 10 && doubleInfo?.total !== 11)))) {
@@ -10384,7 +10504,7 @@ export default function CasinoGames() {
           e.preventDefault();
           handleSplit();
         } else if (key === 'r') {
-          if (!activeHand?.isSplit) {
+          if (!activeHand?.isSplit && !isPowerBj) {
             e.preventDefault();
             handleSurrender();
           }
@@ -10979,6 +11099,19 @@ export default function CasinoGames() {
                       : isAdvantage
                       ? 'S17 · Switched BJ Counts · Early Surrender · Hit/Resplit Aces · Super Match + Push 22.'
                       : 'Switch top cards once · Dealer 22 pushes · BJ pays 1:1 · Super Match + Push 22.',
+                  },
+                  {
+                    key: 'powerblackjack',
+                    name: 'Power Blackjack',
+                    accent: 'violet',
+                    badge: isAdvantage ? '44-Card' : isUnfair ? '40-Card' : '8-Deck',
+                    blurb: isRigged
+                      ? '7s–10s Removed · 2x/3x on Hard 9–11 · Natural BJ 1:1 · Any Pair + Hot 3 + Bust It.'
+                      : isUnfair
+                      ? '8s–10s Removed · H17 · No 4x · No Multipliers After Split · Natural BJ 6:5.'
+                      : isAdvantage
+                      ? '44-Card Decks · S17 · 2x–4x Down on Any Two Cards · Any Pair + Hot 3 + Bust It.'
+                      : '9s & 10s Removed · 2x–4x Down on Any Two Cards · One Split · Any Pair + Hot 3 + Bust It.',
                   },
                   {
                     key: 'doubledownmadness',
@@ -11681,7 +11814,7 @@ export default function CasinoGames() {
               </div>
             )}
 
-            {activeGame === 'blackjack' || isFreeBet || isSpanish21 ? (
+            {activeGame === 'blackjack' || isFreeBet || isSpanish21 || isPowerBj ? (
               <div className="space-y-3.5 text-xs">
                 {isSpanish21 && (
                   <div className="bg-[#1a1206] p-3.5 rounded-xl border-2 border-amber-500/70 space-y-1.5">
@@ -13558,7 +13691,7 @@ export default function CasinoGames() {
           <div>
             <h1 className="text-base sm:text-xl font-black text-amber-300 flex items-center gap-2 flex-wrap">
               <Coins size={20} className="text-amber-400 shrink-0" />
-              {activeGame === 'blackjack' || isFreeBet || isSpanish21 ? (
+              {activeGame === 'blackjack' || isFreeBet || isSpanish21 || isPowerBj ? (
                 <>
                   <span>
                     {isSpanish21
@@ -13782,9 +13915,9 @@ export default function CasinoGames() {
             <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
               <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
               <select
-                value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
+                value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' || activeGame === 'powerblackjack' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
                 onChange={(e) => {
-                  if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness') setBjTierId(e.target.value);
+                  if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' || activeGame === 'powerblackjack') setBjTierId(e.target.value);
                   else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
                   else if (activeGame === 'craps') setCrapsTierId(e.target.value);
                   else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
@@ -13798,7 +13931,7 @@ export default function CasinoGames() {
                   else setTcpTierId(e.target.value);
                 }}
                 disabled={
-                  ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21') && gamePhase !== 'betting') ||
+                  ((activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'powerblackjack') && gamePhase !== 'betting') ||
                   (activeGame === 'blackjackswitch' && bjSwitchPhase !== 'betting') ||
                   (activeGame === 'doubledownmadness' && ddmPhase !== 'betting') ||
                   (activeGame === 'roulette' && rouletteSpinning) ||
@@ -14037,9 +14170,9 @@ export default function CasinoGames() {
       {/* ============================================================== */}
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
-      {(activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21) ? (() => {
+      {(activeGame === 'blackjack' || activeGame === 'freebet' || isSpanish21 || isPowerBj) ? (() => {
         const BjView = activeGame === 'freebet' ? FreeBetBlackjackGame : isSpanish21 ? Spanish21Game : BlackjackGame;
-        return <BjView ctx={{ activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount }} />
+        return <BjView gameMode={activeGame} ctx={{ activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjSelectedChip, bjSideInputTexts, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handlePowerDown, powerDownAllowed, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isFreeBet, isSpanish21, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers, bjTrueCount, bjDecksRemaining, bjRunningCount, powerDealerHitsSoft17 }} />
       })() : activeGame === 'blackjackswitch' ? (
         <BlackjackSwitchGame ctx={{ bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setBjSwitchPhase, recordRound: recordBjSwitchRound, trackChallenge: (payload) => recordChallenge(recordSwitchRound, payload) }} />
       ) : activeGame === 'doubledownmadness' ? (
