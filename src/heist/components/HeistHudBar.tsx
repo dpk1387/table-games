@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Eye,
-  Layers,
   Lock,
   ShieldAlert,
-  Trash2,
 } from 'lucide-react';
 import {
   COLLATERAL_RELOCK_FLOOR,
@@ -77,11 +75,11 @@ export const PERK_META: Readonly<Record<PerkId, { name: string; description: str
   },
   bankroll_injection: {
     name: 'Bankroll Injection',
-    description: '+$500 chip injection immediately on unlock (capped at $25,000).',
+    description: '+500 chip injection immediately on unlock (capped at 25,000).',
   },
   side_bet_edge: {
     name: 'Side-Bet Edge',
-    description: '+$1 refund whenever a side bet loses in this Wing.',
+    description: '+1 chip refund whenever a side bet loses in this Wing.',
   },
   push_protection: {
     name: 'Push Protection',
@@ -89,7 +87,7 @@ export const PERK_META: Readonly<Record<PerkId, { name: string; description: str
   },
   high_roller_ceiling: {
     name: 'High-Roller Ceiling',
-    description: '+$10 max main wager ceiling in this Wing.',
+    description: '+10 max main wager ceiling in this Wing.',
   },
   free_scout: {
     name: 'Free Scout',
@@ -104,19 +102,19 @@ export const PERK_META: Readonly<Record<PerkId, { name: string; description: str
 export const CURSE_META: Readonly<Record<CurseId, { name: string; description: string }>> = {
   min_bet_hike: {
     name: 'Min Bet Hike',
-    description: '+$5 minimum wager in this Wing.',
+    description: '+5 minimum wager in this Wing.',
   },
   bet_ceiling_drop: {
     name: 'Bet Ceiling Drop',
-    description: '-$5 maximum main wager ceiling in this Wing.',
+    description: '-5 maximum main wager ceiling in this Wing.',
   },
   side_bet_lock: {
     name: 'Side-Bet Lock',
-    description: 'Caps optional side bets at $2 in this Wing.',
+    description: 'Caps optional side bets at 2 in this Wing.',
   },
   house_rake: {
     name: 'House Rake',
-    description: '5% rake (min $1) deducted on main wins of $10+ in this Wing.',
+    description: '5% rake (min 1) deducted on main wins of 10+ in this Wing.',
   },
   objective_friction: {
     name: 'Objective Friction',
@@ -316,8 +314,6 @@ export interface HeistHudBarProps {
   currentPeekCost: number;
   activeWingEffects: Record<WingId, WingEffectsSummary>;
   onScoutCard: (cardId: string) => void;
-  onOpenDrawer: () => void;
-  onAbandonRun: () => void;
 }
 
 export default function HeistHudBar({
@@ -328,11 +324,7 @@ export default function HeistHudBar({
   currentPeekCost,
   activeWingEffects,
   onScoutCard,
-  onOpenDrawer,
-  onAbandonRun,
 }: HeistHudBarProps) {
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
-
   const lockdownActive =
     runState.vault.lockdownActive ||
     totalUnlockedCount === 51 ||
@@ -340,6 +332,11 @@ export default function HeistHudBar({
 
   const collateralWarning =
     runState.vault.isOpen && runState.bankroll < COLLATERAL_RELOCK_FLOOR;
+
+  const roundsPlayed = WING_ORDER.reduce(
+    (sum, w) => sum + (runState.wings[w]?.pushSaveCounter ?? 0),
+    0,
+  );
 
   const progressText = runState.vault.isOpen
     ? `Vault Wave ${runState.vault.activeWave ?? 'Q'}: ${totalUnlockedCount}/52`
@@ -379,8 +376,19 @@ export default function HeistHudBar({
                 collateralWarning ? 'text-rose-300' : 'text-amber-300'
               }`}
             >
-              ${runState.bankroll.toLocaleString('en-US')}
+              {runState.bankroll.toLocaleString('en-US')}
             </span>
+          </div>
+
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+
+          <div className="flex items-baseline gap-1.5 text-xs font-mono tabular-nums">
+            <span className="text-[11px] font-sans font-semibold text-emerald-300/80">
+              Rounds
+            </span>
+            <span className="font-bold text-white">{roundsPlayed.toLocaleString('en-US')}</span>
           </div>
 
           <span className="text-slate-600" aria-hidden="true">
@@ -408,13 +416,13 @@ export default function HeistHudBar({
             </span>
           ) : (
             <span className="text-[11px] text-slate-300 font-mono tabular-nums whitespace-nowrap">
-              Next Scout: ${currentPeekCost}
+              Next Scout: {currentPeekCost}
             </span>
           )}
 
           {collateralWarning && (
             <span className="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
-              <AlertTriangle size={12} /> Collateral Risk (&lt; $2,500)
+              <AlertTriangle size={12} /> Collateral Risk (&lt; 2,500)
             </span>
           )}
 
@@ -435,46 +443,6 @@ export default function HeistHudBar({
             </span>
           ))}
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenDrawer}
-            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-          >
-            <Layers size={14} /> Deck &amp; Vault
-          </button>
-
-          {confirmAbandon ? (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmAbandon(false);
-                  onAbandonRun();
-                }}
-                className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs cursor-pointer whitespace-nowrap"
-              >
-                Confirm Abandon
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmAbandon(false)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#1e2227] hover:bg-[#2a2f37] border border-[#363c45] text-slate-200 font-semibold text-xs cursor-pointer whitespace-nowrap"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmAbandon(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#161a22] hover:bg-rose-950/70 border border-rose-500/40 text-rose-300 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
-            >
-              <Trash2 size={13} /> Abandon Run
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Hosted Cards + Table Objectives */}
@@ -483,12 +451,13 @@ export default function HeistHudBar({
         <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {hostedCards.length === 0 ? (
             <div className="sm:col-span-2 rounded-xl bg-[#07130c] border border-emerald-800/50 p-3 text-xs text-slate-300">
-              {gameDisplayName} is not one of the 20 sampled tables in this run. Open Deck &amp; Vault to pick an active table.
+              {gameDisplayName} is not one of the 20 sampled tables in this run. Open Deck &amp; Vault from the top bar to pick an active table.
             </div>
           ) : (
             hostedCards.map((card) => {
               const targetMeta = WING_META[card.targetWing];
               const isForeign = card.targetWing !== activeTableWing;
+              const isVisible = card.isRevealed || card.isUnlocked;
               const effect = getCardEffectDisplay(card);
               const scoutCost = getCardScoutCost(runState, card);
               const canAffordScout = runState.bankroll >= scoutCost;
@@ -507,16 +476,25 @@ export default function HeistHudBar({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className={`text-sm font-bold ${targetMeta.accentClass}`}>
-                        {card.rank}
-                        {targetMeta.symbol}
-                      </span>
-                      <span className="text-[11px] text-slate-300 truncate">
-                        Targets {targetMeta.shortName}
-                        {isForeign ? ' (Foreign)' : ' (Native)'}
-                      </span>
-                    </div>
+                    {isVisible ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className={`text-sm font-bold ${targetMeta.accentClass}`}>
+                          {card.rank}
+                          {targetMeta.symbol}
+                        </span>
+                        <span className="text-[11px] text-slate-300 truncate">
+                          Targets {targetMeta.shortName}
+                          {isForeign ? ' (Foreign)' : ' (Native)'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-bold text-slate-400">??</span>
+                        <span className="text-[11px] text-slate-400 truncate">
+                          Hidden Card
+                        </span>
+                      </div>
+                    )}
 
                     {card.isUnlocked ? (
                       <span className="text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
@@ -537,7 +515,7 @@ export default function HeistHudBar({
                     )}
                   </div>
 
-                  {card.isRevealed || card.isUnlocked ? (
+                  {isVisible ? (
                     <div className="space-y-0.5">
                       <div
                         className={`text-xs font-bold ${
@@ -552,15 +530,15 @@ export default function HeistHudBar({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="text-[11px] text-slate-400">Hidden modifier</span>
+                      <span className="text-[11px] text-slate-400">Hidden card</span>
                       <button
                         type="button"
                         disabled={!canAffordScout}
                         onClick={() => onScoutCard(card.id)}
                         title={
                           canAffordScout
-                            ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `$${scoutCost}`})`
-                            : `Requires $${scoutCost} to scout`
+                            ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
+                            : `Requires ${scoutCost} chips to scout`
                         }
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
                           scoutCost === 0
@@ -569,7 +547,7 @@ export default function HeistHudBar({
                         }`}
                       >
                         <Eye size={12} />
-                        {scoutCost === 0 ? 'Free Scout' : `Scout · $${scoutCost}`}
+                        {scoutCost === 0 ? 'Free Scout' : `Scout · ${scoutCost}`}
                       </button>
                     </div>
                   )}

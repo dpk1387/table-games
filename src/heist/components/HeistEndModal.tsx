@@ -45,7 +45,7 @@ export default function HeistEndModal({
   const unlockedVaultCount = runState.vault.cards.filter((c) => c.isUnlocked).length;
   const bankrollDelta = runState.bankroll - STARTING_BANKROLL;
   const deltaSign = bankrollDelta > 0 ? '+' : bankrollDelta < 0 ? '-' : '';
-  const deltaText = `${deltaSign}$${Math.abs(bankrollDelta).toLocaleString('en-US')}`;
+  const deltaText = `${deltaSign}${Math.abs(bankrollDelta).toLocaleString('en-US')}`;
 
   const isVictory = runOutcomeStatus === 'victory';
   const isBust = runOutcomeStatus === 'bust';
@@ -57,12 +57,12 @@ export default function HeistEndModal({
       : 'Deck Cleared Below Par';
 
   const subtitle = isVictory
-    ? `All 52 cards unlocked and final bankroll finished above the $${STARTING_BANKROLL.toLocaleString('en-US')} starting stake.`
+    ? `All 52 cards unlocked and final bankroll finished above the ${STARTING_BANKROLL.toLocaleString('en-US')} starting stake.`
     : isBust
       ? runState.bankroll === 0
-        ? 'Bankroll dropped to $0 before clearing the 52-card deck.'
+        ? 'Bankroll dropped to 0 before clearing the 52-card deck.'
         : 'Remaining bankroll is below the minimum playable wager across available tables.'
-      : `All 52 cards unlocked, but final bankroll did not exceed the $${STARTING_BANKROLL.toLocaleString('en-US')} starting stake.`;
+      : `All 52 cards unlocked, but final bankroll did not exceed the ${STARTING_BANKROLL.toLocaleString('en-US')} starting stake.`;
 
   const borderClass = isVictory
     ? 'border-emerald-500/80'
@@ -123,12 +123,12 @@ export default function HeistEndModal({
           <div className="rounded-xl bg-[#121417] border border-[#2a2f37] p-3">
             <div className="text-[11px] text-slate-400">Final Bankroll</div>
             <div className="text-base font-bold text-white font-mono tabular-nums mt-0.5">
-              ${runState.bankroll.toLocaleString('en-US')}
+              {runState.bankroll.toLocaleString('en-US')}
             </div>
           </div>
 
           <div className="rounded-xl bg-[#121417] border border-[#2a2f37] p-3">
-            <div className="text-[11px] text-slate-400">Net vs $12,500</div>
+            <div className="text-[11px] text-slate-400">Net vs {STARTING_BANKROLL.toLocaleString('en-US')}</div>
             <div
               className={`text-base font-bold font-mono tabular-nums mt-0.5 ${
                 bankrollDelta > 0

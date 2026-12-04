@@ -189,22 +189,45 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksD = 0;
   if (pWager <= 0 && bWager <= 0) {
     const tieWin = tWager > 0 && winner === 'tie';
+    const normBacRank = (r: unknown): string => {
+      const s = String(r ?? '').trim().toUpperCase();
+      return s === 'T' ? '10' : s;
+    };
+    const pPairExplicitFalse =
+      outcome.playerPairWin === false ||
+      outcome.playerPairWon === false ||
+      outcome.sideWon === false ||
+      sideResults.playerPair?.win === false ||
+      sideResults.playerPair?.won === false ||
+      String(sideResults.playerPair?.outcome ?? '').toLowerCase() === 'loss';
+    const bPairExplicitFalse =
+      outcome.bankerPairWin === false ||
+      outcome.bankerPairWon === false ||
+      outcome.sideWon === false ||
+      sideResults.bankerPair?.win === false ||
+      sideResults.bankerPair?.won === false ||
+      String(sideResults.bankerPair?.outcome ?? '').toLowerCase() === 'loss';
+
     const pPair2 =
       typeof outcome.pPair2 === 'boolean'
         ? outcome.pPair2
         : finalPCards.length >= 2 &&
-          String(finalPCards[0]?.rank) === String(finalPCards[1]?.rank);
+          normBacRank(finalPCards[0]?.rank) !== '' &&
+          normBacRank(finalPCards[0]?.rank) === normBacRank(finalPCards[1]?.rank);
     const bPair2 =
       typeof outcome.bPair2 === 'boolean'
         ? outcome.bPair2
         : finalBCards.length >= 2 &&
-          String(finalBCards[0]?.rank) === String(finalBCards[1]?.rank);
+          normBacRank(finalBCards[0]?.rank) !== '' &&
+          normBacRank(finalBCards[0]?.rank) === normBacRank(finalBCards[1]?.rank);
 
     const pPairWin =
       readInt(sideBets.playerPair) > 0 &&
+      !pPairExplicitFalse &&
       (isBaccaratSideWin(sideResults.playerPair) || pPair2);
     const bPairWin =
       readInt(sideBets.bankerPair) > 0 &&
+      !bPairExplicitFalse &&
       (isBaccaratSideWin(sideResults.bankerPair) || bPair2);
 
     if (tieWin || pPairWin || bPairWin) {
@@ -412,9 +435,13 @@ export const rouletteEvaluator: GameEvaluatorFn = (
     activeBets.length > 0 &&
     activeBets.every((b) => isDoubleZeroBasketBet(b, outcome));
   if (onlyBasketOnBoard) {
-    const basketHit = activeBets.some((b) =>
-      (b.numbers ?? []).map(normalizeRouletteNum).includes(winStr),
-    );
+    const basketHit = activeBets.some((b) => {
+      if (!isDoubleZeroBasketBet(b, outcome)) return false;
+      const nums = Array.isArray(b.numbers) ? b.numbers.map(normalizeRouletteNum) : [];
+      return nums.length > 0
+        ? nums.includes(winStr)
+        : ['0', '00', '1', '2', '3'].includes(winStr);
+    });
     if (basketHit) {
       ticksD = 1;
     }
@@ -697,6 +724,8 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
 
   let hasBigBet = false;
   let hasSmallBet = false;
+  let bigWon = false;
+  let smallWon = false;
   let hasDoubleOrTripleBet = false;
   let hasDoubleOrTripleWin = false;
 
@@ -719,6 +748,8 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     // A [90]: Win Big/Small bets
     if (t === 'big' || t === 'small') {
       ticksA += 1;
+      if (t === 'big') bigWon = true;
+      if (t === 'small') smallWon = true;
     }
 
     // B [8]: Hit exact Sum bets on 4, 5, 16 or 17
@@ -780,6 +811,8 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
   const bigSmallPlusDoubleTripleWin =
     hasBigBet &&
     hasSmallBet &&
+    bigWon &&
+    smallWon &&
     hasDoubleOrTripleBet &&
     hasDoubleOrTripleWin &&
     (!hasExplicitNet || net > 0);

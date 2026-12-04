@@ -15,7 +15,7 @@ import type {
   WingId,
 } from '../types';
 
-import { SPADES_EVALUATORS, SPADES_OBJECTIVE_TARGETS } from './Spades';
+import { SPADES_EVALUATORS, SPADES_OBJECTIVE_TARGETS } from './spadesWing';
 import {
   HEARTS_WING_EVALUATORS,
   HEARTS_WING_OBJECTIVE_TARGETS,

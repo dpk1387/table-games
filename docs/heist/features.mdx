@@ -1,0 +1,82 @@
+---
+title: "Features, Cards & Modifiers"
+description: "Scouting hidden cards, all 7 Perks and 7 Curses, and every Heist-only UI control on the casino floor."
+---
+
+House Deck Heist overlays a dedicated tactical interface on top of the casino tables without changing how **Play Solo** or **Challenges** work.
+
+## Hidden Cards & Scouting
+
+At the start of a run, **only `7` of the `40` Base cards are revealed** (weighted so at least `4` are Perks across `7` different tables). The other **`33` cards start completely face-down**—their rank, suit, Foreign/Native Wing target, and Perk/Curse effect stay hidden until you either **Scout** them or unlock them.
+
+* **Base Scout Cost:** Starts at **`250`** chips and increases by **`+25`** after every paid scout (`250`, `275`, `300`, ...).
+* **Free Scouts:** Unlocking a `Free Scout` Perk adds `+1` Free Scout token, letting you reveal any face-down card for `0` chips without raising your paid scout counter.
+* **Scout Blackout Penalty:** If the `Scout Blackout` Curse is active on a card's target Wing, scouting that card costs **`2x`** the current scout price.
+
+<Tip>
+  Scouting lets you inspect both cards on a table before investing dozens of hands into its objectives—so you can prioritize tables holding high-impact Perks and avoid triggering crippling Curses early.
+</Tip>
+
+## Perks (`2–6`)
+
+Each run selects **5 Perks** from the pool of 7 and assigns them to ranks `2–6` in every suit. When unlocked, a Perk applies to its **target Wing** (shown by the card's suit, even if hosted on a Foreign table):
+
+| Perk | Effect on Target Wing |
+| :--- | :--- |
+| **Progress Accelerator** | Grants **`+1` bonus objective tick** every `5` ticks earned in that Wing. |
+| **Bankroll Injection** | Immediately adds **`+500`** chips to your bankroll on unlock (capped at `25,000`). |
+| **Side-Bet Edge** | Refunds **`+1` chip** whenever an optional side bet (`> 0`) loses in that Wing. |
+| **Push Protection** | Every **`15th` round** played in that Wing converts a main-bet loss into a push (`0` net loss). |
+| **High-Roller Ceiling** | Raises the maximum main wager ceiling in that Wing by **`+10`** (to `35` base). |
+| **Free Scout** | Grants **`+1` free card scout token** immediately upon unlock. |
+| **Target Relief** | Cuts the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (floored, min `1` remaining). |
+
+## Curses (`7–J`)
+
+Each run selects **5 Curses** from the pool of 7 and assigns them to ranks `7–J` in every suit:
+
+| Curse | Penalty on Target Wing |
+| :--- | :--- |
+| **Min Bet Hike** | Raises the minimum main wager in that Wing by **`+5`**. |
+| **Bet Ceiling Drop** | Lowers the maximum main wager ceiling in that Wing by **`-5`** (never below the active min bet). |
+| **Side-Bet Lock** | Caps optional side bets in that Wing at **`2` chips** (Roulette main board spots are exempt). |
+| **House Rake** | Deducts a **`5%` rake** (minimum `1` chip) on main-hand wins of **`10+` chips** in that Wing. |
+| **Objective Friction** | Increases the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (rounded up). |
+| **Scout Blackout** | Doubles (`2x`) the scout cost for hidden cards targeting that Wing. |
+| **Wing Quarantine** | Locks you onto the table that triggered this Curse for **`25` rounds** across the floor—or clears immediately if you unlock that table's second hosted card. |
+
+<Warning>
+  **Wing Quarantine** prevents switching to other tables until either `25` rounds are played on the quarantined table or you finish a second objective on that table to unlock its second card.
+</Warning>
+
+## Heist Interface & Controls
+
+When playing in Heist mode (`/casino?heist=1`), the header and felt include dedicated tools:
+
+### Top HUD Bar
+
+Sitting directly beneath the main header, the **Heist HUD Bar** keeps live run telemetry visible at all times:
+
+* **Heist Bankroll:** Whole-integer chip balance (highlights a warning if the Vault is open and bankroll dips near or below **`2,500`**).
+* **Rounds Counter:** Total rounds played across all four Wings during the current run.
+* **Deck Progress:** Shows `Base X/40` until the Vault opens, then `Vault Wave Q/K/A: X/52`.
+* **Lockdown / Quarantine Badges:** Alerts you immediately when **Lockdown Protocol (`51/52`)** or a **Wing Quarantine** is active.
+* **Current Table Cards & Inline `A / B / C / D` Trackers:** Displays the 2 hosted cards for the active table (with one-click **Scout** buttons if hidden) alongside live `current / target` progress bars for all 4 objectives.
+
+### Deck & Vault (Full-Screen Modal)
+
+**Deck & Vault** replaces the standard **Switch Game** button in the top header during a Heist run and opens a full-screen command center with three tabs:
+
+1. **Wings & Tables:** Features a **4-Wing toggle (`Spades`, `Hearts`, `Diamonds`, `Clubs`)** at the top so you can inspect one Wing's 5 tables, objective progress, hosted cards, and Perks/Curses at a time—and jump straight to any unquarantined table via **Play Table**.
+2. **The Vault (`Q / K / A`):** Opens at `36/40` Base cards to let you equip and unequip up to **2 active Vault cards** in the current wave.
+3. **Dealer Log:** Chronological feed of unlocked cards, Vault transitions, Collateral seizures, Lockdown alerts, and notable objective events.
+
+At the very bottom of **Deck & Vault**, **Abandon Run** lets you forfeit and exit cleanly: if no objective has been completed yet, clicking it abandons immediately; once at least one objective is complete, it asks for confirmation first.
+
+### Modifiers Modal
+
+Located directly next to **Paytables** in the top header, the **Modifiers** button opens a suit-by-suit breakdown showing **only the cards you have actually collected (`unlocked`)** for Spades, Hearts, Diamonds, or Clubs—along with active Push Protection counters, Quarantine timers, and Lockdown status.
+
+### Rules & Limits Integration
+
+Opening **Rules & Limits** during a Heist run displays the active table's **Heist Challenges (`A`, `B`, `C`, `D`)** with live completion counts, your current effective main and side-bet limits, and core Heist rules right above the standard game guide.

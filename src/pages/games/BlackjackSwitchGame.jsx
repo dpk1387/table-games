@@ -16,7 +16,7 @@ const DEALER_CARD_MS = 500;
 const EMPTY_HAND = () => ({ cards: [], bet: 0, isDoubled: false, isSplit: false, isNatural: false, fromSplitAces: false });
 
 export default function BlackjackSwitchGame({ ctx }) {
-  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
+  const { bankroll, currentBjTier, heistMaxSideBet = null, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
 
   const [phase, setPhase] = useState('betting');
   const [wager, setWager] = useState(0);
@@ -31,6 +31,8 @@ export default function BlackjackSwitchGame({ ctx }) {
   const [activeHand, setActiveHand] = useState(0);
   const [hasSwitched, setHasSwitched] = useState(false);
   const switchedRef = useRef(false);
+  const preSwitchHandsRef = useRef(null);
+  const postSwitchHandsRef = useRef(null);
   const [superResult, setSuperResult] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
@@ -66,7 +68,8 @@ export default function BlackjackSwitchGame({ ctx }) {
 
   const totalStaked = hands.reduce((sum, h) => sum + (h.bet || 0), 0);
   const lowChip = currentBjTier.chips[0];
-  const sideMax = sideBetCap(currentBjTier, 75);
+  const baseSideMax = sideBetCap(currentBjTier, 75);
+  const sideMax = typeof heistMaxSideBet === 'number' ? Math.max(0, Math.min(baseSideMax, heistMaxSideBet)) : baseSideMax;
 
   const parseAmount = parseBetInput;
 
@@ -257,6 +260,8 @@ export default function BlackjackSwitchGame({ ctx }) {
     setSummary(null);
     setHasSwitched(false);
     switchedRef.current = false;
+    preSwitchHandsRef.current = null;
+    postSwitchHandsRef.current = null;
     setActiveHand(0);
     setPhase('switch');
   };
@@ -265,6 +270,19 @@ export default function BlackjackSwitchGame({ ctx }) {
     if (phase !== 'switch' || hasSwitched) return;
     setHasSwitched(true);
     switchedRef.current = true;
+    const [curA, curB] = hands;
+    if (curA?.cards?.length >= 2 && curB?.cards?.length >= 2) {
+      preSwitchHandsRef.current = [
+        { cards: [...curA.cards], total: calculateHandTotal(curA.cards).total },
+        { cards: [...curB.cards], total: calculateHandTotal(curB.cards).total },
+      ];
+      const nextACards = [curA.cards[0], curB.cards[1]];
+      const nextBCards = [curB.cards[0], curA.cards[1]];
+      postSwitchHandsRef.current = [
+        { cards: nextACards, total: calculateHandTotal(nextACards).total },
+        { cards: nextBCards, total: calculateHandTotal(nextBCards).total },
+      ];
+    }
     setHands((prev) => {
       const [a, b] = prev;
       if (a.cards.length < 2 || b.cards.length < 2) return prev;
@@ -294,7 +312,44 @@ export default function BlackjackSwitchGame({ ctx }) {
     const push = evaluatePush22(finalDealer, push22Bet);
     const pushNet = push22Bet > 0 ? (push.win ? push22Bet * push.multiplier : -push22Bet) : 0;
     const net = mainNet + superNet + pushNet;
-    recordRound(net, mainNet, superNet + pushNet);
+    const enrichedHands = finalHands.map((h, i) => {
+      const info = calculateHandTotal(h.cards);
+      const outcome = results[i]?.outcome;
+      const pre = preSwitchHandsRef.current?.[i];
+      const post = postSwitchHandsRef.current?.[i];
+      return {
+        ...h,
+        total: info.total,
+        isSoft: info.isSoft,
+        outcome,
+        won: outcome === 'WIN' || outcome === 'BLACKJACK',
+        push: outcome === 'PUSH',
+        net: results[i]?.net ?? 0,
+        doubled: Boolean(h.isDoubled),
+        preSwitchCards: pre?.cards,
+        preSwitchTotal: pre?.total,
+        postSwitchCards: post?.cards,
+        postSwitchTotal: post?.total,
+      };
+    });
+    recordRound(net, mainNet, superNet + pushNet, {
+      hands: enrichedHands,
+      dealerCards: finalDealer,
+      dealerTotal: calculateHandTotal(finalDealer).total,
+      hasSwitched: switchedRef.current,
+      preSwitchHands: preSwitchHandsRef.current,
+      postSwitchHands: postSwitchHandsRef.current,
+      wager: lastBets.wager,
+      superBet,
+      push22Bet,
+      superResult,
+      superNet,
+      pushNet,
+      pushWon: push.win,
+      push22Win: push.win,
+      mainNet,
+      sideNet: superNet + pushNet,
+    });
     trackChallenge?.({
       hands: finalHands.map((h, i) => {
         const info = calculateHandTotal(h.cards);

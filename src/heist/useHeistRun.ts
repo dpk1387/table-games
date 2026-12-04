@@ -286,10 +286,7 @@ export function useHeistRun(): UseHeistRunResult {
       if (!current) return null;
       const adapted = adaptGameResultToHeistOutcome(gameId, rawGameResult);
       const afterBase = evaluateRound(current, gameId, adapted);
-      const next =
-        afterBase.vault.isOpen && afterBase.vault.equippedCardIds.length > 0
-          ? advanceVaultProgress(afterBase, gameId, adapted)
-          : afterBase;
+      const next = advanceVaultProgress(afterBase, gameId, adapted);
       return commitState(next);
     },
     [commitState],

@@ -419,15 +419,12 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
   // A [75]: Win hands by checking pre-flop and raising on the Flop or River
   let checkedPreflopAndRaisedPost = false;
   if (!isFold && (playWager > 0 || anteWager === 0)) {
-    if (raiseStreet === 'flop' || raiseStreet === 'river' || raiseStreet === 'turn') {
+    if (
+      outcome.checkedPreflop !== false &&
+      (raiseStreet === 'flop' || raiseStreet === 'river' || raiseStreet === 'turn')
+    ) {
       checkedPreflopAndRaisedPost = true;
     } else if (outcome.checkedPreflop === true && raiseStreet !== 'preflop') {
-      checkedPreflopAndRaisedPost = true;
-    } else if (
-      raiseStreet === '' &&
-      outcome.checkedPreflop !== false &&
-      (playMultiplier === 1 || playMultiplier === 2)
-    ) {
       checkedPreflopAndRaisedPost = true;
     }
   }
@@ -446,14 +443,24 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
 
   // C [28]: Win Trips side-bet payouts
   let ticksC = 0;
+  const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
+  const tripsExplicitFalse =
+    outcome.tripsWon === false ||
+    outcome.tripsWin === false ||
+    outcome.sideWon === false ||
+    sideResults.trips?.win === false ||
+    sideResults.trips?.won === false;
   const tripsWinAmt = readNum(outcome.tripsWin, NaN);
   const tripsExplicitWin =
     outcome.tripsWon === true ||
     outcome.tripsWin === true ||
+    sideResults.trips?.win === true ||
+    sideResults.trips?.won === true ||
     (Number.isFinite(tripsWinAmt) && tripsWinAmt > 0);
   if (
     tripsExplicitWin ||
-    (tripsWager > 0 &&
+    (!tripsExplicitFalse &&
+      tripsWager > 0 &&
       ((pHand !== null && pHand.category >= 3) ||
         (Number.isFinite(sideNet) && sideNet > 0)))
   ) {
@@ -724,23 +731,36 @@ export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksC = 0;
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
 
+  const pairPlusExplicitFalse =
+    outcome.pairPlusWin === false ||
+    outcome.pairPlusWon === false ||
+    outcome.sideWon === false ||
+    sideResults.pairPlus?.win === false ||
+    sideResults.pairPlus?.won === false;
   const pairPlusWin =
     outcome.pairPlusWin === true ||
+    outcome.pairPlusWon === true ||
     sideResults.pairPlus?.win === true ||
     sideResults.pairPlus?.won === true ||
-    (pairPlusWager > 0 && pHand !== null && pHand.category >= 1);
+    (!pairPlusExplicitFalse && pairPlusWager > 0 && pHand !== null && pHand.category >= 1);
   if (pairPlusWin) {
     ticksC += 1;
   }
 
   const sixCardPool = [...pCards.slice(0, 3), ...dCards.slice(0, 3)];
   const sixCardEval = sixCardPool.length >= 6 ? evaluate7CardPoker(sixCardPool) : null;
+  const sixCardExplicitFalse =
+    outcome.sixCardWin === false ||
+    outcome.sixCardWon === false ||
+    outcome.sideWon === false ||
+    sideResults.sixCard?.win === false ||
+    sideResults.sixCard?.won === false;
   const sixCardWin =
     outcome.sixCardWin === true ||
     outcome.sixCardWon === true ||
     sideResults.sixCard?.win === true ||
     sideResults.sixCard?.won === true ||
-    (sixCardWager > 0 && sixCardEval !== null && sixCardEval.category >= 3);
+    (!sixCardExplicitFalse && sixCardWager > 0 && sixCardEval !== null && sixCardEval.category >= 3);
   if (sixCardWin) {
     ticksC += 1;
   }
@@ -846,7 +866,14 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
   const beatDealer =
     pHand && dHand && pHand.score > 0 && dHand.score > 0
       ? pHand.score > dHand.score
-      : false;
+      : summaryText !== 'LOSS' &&
+        summaryText !== 'PUSH' &&
+        summaryText !== 'ANTE LOST' &&
+        outcome.won !== false &&
+        outcome.mainWon !== false &&
+        (outcome.won === true ||
+          outcome.mainWon === true ||
+          summaryText === 'WIN');
 
   const mainNet = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
   const playerWonMain =
@@ -854,6 +881,8 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
     summaryText !== 'LOSS' &&
     summaryText !== 'PUSH' &&
     summaryText !== 'ANTE LOST' &&
+    outcome.won !== false &&
+    outcome.mainWon !== false &&
     Boolean(
       outcome.won === true ||
         outcome.mainWon === true ||
@@ -895,10 +924,9 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
   // D [10]: Win hands after a 2x raise with Jack-high or worse against a 7–10 upcard
   const did2xRaise =
     !isFold &&
-    (anteWager > 0
-      ? raiseWager >= anteWager * 2 ||
-        (bets.raise === undefined && outcome.raise === undefined)
-      : raiseWager > 0 || (bets.raise === undefined && outcome.raise === undefined));
+    (outcome.raised2x === true ||
+      readNum(outcome.raiseMultiplier, 0) >= 2 ||
+      (anteWager > 0 ? raiseWager >= anteWager * 2 : raiseWager > 0));
 
   const isJackHighOrWorse =
     pHand !== null &&
@@ -1093,6 +1121,10 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
     !isFold &&
     summaryText !== 'LOSS' &&
     summaryText !== 'PUSH' &&
+    summaryText !== 'NO QUALIFY · PUSH' &&
+    summaryText !== 'ANTE LOST' &&
+    outcome.won !== false &&
+    outcome.mainWon !== false &&
     Boolean(
       outcome.won === true ||
         outcome.mainWon === true ||
@@ -1127,12 +1159,19 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksC = 0;
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
 
+  const queensUpExplicitFalse =
+    outcome.queensUpWin === false ||
+    outcome.queensUpWon === false ||
+    outcome.sideWon === false ||
+    sideResults.queensUp?.win === false ||
+    sideResults.queensUp?.won === false;
   const queensUpPaid =
     outcome.queensUpWin === true ||
     outcome.queensUpWon === true ||
     sideResults.queensUp?.win === true ||
     sideResults.queensUp?.won === true ||
-    (queensUpWager > 0 &&
+    (!queensUpExplicitFalse &&
+      queensUpWager > 0 &&
       pHand !== null &&
       (pHand.category >= C4_CAT.TWO_PAIR ||
         (pHand.category === C4_CAT.PAIR && (pHand.tie[0] ?? 0) >= 12)));
@@ -1146,13 +1185,19 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
       ? Math.trunc(outcome.diamondCount)
       : tenPool.filter((c) => normalizeSuit(c?.suit) === 'd').length;
 
+  const diamondzExplicitFalse =
+    outcome.diamondzWin === false ||
+    outcome.diamondzWon === false ||
+    outcome.sideWon === false ||
+    sideResults.diamondz?.win === false ||
+    sideResults.diamondz?.won === false;
   const diamondzPaid =
     outcome.diamondzWin === true ||
     outcome.diamondzWon === true ||
     sideResults.diamondz?.win === true ||
     sideResults.diamondz?.won === true ||
     String(sideResults.diamondz?.outcome ?? '').toLowerCase() === 'win' ||
-    (diamondzWager > 0 && diamondCount >= 4);
+    (!diamondzExplicitFalse && diamondzWager > 0 && diamondCount >= 4);
   if (diamondzPaid) {
     ticksC += 1;
   }
@@ -1317,11 +1362,14 @@ export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
     summaryText === 'LOSS' ||
     summaryText === 'PUSH' ||
     summaryText === 'NO QUALIFY · PUSH' ||
+    summaryText === 'ANTE LOST' ||
     summaryText === 'FOLDED';
 
   const playerWonMain =
     !isFold &&
     !isNonWinSummary &&
+    outcome.won !== false &&
+    outcome.mainWon !== false &&
     Boolean(
       outcome.mainWon === true ||
         outcome.won === true ||
@@ -1358,25 +1406,39 @@ export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksC = 0;
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
 
+  const flushBonusExplicitFalse =
+    outcome.flushBonusWon === false ||
+    outcome.flushBonusWin === false ||
+    outcome.sideWon === false ||
+    sideResults.flushBonus?.win === false ||
+    sideResults.flushBonus?.won === false;
   const flushBonusPaid =
     !isFold &&
     (outcome.flushBonusWon === true ||
       outcome.flushBonusWin === true ||
       sideResults.flushBonus?.win === true ||
       sideResults.flushBonus?.won === true ||
-      (flushBonusWager > 0 &&
+      (!flushBonusExplicitFalse &&
+        flushBonusWager > 0 &&
         (readNum(outcome.flushMultiplier, 0) > 0 || flushLength >= 4)));
   if (flushBonusPaid) {
     ticksC += 1;
   }
 
+  const sfBonusExplicitFalse =
+    outcome.straightFlushBonusWon === false ||
+    outcome.straightFlushBonusWin === false ||
+    outcome.sideWon === false ||
+    sideResults.straightFlushBonus?.win === false ||
+    sideResults.straightFlushBonus?.won === false;
   const sfBonusPaid =
     !isFold &&
     (outcome.straightFlushBonusWon === true ||
       outcome.straightFlushBonusWin === true ||
       sideResults.straightFlushBonus?.win === true ||
       sideResults.straightFlushBonus?.won === true ||
-      (sfBonusWager > 0 &&
+      (!sfBonusExplicitFalse &&
+        sfBonusWager > 0 &&
         (readNum(outcome.straightFlushMultiplier, 0) > 0 || sfLength >= 3)));
   if (sfBonusPaid) {
     ticksC += 1;
@@ -1387,8 +1449,7 @@ export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
     !isFold &&
     (raiseWager > 0 ||
       readNum(outcome.raiseMultiplier, 0) >= 1 ||
-      (anteWager > 0 && bets.raise === undefined && outcome.raise === undefined) ||
-      (anteWager === 0 && bets.raise === undefined && outcome.raise === undefined));
+      outcome.raised === true);
   const flushHigh = pHand?.tie?.[0] ?? readInt(outcome.flushHighRank, 0);
 
   const ticksD =

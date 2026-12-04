@@ -1,4 +1,4 @@
-import type { GameObjectiveProgress, ObjectiveType } from '../types';
+import type { ObjectiveType } from '../types';
 import type { GameEvaluatorFn, GameEvaluatorResult } from './evaluatorEngine';
 
 interface CardLike {
@@ -75,13 +75,6 @@ interface SlotLike {
   hands?: GenericHandLike[];
   sideWagers?: Record<string, number>;
   sideResults?: Record<string, SideResultLike>;
-}
-
-interface RouletteBetLike {
-  type?: string;
-  numbers?: Array<string | number>;
-  wager?: number;
-  label?: string;
 }
 
 const ZERO_TICKS: Record<ObjectiveType, number> = { A: 0, B: 0, C: 0, D: 0 };
@@ -280,12 +273,10 @@ function resolvePreDoubleState(hand: GenericHandLike): { total: number; isSoft: 
       isSoft: Boolean(hand.doubledFromSoft),
     };
   }
-  if (hand.cards && hand.cards.length >= 2) {
+  if (hand.cards && hand.cards.length === 3) {
     const preCards = hand.cards.slice(0, hand.cards.length - 1);
-    if (preCards.length >= 1) {
-      const info = calcHand(preCards, Boolean(hand.isSplit));
-      return { total: info.total, isSoft: info.isSoft };
-    }
+    const info = calcHand(preCards, Boolean(hand.isSplit));
+    return { total: info.total, isSoft: info.isSoft };
   }
   return null;
 }
@@ -672,7 +663,7 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
     const won = isHandWin(hand);
 
     // A [50]: Win hands using Double Down After Hit or Double Down Rescue
-    if (isRescued || (won && Boolean(hand.doubledAfterHit))) {
+    if (won && (isRescued || Boolean(hand.doubledAfterHit))) {
       ticksA += 1;
     }
 
@@ -972,200 +963,12 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
   });
 };
 
-// ============================================================================
-// Game 2 (Included Spec): Roulette
-// ============================================================================
-export const ROULETTE_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 50,
-  B: 4,
-  C: 25,
-  D: 12,
-};
-
-const ROULETTE_INSIDE_TYPES = new Set([
-  'straight',
-  'split',
-  'street',
-  'trio',
-  'corner',
-  'first4',
-  'basket',
-  'sixline',
-  'green',
-]);
-
-function normalizeRouletteNumber(n: unknown): string {
-  if (n == null) return '';
-  return String(n).trim();
-}
-
-function getRouletteDozen(winStr: string): 1 | 2 | 3 | null {
-  if (winStr === '0' || winStr === '00' || winStr === '000') return null;
-  const num = Number(winStr);
-  if (!Number.isInteger(num) || num < 1 || num > 36) return null;
-  if (num <= 12) return 1;
-  if (num <= 24) return 2;
-  return 3;
-}
-
-export const rouletteEvaluator: GameEvaluatorFn = (
-  outcome,
-  currentObjectives?: Record<ObjectiveType, GameObjectiveProgress>,
-) => {
-  const rawBets = Array.isArray(outcome.bets)
-    ? (outcome.bets as RouletteBetLike[])
-    : Array.isArray(outcome.normalizedBets)
-      ? (outcome.normalizedBets as RouletteBetLike[])
-      : Array.isArray(outcome.rouletteBets)
-        ? (outcome.rouletteBets as RouletteBetLike[])
-        : [];
-
-  const activeBets = rawBets.filter(
-    (b) => b && (typeof b.wager !== 'number' || b.wager > 0),
-  );
-
-  const rawWin = outcome.winningNum ?? outcome.winningNumber ?? outcome.number;
-  const winStr = normalizeRouletteNumber(rawWin);
-
-  if (!winStr || activeBets.length === 0) {
-    return emptyResult();
-  }
-
-  const allCoveredNumbers = new Set<string>();
-  const insideBets: RouletteBetLike[] = [];
-  const straightNumbers = new Set<string>();
-
-  for (const bet of activeBets) {
-    const nums = Array.isArray(bet.numbers) ? bet.numbers.map(normalizeRouletteNumber) : [];
-    for (const n of nums) {
-      if (n) allCoveredNumbers.add(n);
-    }
-    const bType = String(bet.type ?? '').toLowerCase();
-    if (ROULETTE_INSIDE_TYPES.has(bType)) {
-      insideBets.push(bet);
-      if (bType === 'straight') {
-        for (const n of nums) {
-          if (n) straightNumbers.add(n);
-        }
-      }
-    }
-  }
-
-  const winningInsideBets = insideBets.filter((b) =>
-    (b.numbers ?? []).map(normalizeRouletteNumber).includes(winStr),
-  );
-
-  // A [50]: Win an inside bet covering <= 6 total numbers on that spin (+1; +2 if Straight-Up wins)
-  let ticksA = 0;
-  if (allCoveredNumbers.size > 0 && allCoveredNumbers.size <= 6 && winningInsideBets.length > 0) {
-    const straightWon = winningInsideBets.some(
-      (b) => String(b.type ?? '').toLowerCase() === 'straight',
-    );
-    ticksA = straightWon ? 2 : 1;
-  }
-
-  // B [4]: Full 3-Dozen Straight-Up cycle (1-12, 13-24, 25-36) using <= 2 Straight-Up numbers per spin
-  // (+1 per completed 3-Dozen set; +2 if every hit in that cycle placed only 1 Straight-Up number)
-  let ticksB = 0;
-  let metaUpdateB: Record<string, unknown> | undefined;
-  const dozen = getRouletteDozen(winStr);
-  const straightHitWithTwoOrLess =
-    straightNumbers.size >= 1 &&
-    straightNumbers.size <= 2 &&
-    straightNumbers.has(winStr);
-
-  if (dozen !== null && straightHitWithTwoOrLess) {
-    const prevMeta = currentObjectives?.B?.metadata ?? {};
-    const hadAnyDozen = Boolean(prevMeta.d1 || prevMeta.d2 || prevMeta.d3);
-    let d1 = Boolean(prevMeta.d1);
-    let d2 = Boolean(prevMeta.d2);
-    let d3 = Boolean(prevMeta.d3);
-    let allSingleStraight = hadAnyDozen
-      ? typeof prevMeta.allSingleStraight === 'boolean'
-        ? prevMeta.allSingleStraight
-        : true
-      : true;
-
-    const isSingleStraightNow = straightNumbers.size === 1;
-    allSingleStraight = allSingleStraight && isSingleStraightNow;
-
-    if (dozen === 1) d1 = true;
-    else if (dozen === 2) d2 = true;
-    else if (dozen === 3) d3 = true;
-
-    if (d1 && d2 && d3) {
-      ticksB = allSingleStraight ? 2 : 1;
-      metaUpdateB = {
-        d1: false,
-        d2: false,
-        d3: false,
-        allSingleStraight: true,
-        cyclesCompleted:
-          (typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0) + 1,
-      };
-    } else {
-      metaUpdateB = {
-        d1,
-        d2,
-        d3,
-        allSingleStraight,
-        cyclesCompleted:
-          typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0,
-      };
-    }
-  }
-
-  // C [25]: Win a spin where >= 2 overlapping inside bets hit simultaneously while covering <= 6 total numbers
-  // (+1; +2 if winning number is 0, 00, or 000)
-  let ticksC = 0;
-  if (allCoveredNumbers.size > 0 && allCoveredNumbers.size <= 6) {
-    const distinctWinningSpots = new Set(
-      winningInsideBets.map(
-        (b) =>
-          `${String(b.type ?? '').toLowerCase()}:${(b.numbers ?? [])
-            .map(normalizeRouletteNumber)
-            .sort()
-            .join(',')}`,
-      ),
-    );
-    if (distinctWinningSpots.size >= 2) {
-      const isZeroWin = winStr === '0' || winStr === '00' || winStr === '000';
-      ticksC = isZeroWin ? 2 : 1;
-    }
-  }
-
-  // D [12]: Win a spin while covering >= 25 numbers using Straight-Up bets only
-  let ticksD = 0;
-  const allStraightOnly = activeBets.every(
-    (b) => String(b.type ?? '').toLowerCase() === 'straight',
-  );
-  if (allStraightOnly && straightNumbers.size >= 25 && straightNumbers.has(winStr)) {
-    const hasExplicitNet =
-      typeof outcome.rawMainNet === 'number' || typeof outcome.mainNet === 'number';
-    const net =
-      typeof outcome.rawMainNet === 'number'
-        ? outcome.rawMainNet
-        : typeof outcome.mainNet === 'number'
-          ? outcome.mainNet
-          : 1;
-    if (!hasExplicitNet || net > 0) {
-      ticksD = 1;
-    }
-  }
-
-  return emptyResult({
-    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
-    metadataUpdates: metaUpdateB ? { B: metaUpdateB } : undefined,
-  });
-};
-
 export const SPADES_OBJECTIVE_TARGETS: Readonly<Record<string, Record<ObjectiveType, number>>> = {
   blackjack: BLACKJACK_OBJECTIVE_TARGETS,
   freebet: FREEBET_OBJECTIVE_TARGETS,
   spanish21: SPANISH21_OBJECTIVE_TARGETS,
   blackjackswitch: BLACKJACK_SWITCH_OBJECTIVE_TARGETS,
   doubledownmadness: DOUBLE_DOWN_MADNESS_OBJECTIVE_TARGETS,
-  roulette: ROULETTE_OBJECTIVE_TARGETS,
 };
 
 export const SPADES_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -1174,5 +977,4 @@ export const SPADES_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
   spanish21: spanish21Evaluator,
   blackjackswitch: blackjackSwitchEvaluator,
   doubledownmadness: doubleDownMadnessEvaluator,
-  roulette: rouletteEvaluator,
 };

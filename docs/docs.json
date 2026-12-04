@@ -122,6 +122,20 @@
         ]
       },
       {
+        "tab": "House Deck Heist",
+        "groups": [
+          {
+            "group": "House Deck Heist",
+            "pages": [
+              "heist/overview",
+              "heist/features",
+              "heist/how-to-win",
+              "heist/wings-and-tables"
+            ]
+          }
+        ]
+      },
+      {
         "tab": "Reference",
         "groups": [
           {

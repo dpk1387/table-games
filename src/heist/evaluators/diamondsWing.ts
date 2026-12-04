@@ -500,22 +500,35 @@ export const djwildEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksC = 0;
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
 
+  const tripsExplicitFalse =
+    outcome.tripsWin === false ||
+    outcome.tripsWon === false ||
+    outcome.sideWon === false ||
+    sideResults.trips?.win === false ||
+    sideResults.trips?.won === false;
   const tripsPaid =
     outcome.tripsWin === true ||
     outcome.tripsWon === true ||
     sideResults.trips?.win === true ||
     sideResults.trips?.won === true ||
-    (tripsWager > 0 && pHand !== null && pHand.category >= DJ_CAT.TRIPS);
+    (!tripsExplicitFalse && tripsWager > 0 && pHand !== null && pHand.category >= DJ_CAT.TRIPS);
   if (tripsPaid) {
     ticksC += 1;
   }
 
+  const badBeatExplicitFalse =
+    outcome.badBeatWin === false ||
+    outcome.badBeatWon === false ||
+    outcome.sideWon === false ||
+    sideResults.badBeat?.win === false ||
+    sideResults.badBeat?.won === false;
   const badBeatPaid =
     outcome.badBeatWin === true ||
     outcome.badBeatWon === true ||
     sideResults.badBeat?.win === true ||
     sideResults.badBeat?.won === true ||
-    (badBeatWager > 0 &&
+    (!badBeatExplicitFalse &&
+      badBeatWager > 0 &&
       pHand !== null &&
       dHand !== null &&
       pHand.category >= DJ_CAT.TRIPS &&
@@ -529,16 +542,7 @@ export const djwildEvaluator: GameEvaluatorFn = (outcome) => {
   const playMult =
     readNum(outcome.playMultiplier, 0) ||
     (anteWager > 0 && playWager > 0 ? playWager / anteWager : 0);
-  const did2xPlay =
-    !isFold &&
-    (playMult === 2 ||
-      outcome.raised2x === true ||
-      (playWager === 0 &&
-        bets.play === undefined &&
-        outcome.play === undefined &&
-        outcome.playWager === undefined &&
-        outcome.playMultiplier === undefined &&
-        outcome.raised2x !== false));
+  const did2xPlay = !isFold && (playMult === 2 || outcome.raised2x === true);
 
   const isNaturalHighOrPair6OrLess =
     pHand !== null &&
@@ -1106,22 +1110,34 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksC = 0;
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
 
+  const aceHighExplicitFalse =
+    outcome.aceHighWin === false ||
+    outcome.aceHighWon === false ||
+    outcome.sideWon === false ||
+    sideResults.aceHigh?.win === false ||
+    sideResults.aceHigh?.won === false;
   const aceHighPaid =
     outcome.aceHighWin === true ||
     outcome.aceHighWon === true ||
     sideResults.aceHigh?.win === true ||
     sideResults.aceHigh?.won === true ||
-    (aceHighWager > 0 && doesPaiGowAceHighWin(dCardsRaw, pCardsRaw));
+    (!aceHighExplicitFalse && aceHighWager > 0 && doesPaiGowAceHighWin(dCardsRaw, pCardsRaw));
   if (aceHighPaid) {
     ticksC += 1;
   }
 
+  const fortuneExplicitFalse =
+    outcome.fortuneWin === false ||
+    outcome.fortuneWon === false ||
+    outcome.sideWon === false ||
+    sideResults.fortune?.win === false ||
+    sideResults.fortune?.won === false;
   const fortunePaid =
     outcome.fortuneWin === true ||
     outcome.fortuneWon === true ||
     sideResults.fortune?.win === true ||
     sideResults.fortune?.won === true ||
-    (fortuneWager > 0 && doesPaiGowFortuneWin(pCardsRaw));
+    (!fortuneExplicitFalse && fortuneWager > 0 && doesPaiGowFortuneWin(pCardsRaw));
   if (fortunePaid) {
     ticksC += 1;
   }
@@ -1940,7 +1956,7 @@ export const casinowarEvaluator: GameEvaluatorFn = (outcome, currentObjectives) 
       ? outcome.isTie
       : pRank > 0 && dRank > 0
         ? pRank === dRank
-        : summaryText.includes('WAR') || summaryText === 'SURRENDERED';
+        : summaryText.startsWith('WAR') || summaryText === 'SURRENDERED';
 
   const surrendered = Boolean(
     outcome.surrendered ?? summaryText === 'SURRENDERED',

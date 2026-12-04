@@ -4,7 +4,7 @@ import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULE
 import { Play } from 'lucide-react';
 
 export default function RouletteGame({ ctx }) {
-  const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber } = ctx;
+  const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, heistMode = false, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber } = ctx;
 
   // A challenge run may switch wheels mid-session, so the felt, the paytable and the
   // wheel all follow the variant in play instead of the mode's own house rules.
@@ -98,7 +98,7 @@ export default function RouletteGame({ ctx }) {
                 <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-4 h-5 bg-amber-400 border border-amber-600 shadow-xl z-20 polygon-triangle clip-triangle" style={{ clipPath: 'polygon(50% 100%, 0 0, 100% 0)' }} />
               </div>
 
-              {challengeMode && !isAdvantage && (
+              {(challengeMode || heistMode) && !isAdvantage && (
                 <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#120824]/90 border border-purple-800/80">
                   {[
                     { id: 'single', label: 'Single 0' },
@@ -136,7 +136,7 @@ export default function RouletteGame({ ctx }) {
             <div className="flex-1 text-center md:text-left space-y-3">
               <div className="bg-[#120824]/90 border border-purple-800/80 rounded-2xl p-3 space-y-2 text-xs">
                 <div className="text-amber-300 font-black uppercase tracking-wider text-[11px] pb-1 border-b border-purple-800 flex justify-between items-center">
-                  <span>{(challengeMode && !isAdvantage ? (rouletteWheel === 'triple' ? 'Triple Zero Roulette (0, 00 & 000)' : rouletteWheel === 'double' ? 'American Roulette (0 & 00)' : 'European Roulette (0)') : isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (0 & 00)' : 'European Roulette (0)')} Payouts & Limits</span>
+                  <span>{((challengeMode || heistMode) && !isAdvantage ? (rouletteWheel === 'triple' ? 'Triple Zero Roulette (0, 00 & 000)' : rouletteWheel === 'double' ? 'American Roulette (0 & 00)' : 'European Roulette (0)') : isRigged ? 'Triple Zero Roulette (0, 00 & 000)' : isUnfair ? 'American Roulette (0 & 00)' : 'European Roulette (0)')} Payouts & Limits</span>
                   <span className="text-emerald-400 font-mono text-[10px]">Tier: {currentRouletteTier.name} ({money(currentRouletteTier.minBet)}-{money(currentRouletteTier.maxBet)})</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1 text-[11px] font-mono">

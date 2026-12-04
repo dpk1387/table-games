@@ -23,7 +23,7 @@ const SIDE_LABELS = {
 };
 
 export default function DoubleDownMadnessGame({ ctx }) {
-  const { bankroll, currentBjTier, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge, activeChallengeId } = ctx;
+  const { bankroll, currentBjTier, heistSideBetSpots = null, heistMaxSideBet = null, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge, activeChallengeId } = ctx;
 
   const opts = { isUnfair, isRigged, isAdvantage };
   const rules = ddmRules(opts);
@@ -42,6 +42,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [doublesUsed, setDoublesUsed] = useState(0);
   const ddAfterHitRef = useRef(false);
   const ddInRangeRef = useRef(false);
+  const doubleHistoryRef = useRef([]);
   const [startAce, setStartAce] = useState(false);
   const [sideResults, setSideResults] = useState([]);
   const [houseMoney, setHouseMoney] = useState(/** @type {any} */ (null));
@@ -97,7 +98,12 @@ export default function DoubleDownMadnessGame({ ctx }) {
   }, [rules.decks]);
 
   const lowChip = currentBjTier.chips[0];
-  const sideCap = (key) => ddmSideBetMax(key, currentBjTier);
+  const sideCap = (key) => {
+    const base = ddmSideBetMax(key, currentBjTier);
+    const spotCap = heistSideBetSpots?.[key];
+    const hCap = typeof spotCap === 'number' ? spotCap : heistMaxSideBet;
+    return typeof hCap === 'number' ? Math.max(0, Math.min(base, hCap)) : base;
+  };
   const parseAmount = parseBetInput;
 
   const clampBet = (raw, max) => {
@@ -200,7 +206,26 @@ export default function DoubleDownMadnessGame({ ctx }) {
     const sideNet = oneshotSideNet + push22Net + insuranceNet;
     const net = mainNet + sideNet;
 
-    recordRound(net, mainNet, sideNet);
+    recordRound(net, mainNet, sideNet, {
+      main,
+      playerCards: handCards,
+      dealerCards: finalDealerCards,
+      dealerTotal: calculateHandTotal(finalDealerCards).total,
+      stake: finalStake,
+      finalStake,
+      doublesUsed,
+      doubledStates: [...doubleHistoryRef.current],
+      doubledAfterHit: ddAfterHitRef.current,
+      sideBets: lastBets.sides,
+      sideResults: stateRef.current.sideResults,
+      offeredSides,
+      featuredSideBets: offeredSides,
+      insuranceBet: insBet,
+      push22Net,
+      push22Win,
+      mainNet,
+      sideNet,
+    });
     {
       const dInfo = calculateHandTotal(finalDealerCards);
       const pInfo = calculateHandTotal(handCards);
@@ -313,6 +338,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setDoublesUsed(0);
     ddAfterHitRef.current = false;
     ddInRangeRef.current = false;
+    doubleHistoryRef.current = [];
     setPressed(0);
     setSummary(null);
     setInsuranceTaken(null);
@@ -445,6 +471,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
       setStake(nextStake);
       stateRef.current.stake = nextStake;
       setDoublesUsed(doublesUsed + 1);
+      doubleHistoryRef.current.push({ total: info.total, isSoft: info.isSoft });
       if (playerCards.length > 1) ddAfterHitRef.current = true;
       // "Sweet Spot" counts a double taken on hard 9-11 or soft 12-18.
       if ((!info.isSoft && info.total >= 9 && info.total <= 11) || (info.isSoft && info.total >= 12 && info.total <= 18)) {

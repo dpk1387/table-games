@@ -23,9 +23,12 @@ import {
 } from '@/lib/casinoSessionStore';
 import CasinoSetupDialog from '@/components/poker/CasinoSetupDialog';
 import CompletedCasinoSessionModal from '@/components/poker/CompletedCasinoSessionModal';
+import { useHeistRun } from '@/heist/useHeistRun';
+import HeistModeLauncher from '@/heist/components/HeistModeLauncher';
 
 export default function StartScreen() {
   const navigate = useNavigate();
+  const heist = useHeistRun();
 
   // Sessions state from unified casino session store
   const [sessions, setSessions] = useState(() => getCasinoSessions());
@@ -157,6 +160,23 @@ export default function StartScreen() {
             </div>
           </button>
         </div>
+
+        {/* House Deck Heist Mode */}
+        <div className="mb-6">
+          <HeistModeLauncher
+            runState={heist.runState}
+            unlockedBaseCount={heist.unlockedBaseCount}
+            totalUnlockedCount={heist.totalUnlockedCount}
+            runOutcomeStatus={heist.runOutcomeStatus}
+            onStartNewRun={(seed) => {
+              heist.startNewRun(seed);
+              navigate('/casino?heist=1');
+            }}
+            onResumeRun={() => navigate('/casino?heist=1')}
+            onAbandonRun={() => heist.clearRun()}
+          />
+        </div>
+
         <div className="rounded-xl border border-[#2a2f37] bg-[#1a1d22] p-4 shadow-xl">
           {/* Segmented Control Tabs */}
           <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#2a2f37]">

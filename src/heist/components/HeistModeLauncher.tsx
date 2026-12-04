@@ -65,7 +65,7 @@ export default function HeistModeLauncher({
             {hasSavedRun && runState.vault.isOpen ? <Lock size={20} /> : <Spade size={20} />}
           </div>
           <span className="text-[11px] font-medium text-amber-200/80 whitespace-nowrap shrink-0 tabular-nums">
-            52-Card Run · ${STARTING_BANKROLL.toLocaleString('en-US')} Start
+            52-Card Run · {STARTING_BANKROLL.toLocaleString('en-US')} Start
           </span>
         </div>
 
@@ -81,7 +81,7 @@ export default function HeistModeLauncher({
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-amber-200/80 font-medium">Saved Run · Seed #{runState.seed}</span>
               <span className="text-white font-bold font-mono tabular-nums">
-                ${runState.bankroll.toLocaleString('en-US')}
+                {runState.bankroll.toLocaleString('en-US')}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 font-mono tabular-nums">
