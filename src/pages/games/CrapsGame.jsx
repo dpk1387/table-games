@@ -1,5 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
+import { sideBetCap } from '@/lib/casino/bets';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
@@ -572,7 +573,7 @@ export default function CrapsGame({ ctx }) {
               <div>
                 <div className="text-[10px] font-extrabold text-purple-300 uppercase tracking-wider mb-1 flex justify-between">
                   <span>Bonus Craps (Before 7)</span>
-                  <span className="text-[10px] text-purple-300/80 font-normal">Max {money(currentCrapsTier.minBet * 5)}</span>
+                  <span className="text-[10px] text-purple-300/80 font-normal">Max {money(sideBetCap(currentCrapsTier, 5))}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
@@ -617,7 +618,7 @@ export default function CrapsGame({ ctx }) {
               <div className="bg-[#091522] border-2 border-amber-700/60 rounded-xl p-2 flex flex-col gap-1.5 flex-1 justify-between">
                 <div className="flex items-center justify-between text-[10px] font-extrabold text-amber-300 uppercase tracking-wider">
                   <span>Center Propositions</span>
-                  <span className="text-[9px] text-amber-300/80 font-normal">Max {money(currentCrapsTier.minBet * 10)}</span>
+                  <span className="text-[9px] text-amber-300/80 font-normal">Max {money(sideBetCap(currentCrapsTier, 10))}</span>
                 </div>
 
                 {/* ANY 7 TOP BAR */}

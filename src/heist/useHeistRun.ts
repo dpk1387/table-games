@@ -1,0 +1,338 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+  GAME_REGISTRY,
+  PEEK_BASE_COST,
+  PEEK_COST_INCREMENT,
+} from './config';
+import {
+  advanceVaultProgress,
+  equipVaultCard,
+  evaluateRound,
+  getHeistCompletionStatus,
+  unequipVaultCard,
+} from './evaluators/evaluatorEngine';
+import {
+  getEffectiveLimits,
+  peekCard,
+  validateWager,
+  type WagerValidationResult,
+} from './modifierEngine';
+import { adaptGameResultToHeistOutcome } from './roundAdapter';
+import { createNewHeistRun } from './runGenerator';
+import type { CurseId, HeistRunState, PerkId, WingId } from './types';
+
+export const HEIST_RUN_STORAGE_KEY = 'heist_run_v1';
+
+const WINGS: readonly WingId[] = ['spades', 'hearts', 'clubs', 'diamonds'];
+
+export type HeistRunOutcomeStatus =
+  | 'in_progress'
+  | 'victory'
+  | 'bust'
+  | 'below_par';
+
+export interface WingEffectsSummary {
+  wingId: WingId;
+  perks: PerkId[];
+  curses: CurseId[];
+  quarantineGameId: string | null;
+  quarantineRoundsLeft: number;
+  pushSaveCounter: number;
+  lockdownActive: boolean;
+}
+
+export interface UseHeistRunResult {
+  runState: HeistRunState | null;
+  startNewRun: (seed?: number) => HeistRunState;
+  clearRun: () => void;
+  scoutCard: (cardId: string) => HeistRunState | null;
+  toggleEquipVaultCard: (cardId: string) => HeistRunState | null;
+  checkWager: (
+    gameId: string,
+    mainBet: number,
+    sideBet: number,
+    insideChips?: readonly number[],
+  ) => WagerValidationResult;
+  recordRound: (gameId: string, rawGameResult: unknown) => HeistRunState | null;
+  unlockedBaseCount: number;
+  totalUnlockedCount: number;
+  currentPeekCost: number;
+  activeWingEffects: Record<WingId, WingEffectsSummary>;
+  runOutcomeStatus: HeistRunOutcomeStatus;
+}
+
+function isValidStoredRunState(value: unknown): value is HeistRunState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const obj = value as Partial<HeistRunState>;
+  return (
+    typeof obj.seed === 'number' &&
+    typeof obj.bankroll === 'number' &&
+    Array.isArray(obj.baseCards) &&
+    typeof obj.wings === 'object' &&
+    obj.wings !== null &&
+    typeof obj.gameObjectives === 'object' &&
+    obj.gameObjectives !== null &&
+    typeof obj.vault === 'object' &&
+    obj.vault !== null &&
+    Array.isArray(obj.vault.cards)
+  );
+}
+
+function loadStoredHeistRun(): HeistRunState | null {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(HEIST_RUN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isValidStoredRunState(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredHeistRun(state: HeistRunState | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  try {
+    if (state === null) {
+      window.localStorage.removeItem(HEIST_RUN_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(HEIST_RUN_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    /* ignore storage quota / privacy mode failures */
+  }
+}
+
+export function computeActiveWingEffects(
+  state: HeistRunState | null,
+): Record<WingId, WingEffectsSummary> {
+  const completion = state ? getHeistCompletionStatus(state) : null;
+  const lockdownActive = completion?.lockdownActive ?? false;
+
+  const summary = {} as Record<WingId, WingEffectsSummary>;
+  for (const wingId of WINGS) {
+    if (!state) {
+      summary[wingId] = {
+        wingId,
+        perks: [],
+        curses: [],
+        quarantineGameId: null,
+        quarantineRoundsLeft: 0,
+        pushSaveCounter: 0,
+        lockdownActive: false,
+      };
+      continue;
+    }
+
+    const perks: PerkId[] = [];
+    const curses: CurseId[] = [];
+    for (const card of state.baseCards) {
+      if (!card.isUnlocked || card.targetWing !== wingId) continue;
+      if (card.kind === 'perk') {
+        const p = card.effectId as PerkId;
+        if (!perks.includes(p)) perks.push(p);
+      } else if (card.kind === 'curse') {
+        const c = card.effectId as CurseId;
+        if (!curses.includes(c)) curses.push(c);
+      }
+    }
+
+    const wingState = state.wings[wingId];
+    summary[wingId] = {
+      wingId,
+      perks,
+      curses,
+      quarantineGameId: wingState?.quarantineGameId ?? null,
+      quarantineRoundsLeft: wingState?.quarantineRoundsLeft ?? 0,
+      pushSaveCounter: wingState?.pushSaveCounter ?? 0,
+      lockdownActive,
+    };
+  }
+
+  return summary;
+}
+
+export function computeRunOutcomeStatus(
+  state: HeistRunState | null,
+): HeistRunOutcomeStatus {
+  if (!state) {
+    return 'in_progress';
+  }
+
+  const completion = getHeistCompletionStatus(state);
+  if (completion.isDeckCleared) {
+    return completion.isVictory ? 'victory' : 'below_par';
+  }
+
+  if (state.bankroll <= 0) {
+    return 'bust';
+  }
+
+  const candidateGames = Object.keys(state.gameObjectives);
+  const gameIds =
+    candidateGames.length > 0 ? candidateGames : Object.keys(GAME_REGISTRY);
+
+  let canAffordAnyPlayableTable = false;
+  for (const gameId of gameIds) {
+    const limits = getEffectiveLimits(state, gameId);
+    const blockedByQuarantine =
+      limits.quarantineGameId !== null &&
+      limits.quarantineRoundsLeft > 0 &&
+      limits.quarantineGameId !== gameId;
+    if (blockedByQuarantine) {
+      continue;
+    }
+    if (state.bankroll >= limits.minBet) {
+      canAffordAnyPlayableTable = true;
+      break;
+    }
+  }
+
+  return canAffordAnyPlayableTable ? 'in_progress' : 'bust';
+}
+
+export function computeCurrentPeekCost(state: HeistRunState | null): number {
+  if (!state) {
+    return PEEK_BASE_COST;
+  }
+  if (state.freeScoutsRemaining > 0) {
+    return 0;
+  }
+  return PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+}
+
+export function useHeistRun(): UseHeistRunResult {
+  const [runState, setRunState] = useState<HeistRunState | null>(() =>
+    loadStoredHeistRun(),
+  );
+  const runStateRef = useRef<HeistRunState | null>(runState);
+  runStateRef.current = runState;
+
+  useEffect(() => {
+    saveStoredHeistRun(runState);
+  }, [runState]);
+
+  const commitState = useCallback((next: HeistRunState | null) => {
+    runStateRef.current = next;
+    saveStoredHeistRun(next);
+    setRunState(next);
+    return next;
+  }, []);
+
+  const startNewRun = useCallback(
+    (seed?: number): HeistRunState => {
+      const next = createNewHeistRun(seed);
+      commitState(next);
+      return next;
+    },
+    [commitState],
+  );
+
+  const clearRun = useCallback(() => {
+    commitState(null);
+  }, [commitState]);
+
+  const scoutCard = useCallback(
+    (cardId: string): HeistRunState | null => {
+      const current = runStateRef.current;
+      if (!current) return null;
+      const next = peekCard(current, cardId);
+      return commitState(next);
+    },
+    [commitState],
+  );
+
+  const toggleEquipVaultCard = useCallback(
+    (cardId: string): HeistRunState | null => {
+      const current = runStateRef.current;
+      if (!current) return null;
+      const isEquipped =
+        current.vault.equippedCardIds.includes(cardId) ||
+        current.vault.cards.some((c) => c.id === cardId && c.isEquipped);
+      const next = isEquipped
+        ? unequipVaultCard(current, cardId)
+        : equipVaultCard(current, cardId);
+      return commitState(next);
+    },
+    [commitState],
+  );
+
+  const checkWager = useCallback(
+    (
+      gameId: string,
+      mainBet: number,
+      sideBet: number,
+      insideChips?: readonly number[],
+    ): WagerValidationResult => {
+      const current = runStateRef.current;
+      if (!current) {
+        return { valid: false, reason: 'No active House Deck Heist run.' };
+      }
+      return validateWager(current, gameId, mainBet, sideBet, insideChips);
+    },
+    [],
+  );
+
+  const recordRound = useCallback(
+    (gameId: string, rawGameResult: unknown): HeistRunState | null => {
+      const current = runStateRef.current;
+      if (!current) return null;
+      const adapted = adaptGameResultToHeistOutcome(gameId, rawGameResult);
+      const afterBase = evaluateRound(current, gameId, adapted);
+      const next =
+        afterBase.vault.isOpen && afterBase.vault.equippedCardIds.length > 0
+          ? advanceVaultProgress(afterBase, gameId, adapted)
+          : afterBase;
+      return commitState(next);
+    },
+    [commitState],
+  );
+
+  const unlockedBaseCount = useMemo(
+    () => (runState ? runState.baseCards.filter((c) => c.isUnlocked).length : 0),
+    [runState],
+  );
+
+  const totalUnlockedCount = useMemo(() => {
+    if (!runState) return 0;
+    const unlockedVault = runState.vault.cards.filter((c) => c.isUnlocked).length;
+    return unlockedBaseCount + unlockedVault;
+  }, [runState, unlockedBaseCount]);
+
+  const currentPeekCost = useMemo(
+    () => computeCurrentPeekCost(runState),
+    [runState],
+  );
+
+  const activeWingEffects = useMemo(
+    () => computeActiveWingEffects(runState),
+    [runState],
+  );
+
+  const runOutcomeStatus = useMemo(
+    () => computeRunOutcomeStatus(runState),
+    [runState],
+  );
+
+  return {
+    runState,
+    startNewRun,
+    clearRun,
+    scoutCard,
+    toggleEquipVaultCard,
+    checkWager,
+    recordRound,
+    unlockedBaseCount,
+    totalUnlockedCount,
+    currentPeekCost,
+    activeWingEffects,
+    runOutcomeStatus,
+  };
+}

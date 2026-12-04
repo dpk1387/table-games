@@ -1511,15 +1511,14 @@ export default function CasinoGames() {
   };
 
   const getCrapsBetMax = (betKey, lineWager = 0) => {
-    const min = currentCrapsTier.minBet;
     if (isCraplessCraps && ['dontPass', 'dontCome', 'layOdds'].includes(betKey)) return 0;
     if (!isCraplessCraps && ['place2', 'place3', 'place11', 'place12'].includes(betKey)) return 0;
-    if (['passLine', 'dontPass', 'come', 'dontCome'].includes(betKey)) return min * 100;
-    if (['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].includes(betKey)) return min * 100;
-    if (betKey === 'field') return min * 100;
-    if (['propSeven', 'propCraps', 'prop11or3', 'prop2or12', 'horn'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 10);
-    if (['hard4', 'hard6', 'hard8', 'hard10'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 10);
-    if (['allSmall', 'allTall', 'makeEmAll'].includes(betKey)) return Math.min(currentCrapsTier.maxBet, min * 5);
+    if (['passLine', 'dontPass', 'come', 'dontCome'].includes(betKey)) return currentCrapsTier.maxBet;
+    if (['place2', 'place3', 'place4', 'place5', 'place6', 'place8', 'place9', 'place10', 'place11', 'place12'].includes(betKey)) return currentCrapsTier.maxBet;
+    if (betKey === 'field') return currentCrapsTier.maxBet;
+    if (['propSeven', 'propCraps', 'prop11or3', 'prop2or12', 'horn'].includes(betKey)) return sideBetCap(currentCrapsTier, 10);
+    if (['hard4', 'hard6', 'hard8', 'hard10'].includes(betKey)) return sideBetCap(currentCrapsTier, 10);
+    if (['allSmall', 'allTall', 'makeEmAll'].includes(betKey)) return sideBetCap(currentCrapsTier, 5);
     if (betKey === 'takeOdds') {
       if (isRigged || !crapsPoint) return 0;
       if (crapsPoint === 2 || crapsPoint === 12) return Math.round(lineWager * 2.5);
@@ -1536,7 +1535,7 @@ export default function CasinoGames() {
       if (crapsPoint === 5 || crapsPoint === 9) return Math.round(lineWager * 9);
       if (crapsPoint === 6 || crapsPoint === 8) return Math.round(lineWager * 7.2);
     }
-    return min * 100;
+    return currentCrapsTier.maxBet;
   };
 
   /**
@@ -8569,16 +8568,14 @@ export default function CasinoGames() {
   // ROULETTE HANDLERS & ACCURATE ACCOUNTING
   // ==========================================
   const getRouletteMaxBet = (type) => {
-    const min = currentRouletteTier.minBet;
-    const cap = (value) => Math.max(min, Math.min(currentRouletteTier.maxBet, value));
-    if (type === 'straight' || type === 'green') return cap(min * 5);
-    if (type === 'split') return cap(min * 10);
-    if (type === 'street' || type === 'trio') return cap(min * 15);
-    if (type === 'corner' || type === 'first4' || type === 'basket') return cap(min * 20);
-    if (type === 'sixline') return cap(min * 30);
-    if (type === 'dozen' || type === 'column') return cap(min * 50);
-    if (type === 'evenmoney') return cap(min * 100);
-    return cap(min * 5);
+    if (type === 'straight' || type === 'green') return sideBetCap(currentRouletteTier, 5);
+    if (type === 'split') return sideBetCap(currentRouletteTier, 10);
+    if (type === 'street' || type === 'trio') return sideBetCap(currentRouletteTier, 15);
+    if (type === 'corner' || type === 'first4' || type === 'basket') return sideBetCap(currentRouletteTier, 20);
+    if (type === 'sixline') return sideBetCap(currentRouletteTier, 30);
+    if (type === 'dozen' || type === 'column') return sideBetCap(currentRouletteTier, 50);
+    if (type === 'evenmoney') return currentRouletteTier.maxBet;
+    return sideBetCap(currentRouletteTier, 5);
   };
 
   const getRouletteBetKey = (type, label) => `${type}:${label}`;

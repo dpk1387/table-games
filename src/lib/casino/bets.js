@@ -56,7 +56,7 @@ function sideBetCap(tier, pct) {
   if (!tier) return 0;
   // Floor so a cap never exceeds the stated share of the table maximum.
   const max = Math.floor(((tier.maxBet || 0) * pct) / 100);
-  const floor = tier.minBet || 1;
+  const floor = tier.chips?.[0] || 1;
   return Math.max(floor, Math.min(tier.maxBet || max, max));
 }
 
