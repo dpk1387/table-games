@@ -448,9 +448,9 @@ function countWinningSideBets(
 // 1. Standard Blackjack
 // ============================================================================
 export const BLACKJACK_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 70,
+  A: 100,
   B: 12,
-  C: 35,
+  C: 50,
   D: 15,
 };
 
@@ -468,7 +468,8 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
     const won = isHandWin(hand);
     const { total, isSoft } = resolveHandTotalAndSoft(hand);
 
-    // A [70]: Win by standing on Hard 12–16 against a dealer bust
+    // A [100]: 50 wins standing on Hard 12–16 against a dealer bust
+    //          plus 50 wins that beat the dealer (a stiff standoff counts twice)
     if (
       won &&
       dealer.isBust &&
@@ -479,6 +480,9 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
       total >= 12 &&
       total <= 16
     ) {
+      ticksA += 1;
+    }
+    if (won && !hand.isSurrendered) {
       ticksA += 1;
     }
 
@@ -564,11 +568,11 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
 export const FREEBET_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 65,
   B: 10,
-  C: 30,
-  D: 12,
+  C: 50,
+  D: 15,
 };
 
-export const freebetEvaluator: GameEvaluatorFn = (outcome) => {
+export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
   const hands = extractHands(outcome);
   const dealer = getDealerInfo(outcome);
 
@@ -589,32 +593,37 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome) => {
       ),
     );
 
-    if (!won || freeTokens < 1) continue;
+    if (!won) continue;
 
-    // A [65]: Win using >= 1 Free Bet token (2+ tokens counts as 2)
-    ticksA += freeTokens >= 2 ? 2 : 1;
+    if (freeTokens >= 1) {
+      // A [65]: Win using >= 1 Free Bet token (2+ tokens counts as 2)
+      ticksA += freeTokens >= 2 ? 2 : 1;
 
-    // B [10]: Win token hands where dealer finishes with 19, 20 or 21
-    if (!dealer.isBust && [19, 20, 21].includes(dealer.total)) {
-      ticksB += 1;
+      // B [10]: Win token hands where dealer finishes with 19, 20 or 21
+      if (!dealer.isBust && [19, 20, 21].includes(dealer.total)) {
+        ticksB += 1;
+      }
     }
 
-    // D [12]: Win token hands with a free double on hard 11 vs Ace,
-    //         or by hitting hard 17 / soft 19
+    // D [15]: Win hands after doubling a hard 4–8 or hard 12+, or after splitting 10s
     let qualifiesD = false;
-    const usedFreeDouble =
-      hand.isFreeDouble === true ||
-      Boolean((hand.isDoubled || hand.doubled) && freeTokens >= 1);
 
-    if (usedFreeDouble && isUpcardAce(dealer.upcardRank)) {
+    if (hand.isDoubled || hand.doubled) {
       const pre = resolvePreDoubleState(hand);
-      if (pre && !pre.isSoft && pre.total === 11) {
+      if (pre && !pre.isSoft && ((pre.total >= 4 && pre.total <= 8) || pre.total >= 12)) {
         qualifiesD = true;
       }
     }
 
-    if (!qualifiesD) {
-      if (didHitState(hand, 17, false) || didHitState(hand, 19, true)) {
+    if (!qualifiesD && hand.isSplit) {
+      const rawSplitRank = normalizeRank(
+        hand.splitRank ?? hand.splitPairRank ?? hand.cards?.[0]?.rank,
+      );
+      const splitVal =
+        typeof hand.splitPairValue === 'number'
+          ? hand.splitPairValue
+          : rankValue(rawSplitRank);
+      if (['10', 'J', 'Q', 'K'].includes(rawSplitRank) || splitVal === 10) {
         qualifiesD = true;
       }
     }
@@ -624,11 +633,21 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // C [30]: Win Pot of Gold or TriLux payouts
-  const ticksC = countWinningSideBets(outcome, ['potOfGold', 'triLux']);
+  // C [50]: 50 side-bet wins, at most 15 of them from TriLux, so at least 35 come
+  //         from Pot of Gold. Capping the non-Pot-of-Gold wins enforces the split.
+  const pogWins = countWinningSideBets(outcome, ['potOfGold']);
+  const anySideWins = countWinningSideBets(outcome, ['potOfGold', 'triLux']);
+  const otherWins = Math.max(0, anySideWins - pogWins);
+  const prevOtherWins = Math.max(
+    0,
+    Math.trunc(Number(currentObjectives?.C?.metadata?.otherWins ?? 0)),
+  );
+  const allowedOtherWins = Math.max(0, Math.min(otherWins, 15 - prevOtherWins));
+  const ticksC = pogWins + allowedOtherWins;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+    metadataUpdates: { C: { otherWins: prevOtherWins + allowedOtherWins } },
   });
 };
 
@@ -685,12 +704,22 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
         ticksB += 1;
       }
 
-      // D [10]: Win by hitting Hard 17 or Soft 18, or doubling Hard 8 against a dealer 7–A
-      let qualifiesD = didHitState(hand, 17, false) || didHitState(hand, 18, true);
+      // D [10]: Win after a suboptimal hit (Hard 17+, Soft 18+) or a suboptimal
+      //         double (Hard 4–8 against a dealer 7–A)
+      let qualifiesD = false;
+
+      if (!(hand.isDoubled || hand.doubled)) {
+        for (let t = 17; t <= 21 && !qualifiesD; t++) {
+          qualifiesD = didHitState(hand, t, false);
+        }
+        for (let t = 18; t <= 21 && !qualifiesD; t++) {
+          qualifiesD = didHitState(hand, t, true);
+        }
+      }
 
       if (!qualifiesD && (hand.isDoubled || hand.doubled) && isUpcard7ToA(dealer.upcardRank)) {
         const pre = resolvePreDoubleState(hand);
-        if (pre && !pre.isSoft && pre.total === 8) {
+        if (pre && !pre.isSoft && pre.total >= 4 && pre.total <= 8) {
           qualifiesD = true;
         }
       }

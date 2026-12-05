@@ -491,7 +491,6 @@ export const crapsEvaluator: GameEvaluatorFn = (
         : null;
 
   const passBet = readInt(bets.passLine);
-  const dontPassBet = readInt(bets.dontPass);
   const propSevenBet = readInt(bets.propSeven);
 
   // A [55]: Establish and make Pass Line or Come points
@@ -619,13 +618,17 @@ export const crapsEvaluator: GameEvaluatorFn = (
     ticksC += 2;
   }
 
-  // D [12]: Win on Don't Pass come-out (2 or 3) OR Any 7 during point phase
+  // D [12]: Win on a Don't Come bet, or on Any 7 during the point phase
   let ticksD = 0;
-  const dontPassComeOutWin =
-    pointBeforeRoll === null && dontPassBet > 0 && (sum === 2 || sum === 3);
+  const dontComeBet = readInt(bets.dontCome);
+  const dontComeWin =
+    outcome.dontComeWon === true ||
+    outcomeNotes.some((n) => /don'?t come win/i.test(n)) ||
+    (dontComeBet > 0 && pointBeforeRoll === null && (sum === 2 || sum === 3)) ||
+    (dontComeBet > 0 && pointBeforeRoll !== null && sum === 7);
   const any7PointWin =
     pointBeforeRoll !== null && propSevenBet > 0 && sum === 7;
-  if (dontPassComeOutWin || any7PointWin) {
+  if (dontComeWin || any7PointWin) {
     ticksD = 1;
   }
 
@@ -641,8 +644,8 @@ export const crapsEvaluator: GameEvaluatorFn = (
 export const SICBO_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 90,
   B: 8,
-  C: 25,
-  D: 10,
+  C: 50,
+  D: 12,
 };
 
 function evaluateSicBoSingleBet(
@@ -722,22 +725,10 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
   const winningCategories = new Set<string>();
   let anyTripleWon = false;
 
-  let hasBigBet = false;
-  let hasSmallBet = false;
-  let bigWon = false;
-  let smallWon = false;
-  let hasDoubleOrTripleBet = false;
-  let hasDoubleOrTripleWin = false;
-
   const winningBets: SicBoBetLike[] = [];
 
   for (const bet of activeBets) {
     const t = String(bet.type ?? '').toLowerCase();
-    if (t === 'big') hasBigBet = true;
-    if (t === 'small') hasSmallBet = true;
-    if (t === 'double' || t === 'triple' || t === 'anytriple') {
-      hasDoubleOrTripleBet = true;
-    }
 
     const won = evaluateSicBoSingleBet(bet, dice, opts);
     if (!won) continue;
@@ -748,8 +739,6 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     // A [90]: Win Big/Small bets
     if (t === 'big' || t === 'small') {
       ticksA += 1;
-      if (t === 'big') bigWon = true;
-      if (t === 'small') smallWon = true;
     }
 
     // B [8]: Hit exact Sum bets on 4, 5, 16 or 17
@@ -764,9 +753,6 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     if (t === 'anytriple') {
       anyTripleWon = true;
     }
-    if (t === 'double' || t === 'triple' || t === 'anytriple') {
-      hasDoubleOrTripleWin = true;
-    }
   }
 
   // Fallback for challenge-style wonTotals when bets array is not passed
@@ -778,46 +764,32 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // C [25]: Win rolls hitting >= 2 distinct bet categories (3 categories or Any Triple = 2)
+  // C [50]: Only rolls with fewer than 4 distinct bets count; winning 2 categories
+  //         earns 1 (3 categories or an Any Triple earns 2)
   let ticksC = 0;
-  if (winningCategories.size >= 3 || anyTripleWon) {
-    ticksC = 2;
-  } else if (winningCategories.size >= 2) {
-    ticksC = 1;
+  if (activeBets.length < 4) {
+    if (winningCategories.size >= 3 || anyTripleWon) {
+      ticksC = 2;
+    } else if (winningCategories.size >= 2) {
+      ticksC = 1;
+    }
   }
 
-  // D [10]: Win rolls on both Big and Small + one Double/Triple, OR a lone Sum 4 / 17
+  // D [12]: Win rolls on a Double bet, an Any Triple, or a Specific Triple
+  //         (a Specific Triple counts as 2). Two winning Doubles in one roll is
+  //         impossible in Sic Bo (a roll holds at most one pair), so a single
+  //         Double win counts as 1.
   let ticksD = 0;
-  const loneSum4Or17 =
-    activeBets.length === 1 &&
-    String(activeBets[0].type ?? '').toLowerCase() === 'total' &&
-    (() => {
-      const nums = Array.isArray(activeBets[0].nums)
-        ? activeBets[0].nums
-        : activeBets[0].numbers ?? [];
-      const target = readInt(nums[0], -1);
-      return (target === 4 || target === 17) && winningBets.length === 1;
-    })();
+  const doubleWins = winningBets.filter(
+    (b) => String(b.type ?? '').toLowerCase() === 'double',
+  ).length;
+  const specificTripleWon = winningBets.some(
+    (b) => String(b.type ?? '').toLowerCase() === 'triple',
+  );
 
-  const hasExplicitNet =
-    typeof outcome.rawMainNet === 'number' || typeof outcome.mainNet === 'number';
-  const net =
-    typeof outcome.rawMainNet === 'number'
-      ? outcome.rawMainNet
-      : typeof outcome.mainNet === 'number'
-        ? outcome.mainNet
-        : 1;
-
-  const bigSmallPlusDoubleTripleWin =
-    hasBigBet &&
-    hasSmallBet &&
-    bigWon &&
-    smallWon &&
-    hasDoubleOrTripleBet &&
-    hasDoubleOrTripleWin &&
-    (!hasExplicitNet || net > 0);
-
-  if (loneSum4Or17 || bigSmallPlusDoubleTripleWin) {
+  if (specificTripleWon) {
+    ticksD = 2;
+  } else if (anyTripleWon || doubleWins >= 1) {
     ticksD = 1;
   }
 

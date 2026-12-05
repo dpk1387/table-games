@@ -564,7 +564,7 @@ export const djwildEvaluator: GameEvaluatorFn = (outcome) => {
 // ============================================================================
 export const PAIGOW_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 105,
-  B: 12,
+  B: 10,
   C: 25,
   D: 10,
 };
@@ -1094,17 +1094,12 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
   // A [105]: Sweep both hands against the dealer 105 times
   const ticksA = playerSwept ? 1 : 0;
 
-  // B [12]: Sweep both hands 12 times by splitting Two Pair
-  const splitTwoPair =
-    outcome.splitTwoPair === true ||
-    outcome.splitTwoPairSweep === true ||
-    (pCardsRaw.length === 7 &&
-      pHiEval !== null &&
-      pLoEval !== null &&
-      isPureTwoPairIn7Cards(pCardsRaw) &&
-      pLoEval.category === 1 &&
-      pHiEval.category === 1);
-  const ticksB = playerSwept && splitTwoPair ? 1 : 0;
+  const pBest7 = pCardsRaw.length === 7 ? evaluatePaiGow7CardBest5(pCardsRaw) : null;
+
+  // B [10]: Sweep both hands without splitting a Full House or better
+  const madeFullHousePlus = pBest7 !== null && pBest7.category >= 6;
+  const keptFullHousePlus = pHiEval !== null && pHiEval.category >= 6;
+  const ticksB = playerSwept && (!madeFullHousePlus || keptFullHousePlus) ? 1 : 0;
 
   // C [25]: Win 25 Ace High or Fortune payouts
   let ticksC = 0;
@@ -1142,7 +1137,8 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
     ticksC += 1;
   }
 
-  // D [10]: Sweep both hands 10 times after a non-house-way split
+  // D [10]: Sweep 10 rounds either keeping a Straight/Flush intact in the high
+  //         hand, or playing Two Pair the House Way
   let isNonHouseWay =
     outcome.nonHouseWay === true ||
     outcome.isNonHouseWay === true ||
@@ -1159,7 +1155,11 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
     const hwLoEval = evaluatePaiGow2CardHand(hw.lowCards);
     isNonHouseWay = pHiEval.score !== hwHiEval.score || pLoEval.score !== hwLoEval.score;
   }
-  const ticksD = playerSwept && isNonHouseWay ? 1 : 0;
+  const keptStraightOrFlush =
+    pBest7 !== null && pBest7.category >= 4 && pHiEval !== null && pHiEval.category >= 4;
+  const twoPairByHouseWay =
+    pCardsRaw.length === 7 && isPureTwoPairIn7Cards(pCardsRaw) && !isNonHouseWay;
+  const ticksD = playerSwept && (keptStraightOrFlush || twoPairByHouseWay) ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
@@ -1173,7 +1173,7 @@ export const MISSISSIPPISTUD_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = 
   A: 85,
   B: 8,
   C: 28,
-  D: 12,
+  D: 8,
 };
 
 function getMsCardPoint(rank: unknown): number {
@@ -1281,7 +1281,7 @@ export const mississippistudEvaluator: GameEvaluatorFn = (outcome) => {
     ticksC = 1;
   }
 
-  // D [12]: Win 12 hands by raising 3x on 3rd Street with a 1-point-or-less unpaired, unsuited hand
+  // D [8]: Win 8 hands by raising 3x on 3rd Street with a 1-point-or-less unpaired, unsuited hand
   const raised3xStreet3 =
     outcome.raised3xStreet3 === true ||
     readNum(outcome.street3Mult, 0) === 3 ||
@@ -1432,7 +1432,7 @@ export const VIDEOPOKER_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 125,
   B: 8,
   C: 28,
-  D: 6,
+  D: 10,
 };
 
 interface EvaluatedVpHand {
@@ -1725,13 +1725,16 @@ export const videopokerEvaluator: GameEvaluatorFn = (outcome) => {
     finalEval.key === 'flush';
   const ticksA = isMidTierFinal ? 1 : 0;
 
-  // B [8]: Hit 8 Full Houses or better (Four of a Kind counts as 2)
+  // B [8]: Hit 8 Full House or better hands; Full House and Quads count 1,
+  //        Straight Flush and Royal Flush count 2
   const isFullHousePlusFinal =
     finalEval.key === 'fullHouse' ||
     finalEval.key === 'fourKind' ||
     finalEval.key === 'straightFlush' ||
     finalEval.key === 'royalFlush';
-  const ticksB = isFullHousePlusFinal ? (finalEval.key === 'fourKind' ? 2 : 1) : 0;
+  const bigHandWeight =
+    finalEval.key === 'straightFlush' || finalEval.key === 'royalFlush' ? 2 : 1;
+  const ticksB = isFullHousePlusFinal ? bigHandWeight : 0;
 
   // C [28]: Convert 28 unmade dealt hands into a paying hand on the draw
   const dealtWasUnmade =
@@ -1739,23 +1742,21 @@ export const videopokerEvaluator: GameEvaluatorFn = (outcome) => {
   const finalIsPaying = finalEval.perCoin > 0 || readInt(outcome.payoutCoins, 0) > 0;
   const ticksC = didDraw && dealtWasUnmade && finalIsPaying ? 1 : 0;
 
-  // D [6]: Hit 6 Full Houses or better after breaking a dealt paying pair or Two Pair
-  const dealtWasPayingPairOrTwoPair =
-    dealtEval.key === 'jacksOrBetter' || dealtEval.key === 'twoPair';
-  let brokeDealtHand =
-    outcome.brokeDealtPair === true || outcome.brokePayingPair === true;
-
-  if (!brokeDealtHand && dealtWasPayingPairOrTwoPair && heldMask) {
-    if (dealtEval.winningIndices.length > 0) {
-      brokeDealtHand = dealtEval.winningIndices.some((idx) => !heldMask[idx]);
-    } else if (dealtCards.length >= 5) {
-      // Fallback: count how many of the dealt cards were discarded
-      brokeDealtHand = heldMask.some((h) => !h);
+  // D [10]: Win after holding exactly one card of rank 10 or lower
+  let ticksD = 0;
+  if (finalIsPaying && heldMask) {
+    const heldIndices = heldMask.reduce<number[]>((acc, held, idx) => {
+      if (held) acc.push(idx);
+      return acc;
+    }, []);
+    if (heldIndices.length === 1) {
+      const heldCard = dealtCards[heldIndices[0]] ?? finalCards[heldIndices[0]];
+      const heldVal = rankValueNoJokerAsAce(heldCard?.rank);
+      if (heldVal > 0 && heldVal <= 10) {
+        ticksD = 1;
+      }
     }
   }
-
-  const ticksD =
-    isFullHousePlusFinal && dealtWasPayingPairOrTwoPair && brokeDealtHand ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
@@ -1767,9 +1768,9 @@ export const videopokerEvaluator: GameEvaluatorFn = (outcome) => {
 // ============================================================================
 export const KENO_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 90,
-  B: 8,
+  B: 10,
   C: 28,
-  D: 8,
+  D: 10,
 };
 
 const KENO_PAYOUTS_FAIR: Readonly<Record<number, Readonly<Record<number, number>>>> = {
@@ -1870,10 +1871,9 @@ export const kenoEvaluator: GameEvaluatorFn = (outcome) => {
   // A [90]: Hit 90 net-winning 6+ spot tickets
   const ticksA = spotsCount >= 6 && isNetWin ? 1 : 0;
 
-  // B [8]: Hit 8 tickets catching at least half your spots and paying 2-for-1 or more
-  const caughtAtLeastHalf = spotsCount > 0 && catches * 2 >= spotsCount;
-  const paysTwoForOneOrMore = mult >= 2 || (wager > 0 && payoutReturn >= wager * 2);
-  const ticksB = caughtAtLeastHalf && paysTwoForOneOrMore ? 1 : 0;
+  // B [10]: Hit 10 tickets paying at least 3-for-1
+  const paysThreeForOneOrMore = mult >= 3 || (wager > 0 && payoutReturn >= wager * 3);
+  const ticksB = paysThreeForOneOrMore ? 1 : 0;
 
   // C [28]: Win 28 net-winning 8–10 spot tickets split top/bottom with both halves catching 2+
   let splitTopBottomWithTwoEach = false;
@@ -1899,8 +1899,8 @@ export const kenoEvaluator: GameEvaluatorFn = (outcome) => {
       ? 1
       : 0;
 
-  // D [8]: Hit 8 net-winning 10+ spot tickets with 0 catches
-  const ticksD = spotsCount >= 10 && catches === 0 && isNetWin ? 1 : 0;
+  // D [10]: Hit 10 winning 10-spot tickets that caught no numbers
+  const ticksD = spotsCount === 10 && catches === 0 && isNetWin ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
