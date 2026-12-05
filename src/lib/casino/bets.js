@@ -1,3 +1,9 @@
+// All casino money is settled in quarter units; bets and payouts never leave a
+// fraction that is not a multiple of 0.25.
+function roundUnits(value) {
+  return Math.round((Number(value) || 0) * 4) / 4;
+}
+
 function parseBetInput(str) {
   if (typeof str === 'number') return Math.round(str);
   if (!str) return 0;
@@ -60,4 +66,4 @@ function sideBetCap(tier, pct) {
   return Math.max(floor, Math.min(tier.maxBet || max, max));
 }
 
-export { parseBetInput, gcd, lcm, adjustBetToConstraints, sideBetCap };
+export { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap };
