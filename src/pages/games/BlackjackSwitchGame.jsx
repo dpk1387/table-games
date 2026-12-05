@@ -2,6 +2,7 @@ import { Key } from '@/lib/shortcut';
 import { parseBetInput, sideBetCap } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
+import SideBetResultsModal from '@/components/casino/SideBetResultsModal';
 import { create6DeckShoe, create8DeckShoe, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
 import {
   dealerShouldHit,
@@ -35,6 +36,8 @@ export default function BlackjackSwitchGame({ ctx }) {
   const postSwitchHandsRef = useRef(null);
   const [superResult, setSuperResult] = useState(null);
   const [summary, setSummary] = useState(null);
+  const [sideRows, setSideRows] = useState([]);
+  const [sideModalOpen, setSideModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [lastBets, setLastBets] = useState({ wager: 0, superBet: 0, push22Bet: 0 });
   const shoeRef = useRef([]);
@@ -251,18 +254,29 @@ export default function BlackjackSwitchGame({ ctx }) {
     const h2 = [draw(), draw()];
     const up = draw();
     const hole = { ...draw(), hidden: true };
-    setDealerCards([up, hole]);
-    setHands([
+    const superRes = superVal > 0 ? evaluateSuperMatch([...h1, ...h2], { isUnfair, isRigged }) : null;
+    const dealtHands = [
       { ...EMPTY_HAND(), cards: h1, bet: base, isNatural: isNaturalBlackjack(h1) },
       { ...EMPTY_HAND(), cards: h2, bet: base, isNatural: isNaturalBlackjack(h2) },
-    ]);
-    setSuperResult(superVal > 0 ? evaluateSuperMatch([...h1, ...h2], { isUnfair, isRigged }) : null);
+    ];
+    setDealerCards([up, hole]);
+    setHands(dealtHands);
+    setSuperResult(superRes);
     setSummary(null);
+    setSideModalOpen(false);
     setHasSwitched(false);
     switchedRef.current = false;
     preSwitchHandsRef.current = null;
     postSwitchHandsRef.current = null;
     setActiveHand(0);
+    // Dealer blackjack ends the round at once: no switch, no actions.
+    const dealerHasNatural = calculateHandTotal([up, { ...hole, hidden: false }]).total === 21;
+    if (dealerHasNatural) {
+      const revealed = [up, { ...hole, hidden: false }];
+      setDealerCards(revealed);
+      finish(dealtHands, revealed, true, superRes);
+      return;
+    }
     setPhase('switch');
   };
 
@@ -295,7 +309,8 @@ export default function BlackjackSwitchGame({ ctx }) {
     });
   };
 
-  const finish = (finalHands, finalDealer, dealerHasBJ) => {
+  const finish = (finalHands, finalDealer, dealerHasBJ, superResOverride = null) => {
+    const superRes = superResOverride ?? superResult;
     const results = finalHands.map((h) =>
       settleSwitchHand({
         hand: h,
@@ -308,7 +323,7 @@ export default function BlackjackSwitchGame({ ctx }) {
       })
     );
     const mainNet = results.reduce((sum, r) => sum + r.net, 0);
-    const superNet = superResult?.win ? superBet * superResult.multiplier : superBet > 0 ? -superBet : 0;
+    const superNet = superRes?.win ? superBet * superRes.multiplier : superBet > 0 ? -superBet : 0;
     const push = evaluatePush22(finalDealer, push22Bet);
     const pushNet = push22Bet > 0 ? (push.win ? push22Bet * push.multiplier : -push22Bet) : 0;
     const net = mainNet + superNet + pushNet;
@@ -342,7 +357,7 @@ export default function BlackjackSwitchGame({ ctx }) {
       wager: lastBets.wager,
       superBet,
       push22Bet,
-      superResult,
+      superResult: superRes,
       superNet,
       pushNet,
       pushWon: push.win,
@@ -374,6 +389,16 @@ export default function BlackjackSwitchGame({ ctx }) {
       dealerTotal: calculateHandTotal(finalDealer).total,
       pushWon: push.win,
     });
+    const sideRows = [
+      superBet > 0
+        ? { key: 'super', label: 'Super Match', bet: superBet, net: superNet, note: superRes?.label ?? (superRes?.win ? `${superRes.multiplier}:1` : 'No match') }
+        : null,
+      push22Bet > 0
+        ? { key: 'push22', label: 'Push 22', bet: push22Bet, net: pushNet, note: push.win ? `${push.multiplier}:1` : `Dealer ${push.total}` }
+        : null,
+    ].filter(Boolean);
+    setSideRows(sideRows);
+    setSideModalOpen(sideRows.length > 0);
     setPhase('settled');
   };
 
@@ -515,6 +540,7 @@ export default function BlackjackSwitchGame({ ctx }) {
     setDealerCards([]);
     setSummary(null);
     setSuperResult(null);
+    setSideModalOpen(false);
     setHasSwitched(false);
     setActiveHand(0);
     setWager(lastBets.wager);
@@ -967,6 +993,14 @@ export default function BlackjackSwitchGame({ ctx }) {
           </div>
         )}
       </div>
+      {sideModalOpen && phase === 'settled' && (
+        <SideBetResultsModal
+          rows={sideRows}
+          net={sideRows.reduce((sum, r) => sum + (r.net || 0), 0)}
+          money={money}
+          onClose={() => setSideModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
