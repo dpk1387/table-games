@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  GAME_REGISTRY,
-  PEEK_BASE_COST,
-  PEEK_COST_INCREMENT,
-} from './config';
+import { GAME_REGISTRY, MAX_PAID_SCOUTS, getScoutCost } from './config';
 import {
   advanceVaultProgress,
   equipVaultCard,
@@ -39,6 +35,7 @@ export interface WingEffectsSummary {
   quarantineGameId: string | null;
   quarantineRoundsLeft: number;
   pushSaveCounter: number;
+  lossCounter: number;
   lockdownActive: boolean;
 }
 
@@ -126,6 +123,7 @@ export function computeActiveWingEffects(
         quarantineGameId: null,
         quarantineRoundsLeft: 0,
         pushSaveCounter: 0,
+        lossCounter: 0,
         lockdownActive: false,
       };
       continue;
@@ -152,6 +150,7 @@ export function computeActiveWingEffects(
       quarantineGameId: wingState?.quarantineGameId ?? null,
       quarantineRoundsLeft: wingState?.quarantineRoundsLeft ?? 0,
       pushSaveCounter: wingState?.pushSaveCounter ?? 0,
+      lossCounter: wingState?.lossCounter ?? 0,
       lockdownActive,
     };
   }
@@ -200,12 +199,12 @@ export function computeRunOutcomeStatus(
 
 export function computeCurrentPeekCost(state: HeistRunState | null): number {
   if (!state) {
-    return PEEK_BASE_COST;
+    return getScoutCost(0);
   }
   if (state.freeScoutsRemaining > 0) {
     return 0;
   }
-  return PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  return state.paidPeeksCount >= MAX_PAID_SCOUTS ? getScoutCost(MAX_PAID_SCOUTS - 1) : getScoutCost(state.paidPeeksCount);
 }
 
 export function useHeistRun(): UseHeistRunResult {
