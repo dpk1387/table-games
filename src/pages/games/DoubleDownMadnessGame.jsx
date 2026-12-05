@@ -12,6 +12,7 @@ import {
   pickDdmSideBets,
   settleDdmHand,
 } from '@/lib/casino/doubledownmadness';
+import SideBetResultsModal from '@/components/casino/SideBetResultsModal';
 
 const DEALER_CARD_MS = 520;
 
@@ -50,6 +51,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [insuranceBet, setInsuranceBet] = useState(0);
   const [insuranceTaken, setInsuranceTaken] = useState(/** @type {boolean | null} */ (null));
   const [summary, setSummary] = useState(/** @type {any} */ (null));
+  const [sideRows, setSideRows] = useState([]);
+  const [sideModalOpen, setSideModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [lastBets, setLastBets] = useState({ wager: 0, sides: { push22: 0, matchmaker: 0, war: 0, housemoney: 0 } });
   const shoeRef = useRef([]);
@@ -166,7 +169,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
       return;
     }
     setWager(lastBets.wager);
-    setSideBets({ ...sideBets, ...sides });
+    setSideBets(Object.fromEntries(offeredSides.map((key) => [key, sides[key] || 0])));
     setWagerText(money(lastBets.wager));
     setSideTexts({
       push22: sides.push22 > 0 ? money(sides.push22) : '0',
@@ -255,6 +258,29 @@ export default function DoubleDownMadnessGame({ ctx }) {
       sideResults: stateRef.current.sideResults,
       dealerPushes: ddmDealerPushesSafe(finalDealerCards, opts),
     });
+    const modalRows = stateRef.current.sideResults
+      .filter((r) => r.key !== 'push22')
+      .map((r) => ({
+        key: r.key,
+        label: r.label || SIDE_LABELS[r.key] || r.key,
+        bet: r.bet,
+        net: r.net || 0,
+        note: r.pending ? 'open' : r.win ? `${r.multiplier}:1` : '',
+      }));
+    if (push22Entry && push22Entry.bet > 0) {
+      modalRows.push({
+        key: 'push22',
+        label: 'Push 22',
+        bet: push22Entry.bet,
+        net: push22Net,
+        note: push22Win ? 'Dealer 22' : `Dealer ${calculateHandTotal(finalDealerCards).total}`,
+      });
+    }
+    if (insBet > 0) {
+      modalRows.push({ key: 'insurance', label: 'Insurance', bet: insBet, net: insuranceNet, note: dealerNatural ? 'Dealer blackjack' : '' });
+    }
+    setSideRows(modalRows);
+    setSideModalOpen(modalRows.some((r) => r.bet > 0));
     setPhase('settled');
     dealingRef.current = false;
   };
@@ -412,7 +438,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     stateRef.current.houseMoney = null;
     const up = stateRef.current.dealerCards[0];
     const hole = stateRef.current.dealerCards[1];
-    const dealerNatural = calculateHandTotal([up, hole]).total === 21;
+    const dealerNatural = calculateHandTotal([up, { ...hole, hidden: false }]).total === 21;
     if (up.rank === 'A' && bankroll - stateRef.current.stake - sidesTotal >= Math.floor(stateRef.current.stake / 2)) {
       setPhase('insurance');
       return;
@@ -432,7 +458,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     stateRef.current.insuranceBet = amount;
     const up = stateRef.current.dealerCards[0];
     const hole = stateRef.current.dealerCards[1];
-    const dealerNatural = calculateHandTotal([up, hole]).total === 21;
+    const dealerNatural = calculateHandTotal([up, { ...hole, hidden: false }]).total === 21;
     if (dealerNatural) {
       revealAndFinish();
       return;
@@ -499,6 +525,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setPlayerCards([]);
     setDealerCards([]);
     setSummary(null);
+    setSideModalOpen(false);
     setSideResults([]);
     setHouseMoney(null);
     setPressed(0);
@@ -959,6 +986,14 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
         )}
       </div>
+      {sideModalOpen && phase === 'settled' && (
+        <SideBetResultsModal
+          rows={sideRows}
+          net={sideRows.reduce((sum, r) => sum + (r.net || 0), 0)}
+          money={money}
+          onClose={() => setSideModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

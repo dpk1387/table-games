@@ -9,8 +9,8 @@ import {
 import {
   COLLATERAL_RELOCK_FLOOR,
   GAME_REGISTRY,
-  PEEK_BASE_COST,
-  PEEK_COST_INCREMENT,
+  MAX_PAID_SCOUTS,
+  getScoutCost,
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
 import type {
@@ -155,130 +155,201 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   Record<string, Record<ObjectiveType, string>>
 > = {
   blackjack: {
-    A: 'Stand Hard 12–16 vs dealer bust',
-    B: 'Natural Blackjacks (A♠+J♠ = 2)',
-    C: 'Win side-bet payouts',
-    D: 'Win doubles/splits (4–8, S18–20 vs 9–A, 10s/5s/4s vs 7–A)',
+    A: '50 stiff wins + 50 wins',
+    B: 'Natural blackjacks',
+    C: 'Win 50 hands',
+    D: 'Win doubles & splits',
   },
   freebet: {
-    A: 'Win with Free Bet tokens (2+ = 2)',
-    B: 'Win token hand vs dealer 19–21',
-    C: 'Win Pot of Gold or TriLux payouts',
-    D: 'Free double 11 vs A, or hit Hard 17 / Soft 19',
+    A: 'Win with free tokens',
+    B: 'Token win vs 19–21',
+    C: 'Win 50, 35 from Pot of Gold',
+    D: 'Win suboptimal doubles/splits',
   },
   spanish21: {
-    A: 'Win via Double-After-Hit or Rescue',
-    B: 'Win 5+ card hands or 6-7-8 / 7-7-7',
-    C: 'Win Match the Dealer payouts',
-    D: 'Hit Hard 17 / Soft 18, or double Hard 8 vs 7–A',
+    A: 'Double-after-hit / Rescue',
+    B: '5+ card or bonus hands',
+    C: 'Win Match the Dealer',
+    D: 'Hit 17 / soft 18, double 8',
   },
   blackjackswitch: {
-    A: 'Win hands after switching top cards',
-    B: 'Sweep both hands with at least one 21',
-    C: 'Win Push 22 payouts',
-    D: 'Switch 19/20 into 12–16 and win',
+    A: 'Win after switching',
+    B: 'Sweep both with a 21',
+    C: 'Win Push 22',
+    D: 'Switch 19/20 into 12–16',
   },
   doubledownmadness: {
-    A: 'Winning double downs (2x=2, 3+ =3)',
-    B: 'Re-double 2+ times & beat dealer 18–20',
-    C: 'Win featured side-bet payouts',
-    D: 'Double Hard 17–19, or 12–16 vs 10/A',
+    A: 'Winning double downs',
+    B: 'Re-double & beat 18–20',
+    C: 'Win featured side bets',
+    D: 'Double 17–19 or 12–16',
   },
   baccarat: {
-    A: 'Win 3-card Player/Banker hands',
-    B: 'Win Natural 9 on Player or Banker',
-    C: 'Win featured side-bet payouts',
-    D: 'Win Tie/Pair bet with no Player/Banker bet',
+    A: 'Win 3-card hands',
+    B: 'Win a natural 9',
+    C: 'Win featured side bets',
+    D: 'Win Tie / Pair only',
   },
   roulette: {
-    A: 'Win inside bets (<=6 numbers covered)',
-    B: 'Complete 3-Dozen Straight-Up cycles',
-    C: 'Hit 2+ overlapping inside bets (<=6 nums)',
-    D: 'Win lone double-zero Basket (0-00-1-2-3)',
+    A: 'Win inside bets (≤6)',
+    B: 'Three dozen straight-up cycles',
+    C: 'Win 2+ overlapping inside bets',
+    D: 'Win lone 0-00 basket',
   },
   craps: {
-    A: 'Make Pass Line or Come points',
-    B: 'Hot shooter making 3+ points before 7-out',
-    C: 'Win Hardways, Horn, or All Small/Tall/All',
-    D: "Don't Pass come-out (2/3) or point-phase Any 7",
+    A: 'Make pass / come points',
+    B: 'Make 3 points before 7-out',
+    C: 'Win hardways / horn / All',
+    D: "Don't Come or any 7 (point)",
   },
   sicbo: {
-    A: 'Win Big or Small bets',
-    B: 'Hit exact Sum bets on 4, 5, 16 or 17',
-    C: 'Win 2+ bet categories in one roll',
-    D: 'Big + Small + Double/Triple, or lone Sum 4/17',
+    A: 'Win Big or Small',
+    B: 'Exact sum 4, 5, 16, 17',
+    C: 'Win with under 4 bets placed',
+    D: 'Double / Any / Specific Triple',
   },
   ultimateth: {
-    A: 'Check pre-flop & win via Flop/River raise',
-    B: 'Make Flush+ at showdown (SF/RF = 2)',
-    C: 'Win Trips side-bet payouts',
-    D: 'Win 4x pre-flop raise with bottom-30% trash hand',
+    A: 'Win vs qualifying dealer',
+    B: 'Flush+ at showdown',
+    C: 'Win Trips',
+    D: 'Win 4x with bottom-30%',
   },
   threecard: {
-    A: 'Beat qualifying dealer with Q-6-4+',
-    B: 'Hit Three of a Kind+ (SF/Mini Royal = 2)',
-    C: 'Win Pair Plus or 6 Card Bonus payouts',
-    D: 'Raise and win with Jack-high or worse',
+    A: 'Beat qualifying dealer',
+    B: 'Win main with trips+',
+    C: 'Win Pair Plus / 6 Card',
+    D: 'Raise & win J-high or worse',
   },
   caribbeanstud: {
-    A: 'Beat qualifying dealer (A-K, Pair, Two Pair)',
-    B: 'Beat dealer when both hold Two Pair+',
-    C: 'Beat qualifying dealer with Three of a Kind+',
-    D: '2x raise win with Jack-high or worse vs 7–10 upcard',
+    A: 'Beat qualifier with 2 pair or worse',
+    B: 'Two Pair+ vs Two Pair+',
+    C: 'Trips+ vs qualifying dealer',
+    D: '2x win with J-high or worse',
   },
   crazy4poker: {
-    A: 'Win 1x Play raise with King-high+',
-    B: 'Win 3x Play raise with Pair of Aces+',
-    C: 'Win Queens Up or DiamondZ payouts',
-    D: '1x Play raise win with Jack-high or worse',
+    A: 'Win 1x with K-high+',
+    B: 'Win 3x with flush+',
+    C: 'Win Queens Up / DiamondZ',
+    D: 'Win 1x with Q-high or worse',
   },
   highcardflush: {
-    A: 'Win hands with a 3-card or 4-card Flush',
-    B: 'Win hands with a 5+ card Flush or SF',
-    C: 'Win Flush Bonus or Straight Flush Bonus',
-    D: 'Raise & win with 8-high or lower 3-card Flush',
+    A: 'Win with a 3–4 card flush',
+    B: 'Win with a 5+ card flush',
+    C: 'Win flush bonuses',
+    D: 'Raise & win 8-high flush',
   },
   djwild: {
-    A: 'Win natural hands (no wilds) with Pair of 8s+',
-    B: 'Win Four of a Kind+ (5K / Wild Royal = 2)',
-    C: 'Win Trips or Two-Way Bad Beat payouts',
-    D: 'Win natural hand after 2x Play with <= Pair of 6s',
+    A: 'Natural win, pair of 8s+',
+    B: 'Four of a kind+',
+    C: 'Win Trips / Bad Beat',
+    D: '2x win, pair of 6s or less',
   },
   paigow: {
-    A: 'Sweep both hands against the dealer',
-    B: 'Sweep both hands by splitting Two Pair',
-    C: 'Win Ace-High or Fortune Bonus payouts',
-    D: 'Sweep both hands using a non-House-Way split',
+    A: 'Sweep both hands',
+    B: 'Sweep, keep a full house+',
+    C: 'Win Ace-High / Fortune',
+    D: 'Sweep keeping straight/flush',
   },
   mississippistud: {
-    A: 'Hit paying hands (Jacks or Better+)',
-    B: 'Raise 3x all 3 streets & finish Two Pair+',
-    C: 'Win 3 Card Bonus payouts',
-    D: '3x on 3rd St with <=1-pt unpaired unsuited hand',
+    A: 'Hit Jacks or Better+',
+    B: '3x all streets, Two Pair+',
+    C: 'Win 3 Card Bonus',
+    D: '3x on 3rd with junk',
   },
   letitride: {
-    A: 'Hit paying hands (Pair of 10s+)',
-    B: 'Win with all 3 bets riding to the river',
-    C: 'Win 3 Card Bonus payouts',
-    D: 'Let Bet #1 ride with no pair & no 3-flush and win',
+    A: 'Hit pair of 10s+',
+    B: 'Win with all 3 bets riding',
+    C: 'Win 3 Card Bonus',
+    D: 'Ride Bet #1 with junk & win',
   },
   videopoker: {
-    A: 'Hit Two Pair, Trips, Straight, or Flush',
-    B: 'Hit Full House+ (Four of a Kind = 2)',
-    C: 'Convert unmade dealt hand to paying draw',
-    D: 'Break dealt paying pair/Two Pair into Full House+',
+    A: 'Hit Two Pair to Flush',
+    B: 'Hit Full House+',
+    C: 'Draw to a paying hand',
+    D: 'Win holding one low card',
   },
   keno: {
-    A: 'Hit net-winning 6+ spot tickets',
-    B: 'Catch >=50% of spots paying 2-for-1+',
-    C: 'Win split top/bottom 8–10 spot ticket (2+ each)',
-    D: 'Hit net-winning 10+ spot ticket with 0 catches',
+    A: 'Win 6+ spot tickets',
+    B: 'Win 3-for-1+ tickets',
+    C: 'Win split top/bottom tickets',
+    D: 'Win 10-spot with 0 catches',
   },
   casinowar: {
-    A: 'Win main hands (War win = 3)',
-    B: 'Win Wars that tie again on 10–A',
-    C: '3 main wins in a row, or War on 10–K',
-    D: 'Win War on 2/3/4 (2), or surrender 10–A tie',
+    A: 'Win main hands',
+    B: 'Win re-tied wars (10–A)',
+    C: '3 wins in a row / War 10–K',
+    D: 'War win on 2–4 / surrender',
+  },
+};
+
+// Exact definitions for the terse on-table labels above; shown in Rules & Limits.
+export const GAME_OBJECTIVE_DETAILS: Readonly<
+  Record<string, Partial<Record<ObjectiveType, string>>>
+> = {
+  blackjack: {
+    A: 'Every win counts once; a win that stood on hard 12–16 against a dealer bust counts twice.',
+    B: 'A natural is an ace plus any ten-value card on the first two cards; A♠ + J♠ counts as 2.',
+    C: 'Any winning hand counts toward the 50.',
+    D: 'Qualifying doubles and splits: hard 4–8; soft 18–20 against a 9 through ace; 10s, 5s and 4s against a 7 through ace.',
+  },
+  freebet: {
+    A: 'Free Bet tokens double and split for free on 9, 10 and 11; a round with 2+ token wins counts as 2.',
+    B: 'Win a hand played with a Free Bet token against a dealer total of 19–21.',
+    C: 'At least 35 of the 50 wins must come from Pot of Gold; TriLux wins count for at most 15.',
+    D: 'Win after doubling a hard 4–8 or hard 12+, or after splitting a pair of 10s.',
+  },
+  spanish21: {
+    B: '5+ card hands and the 6-7-8 and 7-7-7 bonus hands.',
+    D: 'Qualifying plays: hit hard 17, hit soft 18, or double hard 8 against a 7 through ace.',
+  },
+  doubledownmadness: {
+    A: 'A 2x double counts as 2, and 3+ re-doubles count as 3.',
+    B: 'Re-double at least twice in the hand, then beat a dealer total of 18–20.',
+    D: 'Double hard 17–19, or hard 12–16 against a 10 or ace.',
+  },
+  roulette: {
+    A: 'Inside bets covering 6 or fewer numbers (straights, splits, streets, corners, six-lines).',
+    B: 'Complete three separate dozen straight-up cycles on the same wheel.',
+    C: 'Win two or more overlapping inside bets on the same spin, covering 6 or fewer numbers in total.',
+    D: 'Win the lone double-zero basket bet covering 0, 00, 1, 2 and 3.',
+  },
+  craps: {
+    B: 'Make three points before the 7-out; five or more points in the streak counts as 2.',
+    D: "Win a Don't Come bet, or win Any 7 during the point phase.",
+  },
+  ultimateth: {
+    A: 'Only wins against a dealer who qualified (a pair or better) count.',
+    D: 'Bottom-30% hole cards: suited 83s 82s 73s 72s 63s 62s 52s 43s 42s 32s; offsuit J3o J2o T5o T4o T3o T2o 95o 94o 93o 92o 86o 85o 84o 83o 76o 75o 74o 73o 72o 65o 64o 63o 62o 54o 53o 52o 43o 42o 32o.',
+  },
+  threecard: {
+    A: 'Any player hand beats a qualifying dealer; Q-6-4 is only the dealer\'s bar to qualify.',
+    B: 'Win the ante/play bet with three of a kind or better; a straight flush counts as 2 and a mini royal counts as 2.',
+  },
+  caribbeanstud: {
+    A: 'Beat a dealer who qualified (ace-king or better) while holding two pair or worse yourself.',
+    D: 'Win after raising 2x with jack-high or worse.',
+  },
+  djwild: {
+    B: 'Four of a kind or better; five of a kind and a wild royal count as 2.',
+  },
+  casinowar: {
+    A: 'A main-hand win counts as 1 and a War win counts as 3.',
+    C: 'Three main wins in a row, or a War triggered on a 10 through king.',
+    D: 'Win a War on a 2, 3 or 4, or surrender a 10–A tie.',
+  },
+  mississippistud: {
+    D: 'Win 8 hands after raising 3x on 3rd Street with an unpaired, unsuited hand worth 0 or 1 point.',
+  },
+  letitride: {
+    D: 'Let Bet #1 ride with no pair and no three-flush, then win the hand.',
+  },
+  videopoker: {
+    B: 'A full house or four of a kind counts as 1; a straight flush or royal flush counts as 2.',
+    D: 'Win holding exactly one dealt card of rank 10 or lower.',
+  },
+  keno: {
+    B: 'A ticket pays at least 3-for-1.',
+    D: 'Win a net-positive 10-spot ticket that caught none of its numbers.',
   },
 };
 
@@ -286,7 +357,7 @@ export function getCardScoutCost(state: HeistRunState, card: BaseDeckCard): numb
   if (state.freeScoutsRemaining > 0) {
     return 0;
   }
-  const basePeekCost = PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  const basePeekCost = getScoutCost(state.paidPeeksCount);
   const hasBlackout = state.baseCards.some(
     (c) =>
       c.isUnlocked &&
@@ -416,7 +487,9 @@ export default function HeistHudBar({
             </span>
           ) : (
             <span className="text-[11px] text-slate-300 font-mono tabular-nums whitespace-nowrap">
-              Next Scout: {currentPeekCost}
+              {runState.paidPeeksCount >= MAX_PAID_SCOUTS
+                ? `Scouting exhausted (${MAX_PAID_SCOUTS}/${MAX_PAID_SCOUTS})`
+                : `Next Scout: ${currentPeekCost}`}
             </span>
           )}
 
@@ -460,7 +533,9 @@ export default function HeistHudBar({
               const isVisible = card.isRevealed || card.isUnlocked;
               const effect = getCardEffectDisplay(card);
               const scoutCost = getCardScoutCost(runState, card);
-              const canAffordScout = runState.bankroll >= scoutCost;
+              const scoutingExhausted =
+                runState.freeScoutsRemaining <= 0 && runState.paidPeeksCount >= MAX_PAID_SCOUTS;
+              const canAffordScout = runState.bankroll >= scoutCost && !scoutingExhausted;
 
               return (
                 <div
@@ -536,9 +611,11 @@ export default function HeistHudBar({
                         disabled={!canAffordScout}
                         onClick={() => onScoutCard(card.id)}
                         title={
-                          canAffordScout
-                            ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
-                            : `Requires ${scoutCost} chips to scout`
+                          scoutingExhausted
+                            ? `Scouting is capped at ${MAX_PAID_SCOUTS} cards per run`
+                            : canAffordScout
+                              ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
+                              : `Requires ${scoutCost} chips to scout`
                         }
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
                           scoutCost === 0

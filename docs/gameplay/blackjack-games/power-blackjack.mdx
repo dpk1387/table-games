@@ -1,0 +1,141 @@
+---
+title: "Power Blackjack"
+description: "Blackjack with the 9s and 10s stripped from the shoe, 2x/3x/4x Power Downs on any two cards, one split and randomized side bets."
+---
+
+Power Blackjack keeps the blackjack you know and tilts the deck: **every `9` and `10` is removed from the shoe**, so hands are built from aces, faces and low cards. Instead of a plain double you can **Power Down `2×`, `3×` or `4×`** on any first two cards, take one final card and stand.
+
+The table plays on a violet felt, uses **8 decks** and pays a natural blackjack `3:2`.
+
+## Key Rules
+
+- **Deck**: 8 decks with all `9`s and `10`s removed — **44 cards per deck** (`352` in the shoe). Unfair tables also strip the `8`s (`320` cards) and Rigged tables strip `7`s through `10`s (`288` cards).
+- **Deal**: your two cards land face up; the dealer takes one upcard and one hole card and peeks for blackjack on an Ace or any 10-value upcard (`J`, `Q`, `K`).
+- **Dealer**: stands on all `17`s. Unfair tables hit soft `17`.
+- **Natural Blackjack**: pays `3:2` (`6:5` Unfair, `1:1` Rigged).
+- **No Surrender**: there is no surrender option in this game.
+- **Insurance / Even Money**: insurance pays `2:1`, even money pays `1:1`.
+- **Ties**: every wager pushes.
+
+## Power Down
+
+| Action | Key | You add | Total in play |
+| :--- | :--- | :--- | :--- |
+| **2× Down** | `D` or `2` | `1×` your bet | `2×` |
+| **3× Down** | `T` or `3` | `2×` your bet | `3×` |
+| **4× Down** | `Q` or `4` | `3×` your bet | `4×` |
+
+- Available **only on your first two cards**, before any hit.
+- You receive **exactly one card** and then stand automatically.
+- A Power Down is not allowed on split Aces.
+- After a Power Down the badge beside your hand total shows the multiplier you took — `2x`, `3x` or `4x`.
+- Unfair tables cap the multiplier at `3×` and allow none after a split.
+- Rigged tables only allow `2×` or `3×`, and only on a **hard 9, 10 or 11**.
+
+## Splitting
+
+- Split any two cards of the **same value**, including mixed 10-value cards such as `J-K`.
+- **One split per hand** — you finish with at most two hands.
+- **Split Aces** get one card each and cannot hit or Power Down. A 10-value card on a split Ace makes `21`, not a natural, and pays `1:1`.
+
+## Side Bets
+
+**Two or three side bets are drawn at random when you open a table** from Any Pair, 21+3, Hot 3 and Bust It, so different tables — and different stake tiers — offer different line-ups. Any Pair settles on your first two cards; 21+3 and Hot 3 use your two cards plus the dealer upcard; Bust It settles after the dealer plays out.
+
+**Max bet:** `25` times the table minimum for Any Pair, Hot 3 and Bust It, and `50` times the table minimum for 21+3.
+
+### Any Pair (Your First Two Cards)
+
+Exact ranks only — `J-K` is not a pair.
+
+| Pair | Payout |
+| :--- | :--- |
+| **Suited Pair** | `25:1` |
+| **Unsuited Pair** | `8:1` |
+
+### 21+3 (Your Two Cards + Dealer Upcard)
+
+| Hand | Payout |
+| :--- | :--- |
+| **Suited Trips** | `100:1` |
+| **Straight Flush** | `40:1` |
+| **Three of a Kind** | `30:1` |
+| **Straight** | `10:1` |
+| **Flush** | `5:1` |
+
+*Straights run on the cards left in the Power shoe, so `8-J-Q` is not a straight.*
+
+### Hot 3 (Your Two Cards + Dealer Upcard)
+
+| Hand | Payout |
+| :--- | :--- |
+| **7-7-7** | `100:1` |
+| **Suited 21** | `20:1` |
+| **Unsuited 21** | `4:1` |
+| **Total 20** | `2:1` |
+| **Total 19** | `1:1` |
+
+### Bust It (Dealer Final Hand)
+
+The dealer always draws out their hand while a Bust It bet is live.
+
+| Dealer Busts With | Payout |
+| :--- | :--- |
+| **3 cards** | `1:1` |
+| **4 cards** | `2:1` |
+| **5 cards** | `9:1` |
+| **6 cards** | `50:1` |
+| **7 cards** | `100:1` |
+| **8+ cards** | `250:1` |
+
+## Payouts
+
+| Result | Payout |
+| :--- | :--- |
+| **Natural Blackjack** | `3:2` (`6:5` Unfair, `1:1` Rigged) |
+| **Winning Hand** | `1:1` on the full `1×`–`4×` wager |
+| **Push** | All wagers returned |
+| **Insurance** | `2:1` |
+| **Even Money** | `1:1` |
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal / Start next round |
+| `H` | Hit |
+| `S` | Stand |
+| `D` or `2` | `2×` Down |
+| `T` or `3` | `3×` Down |
+| `Q` or `4` | `4×` Down |
+| `P` | Split |
+| `I` / `N` | Accept / Decline Insurance or Even Money |
+
+## House Rule Modes
+
+### Advantage
+
+- **Full 44-Card Shoe**: all `9`s and `10`s removed, dealt without a cut card.
+- **Live Hi-Lo Count**: the running count and true count stay on the felt.
+- **S17 and `3:2`**: the dealer stands on soft `17` and naturals pay `3:2`.
+- **5-Card Charlie**: any five-card hand that has not busted pays `1:1`.
+
+### Fair
+
+- **`9`s and `10`s Removed**: `44` cards per deck, `352` in the shoe.
+- **S17 and `3:2`**: the dealer stands on soft `17` and naturals pay `3:2`.
+- **`2×`–`4×` Power Down** on any first two cards, with one split allowed.
+
+### Unfair
+
+- **`8`s, `9`s and `10`s Removed**: `40` cards per deck.
+- **Hits Soft `17`**.
+- **No `4×` Down**, and no multiplier at all after a split.
+- **`6:5` Natural**.
+
+### Rigged
+
+- **`7`s through `10`s Removed**: `36` cards per deck.
+- **`1:1` Natural**.
+- **`2×` / `3×` Only**, and only on a hard `9`, `10` or `11`.
+- **`4×` Never Allowed**, and split Aces still take a single card.

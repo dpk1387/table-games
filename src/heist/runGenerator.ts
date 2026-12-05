@@ -391,6 +391,7 @@ export function createNewHeistRun(seed?: number): HeistRunState {
       quarantineGameId: null,
       quarantineRoundsLeft: 0,
       pushSaveCounter: 0,
+      lossCounter: 0,
     };
   }
 

@@ -107,6 +107,55 @@ function evaluateBuster(dealerFinalCards, playerHasBJ = false) {
   return { win: false, multiplier: 0, label: null };
 }
 
+// Power Blackjack's Any Pair only pays exact ranks, so J-K is not a pair.
+function evaluatePowerAnyPair(c1, c2) {
+  if (!c1 || !c2 || c1.rank !== c2.rank) return { win: false, multiplier: 0, label: null };
+  if (c1.suit === c2.suit) return { win: true, multiplier: 25, label: 'Suited Pair (25:1)' };
+  return { win: true, multiplier: 8, label: 'Unsuited Pair (8:1)' };
+}
+
+// Hot 3 totals the player's two cards plus the dealer upcard, with each Ace
+// counted as 11 when that keeps the hand at 21 or below.
+function evaluateHot3(c1, c2, dCard) {
+  if (!c1 || !c2 || !dCard) return { win: false, multiplier: 0, label: null };
+  const cards = [c1, c2, dCard];
+  if (cards.every((c) => c.rank === '7')) return { win: true, multiplier: 100, label: '7-7-7 (100:1)' };
+  let sum = 0;
+  let aces = 0;
+  for (const c of cards) {
+    if (c.rank === 'A') {
+      aces += 1;
+      sum += 11;
+    } else {
+      sum += cardValue(c.rank);
+    }
+  }
+  while (sum > 21 && aces > 0) {
+    sum -= 10;
+    aces -= 1;
+  }
+  if (sum === 21) {
+    const suited = cards.every((c) => c.suit === c1.suit);
+    return suited
+      ? { win: true, multiplier: 20, label: 'Suited 21 (20:1)' }
+      : { win: true, multiplier: 4, label: 'Unsuited 21 (4:1)' };
+  }
+  if (sum === 20) return { win: true, multiplier: 2, label: 'Total 20 (2:1)' };
+  if (sum === 19) return { win: true, multiplier: 1, label: 'Total 19 (1:1)' };
+  return { win: false, multiplier: 0, label: null };
+}
+
+const POWER_BUST_IT_PAYS = { 3: 1, 4: 2, 5: 9, 6: 50, 7: 100 };
+function evaluatePowerBustIt(dealerFinalCards = []) {
+  const info = calculateHandTotal(dealerFinalCards);
+  if (!info.isBust) return { win: false, multiplier: 0, label: null };
+  const count = dealerFinalCards.length;
+  if (count >= 8) return { win: true, multiplier: 250, label: 'Dealer busts with 8+ cards (250:1)' };
+  const multiplier = POWER_BUST_IT_PAYS[count];
+  if (!multiplier) return { win: false, multiplier: 0, label: null };
+  return { win: true, multiplier, label: `Dealer busts with ${count} cards (${multiplier}:1)` };
+}
+
 function evaluateLuckyLucky(c1, c2, dCard) {
   if (!c1 || !c2 || !dCard) return { win: false, multiplier: 0, label: null };
   const cards = [c1, c2, dCard];
@@ -229,6 +278,10 @@ const BJ_SIDE_BET_DEFINITIONS = [
   { id: 'potOfGold', name: 'Pot of Gold', label: '300:1' },
   { id: 'triLux', name: 'TriLux', label: '9:1' },
   { id: 'matchDealer', name: 'Match Dealer', label: '4/9' },
+  // Power Blackjack: two or three of these are offered at random each shoe.
+  { id: 'anyPair', name: 'Any Pair', label: '25:1' },
+  { id: 'hot3', name: 'Hot 3', label: '100:1' },
+  { id: 'bustIt', name: 'Bust It', label: '250:1' },
 ];
 
-export { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };
+export { evaluateMatchTheDealer, evaluateSpanish21Bonus, evaluatePerfectPairs, is3CardStraight, evaluate21Plus3, evaluate777, evaluateBuster, evaluateLuckyLucky, evaluatePotOfGold, evaluateTriLux, evaluatePowerAnyPair, evaluateHot3, evaluatePowerBustIt, getBjSideBetMax, BJ_SIDE_BET_DEFINITIONS, POT_OF_GOLD_PAYS };

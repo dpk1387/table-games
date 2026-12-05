@@ -62,6 +62,8 @@ export interface HeistWingState {
   quarantineGameId: string | null;
   quarantineRoundsLeft: number;
   pushSaveCounter: number;
+  /** Rounds in this Wing that lost on the main wager; Push Protection fires every 15th. */
+  lossCounter: number;
 }
 
 export interface HeistDealerLogEntry {

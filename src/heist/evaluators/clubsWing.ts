@@ -416,19 +416,10 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
     readNum(outcome.playMultiplier, 0) ||
     (anteWager > 0 && playWager > 0 ? playWager / anteWager : 0);
 
-  // A [75]: Win hands by checking pre-flop and raising on the Flop or River
-  let checkedPreflopAndRaisedPost = false;
-  if (!isFold && (playWager > 0 || anteWager === 0)) {
-    if (
-      outcome.checkedPreflop !== false &&
-      (raiseStreet === 'flop' || raiseStreet === 'river' || raiseStreet === 'turn')
-    ) {
-      checkedPreflopAndRaisedPost = true;
-    } else if (outcome.checkedPreflop === true && raiseStreet !== 'preflop') {
-      checkedPreflopAndRaisedPost = true;
-    }
-  }
-  const ticksA = playerWonHand && checkedPreflopAndRaisedPost ? 1 : 0;
+  // A [75]: Win 75 hands that beat a qualifying dealer
+  const dealerQualified =
+    outcome.dealerQualifies === true || outcome.dealerQualified === true;
+  const ticksA = playerWonHand && dealerQualified ? 1 : 0;
 
   // B [10]: Make Flushes or better at showdown (Straight Flush or Royal Flush counts as 2)
   let ticksB = 0;
@@ -633,16 +624,6 @@ function hydrate3CPHand(
   return null;
 }
 
-function isQ64OrBetter(hand: Evaluated3CPHand): boolean {
-  if (hand.category >= 1) return true;
-  if (hand.tie.length >= 3) {
-    return compareTieArrays(hand.tie, [12, 6, 4]) >= 0;
-  }
-  const q64Score = 12 * 4096 + 6 * 256 + 4 * 16;
-  if (hand.score >= q64Score) return true;
-  return hand.highVal >= 13;
-}
-
 export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
   const pCards = (
     Array.isArray(outcome.pCards)
@@ -710,20 +691,14 @@ export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
         (dealerQualifies && beatDealer),
     );
 
-  // A [85]: Beat a qualifying dealer with Q-6-4 or better
+  // A [85]: Beat a qualifying dealer (any player hand)
   const ticksA =
-    !isFold &&
-    raised &&
-    dealerQualifies &&
-    beatDealer &&
-    pHand !== null &&
-    isQ64OrBetter(pHand)
-      ? 1
-      : 0;
+    !isFold && raised && dealerQualifies && beatDealer && pHand !== null ? 1 : 0;
 
-  // B [8]: Hit Three of a Kinds or better (Straight Flush or Mini Royal counts as 2)
+  // B [8]: Win the main bet with Three of a Kind or better
+  //        (Straight Flush or Mini Royal counts as 2)
   let ticksB = 0;
-  if (!isFold && pHand && pHand.category >= 4) {
+  if (playerWonMain && pHand && pHand.category >= 4) {
     ticksB = pHand.category === 5 || pHand.isMiniRoyal ? 2 : 1;
   }
 
@@ -789,39 +764,6 @@ export const CARIBBEANSTUD_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   C: 8,
   D: 10,
 };
-
-function resolveCaribbeanUpcardVals(
-  outcome: Record<string, unknown>,
-  dCards: readonly CardLike[],
-): number[] {
-  const explicit = outcome.dealerUpcard ?? outcome.upcard;
-  if (explicit !== undefined && explicit !== null) {
-    if (typeof explicit === 'object' && !Array.isArray(explicit)) {
-      const v = rankValue((explicit as CardLike).rank);
-      return v > 0 ? [v] : [];
-    }
-    const v = rankValue(explicit);
-    return v > 0 ? [v] : [];
-  }
-
-  if (Array.isArray(outcome.dealerUpcards)) {
-    return outcome.dealerUpcards
-      .map((u) => (typeof u === 'object' && u ? rankValue((u as CardLike).rank) : rankValue(u)))
-      .filter((v) => v > 0);
-  }
-
-  if (dCards.length > 0) {
-    const hasHidden = dCards.some((c) => c?.hidden === true);
-    const exposed = dCards.filter((c) => c?.hidden === false);
-    if (hasHidden && exposed.length > 0) {
-      return exposed.map((c) => rankValue(c.rank)).filter((v) => v > 0);
-    }
-    const firstVal = rankValue(dCards[0]?.rank);
-    return firstVal > 0 ? [firstVal] : [];
-  }
-
-  return [];
-}
 
 export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
   const pCards = (
@@ -892,17 +834,11 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
         (dealerQualifies && beatDealer),
     );
 
-  // A [70]: Beat a qualifying dealer with Ace-King high, One Pair or Two Pair
-  const isAKHigh =
-    pHand !== null &&
-    pHand.category === 0 &&
-    (pHand.tie[0] ?? 0) === 14 &&
-    (pHand.tie[1] ?? 0) === 13;
-  const isQualifyingAKToTwoPair =
-    pHand !== null && (isAKHigh || pHand.category === 1 || pHand.category === 2);
+  // A [70]: Beat a qualifying dealer with Two Pair or worse
+  const isTwoPairOrWorse = pHand !== null && pHand.category <= 2;
 
   const ticksA =
-    !isFold && dealerQualifies && beatDealer && isQualifyingAKToTwoPair ? 1 : 0;
+    !isFold && dealerQualifies && beatDealer && isTwoPairOrWorse ? 1 : 0;
 
   // B [5]: Beat the dealer when both hands are Two Pair or better
   const ticksB =
@@ -921,7 +857,7 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
       ? 1
       : 0;
 
-  // D [10]: Win hands after a 2x raise with Jack-high or worse against a 7–10 upcard
+  // D [10]: Win hands after a 2x raise with Jack-high or worse
   const did2xRaise =
     !isFold &&
     (outcome.raised2x === true ||
@@ -934,11 +870,7 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
     (pHand.tie[0] ?? 0) > 0 &&
     (pHand.tie[0] ?? 0) <= 11;
 
-  const upcardVals = resolveCaribbeanUpcardVals(outcome, dCards);
-  const has7To10Upcard = upcardVals.some((v) => v >= 7 && v <= 10);
-
-  const ticksD =
-    playerWonMain && did2xRaise && isJackHighOrWorse && has7To10Upcard ? 1 : 0;
+  const ticksD = playerWonMain && did2xRaise && isJackHighOrWorse ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
@@ -950,7 +882,7 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
 // ============================================================================
 export const CRAZY4POKER_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 95,
-  B: 10,
+  B: 8,
   C: 30,
   D: 14,
 };
@@ -1146,14 +1078,10 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
 
   const ticksA = playerWonMain && playMult === 1 && isKingHighOrBetter ? 1 : 0;
 
-  // B [10]: Win hands with a 3x Play raise (Pair of Aces or better)
-  const isPairOfAcesOrBetter =
-    pHand !== null &&
-    (pHand.category >= C4_CAT.TWO_PAIR ||
-      (pHand.category === C4_CAT.PAIR &&
-        (pHand.isPairOfAces || (pHand.tie[0] ?? 0) === 14)));
+  // B [8]: Win hands with a 3x Play raise and a Flush or better
+  const isFlushOrBetter = pHand !== null && pHand.category >= C4_CAT.FLUSH;
 
-  const ticksB = playerWonMain && playMult === 3 && isPairOfAcesOrBetter ? 1 : 0;
+  const ticksB = playerWonMain && playMult === 3 && isFlushOrBetter ? 1 : 0;
 
   // C [30]: Win Queens Up or DiamondZ payouts
   let ticksC = 0;
@@ -1202,14 +1130,14 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
     ticksC += 1;
   }
 
-  // D [14]: Win hands after a 1x Play raise with Jack-high or worse
-  const isJackHighOrWorse =
+  // D [14]: Win hands after a 1x Play raise with Queen-high or worse
+  const isQueenHighOrWorse =
     pHand !== null &&
     pHand.category === C4_CAT.HIGH &&
     (pHand.tie[0] ?? 0) > 0 &&
-    (pHand.tie[0] ?? 0) <= 11;
+    (pHand.tie[0] ?? 0) <= 12;
 
-  const ticksD = playerWonMain && playMult === 1 && isJackHighOrWorse ? 1 : 0;
+  const ticksD = playerWonMain && playMult === 1 && isQueenHighOrWorse ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },

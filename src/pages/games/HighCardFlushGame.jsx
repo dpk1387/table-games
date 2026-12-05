@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
-import { CardView } from '@/lib/casino/cards';
+import { CardView, CardSlot } from '@/lib/casino/cards';
 import {
   evaluateFlushHand,
   getLongestStraightFlush,
@@ -56,8 +56,18 @@ export default function HighCardFlushGame({ ctx }) {
     const value = hcfBets[betType] || 0;
     const chip = hcfSelectedChip;
     if (chip === 'clear') return handleClearHcfBet(betType);
-    const step = typeof chip === 'number' ? chip : currentHcfTier.maxBet;
-    handleHcfInputChange(betType, String(value + step));
+    const ante = hcfBets.ante || 0;
+    const cap = betType === 'ante'
+      ? Math.min(currentHcfTier.maxBet, bankroll)
+      : Math.max(0, Math.min(currentHcfTier.maxBet, bankroll - ante));
+    if (chip === 'max') {
+      handleHcfInputChange(betType, String(cap));
+      return;
+    }
+    // A typed wager can sit below the table minimum; the first chip click lifts it.
+    const min = betType === 'ante' ? currentHcfTier.minBet : currentHcfTier.chips[0];
+    const next = Math.min(Math.max(value + chip, min), cap);
+    handleHcfInputChange(betType, String(next));
   };
 
   const raiseRuleRows = isRigged
@@ -99,17 +109,19 @@ export default function HighCardFlushGame({ ctx }) {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            {hcfDealerCards.length > 0
-              ? hcfDealerCards.map((c, i) => (
-                  <div
-                    key={`hcf-d-${i}`}
-                    className={`rounded-lg ${dealerHand && c.suit === dealerHand.suit ? 'ring-2 ring-teal-400/80 bg-teal-400/10' : ''}`}
-                  >
-                    <CardView card={c} size="small" />
-                  </div>
-                ))
-              : [0, 1, 2, 3, 4, 5, 6].map((i) => <CardView key={`hcf-db-${i}`} card={{ hidden: true }} size="small" />)}
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5">
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+              const c = hcfDealerCards[i];
+              if (!c) return <CardSlot key={`hcf-db-${i}`} size="small" />;
+              return (
+                <div
+                  key={`hcf-d-${i}`}
+                  className={`rounded-lg ${dealerHand && c.suit === dealerHand.suit ? 'ring-2 ring-teal-400/80 bg-teal-400/10' : ''}`}
+                >
+                  <CardView card={c} size="small" />
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -319,7 +331,7 @@ export default function HighCardFlushGame({ ctx }) {
 
         {/* RIGHT: PLAYER CARDS + ACTIONS */}
         <div className="lg:col-span-6 bg-[#061624]/90 p-3 rounded-2xl border border-sky-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/60">
+          <div className="flex flex-col gap-2 bg-[#04101a] p-2.5 rounded-xl border border-sky-800/60">
             <div className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-widest text-sky-300 font-black">Your Seven Cards</span>
               {playerHand && (
@@ -332,17 +344,20 @@ export default function HighCardFlushGame({ ctx }) {
                 <span className="text-[10px] font-mono text-fuchsia-300">{straightFlush.length}-card straight flush</span>
               )}
             </div>
-            <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
-              {hcfPlayerCards.length > 0
-                ? hcfPlayerCards.map((c, i) => (
-                    <span
-                      key={`hcf-p-${i}`}
-                      className={`rounded-lg ${flushSuit && c.suit === flushSuit ? 'ring-2 ring-amber-400/80 bg-amber-400/10' : ''}`}
-                    >
-                      <CardView card={c} size="small" />
-                    </span>
-                  ))
-                : [0, 1, 2, 3, 4, 5, 6].map((i) => <CardView key={`hcf-pb-${i}`} card={{ hidden: true }} size="small" />)}
+            {/* Fixed 7-slot row: cards fill their own placeholders so dealing never re-centers. */}
+            <div className="flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1.5">
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+                const c = hcfPlayerCards[i];
+                if (!c) return <CardSlot key={`hcf-pb-${i}`} size="small" />;
+                return (
+                  <span
+                    key={`hcf-p-${i}`}
+                    className={`rounded-lg ${flushSuit && c.suit === flushSuit ? 'ring-2 ring-amber-400/80 bg-amber-400/10' : ''}`}
+                  >
+                    <CardView card={c} size="small" />
+                  </span>
+                );
+              })}
             </div>
           </div>
 
