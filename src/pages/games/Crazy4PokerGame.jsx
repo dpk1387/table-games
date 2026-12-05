@@ -206,7 +206,7 @@ export default function Crazy4PokerGame({ ctx }) {
               >
                 <span className="text-[9px] sm:text-[10px] font-black tracking-wider uppercase text-amber-300">Play</span>
                 <span className="text-xs sm:text-sm font-mono font-black text-white">
-                  {(c4Bets.play || 0) > 0 ? money(c4Bets.play) : ante > 0 ? `1x–${maxMult}x` : '0'}
+                  {(c4Bets.play || 0) > 0 ? money(c4Bets.play) : ante > 0 ? (maxMult > 1 ? `1x–${maxMult}x` : '1x') : '0'}
                 </span>
                 <span className="text-[7.5px] font-mono text-pink-300/80 text-center px-1 leading-tight">
                   {isRigged ? '2x w/ 2P+' : isUnfair ? '3x w/ 2P+' : '3x w/ A-A+'}
