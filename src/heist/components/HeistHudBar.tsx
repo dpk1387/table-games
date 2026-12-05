@@ -9,8 +9,8 @@ import {
 import {
   COLLATERAL_RELOCK_FLOOR,
   GAME_REGISTRY,
-  PEEK_BASE_COST,
-  PEEK_COST_INCREMENT,
+  MAX_PAID_SCOUTS,
+  getScoutCost,
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
 import type {
@@ -286,7 +286,7 @@ export function getCardScoutCost(state: HeistRunState, card: BaseDeckCard): numb
   if (state.freeScoutsRemaining > 0) {
     return 0;
   }
-  const basePeekCost = PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  const basePeekCost = getScoutCost(state.paidPeeksCount);
   const hasBlackout = state.baseCards.some(
     (c) =>
       c.isUnlocked &&
@@ -416,7 +416,9 @@ export default function HeistHudBar({
             </span>
           ) : (
             <span className="text-[11px] text-slate-300 font-mono tabular-nums whitespace-nowrap">
-              Next Scout: {currentPeekCost}
+              {runState.paidPeeksCount >= MAX_PAID_SCOUTS
+                ? `Scouting exhausted (${MAX_PAID_SCOUTS}/${MAX_PAID_SCOUTS})`
+                : `Next Scout: ${currentPeekCost}`}
             </span>
           )}
 
@@ -460,7 +462,9 @@ export default function HeistHudBar({
               const isVisible = card.isRevealed || card.isUnlocked;
               const effect = getCardEffectDisplay(card);
               const scoutCost = getCardScoutCost(runState, card);
-              const canAffordScout = runState.bankroll >= scoutCost;
+              const scoutingExhausted =
+                runState.freeScoutsRemaining <= 0 && runState.paidPeeksCount >= MAX_PAID_SCOUTS;
+              const canAffordScout = runState.bankroll >= scoutCost && !scoutingExhausted;
 
               return (
                 <div
@@ -536,9 +540,11 @@ export default function HeistHudBar({
                         disabled={!canAffordScout}
                         onClick={() => onScoutCard(card.id)}
                         title={
-                          canAffordScout
-                            ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
-                            : `Requires ${scoutCost} chips to scout`
+                          scoutingExhausted
+                            ? `Scouting is capped at ${MAX_PAID_SCOUTS} cards per run`
+                            : canAffordScout
+                              ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
+                              : `Requires ${scoutCost} chips to scout`
                         }
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
                           scoutCost === 0

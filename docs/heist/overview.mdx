@@ -1,9 +1,9 @@
 ---
 title: "How House Deck Heist Works"
-description: "Build a full 52-card deck across 20 casino tables, survive hidden Perks and Curses, crack the Vault, and beat the 12,500 starting bankroll."
+description: "Build a full 52-card deck across 20 casino tables, survive hidden Perks and Curses, crack the Vault, and beat the 7,000 starting bankroll."
 ---
 
-**House Deck Heist** is a roguelite run mode played across the entire casino floor. Instead of playing one isolated table or one fixed checklist, your goal is to unlock an entire **52-card deck** (`40` Base cards from `2–J` plus `12` Vault cards `Q`, `K`, and `A`) while finishing above your **`12,500`** starting bankroll.
+**House Deck Heist** is a roguelite run mode played across the entire casino floor. Instead of playing one isolated table or one fixed checklist, your goal is to unlock an entire **52-card deck** (`40` Base cards from `2–J` plus `12` Vault cards `Q`, `K`, and `A`) while finishing above your **`7,000`** starting bankroll.
 
 <Note>
   Heist runs are completely separate from **Play Solo** sessions and **Challenges**. Progress saves automatically in your browser under its own isolated run state, and you can abandon or start a fresh seeded run at any time.
@@ -18,8 +18,8 @@ description: "Build a full 52-card deck across 20 casino tables, survive hidden 
   <Step title="Optional Seed">
     Enter any number or text string into the optional **Seed** field before starting if you want a deterministic layout of tables, hosted cards, Perks, Curses, and Vault archetypes that you can replay or share.
   </Step>
-  <Step title="Start with 12,500 Chips">
-    Every run begins with **`12,500`** chips (hard-capped at **`25,000`**), **7 revealed Base cards**, and **33 face-down Base cards** spread across 20 active tables.
+  <Step title="Start with 7,000 Chips">
+    Every run begins with **`7,000`** chips (hard-capped at **`25,000`**), **7 revealed Base cards**, and **33 face-down Base cards** spread across 20 active tables.
   </Step>
 </Steps>
 
@@ -50,8 +50,8 @@ The floor is divided into four **Wings**, each tied to a suit (`Spades`, `Hearts
 Each active table holds **2 Base cards** and **4 table objectives (`A`, `B`, `C`, `D`)**:
 
 * Completing **1 objective** on a table unlocks its **1st hosted card**.
-* Completing **2 objectives** on that table unlocks its **2nd hosted card**.
-* Completing all 4 is never required for Base unlocks—you only need to clear **2 of 4** objectives on a table to take both of its cards.
+* Each hosted card is bound to a **seeded pair** of objectives, so completing **both objectives in a pair** unlocks that pair's card.
+* Completing all 4 is never required for Base unlocks—clearing one pair takes one card, and clearing both pairs takes both.
 
 ### Native vs. Foreign Cards
 
@@ -68,7 +68,7 @@ Because 33 of the 40 Base cards start face-down, unlocking a card on a **Spades*
 * **Base Limits:** Main wagers run **`5–25`** chips using **`1`**, **`5`**, and **`25`** chip denominations (all whole integers, with Perks and Curses able to shift limits up or down by `5` or `10`).
 * **Side-Bet Caps:** Side bets scale off the table's active max wager according to each game's native cap (see [Wings, Tables & Limits](/heist/wings-and-tables)).
 * **Bankroll Ceiling (`25,000`):** Your chip stack cannot exceed **`25,000`**—including chips gained from the `Bankroll Injection` Perk.
-* **Final Victory Target (`> 12,500`):** Clearing all 52 cards only counts as a full **Victory** if your ending bankroll is strictly above **`12,500`**.
+* **Final Victory Target (`> 7,000`):** Clearing all 52 cards only counts as a full **Victory** if your ending bankroll is strictly above **`7,000`**.
 
 ## Explore the Heist Guide
 

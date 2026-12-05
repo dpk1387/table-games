@@ -160,6 +160,56 @@ function appendDealerLogs(
   ];
 }
 
+function hashPairingSeed(seed: number, gameId: string): number {
+  let h = seed >>> 0;
+  for (let i = 0; i < gameId.length; i++) {
+    h = Math.imul(h ^ gameId.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pairingRng(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const objectivePairingCache = new Map<string, readonly (readonly ObjectiveType[])[]>();
+
+/**
+ * Each hosted card is tied to a pair of that game's objectives. The four objectives are
+ * split into two pairs per run, deterministic for the run seed, so a card only unlocks
+ * when both objectives of its pair are complete.
+ */
+export function getGameObjectivePairs(
+  state: HeistRunState,
+  gameId: string,
+): readonly (readonly ObjectiveType[])[] {
+  const key = `${state.seed}:${gameId}`;
+  const cached = objectivePairingCache.get(key);
+  if (cached) return cached;
+
+  const rng = pairingRng(hashPairingSeed(state.seed, gameId));
+  const shuffled: ObjectiveType[] = [...OBJECTIVE_TYPES];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  const pairs: readonly (readonly ObjectiveType[])[] = [
+    [shuffled[0], shuffled[1]],
+    [shuffled[2], shuffled[3]],
+  ];
+  if (objectivePairingCache.size > 500) objectivePairingCache.clear();
+  objectivePairingCache.set(key, pairs);
+  return pairs;
+}
+
 export function getDefaultVaultTarget(rank: VaultRank, archetype: ObjectiveType): number {
   const matrix: Record<VaultRank, Record<ObjectiveType, number>> = {
     Q: { A: 5, B: 3, C: 4, D: 3 },
@@ -298,21 +348,20 @@ export function evaluateRound(
     },
   };
 
-  // Unlock hosted base cards matching newly satisfied objectives on this game
-  const completedObjCount = OBJECTIVE_TYPES.filter(
-    (objType) => updatedGameObjectives[objType]?.completed,
-  ).length;
-  const hostedCards = nextState.baseCards.filter((c) => c.hostedOnGameId === gameId);
-  const desiredUnlockedCount = Math.min(hostedCards.length, completedObjCount);
-  let currentlyUnlockedCount = hostedCards.filter((c) => c.isUnlocked).length;
+  // Each hosted card unlocks only when both objectives of its seeded pair are complete.
+  const hostedCards = nextState.baseCards
+    .filter((c) => c.hostedOnGameId === gameId)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const objectivePairs = getGameObjectivePairs(nextState, gameId);
 
-  for (const card of hostedCards) {
-    if (currentlyUnlockedCount >= desiredUnlockedCount) break;
-    if (!card.isUnlocked) {
+  objectivePairs.forEach((pair, idx) => {
+    const card = hostedCards[idx];
+    if (!card || card.isUnlocked) return;
+    const pairComplete = pair.every((objType) => updatedGameObjectives[objType]?.completed);
+    if (pairComplete) {
       nextState = unlockBaseCard(nextState, card.id);
-      currentlyUnlockedCount += 1;
     }
-  }
+  });
 
   if (evalResult.logEvents && evalResult.logEvents.length > 0) {
     nextState = {

@@ -1,7 +1,7 @@
 import type { HeistGameConfig } from './types';
 
 // Economy & Limits (whole-integer chip math)
-export const STARTING_BANKROLL = 12500;
+export const STARTING_BANKROLL = 7000;
 export const MAX_BANKROLL = 25000;
 export const COLLATERAL_RELOCK_FLOOR = 2500;
 export const CHIP_DENOMINATIONS = [1, 5, 25] as const;
@@ -18,8 +18,16 @@ export const NATIVE_VS_FOREIGN_SLOTS_PER_WING = {
 } as const;
 export const VAULT_UNLOCK_THRESHOLD = 36;
 export const MAX_EQUIPPED_VAULT_CARDS = 2;
-export const PEEK_BASE_COST = 250;
-export const PEEK_COST_INCREMENT = 25;
+/** Paid scouting is capped at six reveals per run; the seventh is not offered. */
+export const SCOUT_COSTS = [250, 400, 600, 850, 1200, 1600] as const;
+export const MAX_PAID_SCOUTS = SCOUT_COSTS.length;
+export const PEEK_BASE_COST = SCOUT_COSTS[0];
+
+/** Price of the next paid scouting reveal; past the cap there is no next reveal. */
+export function getScoutCost(paidScouts: number): number {
+  const idx = Math.max(0, Math.min(Math.trunc(paidScouts), MAX_PAID_SCOUTS - 1));
+  return SCOUT_COSTS[idx];
+}
 
 export const PERK_VALUES = {
   bankroll_injection: 500,
@@ -37,7 +45,9 @@ export const CURSE_VALUES = {
   house_rake_rate: 0.05,
   house_rake_min: 1,
   house_rake_min_win: 10,
-  wing_quarantine_rounds: 25,
+  wing_quarantine_rounds: 50,
+  wing_quarantine_rounds_autoplay: 100,
+  wing_quarantine_min_bet: 15,
 } as const;
 
 // 21-game registry mapped to exact repo game IDs, Wing assignment, native side-bet rules, and autoplay support
