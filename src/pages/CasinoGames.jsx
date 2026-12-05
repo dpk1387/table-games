@@ -9178,6 +9178,10 @@ export default function CasinoGames() {
 
   const getRouletteBetKey = (type, label) => `${type}:${label}`;
 
+  // House Deck Heist quarantines the outside of the wheel: no even-money, dozen or column bets.
+  const isRouletteOutsideBet = (type) => type === 'evenmoney' || type === 'dozen' || type === 'column';
+  const isRouletteBetBlockedInHeist = (type) => heistMode && isRouletteOutsideBet(type);
+
   // Numbers whose straight-up already won in this challenge run; those spots lock out.
   const challengeWonNumbers = challengeMode && activeChallengeRun?.challengeId === 'roulette-straight'
     ? Object.keys(challengeStateRef.current.roulette.numbers || {})
@@ -9193,6 +9197,7 @@ export default function CasinoGames() {
 
   const handlePlaceRouletteBet = (type, numbers, label) => {
     if (rouletteSpinning) return;
+    if (isRouletteBetBlockedInHeist(type)) return;
     setRouletteError('');
     const betVal = rouletteSelectedChip;
     const sortedNums = [...numbers].sort((a, b) => String(a).localeCompare(String(b)));
@@ -9265,6 +9270,7 @@ export default function CasinoGames() {
 
   const handleDirectRouletteBetChange = (type, numbers, label, text) => {
     if (rouletteSpinning) return;
+    if (isRouletteBetBlockedInHeist(type)) return;
     setRouletteError('');
     const key = getRouletteBetKey(type, label);
     const sortedNums = [...numbers].sort((a, b) => String(a).localeCompare(String(b)));
@@ -9291,6 +9297,7 @@ export default function CasinoGames() {
 
   const handleDirectRouletteBetBlur = (type, numbers, label) => {
     if (rouletteSpinning) return;
+    if (isRouletteBetBlockedInHeist(type)) return;
     const key = getRouletteBetKey(type, label);
     const sortedNums = [...numbers].sort((a, b) => String(a).localeCompare(String(b)));
     const existing = rouletteBets.find((b) => b.type === type && (b.label === label || JSON.stringify(b.numbers) === JSON.stringify(sortedNums)));
@@ -13989,7 +13996,7 @@ export default function CasinoGames() {
       ) : activeGame === 'doubledownmadness' ? (
         <DoubleDownMadnessGame ctx={{ activeChallengeId: activeChallengeRun?.challengeId || null, bankroll, currentBjTier, heistSideBetSpots: getHeistOv('doubledownmadness')?.sideBetSpots ?? null, heistMaxSideBet: getHeistOv('doubledownmadness')?.maxSideBet ?? null, isAdvantage, isUnfair, isRigged, money, onPhaseChange: setDdmPhase, recordRound: recordDdmRound, trackChallenge: (payload) => recordChallenge(recordDdmRound, payload) }} />
       ) : activeGame === 'roulette' ? (
-        <RouletteGame ctx={{ currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged, isUnfair, lastRouletteBets, money, onWheelTransitionEnd: finalizeRouletteSpin, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, heistMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber }} />
+        <RouletteGame ctx={{ outsideBetsBlocked: heistMode, currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged, isUnfair, lastRouletteBets, money, onWheelTransitionEnd: finalizeRouletteSpin, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel: changeRouletteWheel, challengeMode, heistMode, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber }} />
       ) : activeGame === 'baccarat' ? (
         <BaccaratGame ctx={{ baccaratDealing, baccaratDealingStageText, baccaratError, baccaratHandState, baccaratInputTexts, baccaratLastMainBets, baccaratLastSideBets, baccaratMainBets, baccaratResultBanner, baccaratRoadmap, baccaratSelectedChip, baccaratSideBets, baccaratSideResults, currentBaccaratTier, handleBaccaratMainInputBlur, handleBaccaratMainInputChange, handleBaccaratSideInputBlur, handleBaccaratSideInputChange, handleClearAllBaccaratBets, handleClearBaccaratSideSpot, handleClearSingleBaccaratBet, handleClickBaccaratMainSpot, handleClickBaccaratSideSpot, handleDealBaccarat, handleRebetBaccarat, isAdvantage, isRigged, isUnfair, money, setBaccaratSelectedChip, totalBaccaratWagers }} />
       ) : activeGame === 'craps' ? (
@@ -14037,6 +14044,7 @@ export default function CasinoGames() {
             activeWingEffects={heist.activeWingEffects}
             onScoutCard={heist.scoutCard}
             onToggleEquipVaultCard={heist.toggleEquipVaultCard}
+            onBuyShopItem={heist.buyShop}
             onSelectGame={handleSelectGame}
             onAbandonRun={() => {
               heistExitingRef.current = true;

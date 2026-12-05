@@ -155,7 +155,7 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   Record<string, Record<ObjectiveType, string>>
 > = {
   blackjack: {
-    A: '50 stiff wins + 50 wins',
+    A: '50 stiff bust wins + 50 higher totals',
     B: 'Natural blackjacks',
     C: 'Win 50 hands',
     D: 'Win doubles & splits',
@@ -192,8 +192,8 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   },
   roulette: {
     A: 'Win inside bets (≤6)',
-    B: 'Three dozen straight-up cycles',
-    C: 'Win 2+ overlapping inside bets',
+    B: 'Profit 100+ on one spin',
+    C: 'Win 2 inside bets, one spin',
     D: 'Win lone 0-00 basket',
   },
   craps: {
@@ -206,7 +206,7 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
     A: 'Win Big or Small',
     B: 'Exact sum 4, 5, 16, 17',
     C: 'Win with under 4 bets placed',
-    D: 'Double / Any / Specific Triple',
+    D: 'Win 2 dice combos / triples',
   },
   ultimateth: {
     A: 'Win vs qualifying dealer',
@@ -287,7 +287,7 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
   Record<string, Partial<Record<ObjectiveType, string>>>
 > = {
   blackjack: {
-    A: 'Every win counts once; a win that stood on hard 12–16 against a dealer bust counts twice.',
+    A: '50 hands that stand on hard 12–16 and win when the dealer busts, plus 50 other winning hands that finish with a higher total than the dealer. Each winning hand counts once; a stiff stand against a bust is only counted in the first group.',
     B: 'A natural is an ace plus any ten-value card on the first two cards; A♠ + J♠ counts as 2.',
     C: 'Any winning hand counts toward the 50.',
     D: 'Qualifying doubles and splits: hard 4–8; soft 18–20 against a 9 through ace; 10s, 5s and 4s against a 7 through ace.',
@@ -307,10 +307,13 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
     B: 'Re-double at least twice in the hand, then beat a dealer total of 18–20.',
     D: 'Double hard 17–19, or hard 12–16 against a 10 or ace.',
   },
+  sicbo: {
+    D: 'Win a hand holding at least two winning two-dice Combo bets, an Any Triple, or a Specific Triple (a Specific Triple counts as 2). A roll of three different dice wins the three possible Combos at once.',
+  },
   roulette: {
     A: 'Inside bets covering 6 or fewer numbers (straights, splits, streets, corners, six-lines).',
-    B: 'Complete three separate dozen straight-up cycles on the same wheel.',
-    C: 'Win two or more overlapping inside bets on the same spin, covering 6 or fewer numbers in total.',
+    B: 'Bank a profit of at least 100 chips on a single spin. Only spins that finish 100 or more chips ahead count; a spin that merely returns your stake does not.',
+    C: 'Win a single spin with at least two different inside bets landing on the winning number (for example a straight-up plus a split, or two splits), with the whole board covering 6 numbers or fewer. A win on 0, 00 or 000 counts as 2.',
     D: 'Win the lone double-zero basket bet covering 0, 00, 1, 2 and 3.',
   },
   craps: {
@@ -605,7 +608,18 @@ export default function HeistHudBar({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="text-[11px] text-slate-400">Hidden card</span>
+                      <span className="text-[11px] text-slate-400">
+                        Hidden card
+                        {card.isPolarityRevealed && (
+                          <span
+                            className={`ml-1.5 font-black ${
+                              card.kind === 'curse' ? 'text-rose-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            · {card.kind === 'curse' ? 'Curse' : 'Perk'}
+                          </span>
+                        )}
+                      </span>
                       <button
                         type="button"
                         disabled={!canAffordScout}

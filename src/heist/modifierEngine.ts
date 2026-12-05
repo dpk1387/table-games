@@ -527,6 +527,16 @@ export function settleRoundBankroll(
     };
   }
 
+  // A Mystery Envelope can drop a 200-round quarantine on the next game played.
+  const pendingQuarantine = state.shop?.pendingQuarantineRounds ?? 0;
+  if (pendingQuarantine > 0 && nextWings[wingId]) {
+    nextWings[wingId] = {
+      ...nextWings[wingId],
+      quarantineGameId: gameId,
+      quarantineRoundsLeft: pendingQuarantine,
+    };
+  }
+
   let effectiveMainNet = Math.trunc(rawMainNet);
   let effectiveSideNet = Math.trunc(rawSideNet);
 
@@ -630,5 +640,6 @@ export function settleRoundBankroll(
     wings: nextWings,
     vault: nextVault,
     dealerLog: nextDealerLog,
+    shop: { ...state.shop, pendingQuarantineRounds: 0 },
   };
 }
