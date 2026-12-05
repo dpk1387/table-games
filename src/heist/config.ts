@@ -3,7 +3,7 @@ import type { HeistGameConfig } from './types';
 // Economy & Limits (whole-integer chip math)
 export const STARTING_BANKROLL = 7000;
 export const MAX_BANKROLL = 25000;
-export const COLLATERAL_RELOCK_FLOOR = 2500;
+export const COLLATERAL_RELOCK_FLOOR = 1750;
 export const CHIP_DENOMINATIONS = [1, 5, 25] as const;
 export const CHIP_STEP = 1;
 export const MAIN_BET_MIN = 5;

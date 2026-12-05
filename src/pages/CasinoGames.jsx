@@ -11745,7 +11745,7 @@ export default function CasinoGames() {
                         <strong>40-Card Deck &amp; Hidden Cards:</strong> 7 cards start revealed and 33 remain face-down until scouted (250 → 400 → 600 → 850 → 1,200 → 1,600 chips, six paid scouts max) or unlocked.
                       </li>
                       <li>
-                        <strong>Vault &amp; Endgame:</strong> Unlock 36/40 base cards to open the Vault (Q → K → A). Falling below 2,500 bankroll triggers Collateral Risk and relocks the Vault; Lockdown hits at 51/52 cards, and Victory requires 52/52 cards above 7,000 bankroll.
+                        <strong>Vault &amp; Endgame:</strong> Unlock 36/40 base cards to open the Vault (Q → K → A). Falling below 1,750 bankroll triggers Collateral Risk and relocks the Vault; Lockdown hits at 51/52 cards, and Victory requires 52/52 cards above 7,000 bankroll.
                       </li>
                     </ul>
                   </div>

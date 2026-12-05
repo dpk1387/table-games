@@ -575,7 +575,7 @@ export function settleRoundBankroll(
   let nextVault = state.vault;
   let nextDealerLog = state.dealerLog;
 
-  // Collateral Seized: if Vault is open and bankroll drops below 2500, re-lock 1 completed Q or K Vault card
+  // Collateral Seized: if Vault is open and bankroll drops below 1750, re-lock 1 completed Q or K Vault card
   if (state.vault.isOpen && nextBankroll < COLLATERAL_RELOCK_FLOOR) {
     const relockCandidate =
       state.vault.cards.find(

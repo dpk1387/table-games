@@ -498,7 +498,7 @@ export default function HeistHudBar({
 
           {collateralWarning && (
             <span className="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
-              <AlertTriangle size={12} /> Collateral Risk (&lt; 2,500)
+              <AlertTriangle size={12} /> Collateral Risk (&lt; {COLLATERAL_RELOCK_FLOOR.toLocaleString()})
             </span>
           )}
 
