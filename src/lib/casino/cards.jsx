@@ -199,10 +199,10 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
         ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
         : 'border border-slate-300'
     } ${dims} ${textColor}`}>
-      <span className={size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-tight' : 'text-sm sm:text-lg font-black leading-tight'}>
+      <span className={`block w-full text-center ${size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-none' : 'text-sm sm:text-lg font-black leading-none'}`}>
         {card.rank}
       </span>
-      <span className={size === 'small' ? 'text-sm sm:text-base leading-tight' : 'text-lg sm:text-2xl leading-tight'}>
+      <span className={`block w-full text-center ${size === 'small' ? 'text-sm sm:text-base leading-none' : 'text-lg sm:text-2xl leading-none'}`}>
         {SUIT_SYMBOL[card.suit]}
       </span>
     </div>

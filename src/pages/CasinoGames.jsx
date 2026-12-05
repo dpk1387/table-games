@@ -1,5 +1,5 @@
 import { Key } from '@/lib/shortcut';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
@@ -111,11 +111,12 @@ import SicBoGame from './games/SicBoGame';
 import KenoGame from './games/KenoGame';
 import LetItRideGame from './games/LetItRideGame';
 import { useHeistRun } from '@/heist/useHeistRun';
-import { GAME_REGISTRY } from '@/heist/config';
+import { GAME_REGISTRY, STARTING_BANKROLL as HEIST_STARTING_BANKROLL } from '@/heist/config';
 import { GAME_OBJECTIVE_TARGETS } from '@/heist/evaluators/evaluatorEngine';
 import { getHeistTableOverrides } from '@/heist/roundAdapter';
 import HeistHudBar, {
   GAME_OBJECTIVE_LABELS,
+  GAME_OBJECTIVE_DETAILS,
   OBJECTIVE_TYPES,
   WING_META,
 } from '@/heist/components/HeistHudBar';
@@ -430,7 +431,28 @@ export default function CasinoGames() {
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const hasSession = sessions.length > 0;
   const hasTable = hasSession || challengeMode || heistMode;
-  const activeStatsEntity = challengeMode ? activeChallengeRun : currentSession;
+  // The heist has no session object; it keeps its own bankroll trend for the Stats modal.
+  const [heistChart, setHeistChart] = useState(/** @type {{ seed: number | null, history: number[] }} */ ({ seed: null, history: [] }));
+  useEffect(() => {
+    if (!heistMode || !heist.runState) return;
+    const { seed, bankroll } = heist.runState;
+    setHeistChart((prev) => {
+      if (prev.seed !== seed) return { seed, history: [HEIST_STARTING_BANKROLL, bankroll] };
+      if (prev.history[prev.history.length - 1] === bankroll) return prev;
+      return { seed, history: [...prev.history, bankroll] };
+    });
+  }, [heistMode, heist.runState]);
+  const heistStatsEntity = heistMode && heist.runState
+    ? {
+        name: `Seed #${heist.runState.seed}`,
+        bankroll: heist.runState.bankroll,
+        initialBankroll: HEIST_STARTING_BANKROLL,
+        chipHistory: heistChart.history,
+        roundsPlayed: Object.values(heist.runState.wings).reduce((sum, w) => sum + (w.pushSaveCounter || 0), 0),
+        gameStats: {},
+      }
+    : null;
+  const activeStatsEntity = heistMode ? heistStatsEntity : challengeMode ? activeChallengeRun : currentSession;
   const houseRulesMode = (challengeMode || heistMode) ? 'fair' : (currentSession?.houseRulesMode || 'fair');
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
@@ -979,22 +1001,34 @@ export default function CasinoGames() {
   const [expandedStatsSessionId, setExpandedStatsSessionId] = useState(/** @type {string | null} */ (null));
 
   // Challenge runs use an isolated bankroll counted in units: 1-5 units per wager.
-  const CHALLENGE_TABLE = {
-    id: 'high',
-    name: 'Challenge Table',
-    minBet: CHALLENGE_MIN_BET * CHALLENGE_UNIT,
-    maxBet: CHALLENGE_MAX_BET * CHALLENGE_UNIT,
-    unlock: 0,
-    chips: [1 * CHALLENGE_UNIT, 2 * CHALLENGE_UNIT, 5 * CHALLENGE_UNIT],
-  };
-  const challengeTableTier = (tier) => (challengeMode ? { ...CHALLENGE_TABLE } : tier);
+  // Memoised so the table object keeps its identity: game components reset their
+  // wagers in an effect keyed on this tier.
+  const CHALLENGE_TABLE = useMemo(
+    () => ({
+      id: 'high',
+      name: 'Challenge Table',
+      minBet: CHALLENGE_MIN_BET * CHALLENGE_UNIT,
+      maxBet: CHALLENGE_MAX_BET * CHALLENGE_UNIT,
+      unlock: 0,
+      chips: [1 * CHALLENGE_UNIT, 2 * CHALLENGE_UNIT, 5 * CHALLENGE_UNIT],
+    }),
+    []
+  );
+  const challengeTableTier = (tier) => (challengeMode ? CHALLENGE_TABLE : tier);
   const challengeVpTier = (tier) => (challengeMode ? { ...tier, coinValue: CHALLENGE_UNIT } : tier);
   const getHeistOv = (gameId, mainBetForSideCalc) =>
     heistMode && heist.runState ? getHeistTableOverrides(heist.runState, gameId, mainBetForSideCalc) : null;
+  // Cached by the override values so the tier object is stable between renders;
+  // an identity change would reset every game's wagers mid-session.
+  const heistTierCacheRef = useRef(/** @type {Map<string, any>} */ (new Map()));
   const heistTierFor = (gameId, baseTier) => {
     if (!heistMode || !heist.runState) return challengeTableTier(baseTier);
     const ov = getHeistTableOverrides(heist.runState, gameId);
-    return {
+    const key = `${gameId}|${baseTier?.id}|${ov.minBet}|${ov.maxBet}|${ov.chipDenominations.join(',')}`;
+    const cache = heistTierCacheRef.current;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const tier = {
       ...baseTier,
       id: 'heist',
       name: 'Heist Table',
@@ -1003,6 +1037,9 @@ export default function CasinoGames() {
       chips: [...ov.chipDenominations],
       unlock: 0,
     };
+    if (cache.size > 64) cache.clear();
+    cache.set(key, tier);
+    return tier;
   };
   const capHeistSide = (gameId, spotKey, baseMax, mainBet) => {
     const ov = getHeistOv(gameId, mainBet);
@@ -4176,7 +4213,9 @@ export default function CasinoGames() {
     if (betType === 'ante' || betType === 'superBonus') {
       if (chipVal === 'clear') return applyC4Ante(0);
       if (chipVal === 'max') return applyC4Ante(c4MaxAnte());
-      return applyC4Ante(Math.min((c4Bets.ante || 0) + chipVal, c4MaxAnte()));
+      // A typed ante can sit below the table minimum; the first chip click lifts it.
+      const raised = Math.max((c4Bets.ante || 0) + chipVal, currentC4Tier.minBet);
+      return applyC4Ante(Math.min(raised, c4MaxAnte()));
     }
     if (betType === 'queensUp' || betType === 'diamondz') {
       if (chipVal === 'clear') {
@@ -8058,11 +8097,12 @@ export default function CasinoGames() {
   const handleAddChipToSlot = (slotIdx, val) => {
     if (gamePhase !== 'betting') return;
     const current = wagers[slotIdx];
-    const next = current + val;
+    // A typed wager can sit below the table minimum; the first chip click lifts it.
+    const next = Math.max(current + val, currentBjTier.minBet);
     if (next > currentBjTier.maxBet) return;
     const totalCurrentBet = wagers.reduce((s, w) => s + w, 0) +
       sideWagers.reduce((s, sw) => s + getBjSideSum(sw), 0);
-    if (totalCurrentBet + val > bankroll) return;
+    if (totalCurrentBet - current + next > bankroll) return;
     setWagers((prev) => prev.map((w, i) => (i === slotIdx ? next : w)));
     setWagerInputTexts((prev) => prev.map((txt, i) => (i === slotIdx ? (next > 0 ? money(next) : '0') : txt)));
     setDealError('');
@@ -11640,7 +11680,8 @@ export default function CasinoGames() {
                       </span>
                     </div>
                     <p className="text-[11px] text-emerald-200/80">
-                      Complete 2 of 4 objectives on this table to unlock Card 1, and all 4 of 4 to unlock Card 2.
+                      Each table&apos;s four objectives are split into two seeded pairs. Clearing both objectives in a
+                      pair unlocks that pair&apos;s hosted card; clearing both pairs takes both cards.
                     </p>
                     <div className="space-y-1.5">
                       {OBJECTIVE_TYPES.map((objType) => {
@@ -11658,8 +11699,15 @@ export default function CasinoGames() {
                             }`}
                           >
                             <div className="min-w-0">
-                              <span className="font-black text-amber-300 mr-1.5">{objType}.</span>
-                              <span>{heistLabels?.[objType] ?? `Objective ${objType}`}</span>
+                              <div>
+                                <span className="font-black text-amber-300 mr-1.5">{objType}.</span>
+                                <span>{heistLabels?.[objType] ?? `Objective ${objType}`}</span>
+                              </div>
+                              {GAME_OBJECTIVE_DETAILS[activeGame]?.[objType] && (
+                                <p className="mt-0.5 text-[10px] leading-snug text-emerald-200/70">
+                                  {GAME_OBJECTIVE_DETAILS[activeGame][objType]}
+                                </p>
+                              )}
                             </div>
                             <span className={`shrink-0 font-mono font-bold ${done ? 'text-emerald-300' : 'text-amber-300'}`}>
                               {currentVal}/{targetVal}{done ? ' ✓' : ''}
@@ -11687,10 +11735,10 @@ export default function CasinoGames() {
                         </li>
                       )}
                       <li>
-                        <strong>40-Card Deck &amp; Hidden Cards:</strong> 7 cards start revealed and 33 remain face-down until scouted (250 chips + 25 per paid scout) or unlocked.
+                        <strong>40-Card Deck &amp; Hidden Cards:</strong> 7 cards start revealed and 33 remain face-down until scouted (250 → 400 → 600 → 850 → 1,200 → 1,600 chips, six paid scouts max) or unlocked.
                       </li>
                       <li>
-                        <strong>Vault &amp; Endgame:</strong> Unlock 36/40 base cards to open the Vault (Q → K → A). Falling below 2,500 bankroll triggers Collateral Risk and relocks the Vault; Lockdown hits at 51/52 cards, and Victory requires 52/52 cards above 12,500 bankroll.
+                        <strong>Vault &amp; Endgame:</strong> Unlock 36/40 base cards to open the Vault (Q → K → A). Falling below 2,500 bankroll triggers Collateral Risk and relocks the Vault; Lockdown hits at 51/52 cards, and Victory requires 52/52 cards above 7,000 bankroll.
                       </li>
                     </ul>
                   </div>
@@ -13349,7 +13397,9 @@ export default function CasinoGames() {
 
             <div className="flex items-center gap-2 text-amber-300 font-black text-lg border-b border-emerald-800 pb-2">
               <TrendingUp size={20} className="text-emerald-400" />
-              <span>{challengeMode ? 'Challenge Stats:' : 'Session Stats:'} {activeStatsEntity.name}</span>
+              <span>
+                {heistMode ? 'Heist Stats:' : challengeMode ? 'Challenge Stats:' : 'Session Stats:'} {activeStatsEntity.name}
+              </span>
             </div>
 
             {(() => {
@@ -13366,24 +13416,45 @@ export default function CasinoGames() {
                       <span className="text-[10px] text-slate-400 uppercase font-sans block">Total Rounds</span>
                       <span className="font-black text-amber-300 text-sm">{summary.totalRounds || activeStatsEntity.roundsPlayed || 0}</span>
                     </div>
-                    <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
-                      <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
-                      <span className={`font-black text-sm ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
-                      </span>
-                    </div>
-                    <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
-                      <span className="text-[10px] text-slate-400 uppercase font-sans block">Side Bets P/L</span>
-                      <span className={`font-black text-sm ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
-                      </span>
-                    </div>
-                    <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
-                      <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
-                      <span className={`font-black text-sm ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
-                      </span>
-                    </div>
+                    {heistMode ? (
+                      <>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Start Bankroll</span>
+                          <span className="font-black text-amber-300 text-sm">{money(chartInitial)}</span>
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Current Bankroll</span>
+                          <span className="font-black text-amber-300 text-sm">{money(chartCurrent)}</span>
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
+                          <span className={`font-black text-sm ${chartCurrent - chartInitial >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {chartCurrent - chartInitial > 0 ? `+${money(chartCurrent - chartInitial)}` : money(chartCurrent - chartInitial)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
+                          <span className={`font-black text-sm ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
+                          </span>
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Side Bets P/L</span>
+                          <span className={`font-black text-sm ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
+                          </span>
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
+                          <span className={`font-black text-sm ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* CHIPS OVER TIME GRAPH */}
@@ -13407,7 +13478,7 @@ export default function CasinoGames() {
                     <div className="space-y-1.5 text-xs font-mono">
                       {GAME_KEYS.filter((gk) => summary.byGame[gk].rounds > 0).length === 0 ? (
                         <div className="text-slate-400 font-sans text-center py-2">
-                          Play at least 1 round to see per-game stats.
+                          {heistMode ? 'Per-game stats are not tracked in House Deck Heist.' : 'Play at least 1 round to see per-game stats.'}
                         </div>
                       ) : (
                         GAME_KEYS.filter((gk) => summary.byGame[gk].rounds > 0).map((gk) => {
@@ -13511,19 +13582,7 @@ export default function CasinoGames() {
             >
               <Layers size={14} /> Deck &amp; Vault
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setShowTableGamesMenu(false);
-                setShowOtherGamesMenu(false);
-                setShowGameSelector(true);
-              }}
-              className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1 text-xs font-bold cursor-pointer"
-            >
-              Switch Game
-            </button>
-          )}
+          ) : null}
 
           <div>
             <h1 className="text-base sm:text-xl font-black text-amber-300 flex items-center gap-2 flex-wrap">
