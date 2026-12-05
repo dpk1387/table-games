@@ -527,6 +527,16 @@ export function settleRoundBankroll(
     };
   }
 
+  // A Mystery Envelope can drop a 200-round quarantine on the next game played.
+  const pendingQuarantine = state.shop?.pendingQuarantineRounds ?? 0;
+  if (pendingQuarantine > 0 && nextWings[wingId]) {
+    nextWings[wingId] = {
+      ...nextWings[wingId],
+      quarantineGameId: gameId,
+      quarantineRoundsLeft: pendingQuarantine,
+    };
+  }
+
   let effectiveMainNet = Math.trunc(rawMainNet);
   let effectiveSideNet = Math.trunc(rawSideNet);
 
@@ -565,7 +575,7 @@ export function settleRoundBankroll(
   let nextVault = state.vault;
   let nextDealerLog = state.dealerLog;
 
-  // Collateral Seized: if Vault is open and bankroll drops below 2500, re-lock 1 completed Q or K Vault card
+  // Collateral Seized: if Vault is open and bankroll drops below 1750, re-lock 1 completed Q or K Vault card
   if (state.vault.isOpen && nextBankroll < COLLATERAL_RELOCK_FLOOR) {
     const relockCandidate =
       state.vault.cards.find(
@@ -630,5 +640,6 @@ export function settleRoundBankroll(
     wings: nextWings,
     vault: nextVault,
     dealerLog: nextDealerLog,
+    shop: { ...state.shop, pendingQuarantineRounds: 0 },
   };
 }

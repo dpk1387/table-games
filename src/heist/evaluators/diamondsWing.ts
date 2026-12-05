@@ -1907,152 +1907,6 @@ export const kenoEvaluator: GameEvaluatorFn = (outcome) => {
   });
 };
 
-// ============================================================================
-// 21. Casino War (Diamonds Wing)
-// ============================================================================
-export const CASINOWAR_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 175,
-  B: 6,
-  C: 25,
-  D: 10,
-};
-
-function readWarCardRank(
-  cardOrVal: unknown,
-  fallbackRankVal: unknown = 0,
-): number {
-  if (typeof fallbackRankVal === 'number' && fallbackRankVal > 0) {
-    return Math.trunc(fallbackRankVal);
-  }
-  if (cardOrVal && typeof cardOrVal === 'object') {
-    return rankValueNoJokerAsAce((cardOrVal as CardLike).rank);
-  }
-  return rankValueNoJokerAsAce(cardOrVal);
-}
-
-export const casinowarEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
-  const pRank = readWarCardRank(
-    outcome.playerCard ?? outcome.pCard,
-    outcome.pRank ?? outcome.playerRank ?? outcome.rank,
-  );
-  const dRank = readWarCardRank(
-    outcome.dealerCard ?? outcome.dCard,
-    outcome.dRank ?? outcome.dealerRank,
-  );
-  const wpRank = readWarCardRank(
-    outcome.warPlayerCard ?? outcome.warPlayer,
-    outcome.wpRank ?? outcome.warPlayerRank,
-  );
-  const wdRank = readWarCardRank(
-    outcome.warDealerCard ?? outcome.warDealer,
-    outcome.wdRank ?? outcome.warDealerRank,
-  );
-
-  const summaryText = String(outcome.summaryText ?? '').toUpperCase();
-  const isUnfair = Boolean(outcome.isUnfair ?? outcome.isUnfairMode);
-
-  const isTie =
-    typeof outcome.isTie === 'boolean'
-      ? outcome.isTie
-      : pRank > 0 && dRank > 0
-        ? pRank === dRank
-        : summaryText.startsWith('WAR') || summaryText === 'SURRENDERED';
-
-  const surrendered = Boolean(
-    outcome.surrendered ?? summaryText === 'SURRENDERED',
-  );
-
-  const wentToWar = Boolean(
-    outcome.wentToWar ??
-      (!surrendered &&
-        (outcome.warOutcome != null ||
-          wpRank > 0 ||
-          wdRank > 0 ||
-          summaryText.startsWith('WAR'))),
-  );
-
-  let warOutcome: 'win' | 'loss' | null = null;
-  if (outcome.warOutcome === 'win' || outcome.warOutcome === 'loss') {
-    warOutcome = outcome.warOutcome;
-  } else if (typeof outcome.warWon === 'boolean' && wentToWar) {
-    warOutcome = outcome.warWon ? 'win' : 'loss';
-  } else if (wentToWar) {
-    if (summaryText === 'WAR WON' || summaryText === 'WAR TIED · RAISE PAID') {
-      warOutcome = 'win';
-    } else if (summaryText === 'WAR LOST') {
-      warOutcome = 'loss';
-    } else if (wpRank > 0 && wdRank > 0) {
-      const dealerWinsWar = wdRank > wpRank || (wdRank === wpRank && isUnfair);
-      warOutcome = dealerWinsWar ? 'loss' : 'win';
-    }
-  }
-
-  const mainNet = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
-  const wonRegularMain =
-    !isTie &&
-    !wentToWar &&
-    !surrendered &&
-    (pRank > 0 && dRank > 0
-      ? pRank > dRank
-      : summaryText === 'PLAYER WINS' ||
-        outcome.won === true ||
-        outcome.mainWon === true ||
-        (Number.isFinite(mainNet) && mainNet > 0));
-
-  const wonWar = wentToWar && warOutcome === 'win';
-  const wonMain = wonRegularMain || wonWar;
-
-  // A [175]: Win 175 main hands (winning a War counts as 3)
-  const ticksA = wonWar ? 3 : wonRegularMain ? 1 : 0;
-
-  // B [6]: Win 6 Wars that tie again on a 10, J, Q, K or A
-  const warTiedAgain =
-    outcome.warTieAgain === true ||
-    summaryText === 'WAR TIED · RAISE PAID' ||
-    (wpRank > 0 && wdRank > 0 && wpRank === wdRank);
-  const secondTieRank = wpRank > 0 ? wpRank : wdRank;
-  const ticksB =
-    wonWar && warTiedAgain && secondTieRank >= 10 && secondTieRank <= 14
-      ? 1
-      : 0;
-
-  // C [25]: Win 25 momentum combos (3 main wins in a row, or a War on 10 or a Face Card)
-  const prevMainWinStreak = readInt(
-    currentObjectives?.C?.metadata?.mainWinStreak,
-    0,
-  );
-  let nextMainWinStreak = 0;
-  let streakComboTicks = 0;
-  if (wonMain) {
-    const accumulated = prevMainWinStreak + 1;
-    streakComboTicks = Math.floor(accumulated / 3);
-    nextMainWinStreak = accumulated % 3;
-  }
-
-  const tieCardRank = pRank > 0 ? pRank : dRank;
-  const warOn10OrFaceCard =
-    wonWar && tieCardRank >= 10 && tieCardRank <= 13;
-
-  const ticksC = streakComboTicks + (warOn10OrFaceCard ? 1 : 0);
-
-  // D [10]: Win 5 Wars after tying on a 2, 3 or 4 (each counts as 2),
-  //         or surrender 10 times after tying on a 10–A
-  let ticksD = 0;
-  if (wonWar && tieCardRank >= 2 && tieCardRank <= 4) {
-    ticksD = 2;
-  } else if (isTie && surrendered && tieCardRank >= 10 && tieCardRank <= 14) {
-    ticksD = 1;
-  }
-
-  return emptyResult({
-    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
-    resetStreaks: wonMain ? undefined : ['C'],
-    metadataUpdates: {
-      C: { mainWinStreak: nextMainWinStreak },
-    },
-  });
-};
-
 export const DIAMONDS_WING_OBJECTIVE_TARGETS: Readonly<
   Record<string, Record<ObjectiveType, number>>
 > = {
@@ -2062,7 +1916,6 @@ export const DIAMONDS_WING_OBJECTIVE_TARGETS: Readonly<
   letitride: LETITRIDE_OBJECTIVE_TARGETS,
   videopoker: VIDEOPOKER_OBJECTIVE_TARGETS,
   keno: KENO_OBJECTIVE_TARGETS,
-  casinowar: CASINOWAR_OBJECTIVE_TARGETS,
 };
 
 export const DIAMONDS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -2072,5 +1925,4 @@ export const DIAMONDS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>>
   letitride: letitrideEvaluator,
   videopoker: videopokerEvaluator,
   keno: kenoEvaluator,
-  casinowar: casinowarEvaluator,
 };

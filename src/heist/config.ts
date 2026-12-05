@@ -3,7 +3,7 @@ import type { HeistGameConfig } from './types';
 // Economy & Limits (whole-integer chip math)
 export const STARTING_BANKROLL = 7000;
 export const MAX_BANKROLL = 25000;
-export const COLLATERAL_RELOCK_FLOOR = 2500;
+export const COLLATERAL_RELOCK_FLOOR = 1750;
 export const CHIP_DENOMINATIONS = [1, 5, 25] as const;
 export const CHIP_STEP = 1;
 export const MAIN_BET_MIN = 5;
@@ -19,7 +19,7 @@ export const NATIVE_VS_FOREIGN_SLOTS_PER_WING = {
 export const VAULT_UNLOCK_THRESHOLD = 36;
 export const MAX_EQUIPPED_VAULT_CARDS = 2;
 /** Paid scouting is capped at six reveals per run; the seventh is not offered. */
-export const SCOUT_COSTS = [250, 400, 600, 850, 1200, 1600] as const;
+export const SCOUT_COSTS = [200, 300, 450, 600, 800, 1100] as const;
 export const MAX_PAID_SCOUTS = SCOUT_COSTS.length;
 export const PEEK_BASE_COST = SCOUT_COSTS[0];
 
@@ -443,7 +443,7 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
   casinowar: {
     gameId: 'casinowar',
     displayName: 'Casino War',
-    wing: 'diamonds',
+    wing: 'hearts',
     supportsAutoplay: true,
     mainBetMin: MAIN_BET_MIN,
     mainBetMax: MAIN_BET_MAX,

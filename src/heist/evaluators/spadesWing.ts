@@ -468,9 +468,10 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
     const won = isHandWin(hand);
     const { total, isSoft } = resolveHandTotalAndSoft(hand);
 
-    // A [100]: 50 wins standing on Hard 12–16 against a dealer bust
-    //          plus 50 wins that beat the dealer (a stiff standoff counts twice)
-    if (
+    // A [100]: 50 hands that stand on Hard 12–16 and win on a dealer bust,
+    //          plus 50 separate hands that finish with a higher total than the
+    //          dealer. Each winning hand earns exactly one tick.
+    const stiffStandBust =
       won &&
       dealer.isBust &&
       !hand.isDoubled &&
@@ -478,11 +479,10 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
       !hand.isSurrendered &&
       !isSoft &&
       total >= 12 &&
-      total <= 16
-    ) {
-      ticksA += 1;
-    }
-    if (won && !hand.isSurrendered) {
+      total <= 16;
+    const higherTotalWin =
+      won && !hand.isSurrendered && !stiffStandBust && total > dealer.total;
+    if (stiffStandBust || higherTotalWin) {
       ticksA += 1;
     }
 

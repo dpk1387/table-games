@@ -415,5 +415,11 @@ export function createNewHeistRun(seed?: number): HeistRunState {
       lockdownActive: false,
     },
     dealerLog: [],
+    shop: {
+      purchases: {},
+      pairPeekExempt: [],
+      revealedPairGameIds: [],
+      pendingQuarantineRounds: 0,
+    },
   };
 }
