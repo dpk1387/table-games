@@ -171,7 +171,9 @@ export default function HeistDeckDrawer({
               <span>
                 {runState.freeScoutsRemaining > 0
                   ? `Free Scouts: ${runState.freeScoutsRemaining}`
-                  : `Scout Cost: ${currentPeekCost}`}
+                  : runState.paidPeeksCount >= 6
+                    ? 'Scouting exhausted (6/6)'
+                    : `Scout Cost: ${currentPeekCost}`}
               </span>
               <span aria-hidden="true">·</span>
               <span>Seed #{runState.seed}</span>
@@ -300,7 +302,7 @@ export default function HeistDeckDrawer({
                         </div>
                         {hasPushProtection && (
                           <div className="text-[11px] text-emerald-300 font-mono tabular-nums mt-1">
-                            Push Protection round: {(wingState.pushSaveCounter % pushInterval)} / {pushInterval}
+                            Push Protection losses: {(wingState.lossCounter % pushInterval)} / {pushInterval}
                           </div>
                         )}
                       </div>
@@ -429,7 +431,10 @@ export default function HeistDeckDrawer({
                                 const isVisible = card.isRevealed || card.isUnlocked;
                                 const effect = getCardEffectDisplay(card);
                                 const scoutCost = getCardScoutCost(runState, card);
-                                const canAfford = runState.bankroll >= scoutCost;
+                                const scoutingExhausted =
+                                  runState.freeScoutsRemaining <= 0 &&
+                                  runState.paidPeeksCount >= 6;
+                                const canAfford = runState.bankroll >= scoutCost && !scoutingExhausted;
 
                                 return (
                                   <div

@@ -9,7 +9,7 @@ House Deck Heist overlays a dedicated tactical interface on top of the casino ta
 
 At the start of a run, **only `7` of the `40` Base cards are revealed** (weighted so at least `4` are Perks across `7` different tables). The other **`33` cards start completely face-down**—their rank, suit, Foreign/Native Wing target, and Perk/Curse effect stay hidden until you either **Scout** them or unlock them.
 
-* **Base Scout Cost:** Starts at **`250`** chips and increases by **`+25`** after every paid scout (`250`, `275`, `300`, ...).
+* **Base Scout Cost:** A fixed ladder of **`250`**, **`400`**, **`600`**, **`850`**, **`1,200`** and **`1,600`** chips. Paid scouting is **capped at six reveals per run**; once all six are used the Scout buttons disable.
 * **Free Scouts:** Unlocking a `Free Scout` Perk adds `+1` Free Scout token, letting you reveal any face-down card for `0` chips without raising your paid scout counter.
 * **Scout Blackout Penalty:** If the `Scout Blackout` Curse is active on a card's target Wing, scouting that card costs **`2x`** the current scout price.
 
@@ -26,7 +26,7 @@ Each run selects **5 Perks** from the pool of 7 and assigns them to ranks `2–6
 | **Progress Accelerator** | Grants **`+1` bonus objective tick** every `5` ticks earned in that Wing. |
 | **Bankroll Injection** | Immediately adds **`+500`** chips to your bankroll on unlock (capped at `25,000`). |
 | **Side-Bet Edge** | Refunds **`+1` chip** whenever an optional side bet (`> 0`) loses in that Wing. |
-| **Push Protection** | Every **`15th` round** played in that Wing converts a main-bet loss into a push (`0` net loss). |
+| **Push Protection** | Every **`15th` losing round** in that Wing converts that main-bet loss into a push (`0` net loss). |
 | **High-Roller Ceiling** | Raises the maximum main wager ceiling in that Wing by **`+10`** (to `35` base). |
 | **Free Scout** | Grants **`+1` free card scout token** immediately upon unlock. |
 | **Target Relief** | Cuts the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (floored, min `1` remaining). |
@@ -43,10 +43,10 @@ Each run selects **5 Curses** from the pool of 7 and assigns them to ranks `7–
 | **House Rake** | Deducts a **`5%` rake** (minimum `1` chip) on main-hand wins of **`10+` chips** in that Wing. |
 | **Objective Friction** | Increases the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (rounded up). |
 | **Scout Blackout** | Doubles (`2x`) the scout cost for hidden cards targeting that Wing. |
-| **Wing Quarantine** | Locks you onto the table that triggered this Curse for **`25` rounds** across the floor—or clears immediately if you unlock that table's second hosted card. |
+| **Wing Quarantine** | Locks you onto the table that triggered this Curse for **`50` rounds** (**`100`** on autoplay tables) across the floor—or clears immediately if you unlock that table's second hosted card. The quarantined table raises its main minimum to **`15`**, requires at least one side bet every round, and pins any side bet in play to its maximum. |
 
 <Warning>
-  **Wing Quarantine** prevents switching to other tables until either `25` rounds are played on the quarantined table or you finish a second objective on that table to unlock its second card.
+  **Wing Quarantine** prevents switching to other tables until either `50` rounds (`100` on autoplay tables) are played on the quarantined table or you clear the objective pair that hosts its second card.
 </Warning>
 
 ## Heist Interface & Controls

@@ -1011,6 +1011,91 @@ export default function CasinoGames() {
     return Math.max(0, Math.min(baseMax, spotCap, ov.maxSideBet));
   };
 
+  // Quarantine tables force every side bet in play to its maximum, and require at least one.
+  useEffect(() => {
+    if (!heistMode) return;
+    const heistOv = getHeistOv(activeGame);
+    if (!heistOv?.sideBetRequired) return;
+    const capFor = (spot) => {
+      const raw = heistOv.sideBetSpots?.[spot];
+      const value = typeof raw === 'number' ? raw : heistOv.maxSideBet || 0;
+      return Math.max(0, Math.floor(value));
+    };
+    const mainFloor = Math.max(0, Math.floor(heistOv.minBet || 0));
+    const pin = (spots, setBets, mainKey) => {
+      setBets((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        if (mainKey && mainFloor > 0 && (next[mainKey] || 0) < mainFloor) {
+          next[mainKey] = mainFloor;
+          changed = true;
+        }
+        for (const spot of spots) {
+          const cap = capFor(spot);
+          if (cap <= 0) continue;
+          const current = next[spot] || 0;
+          if (current > 0 && current !== cap) {
+            next[spot] = cap;
+            changed = true;
+          }
+        }
+        if (!spots.some((spot) => (next[spot] || 0) > 0)) {
+          const first = spots.find((spot) => capFor(spot) > 0);
+          if (first) {
+            next[first] = capFor(first);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    };
+
+    switch (activeGame) {
+      case 'blackjack':
+      case 'freebet':
+      case 'spanish21':
+      case 'blackjackswitch':
+      case 'doubledownmadness': {
+        const spots = activeSideBetTypes.filter((type) => capFor(type) > 0);
+        if (!spots.length) break;
+        setSideWagers((prev) => {
+          const next = [...prev];
+          const first = { ...next[0] };
+          let changed = false;
+          for (const spot of spots) {
+            const cap = capFor(spot);
+            if ((first[spot] || 0) > 0 && first[spot] !== cap) {
+              first[spot] = cap;
+              changed = true;
+            }
+          }
+          if (!spots.some((spot) => (first[spot] || 0) > 0)) {
+            first[spots[0]] = capFor(spots[0]);
+            changed = true;
+          }
+          if (!changed) return prev;
+          next[0] = first;
+          return next;
+        });
+        break;
+      }
+      case 'baccarat':
+        pin(Object.keys(createEmptyBaccaratSideBets()), setBaccaratSideBets);
+        break;
+      case 'ultimateth': pin(['trips'], setUthBets, 'ante'); break;
+      case 'threecard': pin(['pairPlus', 'sixCard'], setTcpBets, 'ante'); break;
+      case 'crazy4poker': pin(['superBonus', 'queensUp', 'diamondz'], setC4Bets, 'ante'); break;
+      case 'highcardflush': pin(['flushBonus', 'straightFlushBonus'], setHcfBets, 'ante'); break;
+      case 'djwild': pin(['trips', 'badBeat'], setDjBets, 'ante'); break;
+      case 'paigow': pin(['aceHigh', 'fortune'], setPgBets, 'main'); break;
+      case 'mississippistud': pin(['bonus3'], setMsBets, 'ante'); break;
+      case 'letitride': pin(['bonus3'], setLirBets, 'base'); break;
+      case 'casinowar': pin(['tie'], setWarBets, 'main'); break;
+      default:
+        break;
+    }
+  });
+
   // A challenge session is locked to the table it was started from.
   useEffect(() => {
     if (challengeMode && challengeSession.challengeGame && activeGame !== challengeSession.challengeGame) {
