@@ -75,7 +75,7 @@ export const PERK_META: Readonly<Record<PerkId, { name: string; description: str
   },
   bankroll_injection: {
     name: 'Bankroll Injection',
-    description: '+500 chip injection immediately on unlock (capped at 25,000).',
+    description: '+500 chip injection immediately on unlock (capped at 12,500).',
   },
   side_bet_edge: {
     name: 'Side-Bet Edge',
@@ -155,130 +155,142 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   Record<string, Record<ObjectiveType, string>>
 > = {
   blackjack: {
-    A: '50 stiff bust wins + 50 higher totals',
+    A: 'Win 2,000 profit on the main bet',
     B: 'Natural blackjacks',
-    C: 'Win 50 hands',
-    D: 'Win doubles & splits',
+    C: 'Win a payout on side bet 50 times',
+    D: 'Win qualifying doubles & splits',
   },
   freebet: {
-    A: 'Win with free tokens',
+    A: 'Win 2,000 profit with free tokens',
     B: 'Token win vs 19–21',
     C: 'Win 50, 35 from Pot of Gold',
     D: 'Win suboptimal doubles/splits',
   },
   spanish21: {
-    A: 'Double-after-hit / Rescue',
+    A: 'Win 1,600 on DAH / Rescue / 5+ cards',
     B: '5+ card or bonus hands',
     C: 'Win Match the Dealer',
     D: 'Hit 17 / soft 18, double 8',
   },
   blackjackswitch: {
-    A: 'Win after switching',
+    A: 'Win 1,500 profit on switched hands',
     B: 'Sweep both with a 21',
     C: 'Win Push 22',
     D: 'Switch 19/20 into 12–16',
   },
   doubledownmadness: {
-    A: 'Winning double downs',
+    A: 'Win 2,200 on doubled / redoubled hands',
     B: 'Re-double & beat 18–20',
     C: 'Win featured side bets',
     D: 'Double 17–19 or 12–16',
   },
+  powerblackjack: {
+    A: 'Win 4,000 on powered down hands',
+    B: '3x/4x win beating non-bust dealer',
+    C: 'Win 40 side bet payouts',
+    D: 'Win 10 suboptimal 3x/4x power downs',
+  },
   baccarat: {
-    A: 'Win 3-card hands',
+    A: 'Win 1,600 on Player/Banker 3-card wins',
     B: 'Win a natural 9',
     C: 'Win featured side bets',
     D: 'Win Tie / Pair only',
   },
   roulette: {
-    A: 'Win inside bets (≤6)',
+    A: 'Win 1,100 profit on inside bets',
     B: 'Profit 100+ on one spin',
-    C: 'Win 2 inside bets, one spin',
+    C: 'Win 2 inside bets in one spin',
     D: 'Win lone 0-00 basket',
   },
   craps: {
-    A: 'Make pass / come points',
+    A: 'Win 1,800 on Pass Line or Come',
     B: 'Make 3 points before 7-out',
     C: 'Win hardways / horn / All',
     D: "Don't Come or any 7 (point)",
   },
   sicbo: {
-    A: 'Win Big or Small',
+    A: 'Win 1,600 on Big, Small, Odd or Even',
     B: 'Exact sum 4, 5, 16, 17',
     C: 'Win with under 4 bets placed',
     D: 'Win 2 dice combos / triples',
   },
   ultimateth: {
-    A: 'Win vs qualifying dealer',
+    A: 'Win 3,500 on Ante, Play & Blind',
     B: 'Flush+ at showdown',
     C: 'Win Trips',
     D: 'Win 4x with bottom-30%',
   },
   threecard: {
-    A: 'Beat qualifying dealer',
+    A: 'Win 2,000 on main vs qualifier',
     B: 'Win main with trips+',
     C: 'Win Pair Plus / 6 Card',
     D: 'Raise & win J-high or worse',
   },
   caribbeanstud: {
-    A: 'Beat qualifier with 2 pair or worse',
+    A: 'Win 1,100 vs qualifier (2 pair or worse)',
     B: 'Two Pair+ vs Two Pair+',
     C: 'Trips+ vs qualifying dealer',
     D: '2x win with J-high or worse',
   },
   crazy4poker: {
-    A: 'Win 1x with K-high+',
+    A: 'Win 2,000 profit on the Play bet',
     B: 'Win 3x with flush+',
     C: 'Win Queens Up / DiamondZ',
     D: 'Win 1x with Q-high or worse',
   },
+  casinoholdem: {
+    A: 'Win 2,500 profit on the Play bet',
+    B: 'Win 10 hands with a Flush+',
+    C: 'Win AA Bonus 20 times',
+    D: 'Win 12 calls with high card & no draw',
+  },
   highcardflush: {
-    A: 'Win with a 3–4 card flush',
+    A: 'Win 2,000 profit on the Raise bet',
     B: 'Win with a 5+ card flush',
     C: 'Win flush bonuses',
     D: 'Raise & win 8-high flush',
   },
   djwild: {
-    A: 'Natural win, pair of 8s+',
+    A: 'Win 2,200 with natural pair of 8s+',
     B: 'Four of a kind+',
     C: 'Win Trips / Bad Beat',
     D: '2x win, pair of 6s or less',
   },
   paigow: {
-    A: 'Sweep both hands',
+    A: 'Win 2,200 by sweeping both hands',
     B: 'Sweep, keep a full house+',
     C: 'Win Ace-High / Fortune',
     D: 'Sweep keeping straight/flush',
   },
   mississippistud: {
-    A: 'Hit Jacks or Better+',
+    A: 'Win 2,000 after a 3x street raise',
     B: '3x all streets, Two Pair+',
     C: 'Win 3 Card Bonus',
     D: '3x on 3rd with junk',
   },
   letitride: {
-    A: 'Hit pair of 10s+',
+    A: 'Win 2,000 profit on the main bet',
     B: 'Win with all 3 bets riding',
     C: 'Win 3 Card Bonus',
     D: 'Ride Bet #1 with junk & win',
   },
   videopoker: {
-    A: 'Hit Two Pair to Flush',
+    A: 'Win 2,000 on Two Pair to Flush',
     B: 'Hit Full House+',
     C: 'Draw to a paying hand',
     D: 'Win holding one low card',
   },
   keno: {
-    A: 'Win 6+ spot tickets',
+    A: 'Win 1,800 on 6-spot tickets',
     B: 'Win 3-for-1+ tickets',
     C: 'Win split top/bottom tickets',
     D: 'Win 10-spot with 0 catches',
   },
   casinowar: {
-    A: 'Win main hands',
+    A: 'Win 1,800 profit on the main hand',
     B: 'Win re-tied wars (10–A)',
     C: '3 wins in a row / War 10–K',
-    D: 'War win on 2–4 / surrender',
+    D: 'War win on 2–4 or Tie bet (round profit)',
   },
 };
 
@@ -287,70 +299,103 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
   Record<string, Partial<Record<ObjectiveType, string>>>
 > = {
   blackjack: {
-    A: '50 hands that stand on hard 12–16 and win when the dealer busts, plus 50 other winning hands that finish with a higher total than the dealer. Each winning hand counts once; a stiff stand against a bust is only counted in the first group.',
+    A: 'Win 2,000 chips of profit on the main bet. Every winning non-surrendered split hand counts, max +50 per round, and the round must net a profit.',
     B: 'A natural is an ace plus any ten-value card on the first two cards; A♠ + J♠ counts as 2.',
-    C: 'Any winning hand counts toward the 50.',
+    C: 'Win a payout on any active Blackjack side bet 50 times (Pairs, 21+3, 777, Buster, or Lucky Lucky).',
     D: 'Qualifying doubles and splits: hard 4–8; soft 18–20 against a 9 through ace; 10s, 5s and 4s against a 7 through ace.',
   },
   freebet: {
-    A: 'Free Bet tokens double and split for free on 9, 10 and 11; a round with 2+ token wins counts as 2.',
+    A: 'Win 2,000 chips of profit on the main bet on hands with at least one Free Bet token. Every split hand counts, max +50 per round, and the round must net a profit.',
     B: 'Win a hand played with a Free Bet token against a dealer total of 19–21.',
     C: 'At least 35 of the 50 wins must come from Pot of Gold; TriLux wins count for at most 15.',
     D: 'Win after doubling a hard 4–8 or hard 12+, or after splitting a pair of 10s.',
   },
   spanish21: {
+    A: 'Win 1,600 chips of profit on the main bet using Double After Hit, Double Down Rescue, or a 5+ card hand. Every split hand counts, max +50 per round, and the round must net a profit.',
     B: '5+ card hands and the 6-7-8 and 7-7-7 bonus hands.',
     D: 'Qualifying plays: hit hard 17, hit soft 18, or double hard 8 against a 7 through ace.',
   },
+  blackjackswitch: {
+    A: 'Win 1,500 chips of profit on the main bet on switched hands. Every split hand counts, max +50 per round, and the round must net a profit.',
+  },
   doubledownmadness: {
-    A: 'A 2x double counts as 2, and 3+ re-doubles count as 3.',
+    A: 'Win 2,200 chips of profit on the main bet on doubled or redoubled hands. Max +100 per round, and the round must net a profit.',
     B: 'Re-double at least twice in the hand, then beat a dealer total of 18–20.',
     D: 'Double hard 17–19, or hard 12–16 against a 10 or ace.',
   },
+  powerblackjack: {
+    A: 'Win 4,000 chips of profit on hands where you powered down (2x, 3x, or 4x). Every qualifying split hand counts, max +50 per round, and the round must net a profit.',
+    B: 'Win 15 hands after a 3x or 4x power down and beat the dealer directly (if the dealer busts, it does not count).',
+    C: 'Win a payout on any active Power Blackjack side bet 40 times (Any Pair, 21+3, Hot 3, or Bust It).',
+    D: 'Win 10 hands after making a suboptimal 3x or 4x power down on a hard 12+, a soft 19+, or a hard 4–8.',
+  },
+  baccarat: {
+    A: 'Win 1,600 chips of profit on Player or Banker 3-card wins. Max +50 per round, and the round must net a profit.',
+  },
   sicbo: {
+    A: 'Win 1,600 chips of profit on Big, Small, Odd, or Even bets. Max +50 per round, and the round must net a profit.',
     D: 'Win a hand holding at least two winning two-dice Combo bets, an Any Triple, or a Specific Triple (a Specific Triple counts as 2). A roll of three different dice wins the three possible Combos at once.',
   },
   roulette: {
-    A: 'Inside bets covering 6 or fewer numbers (straights, splits, streets, corners, six-lines).',
+    A: 'Win 1,100 chips of profit on inside bets (straights, splits, streets, trios, corners, first-four, baskets, six-lines, green). Max +50 per round, and the spin must net a profit.',
     B: 'Bank a profit of at least 100 chips on a single spin. Only spins that finish 100 or more chips ahead count; a spin that merely returns your stake does not.',
-    C: 'Win a single spin with at least two different inside bets landing on the winning number (for example a straight-up plus a split, or two splits), with the whole board covering 6 numbers or fewer. A win on 0, 00 or 000 counts as 2.',
+    C: 'Win 2 or more distinct inside bets on the winning number in a single spin (for example a straight-up plus a split, or two splits). The spin must net a profit in the round; winning on 0, 00, or 000 counts as 2.',
     D: 'Win the lone double-zero basket bet covering 0, 00, 1, 2 and 3.',
   },
   craps: {
+    A: 'Win 1,800 chips of profit on Pass Line or Come bets. Max +50 per round, and the roll must net a profit.',
     B: 'Make three points before the 7-out; five or more points in the streak counts as 2.',
     D: "Win a Don't Come bet, or win Any 7 during the point phase.",
   },
   ultimateth: {
-    A: 'Only wins against a dealer who qualified (a pair or better) count.',
+    A: 'Win 3,500 chips of profit on Ante, Play, and Blind bets combined (excluding Trips). Max +50 per round, and the round must net a profit.',
     D: 'Bottom-30% hole cards: suited 83s 82s 73s 72s 63s 62s 52s 43s 42s 32s; offsuit J3o J2o T5o T4o T3o T2o 95o 94o 93o 92o 86o 85o 84o 83o 76o 75o 74o 73o 72o 65o 64o 63o 62o 54o 53o 52o 43o 42o 32o.',
   },
   threecard: {
-    A: 'Any player hand beats a qualifying dealer; Q-6-4 is only the dealer\'s bar to qualify.',
+    A: 'Win 2,000 chips of profit on the main Ante/Play bet against a qualifying dealer (queen-high or better). Wins where the dealer does not qualify do not add progress. Max +50 per round, and the round must net a profit.',
     B: 'Win the ante/play bet with three of a kind or better; a straight flush counts as 2 and a mini royal counts as 2.',
   },
   caribbeanstud: {
-    A: 'Beat a dealer who qualified (ace-king or better) while holding two pair or worse yourself.',
+    A: 'Win 1,100 chips of profit on the main Ante/Raise bet against a qualifying dealer (ace-king or better) while holding two pair or worse. Max +50 per round, and the round must net a profit.',
     D: 'Win after raising 2x with jack-high or worse.',
   },
+  crazy4poker: {
+    A: 'Win 2,000 chips of profit on the Play bet alone (excluding Ante/Queens Up bonuses). Max +50 per round, and the round must net a profit.',
+  },
+  casinoholdem: {
+    A: 'Win 2,500 chips of profit on the Play (Call) bet against a qualifying dealer. Max +50 per round, and the round must net a profit.',
+    D: 'Win 12 hands after calling when your two hole cards plus the three flop cards make only High Card, with no pair, no 4-card flush draw, and no 4-card straight draw.',
+  },
+  highcardflush: {
+    A: 'Win 2,000 chips of profit on the Raise bet alone (against a qualifying dealer). Max +50 per round, and the round must net a profit.',
+  },
   djwild: {
+    A: 'Win 2,200 chips of profit on the main bet with a natural Pair of 8s or better. Even if you hold a wild card, it still counts as long as your best natural 5-card hand is at least a Pair of 8s and still beats the dealer. Max +50 per round, and the round must net a profit.',
     B: 'Four of a kind or better; five of a kind and a wild royal count as 2.',
   },
+  paigow: {
+    A: 'Win 2,200 chips of profit on the main bet by sweeping both hands against the dealer. Max +50 per round, and the round must net a profit.',
+  },
   casinowar: {
-    A: 'A main-hand win counts as 1 and a War win counts as 3.',
+    A: 'Win 1,800 chips of profit on the main hand (including War wins). Max +50 per round, and the round must net a profit.',
     C: 'Three main wins in a row, or a War triggered on a 10 through king.',
-    D: 'Win a War on a 2, 3 or 4, or surrender a 10–A tie.',
+    D: 'Win a War on a 2, 3, or 4 (counts as 2), or win on a Tie bet (for the Tie bet to count, you must net a profit in the round).',
   },
   mississippistud: {
+    A: 'Win 2,000 chips of profit on the main bet after raising 3x on at least one street. Max +50 per round, and the round must net a profit.',
     D: 'Win 8 hands after raising 3x on 3rd Street with an unpaired, unsuited hand worth 0 or 1 point.',
   },
   letitride: {
+    A: 'Win 2,000 chips of profit on the main bet. Max +50 per round, and the round must net a profit.',
     D: 'Let Bet #1 ride with no pair and no three-flush, then win the hand.',
   },
   videopoker: {
+    A: 'Win 2,000 chips of profit on Two Pair, Three of a Kind, Straight, or Flush hands. Max +50 per round, and the round must net a profit.',
     B: 'A full house or four of a kind counts as 1; a straight flush or royal flush counts as 2.',
     D: 'Win holding exactly one dealt card of rank 10 or lower.',
   },
   keno: {
+    A: 'Win 1,800 chips of profit on net-winning 6-spot tickets. Max +50 per round, and the round must net a profit.',
     B: 'A ticket pays at least 3-for-1.',
     D: 'Win a net-positive 10-spot ticket that caught none of its numbers.',
   },
@@ -649,57 +694,67 @@ export default function HeistHudBar({
         </div>
 
         {/* Active Game A/B/C/D Objectives */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {gameObjectives ? (
-            OBJECTIVE_TYPES.map((objType) => {
-              const prog = gameObjectives[objType];
-              const target =
-                prog?.target > 0
-                  ? prog.target
-                  : (GAME_OBJECTIVE_TARGETS[activeGameId]?.[objType] ?? 0);
-              const current = prog?.current ?? 0;
-              const pct =
-                target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
-              const desc =
-                GAME_OBJECTIVE_LABELS[activeGameId]?.[objType] ?? `Objective ${objType}`;
+        <div className="lg:col-span-7 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-emerald-300/85">
+              Table Objectives
+            </span>
+            <span className="text-amber-200/85">
+              All objectives imply you won the hand or round unless stated otherwise.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {gameObjectives ? (
+              OBJECTIVE_TYPES.map((objType) => {
+                const prog = gameObjectives[objType];
+                const target =
+                  prog?.target > 0
+                    ? prog.target
+                    : (GAME_OBJECTIVE_TARGETS[activeGameId]?.[objType] ?? 0);
+                const current = prog?.current ?? 0;
+                const pct =
+                  target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+                const desc =
+                  GAME_OBJECTIVE_LABELS[activeGameId]?.[objType] ?? `Objective ${objType}`;
 
-              return (
-                <div
-                  key={objType}
-                  className={`rounded-xl border px-2.5 py-2 space-y-1 ${
-                    prog?.completed
-                      ? 'bg-[#0c2416] border-emerald-500/60'
-                      : 'bg-[#07130c] border-emerald-800/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-amber-300 truncate">
-                      {objType}. {desc}
-                    </span>
-                    <span
-                      className={`font-mono tabular-nums font-bold shrink-0 ${
-                        prog?.completed ? 'text-emerald-300' : 'text-white'
-                      }`}
-                    >
-                      {prog?.completed ? `Done (${current}/${target})` : `${current}/${target}`}
-                    </span>
+                return (
+                  <div
+                    key={objType}
+                    className={`rounded-xl border px-2.5 py-2 space-y-1 ${
+                      prog?.completed
+                        ? 'bg-[#0c2416] border-emerald-500/60'
+                        : 'bg-[#07130c] border-emerald-800/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-amber-300 truncate">
+                        {objType}. {desc}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums font-bold shrink-0 ${
+                          prog?.completed ? 'text-emerald-300' : 'text-white'
+                        }`}
+                      >
+                        {prog?.completed ? `Done (${current}/${target})` : `${current}/${target}`}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-200 ${
+                          prog?.completed ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-200 ${
-                        prog?.completed ? 'bg-emerald-400' : 'bg-amber-400'
-                      }`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="sm:col-span-2 rounded-xl bg-[#07130c] border border-emerald-800/50 p-3 text-xs text-slate-400">
-              No objectives assigned to {gameDisplayName} in this run.
-            </div>
-          )}
+                );
+              })
+            ) : (
+              <div className="sm:col-span-2 rounded-xl bg-[#07130c] border border-emerald-800/50 p-3 text-xs text-slate-400">
+                No objectives assigned to {gameDisplayName} in this run.
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

@@ -107,17 +107,20 @@ export function evaluateCasinoHoldem({
   }
 
   let mainReturns = 0;
+  let callReturn = 0;
   let summaryText = 'FOLDED';
 
   if (isFold) {
     notes.push(`Folded: Ante -${format(ante)}`);
   } else if (!dealerQualifies) {
     mainReturns = roundUnits(ante * 2 + call);
+    callReturn = call;
     notes.push('Dealer No Qualify: Ante +1:1');
     notes.push(`Call Push (+${format(call)})`);
     summaryText = 'WIN';
   } else if (pHand.score > dHand.score) {
     mainReturns = roundUnits(ante * (1 + anteMult) + call * 2);
+    callReturn = call * 2;
     notes.push(`Ante +${format(roundUnits(ante * anteMult))} (${anteMult}:1)`);
     notes.push(`Call +${format(call)}`);
     summaryText = 'WIN';
@@ -127,14 +130,17 @@ export function evaluateCasinoHoldem({
       summaryText = 'LOSS';
     } else if (isUnfairMode) {
       mainReturns = roundUnits(ante + call / 2);
+      callReturn = call / 2;
       notes.push(`Tie: Ante Push · Call -${format(roundUnits(call / 2))}`);
       summaryText = 'LOSS';
     } else if (isAdvantageMode) {
       mainReturns = roundUnits(ante * (1 + anteMult) + call);
+      callReturn = call;
       notes.push(`Tie: Ante Paid ${anteMult}:1 · Call Push`);
       summaryText = 'PUSH';
     } else {
       mainReturns = roundUnits(ante + call);
+      callReturn = call;
       notes.push('Ante & Call: Push');
       summaryText = 'PUSH';
     }
@@ -145,6 +151,7 @@ export function evaluateCasinoHoldem({
   }
 
   const mainNet = roundUnits(mainReturns - (isFold ? ante : ante + call));
+  const callNet = isFold ? 0 : roundUnits(callReturn - call);
   const sideNet = roundUnits(aaReturn - aaBonus);
   const returns = roundUnits(mainReturns + aaReturn);
 
@@ -156,6 +163,7 @@ export function evaluateCasinoHoldem({
     anteMult,
     aaMult: aaHand.mult,
     mainNet,
+    callNet,
     sideNet,
     netProfit: roundUnits(mainNet + sideNet),
     returns,

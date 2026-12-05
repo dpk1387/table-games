@@ -1,0 +1,36 @@
+---
+title: "Run Briefing & Table Selection"
+description: "How starting a new Heist run works, the Run Briefing intro, seed generation, and picking your initial opening table."
+---
+
+Every new run of **House Deck Heist** begins with a structured run setup designed to give you full transparency before you place your first chip.
+
+## Launching a New Run
+
+<Steps>
+  <Step title="Launch from the Start Screen">
+    Click **Start New Run** on the **House Deck Heist** card on the start screen.
+  </Step>
+  <Step title="Optional Seed">
+    Enter any number or text string into the optional **Seed** field before starting if you want a deterministic layout of tables, hosted cards, Perks, Curses, and Vault archetypes that you can replay or share.
+  </Step>
+  <Step title="Read the Run Briefing">
+    Before starting play, a full-screen **Run Briefing** modal appears outlining:
+    * Your **`7,000`** starting chips (capped at **`12,500`**).
+    * The 4 Wings, 20 active tables (with **Blackjack**, **Baccarat**, **Roulette**, and **Craps** always pinned in every run).
+    * Your **7 initial revealed Base cards** (while 33 face-down cards remain across the floor).
+  </Step>
+  <Step title="Choose Your Opening Table">
+    Continuing from the Run Briefing opens **Deck & Vault** in initial table selection mode. Inspect all four Wings and pick your opening table via **Play Table** rather than starting on a random game.
+  </Step>
+</Steps>
+
+## Seeds & Determinism
+
+Every Heist run is driven by a seeded pseudo-random generator:
+* **Seeded Table Draft:** Samples 20 active tables across the 4 Wings while guaranteeing core staples.
+* **Deck Distribution:** Distributes the 40 Base cards and 12 Vault cards deterministically.
+* **Perks & Curses:** Selects 5 Perks and 5 Curses per run.
+* **Vault Archetypes:** Assigns `A`, `B`, `C`, or `D` progression archetypes to every `Q`, `K`, and `A` card.
+
+Entering the same seed string on a new run recreates the exact same casino layout, card placements, and challenge conditions.

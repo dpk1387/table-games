@@ -1,4 +1,4 @@
-import { CHIP_DENOMINATIONS, GAME_REGISTRY } from './config';
+import { CHIP_DENOMINATIONS, GAME_REGISTRY, MAX_PAID_SCOUTS } from './config';
 import { getEffectiveLimits } from './modifierEngine';
 import type { HeistRunState, WingId } from './types';
 
@@ -12,7 +12,10 @@ export interface HeistTableOverrides {
   autoplayAllowed: boolean;
   sideBetSpots: Record<string, number>;
   peekCost: number;
+  scoutsUsed: number;
+  scoutsRemaining: number;
   isQuarantined: boolean;
+  isActiveGameQuarantined: boolean;
   quarantineGameId: string | null;
   quarantineRoundsLeft: number;
   lockdownActive: boolean;
@@ -25,6 +28,8 @@ export function getHeistTableOverrides(
 ): HeistTableOverrides {
   const limits = getEffectiveLimits(state, gameId, mainBetForSideCalc);
   const config = GAME_REGISTRY[gameId];
+  const scoutsUsed = state.paidPeeksCount;
+  const scoutsRemaining = Math.max(0, MAX_PAID_SCOUTS - scoutsUsed);
 
   return {
     gameId,
@@ -36,7 +41,10 @@ export function getHeistTableOverrides(
     autoplayAllowed: Boolean(config?.supportsAutoplay),
     sideBetSpots: limits.sideBetSpots,
     peekCost: limits.peekCost,
+    scoutsUsed,
+    scoutsRemaining,
     isQuarantined: limits.isQuarantined,
+    isActiveGameQuarantined: limits.sideBetRequired,
     quarantineGameId: limits.quarantineGameId,
     quarantineRoundsLeft: limits.quarantineRoundsLeft,
     lockdownActive: limits.lockdownActive,
@@ -1423,6 +1431,52 @@ function adaptCasinoWar(raw: UnknownRecord): UnknownRecord {
   );
 }
 
+function adaptCasinoHoldem(raw: UnknownRecord): UnknownRecord {
+  const bets = isRecord(raw.bets) ? raw.bets : {};
+  const ante = readInt(bets.ante ?? raw.anteWager ?? raw.ante);
+  const call = readInt(bets.call ?? raw.callWager ?? raw.call);
+  const aa = readInt(bets.aa ?? raw.aaWager ?? raw.aaBonus ?? raw.aa);
+
+  const summaryText = String(raw.summaryText ?? '').toUpperCase();
+  const isFold = Boolean(raw.isFold ?? raw.folded ?? summaryText === 'FOLDED');
+
+  const mainBet = readOptInt(raw.mainBet) ?? ante + (isFold ? 0 : call);
+  const sideBet = readOptInt(raw.sideBet) ?? aa;
+  const rawMainNet = readOptInt(raw.rawMainNet) ?? readOptInt(raw.mainNet) ?? 0;
+  const rawSideNet = readOptInt(raw.rawSideNet) ?? readOptInt(raw.sideNet) ?? 0;
+
+  const pHand = isRecord(raw.pHand) ? raw.pHand : undefined;
+  const aaHand = isRecord(raw.aaHand) ? raw.aaHand : undefined;
+  const aaWon =
+    raw.aaWon === true ||
+    raw.sideWon === true ||
+    (aa > 0 && readInt(aaHand?.mult) > 0) ||
+    rawSideNet > 0;
+  const won =
+    typeof raw.won === 'boolean'
+      ? raw.won
+      : !isFold && (summaryText === 'WIN' || rawMainNet > 0);
+  const bigHand = readInt(pHand?.category) >= 5;
+
+  return withVaultClassification(
+    {
+      ...raw,
+      bets: { ...bets, ante, call, aa },
+      isFold,
+    },
+    {
+      mainBet,
+      sideBet,
+      rawMainNet,
+      rawSideNet,
+      won,
+      sideWon: aaWon,
+      specialWin: aaWon || (won && bigHand),
+      isPush: !isFold && summaryText === 'PUSH' && rawMainNet === 0 && rawSideNet === 0,
+    },
+  );
+}
+
 export function adaptGameResultToHeistOutcome(
   gameId: string,
   rawGameResult: unknown,
@@ -1433,6 +1487,7 @@ export function adaptGameResultToHeistOutcome(
     case 'blackjack':
     case 'freebet':
     case 'spanish21':
+    case 'powerblackjack':
       return adaptBlackjackFamily(raw);
     case 'blackjackswitch':
       return adaptBlackjackSwitch(raw);
@@ -1452,6 +1507,8 @@ export function adaptGameResultToHeistOutcome(
       return adaptThreeCard(raw);
     case 'caribbeanstud':
       return adaptCaribbeanStud(raw);
+    case 'casinoholdem':
+      return adaptCasinoHoldem(raw);
     case 'crazy4poker':
       return adaptCrazy4Poker(raw);
     case 'highcardflush':

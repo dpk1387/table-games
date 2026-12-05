@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GAME_REGISTRY, MAX_PAID_SCOUTS, getScoutCost } from './config';
 import {
+  GAME_OBJECTIVE_TARGETS,
   advanceVaultProgress,
   equipVaultCard,
   evaluateRound,
@@ -44,6 +45,8 @@ export interface UseHeistRunResult {
   runState: HeistRunState | null;
   startNewRun: (seed?: number) => HeistRunState;
   clearRun: () => void;
+  markIntroSeen: () => void;
+  markInitialTablePicked: () => void;
   scoutCard: (cardId: string) => HeistRunState | null;
   toggleEquipVaultCard: (cardId: string) => HeistRunState | null;
   buyShop: (itemId: ShopItemId, target?: ShopTarget) => HeistRunState | null;
@@ -80,6 +83,49 @@ function isValidStoredRunState(value: unknown): value is HeistRunState {
   );
 }
 
+function migrateStoredObjectives(
+  gameObjectives: HeistRunState['gameObjectives'],
+): HeistRunState['gameObjectives'] {
+  const nextObjectives: HeistRunState['gameObjectives'] = { ...gameObjectives };
+  for (const [gameId, objs] of Object.entries(gameObjectives)) {
+    if (!objs) continue;
+    const latestGameTargets = GAME_OBJECTIVE_TARGETS[gameId];
+    if (!latestGameTargets) continue;
+    let gameChanged = false;
+    const updatedGame = { ...objs };
+    for (const objType of ['A', 'B', 'C', 'D'] as const) {
+      const prog = updatedGame[objType];
+      const latestTarget = latestGameTargets[objType] ?? 0;
+      if (!prog || latestTarget <= 0) continue;
+
+      let nextTarget = prog.target;
+      if (prog.target <= 0) {
+        nextTarget = latestTarget;
+      } else if (
+        !prog.completed &&
+        latestTarget >= 1000 &&
+        (prog.target < Math.round(latestTarget * 0.8) ||
+          (gameId === 'casinowar' && objType === 'A' && prog.target === 2000 && latestTarget === 1800))
+      ) {
+        nextTarget = latestTarget;
+      }
+
+      if (nextTarget !== prog.target) {
+        updatedGame[objType] = {
+          ...prog,
+          target: nextTarget,
+          completed: prog.current >= nextTarget,
+        };
+        gameChanged = true;
+      }
+    }
+    if (gameChanged) {
+      nextObjectives[gameId] = updatedGame;
+    }
+  }
+  return nextObjectives;
+}
+
 function loadStoredHeistRun(): HeistRunState | null {
   if (typeof window === 'undefined' || !window.localStorage) {
     return null;
@@ -89,15 +135,18 @@ function loadStoredHeistRun(): HeistRunState | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidStoredRunState(parsed)) return null;
-    // Runs saved before the Shop existed get an empty ledger.
+    // Runs saved before the Shop existed get an empty ledger; migrate stale objective targets.
     return {
       ...parsed,
+      gameObjectives: migrateStoredObjectives(parsed.gameObjectives),
       shop: parsed.shop ?? {
         purchases: {},
         pairPeekExempt: [],
         revealedPairGameIds: [],
         pendingQuarantineRounds: 0,
       },
+      hasSeenIntro: parsed.hasSeenIntro ?? true,
+      hasPickedInitialTable: parsed.hasPickedInitialTable ?? true,
     };
   } catch {
     return null;
@@ -250,6 +299,18 @@ export function useHeistRun(): UseHeistRunResult {
     commitState(null);
   }, [commitState]);
 
+  const markIntroSeen = useCallback(() => {
+    const current = runStateRef.current;
+    if (!current || current.hasSeenIntro) return;
+    commitState({ ...current, hasSeenIntro: true });
+  }, [commitState]);
+
+  const markInitialTablePicked = useCallback(() => {
+    const current = runStateRef.current;
+    if (!current || current.hasPickedInitialTable) return;
+    commitState({ ...current, hasPickedInitialTable: true });
+  }, [commitState]);
+
   const scoutCard = useCallback(
     (cardId: string): HeistRunState | null => {
       const current = runStateRef.current;
@@ -344,6 +405,8 @@ export function useHeistRun(): UseHeistRunResult {
     runState,
     startNewRun,
     clearRun,
+    markIntroSeen,
+    markInitialTablePicked,
     scoutCard,
     toggleEquipVaultCard,
     buyShop,

@@ -2,7 +2,7 @@ import type { HeistGameConfig } from './types';
 
 // Economy & Limits (whole-integer chip math)
 export const STARTING_BANKROLL = 7000;
-export const MAX_BANKROLL = 25000;
+export const MAX_BANKROLL = 12500;
 export const COLLATERAL_RELOCK_FLOOR = 1750;
 export const CHIP_DENOMINATIONS = [1, 5, 25] as const;
 export const CHIP_STEP = 1;
@@ -50,9 +50,9 @@ export const CURSE_VALUES = {
   wing_quarantine_min_bet: 15,
 } as const;
 
-// 21-game registry mapped to exact repo game IDs, Wing assignment, native side-bet rules, and autoplay support
+// 23-game registry mapped to exact repo game IDs, Wing assignment, native side-bet rules, and autoplay support
 export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
-  // SPADES: Blackjack variants (5 games)
+  // SPADES: Blackjack variants (6 games)
   blackjack: {
     gameId: 'blackjack',
     displayName: 'Blackjack',
@@ -145,8 +145,28 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       description: 'Push 22, Matchmaker & House Money capped at 25% of table max; War capped at 100% of table max (floored integer).',
     },
   },
+  powerblackjack: {
+    gameId: 'powerblackjack',
+    displayName: 'Power Blackjack',
+    wing: 'spades',
+    supportsAutoplay: false,
+    mainBetMin: MAIN_BET_MIN,
+    mainBetMax: MAIN_BET_MAX,
+    sideBetMin: SIDE_BET_MIN,
+    nativeSideBetRule: {
+      kind: 'percent_of_max',
+      spotPercentOfMax: {
+        twentyOne: 50,
+        anyPair: 25,
+        hot3: 25,
+        bustIt: 25,
+      },
+      equalToMainSpots: [],
+      description: '21+3 capped at 50% of table max; Any Pair, Hot 3 & Bust It capped at 25% of table max (floored integer).',
+    },
+  },
 
-  // HEARTS: Table / Dice (4 games)
+  // HEARTS: Table / Dice (4 games + Casino War)
   baccarat: {
     gameId: 'baccarat',
     displayName: 'Baccarat',
@@ -185,15 +205,15 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
     nativeSideBetRule: {
       kind: 'mixed_spots',
       spotPercentOfMax: {
-        straight: 5,
-        green: 5,
-        split: 10,
-        street: 15,
-        trio: 15,
-        corner: 20,
-        first4: 20,
-        basket: 20,
-        sixline: 30,
+        straight: 16,
+        green: 16,
+        split: 28,
+        street: 48,
+        trio: 48,
+        corner: 68,
+        first4: 68,
+        basket: 68,
+        sixline: 100,
         dozen: 50,
         column: 50,
         evenmoney: 100,
@@ -201,7 +221,7 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       equalToMainSpots: [],
       minPerSpot: SIDE_BET_MIN,
       totalRoundMin: MAIN_BET_MIN,
-      description: 'Individual inside chips min 1, total spin wager min 5; spot caps scale by % of table max (5% straight/green, 10% split, 15% street/trio, 20% corner/basket, 30% sixline, 50% dozen/column, 100% even money).',
+      description: 'Individual inside chips min 1, total spin wager min 5; spot caps scale by % of table max (16% straight/green [4], 28% split [7], 48% street/trio [12], 68% corner/first4/basket [17], 100% sixline [25]).',
     },
   },
   craps: {
@@ -251,7 +271,7 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
     },
   },
 
-  // CLUBS: House Poker (5 games)
+  // CLUBS: House Poker (6 games)
   ultimateth: {
     gameId: 'ultimateth',
     displayName: 'Ultimate TH',
@@ -320,10 +340,44 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       description: 'Super Bonus matches Ante (up to table max); Queens Up & DiamondZ capped at 50% of table max (floored integer).',
     },
   },
+  casinoholdem: {
+    gameId: 'casinoholdem',
+    displayName: "Casino Hold'em",
+    wing: 'clubs',
+    supportsAutoplay: false,
+    mainBetMin: MAIN_BET_MIN,
+    mainBetMax: MAIN_BET_MAX,
+    sideBetMin: SIDE_BET_MIN,
+    nativeSideBetRule: {
+      kind: 'equal_to_main',
+      spotPercentOfMax: {},
+      equalToMainSpots: ['aa'],
+      description: 'AA Bonus capped at your active Ante wager (up to table max).',
+    },
+  },
+  mississippistud: {
+    gameId: 'mississippistud',
+    displayName: 'Mississippi Stud',
+    wing: 'clubs',
+    supportsAutoplay: false,
+    mainBetMin: MAIN_BET_MIN,
+    mainBetMax: MAIN_BET_MAX,
+    sideBetMin: SIDE_BET_MIN,
+    nativeSideBetRule: {
+      kind: 'percent_of_max',
+      spotPercentOfMax: {
+        bonus3: 100,
+      },
+      equalToMainSpots: [],
+      description: '3 Card Bonus capped at 100% of table max.',
+    },
+  },
+
+  // DIAMONDS: Stud / Wild / Pai Gow / Specialty (6 games)
   highcardflush: {
     gameId: 'highcardflush',
     displayName: 'High Card Flush',
-    wing: 'clubs',
+    wing: 'diamonds',
     supportsAutoplay: false,
     mainBetMin: MAIN_BET_MIN,
     mainBetMax: MAIN_BET_MAX,
@@ -338,8 +392,6 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       description: 'Flush Bonus capped at 50% of table max; Straight Flush Bonus capped at 25% of table max (floored integer).',
     },
   },
-
-  // DIAMONDS: Stud / Wild / Pai Gow / Specialty (7 games)
   djwild: {
     gameId: 'djwild',
     displayName: 'DJ Wild Poker',
@@ -376,23 +428,6 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       description: 'Ace-High capped at 50% of table max; Fortune Bonus capped at 25% of table max (floored integer).',
     },
   },
-  mississippistud: {
-    gameId: 'mississippistud',
-    displayName: 'Mississippi Stud',
-    wing: 'diamonds',
-    supportsAutoplay: false,
-    mainBetMin: MAIN_BET_MIN,
-    mainBetMax: MAIN_BET_MAX,
-    sideBetMin: SIDE_BET_MIN,
-    nativeSideBetRule: {
-      kind: 'percent_of_max',
-      spotPercentOfMax: {
-        bonus3: 100,
-      },
-      equalToMainSpots: [],
-      description: '3 Card Bonus capped at 100% of table max.',
-    },
-  },
   letitride: {
     gameId: 'letitride',
     displayName: 'Let It Ride',
@@ -422,7 +457,7 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       kind: 'none',
       spotPercentOfMax: {},
       equalToMainSpots: [],
-      description: 'No side bets; 1-5 coins wagered per hand.',
+      description: 'No side bets; 1–5 coins per hand (5 units per coin).',
     },
   },
   keno: {

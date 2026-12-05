@@ -93,6 +93,8 @@ export interface HeistRunState {
   };
   dealerLog: HeistDealerLogEntry[];
   shop: HeistShopState;
+  hasSeenIntro?: boolean;
+  hasPickedInitialTable?: boolean;
 }
 
 export type ShopItemId =

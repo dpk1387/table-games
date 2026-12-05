@@ -55,6 +55,43 @@ function readNum(value: unknown, fallback = 0): number {
   return fallback;
 }
 
+function getRoundNetProfit(outcome: Record<string, unknown>): number | null {
+  if (typeof outcome.rawMainNet === 'number' || typeof outcome.rawSideNet === 'number') {
+    const main =
+      typeof outcome.rawMainNet === 'number' && Number.isFinite(outcome.rawMainNet)
+        ? Math.round(outcome.rawMainNet)
+        : 0;
+    const side =
+      typeof outcome.rawSideNet === 'number' && Number.isFinite(outcome.rawSideNet)
+        ? Math.round(outcome.rawSideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.mainNet === 'number' || typeof outcome.sideNet === 'number') {
+    const main =
+      typeof outcome.mainNet === 'number' && Number.isFinite(outcome.mainNet)
+        ? Math.round(outcome.mainNet)
+        : 0;
+    const side =
+      typeof outcome.sideNet === 'number' && Number.isFinite(outcome.sideNet)
+        ? Math.round(outcome.sideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.netWin === 'number' && Number.isFinite(outcome.netWin)) {
+    return Math.round(outcome.netWin);
+  }
+  if (typeof outcome.netProfit === 'number' && Number.isFinite(outcome.netProfit)) {
+    return Math.round(outcome.netProfit);
+  }
+  return null;
+}
+
+function hasRoundNetProfit(outcome: Record<string, unknown>): boolean {
+  const net = getRoundNetProfit(outcome);
+  return net === null ? true : net > 0;
+}
+
 function normalizeRank(rank: unknown): string {
   if (rank == null) return '';
   const s = String(rank).trim().toUpperCase();
@@ -274,7 +311,7 @@ function hydrate7Hand(
 // 10. Ultimate Texas Hold’em (Clubs Wing)
 // ============================================================================
 export const ULTIMATETH_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 75,
+  A: 3500,
   B: 10,
   C: 28,
   D: 12,
@@ -416,10 +453,23 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
     readNum(outcome.playMultiplier, 0) ||
     (anteWager > 0 && playWager > 0 ? playWager / anteWager : 0);
 
-  // A [75]: Win 75 hands that beat a qualifying dealer
+  const blindWager = readInt(bets.blind ?? outcome.blindWager ?? outcome.blind ?? anteWager);
   const dealerQualified =
     outcome.dealerQualifies === true || outcome.dealerQualified === true;
-  const ticksA = playerWonHand && dealerQualified ? 1 : 0;
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+
+  // A [3500]: Win 3,500 profit on Ante, Play, and Blind bets (max +50/round, round net profit > 0)
+  let ticksA = 0;
+  if (!isFold && summaryText !== 'LOSS' && summaryText !== 'PUSH' && roundHasNetProfit) {
+    if (Number.isFinite(mainNet)) {
+      if (mainNet > 0) {
+        ticksA = Math.min(50, Math.round(mainNet));
+      }
+    } else if (beatDealer) {
+      const baseProfit = dealerQualified ? anteWager + blindWager + playWager : blindWager + playWager;
+      ticksA = Math.min(50, Math.max(0, baseProfit));
+    }
+  }
 
   // B [10]: Make Flushes or better at showdown (Straight Flush or Royal Flush counts as 2)
   let ticksB = 0;
@@ -483,7 +533,7 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
 // 11. Three Card Poker (Clubs Wing)
 // ============================================================================
 export const THREECARD_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 85,
+  A: 2000,
   B: 8,
   C: 32,
   D: 15,
@@ -691,9 +741,15 @@ export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
         (dealerQualifies && beatDealer),
     );
 
-  // A [85]: Beat a qualifying dealer (any player hand)
-  const ticksA =
-    !isFold && raised && dealerQualifies && beatDealer && pHand !== null ? 1 : 0;
+  // A [2000]: Win 2,000 profit on main bet against a qualifying dealer (max +50/round, round net profit > 0)
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  let ticksA = 0;
+  if (!isFold && raised && dealerQualifies && beatDealer && roundHasNetProfit) {
+    const rawProfit = Number.isFinite(mainNet)
+      ? Math.max(0, Math.round(mainNet))
+      : Math.max(0, anteWager + playWager);
+    ticksA = Math.min(50, rawProfit);
+  }
 
   // B [8]: Win the main bet with Three of a Kind or better
   //        (Straight Flush or Mini Royal counts as 2)
@@ -759,7 +815,7 @@ export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
 // 12. Caribbean Stud Poker (Clubs Wing)
 // ============================================================================
 export const CARIBBEANSTUD_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 70,
+  A: 1100,
   B: 5,
   C: 8,
   D: 10,
@@ -834,11 +890,17 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
         (dealerQualifies && beatDealer),
     );
 
-  // A [70]: Beat a qualifying dealer with Two Pair or worse
+  // A [1100]: Win 1,100 profit on main bet against a qualifying dealer with Two Pair or worse (max +50/round, round net profit > 0)
   const isTwoPairOrWorse = pHand !== null && pHand.category <= 2;
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
 
-  const ticksA =
-    !isFold && dealerQualifies && beatDealer && isTwoPairOrWorse ? 1 : 0;
+  let ticksA = 0;
+  if (!isFold && dealerQualifies && beatDealer && isTwoPairOrWorse && roundHasNetProfit) {
+    const rawProfit = Number.isFinite(mainNet)
+      ? Math.max(0, Math.round(mainNet))
+      : Math.max(0, anteWager + raiseWager);
+    ticksA = Math.min(50, rawProfit);
+  }
 
   // B [5]: Beat the dealer when both hands are Two Pair or better
   const ticksB =
@@ -881,7 +943,7 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
 // 13. Crazy 4 Poker (Clubs Wing)
 // ============================================================================
 export const CRAZY4POKER_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 95,
+  A: 2000,
   B: 8,
   C: 30,
   D: 14,
@@ -1070,13 +1132,23 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
     readNum(outcome.playMultiplier, 0) ||
     (anteWager > 0 && playWager > 0 ? playWager / anteWager : 0);
 
-  // A [95]: Win hands with a standard 1x Play raise (King-high or better)
-  const isKingHighOrBetter =
-    pHand !== null &&
-    (pHand.category >= C4_CAT.PAIR ||
-      (pHand.category === C4_CAT.HIGH && (pHand.tie[0] ?? 0) >= 13));
-
-  const ticksA = playerWonMain && playMult === 1 && isKingHighOrBetter ? 1 : 0;
+  // A [2000]: Win 2,000 profit on the Play bet (max +50/round, round net profit > 0)
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  const explicitPlayNet = readNum(outcome.playNet ?? outcome.playProfit, NaN);
+  let ticksA = 0;
+  if (!isFold && roundHasNetProfit) {
+    if (Number.isFinite(explicitPlayNet)) {
+      ticksA = explicitPlayNet > 0 ? Math.min(50, Math.round(explicitPlayNet)) : 0;
+    } else if (
+      summaryText !== 'LOSS' &&
+      summaryText !== 'PUSH' &&
+      summaryText !== 'NO QUALIFY · PUSH' &&
+      summaryText !== 'ANTE LOST' &&
+      (!dealerQualifies || beatDealer || playerWonMain)
+    ) {
+      ticksA = Math.min(50, Math.max(0, playWager));
+    }
+  }
 
   // B [8]: Win hands with a 3x Play raise and a Flush or better
   const isFlushOrBetter = pHand !== null && pHand.category >= C4_CAT.FLUSH;
@@ -1145,95 +1217,63 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
 };
 
 // ============================================================================
-// 14. High Card Flush (Clubs Wing)
+// 14. Casino Hold'em (Clubs Wing)
 // ============================================================================
-export const HIGHCARDFLUSH_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 85,
-  B: 8,
-  C: 14,
+export const CASINOHOLDEM_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 2500,
+  B: 10,
+  C: 20,
   D: 12,
 };
 
-interface EvaluatedFlushHand {
-  length: number;
-  suit: string | null;
-  tie: number[];
-  score: number;
-}
+const CH_STRAIGHT_WINDOWS: ReadonlyArray<readonly number[]> = [
+  [14, 13, 12, 11, 10],
+  [13, 12, 11, 10, 9],
+  [12, 11, 10, 9, 8],
+  [11, 10, 9, 8, 7],
+  [10, 9, 8, 7, 6],
+  [9, 8, 7, 6, 5],
+  [8, 7, 6, 5, 4],
+  [7, 6, 5, 4, 3],
+  [6, 5, 4, 3, 2],
+  [14, 5, 4, 3, 2],
+];
 
-function evaluateHcfFlushHand(cards: readonly CardLike[]): EvaluatedFlushHand {
-  if (cards.length < 2) {
-    return { length: 0, suit: null, tie: [], score: 0 };
+function isFlopHighCardNoFrontdoorDraw(
+  playerCards: readonly CardLike[],
+  flopCards: readonly CardLike[],
+): boolean {
+  if (playerCards.length < 2 || flopCards.length < 3) return false;
+  const five = [...playerCards.slice(0, 2), ...flopCards.slice(0, 3)];
+  const flopEval = evaluate5CardPoker(five);
+  // Must still be High Card (no pair, trips, straight, flush, etc. on the flop)
+  if (flopEval.category !== 0) return false;
+
+  // Must NOT flop 4 to a flush
+  const suitCounts = new Map<string, number>();
+  for (const c of five) {
+    const s = normalizeSuit(c?.suit);
+    if (!s) continue;
+    suitCounts.set(s, (suitCounts.get(s) ?? 0) + 1);
   }
-  const suits = ['s', 'h', 'd', 'c'] as const;
-  let best: { length: number; suit: string; tie: number[] } | null = null;
-  for (const suit of suits) {
-    const suited = cards.filter((c) => normalizeSuit(c?.suit) === suit);
-    if (suited.length < 2) continue;
-    const tie = suited.map((c) => rankValue(c.rank)).sort((a, b) => b - a);
-    const cand = { length: suited.length, suit, tie };
-    if (
-      !best ||
-      cand.length > best.length ||
-      (cand.length === best.length && compareTieArrays(cand.tie, best.tie) > 0)
-    ) {
-      best = cand;
+  for (const count of suitCounts.values()) {
+    if (count >= 4) return false;
+  }
+
+  // Must NOT flop 4 to a straight (OESD, gutshot, or wheel draw)
+  const rankSet = new Set(five.map((c) => rankValue(c?.rank)).filter((v) => v > 0));
+  for (const window of CH_STRAIGHT_WINDOWS) {
+    let matches = 0;
+    for (const r of window) {
+      if (rankSet.has(r)) matches += 1;
     }
+    if (matches >= 4) return false;
   }
-  if (!best) return { length: 0, suit: null, tie: [], score: 0 };
-  const score = best.length * 1e10 + best.tie.reduce((acc, v) => acc * 15 + v, 0);
-  return { ...best, score };
+
+  return true;
 }
 
-function getHcfLongestStraightFlush(cards: readonly CardLike[]): number {
-  if (cards.length < 3) return 0;
-  const suits = ['s', 'h', 'd', 'c'] as const;
-  let bestLen = 0;
-  for (const suit of suits) {
-    const vals = new Set<number>();
-    for (const c of cards) {
-      if (normalizeSuit(c?.suit) !== suit) continue;
-      const v = rankValue(c.rank);
-      if (v > 0) {
-        vals.add(v);
-        if (v === 14) vals.add(1);
-      }
-    }
-    const sorted = Array.from(vals).sort((a, b) => b - a);
-    let run = 0;
-    let prev: number | null = null;
-    for (const v of sorted) {
-      run = prev !== null && v === prev - 1 ? run + 1 : 1;
-      prev = v;
-      if (run > bestLen) bestLen = run;
-    }
-  }
-  return bestLen;
-}
-
-function hydrateHcfHand(
-  explicit: EvalHandLike | undefined,
-  cards: readonly CardLike[],
-): EvaluatedFlushHand | null {
-  if (explicit && typeof explicit.length === 'number') {
-    const tie = Array.isArray(explicit.tie) ? explicit.tie.map(Number) : [];
-    return {
-      length: explicit.length,
-      suit: explicit.suit ?? null,
-      tie,
-      score:
-        typeof explicit.score === 'number'
-          ? explicit.score
-          : explicit.length * 1e10 + tie.reduce((acc, v) => acc * 15 + v, 0),
-    };
-  }
-  if (cards.length >= 2) {
-    return evaluateHcfFlushHand(cards);
-  }
-  return null;
-}
-
-export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
+export const casinoholdemEvaluator: GameEvaluatorFn = (outcome) => {
   const pCards = (
     Array.isArray(outcome.pCards)
       ? outcome.pCards
@@ -1248,142 +1288,292 @@ export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
         ? outcome.dealerCards
         : []
   ) as CardLike[];
+  const commCards = (
+    Array.isArray(outcome.commCards)
+      ? outcome.commCards
+      : Array.isArray(outcome.communityCards)
+        ? outcome.communityCards
+        : Array.isArray(outcome.board)
+          ? outcome.board
+          : []
+  ) as CardLike[];
+  const flopCards = (
+    Array.isArray(outcome.flopCards) && outcome.flopCards.length >= 3
+      ? outcome.flopCards
+      : commCards.slice(0, 3)
+  ) as CardLike[];
 
   const bets = (outcome.bets ?? {}) as Record<string, unknown>;
   const anteWager = readInt(bets.ante ?? outcome.anteWager ?? outcome.ante);
-  const raiseWager = readInt(bets.raise ?? outcome.raiseWager ?? outcome.raise);
-  const flushBonusWager = readInt(
-    bets.flushBonus ?? outcome.flushBonusWager ?? outcome.flushBonus,
-  );
-  const sfBonusWager = readInt(
-    bets.straightFlushBonus ??
-      outcome.straightFlushBonusWager ??
-      outcome.straightFlushBonus,
-  );
+  const callWager = readInt(bets.call ?? outcome.callWager ?? outcome.call);
+  const aaWager = readInt(bets.aa ?? outcome.aaWager ?? outcome.aaBonus ?? outcome.aa);
 
   const summaryText = String(outcome.summaryText ?? '').toUpperCase();
   const isFold = Boolean(outcome.isFold ?? outcome.folded ?? summaryText === 'FOLDED');
+
+  const pHand = hydrate7Hand(
+    outcome.pHand as EvalHandLike | undefined,
+    [...pCards, ...commCards],
+  );
+  const dHand = hydrate7Hand(
+    outcome.dHand as EvalHandLike | undefined,
+    [...dCards, ...commCards],
+  );
+
   const isAdvantage = Boolean(outcome.isAdvantage ?? outcome.isAdvantageMode);
   const isUnfair = Boolean(outcome.isUnfair ?? outcome.isUnfairMode);
   const isRigged = Boolean(outcome.isRigged ?? outcome.isRiggedMode);
-
-  const pHand = hydrateHcfHand(outcome.pHand as EvalHandLike | undefined, pCards);
-  const dHand = hydrateHcfHand(outcome.dHand as EvalHandLike | undefined, dCards);
-
-  const minQualifyTop = isAdvantage ? 7 : isUnfair ? 11 : isRigged ? 13 : 9;
+  const minQualifyRank = isAdvantage ? 0 : isRigged ? 11 : isUnfair ? 8 : 4;
   const dealerQualifies =
     typeof outcome.dealerQualifies === 'boolean'
       ? outcome.dealerQualifies
-      : dHand !== null
-        ? dHand.length >= 4 || (dHand.length === 3 && (dHand.tie[0] ?? 0) >= minQualifyTop)
-        : false;
+      : isAdvantage
+        ? true
+        : dHand !== null
+          ? dHand.category >= 2 || (dHand.category === 1 && (dHand.tie[0] ?? 0) >= minQualifyRank)
+          : false;
 
-  const cmp =
-    pHand && dHand
-      ? pHand.length !== dHand.length
-        ? pHand.length - dHand.length
-        : compareTieArrays(pHand.tie, dHand.tie)
-      : 0;
+  const beatDealer =
+    pHand && dHand && pHand.score > 0 && dHand.score > 0
+      ? pHand.score > dHand.score
+      : summaryText === 'WIN' || outcome.won === true || outcome.mainWon === true;
 
   const mainNet = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
-  const isNonWinSummary =
-    summaryText === 'LOSS' ||
-    summaryText === 'PUSH' ||
-    summaryText === 'NO QUALIFY · PUSH' ||
-    summaryText === 'ANTE LOST' ||
-    summaryText === 'FOLDED';
-
   const playerWonMain =
     !isFold &&
-    !isNonWinSummary &&
+    summaryText !== 'LOSS' &&
+    summaryText !== 'PUSH' &&
     outcome.won !== false &&
     outcome.mainWon !== false &&
     Boolean(
       outcome.mainWon === true ||
         outcome.won === true ||
         summaryText === 'WIN' ||
-        summaryText === 'DEALER NO QUALIFY · WIN' ||
         (Number.isFinite(mainNet) && mainNet > 0) ||
-        (!dealerQualifies && !isRigged) ||
-        (dealerQualifies && cmp > 0),
+        !dealerQualifies ||
+        beatDealer,
     );
 
-  const flushLength =
-    typeof outcome.flushLength === 'number'
-      ? Math.trunc(outcome.flushLength)
-      : pHand?.length ?? 0;
-
-  const sfLength =
-    typeof outcome.straightFlushLength === 'number'
-      ? Math.trunc(outcome.straightFlushLength)
-      : pCards.length >= 3
-        ? getHcfLongestStraightFlush(pCards)
-        : 0;
-
-  // A [85]: Win hands with a standard 3-card or 4-card Flush
-  const ticksA = playerWonMain && (flushLength === 3 || flushLength === 4) ? 1 : 0;
-
-  // B [8]: Win hands with a 5+ card Flush or Straight Flush
-  // (6+ card Flush or 4+ card Straight Flush counts as 2)
-  let ticksB = 0;
-  if (playerWonMain && (flushLength >= 5 || sfLength >= 3)) {
-    ticksB = flushLength >= 6 || sfLength >= 4 ? 2 : 1;
+  // A [2500]: Win 2,500 profit on the Play (Call) bet (max +50/round, round net profit > 0)
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  const explicitCallNet = readNum(outcome.callNet ?? outcome.callProfit, NaN);
+  let ticksA = 0;
+  if (!isFold && roundHasNetProfit) {
+    if (Number.isFinite(explicitCallNet)) {
+      if (explicitCallNet > 0) {
+        ticksA = Math.min(50, Math.round(explicitCallNet));
+      }
+    } else if (
+      summaryText !== 'LOSS' &&
+      summaryText !== 'PUSH' &&
+      dealerQualifies &&
+      beatDealer
+    ) {
+      const derivedCall = callWager > 0 ? callWager : anteWager * (isRigged ? 3 : 2);
+      ticksA = Math.min(50, Math.max(0, derivedCall));
+    }
   }
 
-  // C [14]: Win Flush Bonus or Straight Flush Bonus payouts
-  let ticksC = 0;
+  // B [10]: Win 10 hands with a Flush or better
+  const ticksB =
+    playerWonMain && pHand !== null && pHand.category >= 5 ? 1 : 0;
+
+  // C [20]: Win the AA Bonus 20 times (settled on the flop even if folded)
   const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
-
-  const flushBonusExplicitFalse =
-    outcome.flushBonusWon === false ||
-    outcome.flushBonusWin === false ||
+  const aaHand = outcome.aaHand as { mult?: number; category?: number; tie?: number[] } | undefined;
+  const aaFlopPool = [...pCards.slice(0, 2), ...flopCards.slice(0, 3)];
+  const aaFlopEval = aaFlopPool.length === 5 ? evaluate5CardPoker(aaFlopPool) : null;
+  const aaFromCards =
+    aaFlopEval !== null &&
+    (aaFlopEval.category >= 2 || (aaFlopEval.category === 1 && (aaFlopEval.tie[0] ?? 0) === 14));
+  const aaExplicitFalse =
+    outcome.aaWon === false ||
+    outcome.aaWin === false ||
     outcome.sideWon === false ||
-    sideResults.flushBonus?.win === false ||
-    sideResults.flushBonus?.won === false;
-  const flushBonusPaid =
-    !isFold &&
-    (outcome.flushBonusWon === true ||
-      outcome.flushBonusWin === true ||
-      sideResults.flushBonus?.win === true ||
-      sideResults.flushBonus?.won === true ||
-      (!flushBonusExplicitFalse &&
-        flushBonusWager > 0 &&
-        (readNum(outcome.flushMultiplier, 0) > 0 || flushLength >= 4)));
-  if (flushBonusPaid) {
-    ticksC += 1;
-  }
+    sideResults.aa?.win === false ||
+    sideResults.aa?.won === false;
+  const aaPaid =
+    outcome.aaWon === true ||
+    outcome.aaWin === true ||
+    sideResults.aa?.win === true ||
+    sideResults.aa?.won === true ||
+    (!aaExplicitFalse &&
+      aaWager > 0 &&
+      ((aaHand !== undefined && readNum(aaHand.mult, 0) > 0) ||
+        aaFromCards ||
+        readNum(outcome.rawSideNet ?? outcome.sideNet, 0) > 0));
+  const ticksC = aaPaid ? 1 : 0;
 
-  const sfBonusExplicitFalse =
-    outcome.straightFlushBonusWon === false ||
-    outcome.straightFlushBonusWin === false ||
-    outcome.sideWon === false ||
-    sideResults.straightFlushBonus?.win === false ||
-    sideResults.straightFlushBonus?.won === false;
-  const sfBonusPaid =
-    !isFold &&
-    (outcome.straightFlushBonusWon === true ||
-      outcome.straightFlushBonusWin === true ||
-      sideResults.straightFlushBonus?.win === true ||
-      sideResults.straightFlushBonus?.won === true ||
-      (!sfBonusExplicitFalse &&
-        sfBonusWager > 0 &&
-        (readNum(outcome.straightFlushMultiplier, 0) > 0 || sfLength >= 3)));
-  if (sfBonusPaid) {
-    ticksC += 1;
-  }
-
-  // D [12]: Win hands after raising with an 8-high (or lower) 3-card Flush
-  const raised =
-    !isFold &&
-    (raiseWager > 0 ||
-      readNum(outcome.raiseMultiplier, 0) >= 1 ||
-      outcome.raised === true);
-  const flushHigh = pHand?.tie?.[0] ?? readInt(outcome.flushHighRank, 0);
-
+  // D [12]: Win 12 hands after calling with no pair and no frontdoor draw on the flop
   const ticksD =
-    playerWonMain && raised && flushLength === 3 && flushHigh > 0 && flushHigh <= 8
+    playerWonMain &&
+    pCards.length >= 2 &&
+    flopCards.length >= 3 &&
+    isFlopHighCardNoFrontdoorDraw(pCards, flopCards)
       ? 1
       : 0;
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+  });
+};
+
+// ============================================================================
+// 15. Mississippi Stud (Clubs Wing)
+// ============================================================================
+export const MISSISSIPPISTUD_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 2000,
+  B: 8,
+  C: 28,
+  D: 8,
+};
+
+function getMsCardPoint(rank: unknown): number {
+  const v = rankValue(rank);
+  if (v >= 11) return 2; // J, Q, K, A
+  if (v >= 6) return 1; // 6–10
+  return 0; // 2–5
+}
+
+export const mississippistudEvaluator: GameEvaluatorFn = (outcome) => {
+  const pCards = (
+    Array.isArray(outcome.pCards)
+      ? outcome.pCards
+      : Array.isArray(outcome.playerCards)
+        ? outcome.playerCards
+        : []
+  ) as CardLike[];
+  const commCards = (
+    Array.isArray(outcome.commCards)
+      ? outcome.commCards
+      : Array.isArray(outcome.communityCards)
+        ? outcome.communityCards
+        : Array.isArray(outcome.board)
+          ? outcome.board
+          : []
+  ) as CardLike[];
+
+  const bets = (outcome.bets ?? {}) as Record<string, unknown>;
+  const anteWager = readInt(bets.ante ?? outcome.anteWager ?? outcome.ante);
+  const street3Wager = readInt(bets.street3 ?? outcome.street3Wager ?? outcome.street3);
+  const street4Wager = readInt(bets.street4 ?? outcome.street4Wager ?? outcome.street4);
+  const street5Wager = readInt(bets.street5 ?? outcome.street5Wager ?? outcome.street5);
+  const bonus3Wager = readInt(
+    bets.bonus3 ?? outcome.bonus3Wager ?? outcome.bonus3 ?? outcome.bonus3Bet,
+  );
+
+  const summaryText = String(outcome.summaryText ?? '').toUpperCase();
+  const isFold = Boolean(
+    outcome.isFold ??
+      outcome.folded ??
+      outcome.foldStreet ??
+      summaryText.startsWith('FOLD'),
+  );
+  const isAdvantage = Boolean(outcome.isAdvantage ?? outcome.isAdvantageMode);
+  const isRigged = Boolean(outcome.isRigged ?? outcome.isRiggedMode);
+
+  const all5 = [...pCards, ...commCards];
+  const best5 = all5.length >= 5 ? evaluate7CardPoker(all5) : null;
+  const handEval = outcome.handEval as
+    | { win?: boolean; push?: boolean; mult?: number; category?: number }
+    | undefined;
+
+  const minPairRank = isRigged ? 12 : isAdvantage ? 10 : 11;
+  const isPayingCategory =
+    best5 !== null
+      ? best5.category >= 2 || (best5.category === 1 && (best5.tie[0] ?? 0) >= minPairRank)
+      : false;
+
+  const isPayingHand =
+    !isFold &&
+    (typeof handEval?.win === 'boolean'
+      ? handEval.win
+      : best5 !== null
+        ? isPayingCategory
+        : Boolean(
+            outcome.won === true ||
+              outcome.mainWon === true ||
+              summaryText.startsWith('WIN'),
+          ));
+
+  // A [2000]: Win 2,000 profit after raising 3x on at least 1 street (max +50/round, round net profit > 0)
+  const raised3xAnyStreet = Boolean(
+    outcome.maxRaise === true ||
+      outcome.raised3xAnyStreet === true ||
+      outcome.raised3xAllStreets === true ||
+      outcome.raised3xStreet3 === true ||
+      readNum(outcome.street3Mult, 0) === 3 ||
+      readNum(outcome.street4Mult, 0) === 3 ||
+      readNum(outcome.street5Mult, 0) === 3 ||
+      (anteWager > 0 &&
+        (street3Wager === anteWager * 3 ||
+          street4Wager === anteWager * 3 ||
+          street5Wager === anteWager * 3)),
+  );
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  const mainNetMs = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
+  let ticksA = 0;
+  if (isPayingHand && raised3xAnyStreet && roundHasNetProfit) {
+    const rawProfit = Number.isFinite(mainNetMs)
+      ? Math.max(0, Math.round(mainNetMs))
+      : Math.max(0, anteWager + street3Wager + street4Wager + street5Wager);
+    ticksA = Math.min(50, rawProfit);
+  }
+
+  // B [8]: Win 8 hands raising 3x on all three streets and finishing Two Pair or better
+  const raised3xAllStreets =
+    outcome.maxRaise === true ||
+    outcome.raised3xAllStreets === true ||
+    (anteWager > 0 &&
+      street3Wager === anteWager * 3 &&
+      street4Wager === anteWager * 3 &&
+      street5Wager === anteWager * 3);
+  const isTwoPairOrBetter =
+    best5 !== null
+      ? best5.category >= 2
+      : (handEval?.category ?? 0) >= 2 || (handEval?.mult ?? 0) >= 2;
+  const ticksB = isPayingHand && raised3xAllStreets && isTwoPairOrBetter ? 1 : 0;
+
+  // C [28]: Win 28 3 Card Bonus payouts
+  const sideResults = (outcome.sideResults ?? {}) as Record<string, SideResultLike>;
+  const bonusEval = outcome.bonusEval as { win?: boolean } | undefined;
+  const commBonusWin = commCards.length >= 3 ? evaluate3CardHand(commCards).category >= 1 : false;
+
+  let ticksC = 0;
+  if (
+    outcome.bonusWin === true ||
+    outcome.bonus3Win === true ||
+    bonusEval?.win === true ||
+    sideResults.bonus3?.win === true ||
+    sideResults.bonus3?.won === true ||
+    (bonus3Wager > 0 &&
+      outcome.bonusWin !== false &&
+      bonusEval?.win !== false &&
+      commBonusWin)
+  ) {
+    ticksC = 1;
+  }
+
+  // D [8]: Win 8 hands by raising 3x on 3rd Street with a 1-point-or-less unpaired, unsuited hand
+  const raised3xStreet3 =
+    outcome.raised3xStreet3 === true ||
+    readNum(outcome.street3Mult, 0) === 3 ||
+    (anteWager > 0 && street3Wager === anteWager * 3) ||
+    raised3xAllStreets;
+
+  let isLowTrashStartingHand = false;
+  if (pCards.length >= 2) {
+    const r1 = rankValue(pCards[0]?.rank);
+    const r2 = rankValue(pCards[1]?.rank);
+    const s1 = normalizeSuit(pCards[0]?.suit);
+    const s2 = normalizeSuit(pCards[1]?.suit);
+    const totalPts = getMsCardPoint(pCards[0]?.rank) + getMsCardPoint(pCards[1]?.rank);
+    const unpaired = r1 > 0 && r2 > 0 && r1 !== r2;
+    const unsuited = s1 !== '' && s2 !== '' && s1 !== s2;
+    isLowTrashStartingHand = unpaired && unsuited && totalPts <= 1;
+  }
+
+  const ticksD = isPayingHand && raised3xStreet3 && isLowTrashStartingHand ? 1 : 0;
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
@@ -1397,7 +1587,8 @@ export const CLUBS_WING_OBJECTIVE_TARGETS: Readonly<
   threecard: THREECARD_OBJECTIVE_TARGETS,
   caribbeanstud: CARIBBEANSTUD_OBJECTIVE_TARGETS,
   crazy4poker: CRAZY4POKER_OBJECTIVE_TARGETS,
-  highcardflush: HIGHCARDFLUSH_OBJECTIVE_TARGETS,
+  casinoholdem: CASINOHOLDEM_OBJECTIVE_TARGETS,
+  mississippistud: MISSISSIPPISTUD_OBJECTIVE_TARGETS,
 };
 
 export const CLUBS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -1405,5 +1596,6 @@ export const CLUBS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = 
   threecard: threecardEvaluator,
   caribbeanstud: caribbeanstudEvaluator,
   crazy4poker: crazy4pokerEvaluator,
-  highcardflush: highcardflushEvaluator,
+  casinoholdem: casinoholdemEvaluator,
+  mississippistud: mississippistudEvaluator,
 };

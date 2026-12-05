@@ -281,6 +281,7 @@ export function evaluateCrazy4({
   }
 
   let mainReturns = 0;
+  let playReturns = 0;
   let summaryText = '';
 
   if (isFold) {
@@ -289,16 +290,19 @@ export function evaluateCrazy4({
   } else if (!dealerQualifies) {
     mainReturns += ante;
     mainReturns += play * 2;
+    playReturns = play * 2;
     notes.push('Dealer No Qualify: Ante Push');
     notes.push(`Play +${format(play)}`);
     summaryText = 'WIN';
   } else if (pHand.score > dHand.score) {
     mainReturns += ante * 2 + play * 2;
+    playReturns = play * 2;
     notes.push(`Ante +${format(ante)}`);
     notes.push(`Play +${format(play)}`);
     summaryText = 'WIN';
   } else if (pHand.score === dHand.score) {
     mainReturns += ante + play;
+    playReturns = play;
     notes.push('Ante & Play: Push');
     summaryText = 'PUSH';
   } else {
@@ -310,6 +314,7 @@ export function evaluateCrazy4({
   const mainInvested = ante + play;
   const sideInvested = superBonus + queensUp + diamondz;
   const mainNet = Math.round(mainReturns - mainInvested);
+  const playNet = Math.round(playReturns - play);
   const sideNet = Math.round(superReturn + queensReturn + diamondzReturn - sideInvested);
   const returns = Math.round(mainReturns + superReturn + queensReturn + diamondzReturn);
 
@@ -321,6 +326,7 @@ export function evaluateCrazy4({
     returns,
     totalInvested: mainInvested + sideInvested,
     mainNet,
+    playNet,
     sideNet,
     netProfit: Math.round(returns - (mainInvested + sideInvested)),
     maxPlayMultiplier: getCrazy4MaxPlayMultiplier(pHand, { isUnfair: isUnfairMode, isRigged: isRiggedMode }),

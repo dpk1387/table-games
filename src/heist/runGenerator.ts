@@ -26,6 +26,13 @@ const VAULT_RANKS: readonly VaultRank[] = ['Q', 'K', 'A'];
 const OBJECTIVE_TYPES: readonly ObjectiveType[] = ['A', 'B', 'C', 'D'];
 const GAMES_PER_WING = 5;
 
+export const PINNED_HEIST_GAME_IDS: ReadonlySet<string> = new Set([
+  'blackjack',
+  'roulette',
+  'craps',
+  'baccarat',
+]);
+
 const ALL_PERK_IDS: readonly PerkId[] = [
   'progress_accelerator',
   'bankroll_injection',
@@ -77,13 +84,15 @@ function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
   };
   const usedGameIds = new Set<string>();
 
-  // Sample up to GAMES_PER_WING native games per Wing first
+  // Always keep core pinned tables (Blackjack, Roulette, Craps, Baccarat) and fill remaining Wing slots randomly
   for (const wing of SUITS) {
-    const nativePool = shuffleWithRng(
-      allGames.filter((g) => g.wing === wing).map((g) => g.gameId),
+    const wingGames = allGames.filter((g) => g.wing === wing).map((g) => g.gameId);
+    const pinned = wingGames.filter((id) => PINNED_HEIST_GAME_IDS.has(id));
+    const optionalPool = shuffleWithRng(
+      wingGames.filter((id) => !PINNED_HEIST_GAME_IDS.has(id)),
       rng,
     );
-    const chosen = nativePool.slice(0, GAMES_PER_WING);
+    const chosen = [...pinned, ...optionalPool].slice(0, GAMES_PER_WING);
     pickedByWing[wing] = chosen;
     for (const id of chosen) usedGameIds.add(id);
   }
@@ -421,5 +430,7 @@ export function createNewHeistRun(seed?: number): HeistRunState {
       revealedPairGameIds: [],
       pendingQuarantineRounds: 0,
     },
+    hasSeenIntro: false,
+    hasPickedInitialTable: false,
   };
 }

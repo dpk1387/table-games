@@ -1,0 +1,41 @@
+---
+title: "Deck & Vault UI & HUD"
+description: "Master the full-screen Deck & Vault command center, top HUD bar telemetry, and dealer log."
+---
+
+When playing in Heist mode (`/casino?heist=1`), the interface overlays a dedicated tactical HUD and a full-screen command center.
+
+## Top HUD Bar
+
+Sitting directly beneath the main header, the **Heist HUD Bar** keeps live run telemetry visible at all times:
+* **Heist Bankroll:** Whole-integer chip balance (highlights a warning if the Vault is open and bankroll dips near or below **`1,750`**).
+* **Rounds Counter:** Total rounds played across all four Wings during the current run.
+* **Deck Progress:** Shows `Base X/40` until the Vault opens, then `Vault Wave Q/K/A: X/52`.
+* **Lockdown / Quarantine Badges:** Alerts you immediately when **Lockdown Protocol (`51/52`)** or a **Wing Quarantine** is active.
+* **Current Table Cards & Inline `A / B / C / D` Trackers:** Displays the 2 hosted cards for the active table (with one-click **Scout** buttons if hidden) alongside live progress bars for all 4 objectives.
+
+## Deck & Vault (Full-Screen Modal)
+
+**Deck & Vault** replaces the standard **Switch Game** button in the top header during a Heist run and opens a full-screen command center with four main tabs:
+
+### 1. Wings & Tables
+Features a **4-Wing toggle (`Spades`, `Hearts`, `Diamonds`, `Clubs`)** at the top so you can inspect one Wing's 5 tables, objective progress, hosted cards, and active Perks/Curses at a time—and jump straight to any unquarantined table via **Play Table**.
+
+### 2. The Vault (`Q / K / A`)
+Opens at `36/40` Base cards to let you equip and unequip up to **2 active Vault cards** in the current wave.
+
+### 3. Dealer Log
+A chronological feed of unlocked cards, Vault transitions, Collateral seizures, Lockdown alerts, and notable objective events.
+
+### 4. Shop
+Spends run chips on nine one-off tools grouped into Cards, Board Manipulation, Shortcuts, and Other.
+
+## Abandon Run
+
+At the very bottom of **Deck & Vault**, **Abandon Run** lets you forfeit and exit cleanly:
+* If no objective has been completed yet, clicking it abandons immediately.
+* Once at least one objective is complete, it asks for confirmation first.
+
+## Suit Modifiers Modal
+
+Located next to **Paytables** in the top header, the **Modifiers** button opens a suit-by-suit breakdown showing **only the cards you have actually collected (`unlocked`)** for Spades, Hearts, Diamonds, or Clubs—along with active Push Protection counters, Quarantine timers, and Lockdown status.

@@ -83,24 +83,28 @@ export default function HeistDeckDrawer({
     GAME_REGISTRY[activeGameId]?.wing ??
     'spades';
 
+  const isSelectingInitialTable = runState.hasPickedInitialTable === false;
+
   const [activeTab, setActiveTab] = useState<DrawerTab>('wings');
-  const [selectedWing, setSelectedWing] = useState<WingId>(activeGameWing);
+  const [selectedWing, setSelectedWing] = useState<WingId>(
+    isSelectingInitialTable ? 'spades' : activeGameWing,
+  );
   const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    setSelectedWing(activeGameWing);
+    setSelectedWing(isSelectingInitialTable ? 'spades' : activeGameWing);
     setConfirmAbandon(false);
-  }, [isOpen, activeGameWing]);
+  }, [isOpen, activeGameWing, isSelectingInitialTable]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isSelectingInitialTable) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isSelectingInitialTable]);
 
   if (!isOpen) {
     return null;
@@ -186,15 +190,21 @@ export default function HeistDeckDrawer({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Deck and Vault"
-            className="p-2 rounded-xl bg-[#1a221d] hover:bg-[#243029] border border-emerald-800/60 text-slate-200 cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <X size={18} />
-            <span className="hidden sm:inline">Close</span>
-          </button>
+          {isSelectingInitialTable ? (
+            <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold shrink-0">
+              Pick any table to start
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Deck and Vault"
+              className="p-2 rounded-xl bg-[#1a221d] hover:bg-[#243029] border border-emerald-800/60 text-slate-200 cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <X size={18} />
+              <span className="hidden sm:inline">Close</span>
+            </button>
+          )}
         </div>
 
         {/* Top-Level Navigation Tabs */}
@@ -288,7 +298,7 @@ export default function HeistDeckDrawer({
                               {meta.shortName}
                             </span>
                           </div>
-                          {containsActiveGame && (
+                          {containsActiveGame && !isSelectingInitialTable && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold shrink-0">
                               Active
                             </span>
@@ -383,7 +393,7 @@ export default function HeistDeckDrawer({
                           <div
                             key={gameId}
                             className={`rounded-xl border p-3.5 space-y-2.5 ${
-                              isCurrent
+                              isCurrent && !isSelectingInitialTable
                                 ? 'bg-[#15281d] border-amber-400/70'
                                 : 'bg-[#0b120e] border-emerald-900/60'
                             }`}
@@ -399,7 +409,7 @@ export default function HeistDeckDrawer({
                                       (Cross-Wing Table)
                                     </span>
                                   )}
-                                  {isCurrent && (
+                                  {isCurrent && !isSelectingInitialTable && (
                                     <span className="text-[11px] font-bold text-amber-300">
                                       · Active Table
                                     </span>
@@ -426,7 +436,7 @@ export default function HeistDeckDrawer({
                                 )}
                               </div>
 
-                              {onSelectGame && !isCurrent && (
+                              {onSelectGame && (!isCurrent || isSelectingInitialTable) && (
                                 <button
                                   type="button"
                                   disabled={blockedByQuarantine}

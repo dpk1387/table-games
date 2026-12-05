@@ -68,6 +68,13 @@ interface GenericHandLike {
   switched19Or20To12_16?: boolean;
   switchedFrom19Or20ToRescue?: boolean;
   doublesUsed?: number;
+  powerMultiplier?: number;
+  bet?: number;
+  wager?: number;
+  payout?: number;
+  freeStake?: number;
+  net?: number;
+  profit?: number;
 }
 
 interface SlotLike {
@@ -223,6 +230,87 @@ function isHandWin(hand: GenericHandLike): boolean {
   if (typeof hand.won === 'boolean') return hand.won;
   const oc = String(hand.outcome ?? '').toLowerCase();
   return ['win', 'bj', 'blackjack', 'suited bj', 'charlie', 'bonus', 'superbonus'].includes(oc);
+}
+
+function getRoundNetProfit(outcome: Record<string, unknown>, hands: readonly GenericHandLike[]): number | null {
+  if (typeof outcome.rawMainNet === 'number' || typeof outcome.rawSideNet === 'number') {
+    const main =
+      typeof outcome.rawMainNet === 'number' && Number.isFinite(outcome.rawMainNet)
+        ? Math.round(outcome.rawMainNet)
+        : 0;
+    const side =
+      typeof outcome.rawSideNet === 'number' && Number.isFinite(outcome.rawSideNet)
+        ? Math.round(outcome.rawSideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.mainNet === 'number' || typeof outcome.sideNet === 'number') {
+    const main =
+      typeof outcome.mainNet === 'number' && Number.isFinite(outcome.mainNet)
+        ? Math.round(outcome.mainNet)
+        : 0;
+    const side =
+      typeof outcome.sideNet === 'number' && Number.isFinite(outcome.sideNet)
+        ? Math.round(outcome.sideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.netWin === 'number' && Number.isFinite(outcome.netWin)) {
+    return Math.round(outcome.netWin);
+  }
+  if (typeof outcome.netProfit === 'number' && Number.isFinite(outcome.netProfit)) {
+    return Math.round(outcome.netProfit);
+  }
+  if (
+    typeof outcome.mainReturns === 'number' &&
+    typeof outcome.mainPlaced === 'number'
+  ) {
+    const sideNet =
+      typeof outcome.sideReturns === 'number' && typeof outcome.sidePlaced === 'number'
+        ? Math.round(outcome.sideReturns - outcome.sidePlaced)
+        : 0;
+    return Math.round(outcome.mainReturns - outcome.mainPlaced) + sideNet;
+  }
+  let hasExplicitHandNet = false;
+  let handNetSum = 0;
+  for (const h of hands) {
+    if (typeof h.net === 'number' && Number.isFinite(h.net)) {
+      hasExplicitHandNet = true;
+      handNetSum += Math.round(h.net);
+    } else if (typeof h.profit === 'number' && Number.isFinite(h.profit)) {
+      hasExplicitHandNet = true;
+      handNetSum += Math.round(h.profit);
+    } else if (typeof h.payout === 'number' && Number.isFinite(h.payout)) {
+      hasExplicitHandNet = true;
+      const stake = Math.max(0, Number(h.bet ?? h.wager ?? 0) - Number(h.freeStake ?? 0));
+      handNetSum += Math.round(h.payout - stake);
+    }
+  }
+  return hasExplicitHandNet ? handNetSum : null;
+}
+
+function hasRoundNetProfit(outcome: Record<string, unknown>, hands: readonly GenericHandLike[]): boolean {
+  const net = getRoundNetProfit(outcome, hands);
+  return net === null ? true : net > 0;
+}
+
+function resolveHandProfit(hand: GenericHandLike): number {
+  if (typeof hand.net === 'number' && Number.isFinite(hand.net)) {
+    return Math.max(0, Math.round(hand.net));
+  }
+  if (typeof hand.profit === 'number' && Number.isFinite(hand.profit)) {
+    return Math.max(0, Math.round(hand.profit));
+  }
+  if (typeof hand.payout === 'number' && Number.isFinite(hand.payout)) {
+    const stake = Math.max(0, Number(hand.bet ?? hand.wager ?? 0) - Number(hand.freeStake ?? 0));
+    return Math.max(0, Math.round(hand.payout - stake));
+  }
+  const stake = Math.max(0, Number(hand.bet ?? hand.wager ?? 0) - Number(hand.freeStake ?? 0));
+  if (stake <= 0) return 0;
+  if (isHandNaturalBlackjack(hand)) {
+    return Math.round(stake * 1.5);
+  }
+  return Math.round(stake);
 }
 
 function isHandNaturalBlackjack(hand: GenericHandLike): boolean {
@@ -448,7 +536,7 @@ function countWinningSideBets(
 // 1. Standard Blackjack
 // ============================================================================
 export const BLACKJACK_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 100,
+  A: 2000,
   B: 12,
   C: 50,
   D: 15,
@@ -459,31 +547,19 @@ const ALL_BJ_SIDE_BETS = ['pairs', 'twentyOne', 'sevens', 'buster', 'luckyLucky'
 export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
   const hands = extractHands(outcome);
   const dealer = getDealerInfo(outcome);
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
 
-  let ticksA = 0;
+  let rawProfitA = 0;
   let ticksB = 0;
   let ticksD = 0;
 
   for (const hand of hands) {
     const won = isHandWin(hand);
-    const { total, isSoft } = resolveHandTotalAndSoft(hand);
 
-    // A [100]: 50 hands that stand on Hard 12–16 and win on a dealer bust,
-    //          plus 50 separate hands that finish with a higher total than the
-    //          dealer. Each winning hand earns exactly one tick.
-    const stiffStandBust =
-      won &&
-      dealer.isBust &&
-      !hand.isDoubled &&
-      !hand.doubled &&
-      !hand.isSurrendered &&
-      !isSoft &&
-      total >= 12 &&
-      total <= 16;
-    const higherTotalWin =
-      won && !hand.isSurrendered && !stiffStandBust && total > dealer.total;
-    if (stiffStandBust || higherTotalWin) {
-      ticksA += 1;
+    // A [2000]: Win 2,000 chips of profit on the main bet (every split hand counts,
+    //           max +50/round, round must net a profit).
+    if (roundHasNetProfit && won && !hand.isSurrendered) {
+      rawProfitA += resolveHandProfit(hand);
     }
 
     // B [12]: Hit Natural Blackjacks (suited Ace + Jack of Spades counts as 2)
@@ -541,7 +617,9 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // C [35]: Win payouts across featured side bets for this run
+  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+
+  // C [50]: Win payouts on active side bets
   const featuredRaw = Array.isArray(outcome.featuredSideBets)
     ? outcome.featuredSideBets
     : Array.isArray(outcome.activeSideBetTypes)
@@ -566,7 +644,7 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
 // 2. Free Bet Blackjack
 // ============================================================================
 export const FREEBET_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 65,
+  A: 2000,
   B: 10,
   C: 50,
   D: 15,
@@ -575,8 +653,9 @@ export const FREEBET_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
 export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
   const hands = extractHands(outcome);
   const dealer = getDealerInfo(outcome);
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
 
-  let ticksA = 0;
+  let rawProfitA = 0;
   let ticksB = 0;
   let ticksD = 0;
 
@@ -596,8 +675,10 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) =>
     if (!won) continue;
 
     if (freeTokens >= 1) {
-      // A [65]: Win using >= 1 Free Bet token (2+ tokens counts as 2)
-      ticksA += freeTokens >= 2 ? 2 : 1;
+      // A [900]: Win 900 profit on main bet hands with >= 1 Free Bet token (max +50/round)
+      if (roundHasNetProfit) {
+        rawProfitA += resolveHandProfit(hand);
+      }
 
       // B [10]: Win token hands where dealer finishes with 19, 20 or 21
       if (!dealer.isBust && [19, 20, 21].includes(dealer.total)) {
@@ -633,6 +714,8 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) =>
     }
   }
 
+  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+
   // C [50]: 50 side-bet wins, at most 15 of them from TriLux, so at least 35 come
   //         from Pot of Gold. Capping the non-Pot-of-Gold wins enforces the split.
   const pogWins = countWinningSideBets(outcome, ['potOfGold']);
@@ -655,7 +738,7 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) =>
 // 3. Spanish 21
 // ============================================================================
 export const SPANISH21_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 50,
+  A: 1600,
   B: 8,
   C: 30,
   D: 10,
@@ -671,8 +754,9 @@ function is678Or777Hand(hand: GenericHandLike): boolean {
 export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
   const hands = extractHands(outcome);
   const dealer = getDealerInfo(outcome);
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
 
-  let ticksA = 0;
+  let rawProfitA = 0;
   let ticksB = 0;
   let ticksD = 0;
 
@@ -680,14 +764,14 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
     const oc = String(hand.outcome ?? '').toLowerCase();
     const isRescued = Boolean(hand.isRescued || hand.rescued || oc === 'rescue');
     const won = isHandWin(hand);
+    const cardCount = hand.cards?.length ?? hand.cardCount ?? 0;
 
-    // A [50]: Win hands using Double Down After Hit or Double Down Rescue
-    if (won && (isRescued || Boolean(hand.doubledAfterHit))) {
-      ticksA += 1;
+    // A [1000]: Win 1,000 profit on main bet using DAH, Rescue, or 5+ card hand (max +50/round)
+    if (roundHasNetProfit && won && (Boolean(hand.doubledAfterHit) || isRescued || cardCount >= 5)) {
+      rawProfitA += resolveHandProfit(hand);
     }
 
     if (won) {
-      const cardCount = hand.cards?.length ?? hand.cardCount ?? 0;
       const { total } = resolveHandTotalAndSoft(hand);
       const isBonus678or777 =
         is678Or777Hand(hand) &&
@@ -730,6 +814,8 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
+  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+
   // C [30]: Win Match the Dealer payouts
   const ticksC =
     typeof outcome.matchDealerPayouts === 'number'
@@ -745,7 +831,7 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
 // 4. Blackjack Switch
 // ============================================================================
 export const BLACKJACK_SWITCH_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 75,
+  A: 1500,
   B: 8,
   C: 22,
   D: 12,
@@ -809,8 +895,9 @@ function isSwitchHandRescue19Or20To12_16(
 export const blackjackSwitchEvaluator: GameEvaluatorFn = (outcome) => {
   const hands = extractHands(outcome);
   const hasSwitched = Boolean(outcome.hasSwitched);
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
 
-  let ticksA = 0;
+  let rawProfitA = 0;
   let ticksD = 0;
 
   let winCount = 0;
@@ -826,9 +913,11 @@ export const blackjackSwitchEvaluator: GameEvaluatorFn = (outcome) => {
       has21InWin = true;
     }
 
-    // A [75]: Win individual hands after switching your top cards
+    // A [1100]: Win 1,100 profit on main bet on switched hands (max +50/round)
     if (hasSwitched) {
-      ticksA += 1;
+      if (roundHasNetProfit) {
+        rawProfitA += resolveHandProfit(hand);
+      }
 
       // D [12]: Win individual hands after switching 19 or 20 into a 12–16 rescue
       if (isSwitchHandRescue19Or20To12_16(hand, idx, outcome)) {
@@ -836,6 +925,8 @@ export const blackjackSwitchEvaluator: GameEvaluatorFn = (outcome) => {
       }
     }
   });
+
+  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
 
   // B [8]: Sweep both hands where at least one hand hits 21
   const ticksB = hands.length >= 2 && winCount === hands.length && has21InWin ? 1 : 0;
@@ -852,7 +943,7 @@ export const blackjackSwitchEvaluator: GameEvaluatorFn = (outcome) => {
 // 5. Double Down Madness
 // ============================================================================
 export const DOUBLE_DOWN_MADNESS_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 95,
+  A: 2200,
   B: 6,
   C: 32,
   D: 12,
@@ -939,12 +1030,24 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksA = 0;
   let ticksB = 0;
   let ticksD = 0;
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
 
   if (won) {
-    // A [95]: Execute winning Double Downs (2x counts as 2, 3+ counts as 3)
-    if (doublesUsed >= 3) ticksA = 3;
-    else if (doublesUsed === 2) ticksA = 2;
-    else if (doublesUsed === 1) ticksA = 1;
+    // A [1250]: Win 1,250 profit on main bet on doubled or redoubled hands (max +100/round)
+    if (doublesUsed >= 1 && roundHasNetProfit) {
+      const mainNetObj = (outcome.main as { net?: unknown } | undefined)?.net;
+      const rawProfit =
+        typeof outcome.rawMainNet === 'number' && Number.isFinite(outcome.rawMainNet)
+          ? Math.round(outcome.rawMainNet)
+          : typeof outcome.mainNet === 'number' && Number.isFinite(outcome.mainNet)
+            ? Math.round(outcome.mainNet)
+            : typeof mainNetObj === 'number' && Number.isFinite(mainNetObj)
+              ? Math.round(mainNetObj)
+              : hand
+                ? resolveHandProfit(hand)
+                : 0;
+      ticksA = Math.min(100, Math.max(0, rawProfit));
+    }
 
     // B [6]: Re-double at least twice and beat a dealer 18, 19 or 20
     if (doublesUsed >= 2 && !dealer.isBust && [18, 19, 20].includes(dealer.total)) {
@@ -992,12 +1095,87 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
   });
 };
 
+// ============================================================================
+// 6. Power Blackjack (Spades Wing)
+// ============================================================================
+export const POWER_BLACKJACK_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 4000,
+  B: 15,
+  C: 40,
+  D: 10,
+};
+
+const ALL_POWER_BJ_SIDE_BETS = ['anyPair', 'twentyOne', 'hot3', 'bustIt'] as const;
+
+function resolvePowerMultiplier(hand: GenericHandLike): number {
+  if (typeof hand.powerMultiplier === 'number' && Number.isFinite(hand.powerMultiplier)) {
+    return Math.trunc(hand.powerMultiplier);
+  }
+  return 0;
+}
+
+export const powerblackjackEvaluator: GameEvaluatorFn = (outcome) => {
+  const hands = extractHands(outcome);
+  const dealer = getDealerInfo(outcome);
+  const roundHasNetProfit = hasRoundNetProfit(outcome, hands);
+
+  let ticksA = 0;
+  let ticksB = 0;
+  let ticksD = 0;
+
+  for (const hand of hands) {
+    const oc = String(hand.outcome ?? '').toLowerCase();
+    const won = isHandWin(hand) && oc !== 'surrender' && oc !== 'rescue';
+    if (!won) continue;
+
+    const powerMult = resolvePowerMultiplier(hand);
+    const poweredDown = powerMult >= 2 || Boolean(hand.isDoubled || hand.doubled);
+
+    // A [4000]: Win 4,000 profit on hands where you powered down (2x, 3x, or 4x) (max +50/round, round net profit > 0)
+    if (poweredDown && roundHasNetProfit) {
+      ticksA += resolveHandProfit(hand);
+    }
+
+    // B [15]: Win 15 hands after a 3x or 4x and beat the dealer (if dealer busts, it does not count)
+    const { total } = resolveHandTotalAndSoft(hand);
+    if (powerMult >= 3 && !dealer.isBust && dealer.total > 0 && total > dealer.total) {
+      ticksB += 1;
+    }
+
+    // D [10]: Win 10 hands after suboptimal power downs: 3x or 4x with (1) hard 12+, (2) soft 19+, or (3) hard 4–8
+    if (powerMult >= 3) {
+      const pre = resolvePreDoubleState(hand);
+      if (pre) {
+        const isHard12Plus = !pre.isSoft && pre.total >= 12;
+        const isSoft19Plus = pre.isSoft && pre.total >= 19;
+        const isHard4To8 = !pre.isSoft && pre.total >= 4 && pre.total <= 8;
+        if (isHard12Plus || isSoft19Plus || isHard4To8) {
+          ticksD += 1;
+        }
+      }
+    }
+  }
+
+  ticksA = Math.min(50, ticksA);
+
+  // C [40]: Win 40 side bet payouts (Any Pair, 21+3, Hot 3, Bust It)
+  const ticksC =
+    typeof outcome.featuredSideBetWins === 'number'
+      ? Math.max(0, Math.trunc(outcome.featuredSideBetWins))
+      : countWinningSideBets(outcome, ALL_POWER_BJ_SIDE_BETS);
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+  });
+};
+
 export const SPADES_OBJECTIVE_TARGETS: Readonly<Record<string, Record<ObjectiveType, number>>> = {
   blackjack: BLACKJACK_OBJECTIVE_TARGETS,
   freebet: FREEBET_OBJECTIVE_TARGETS,
   spanish21: SPANISH21_OBJECTIVE_TARGETS,
   blackjackswitch: BLACKJACK_SWITCH_OBJECTIVE_TARGETS,
   doubledownmadness: DOUBLE_DOWN_MADNESS_OBJECTIVE_TARGETS,
+  powerblackjack: POWER_BLACKJACK_OBJECTIVE_TARGETS,
 };
 
 export const SPADES_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -1006,4 +1184,5 @@ export const SPADES_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
   spanish21: spanish21Evaluator,
   blackjackswitch: blackjackSwitchEvaluator,
   doubledownmadness: doubleDownMadnessEvaluator,
+  powerblackjack: powerblackjackEvaluator,
 };

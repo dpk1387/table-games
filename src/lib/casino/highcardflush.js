@@ -174,6 +174,7 @@ export function evaluateHighCardFlush({
 
   const cmp = compareFlushHands(pHand, dHand);
   let mainReturns = 0;
+  let raiseReturns = 0;
   let summaryText = '';
 
   if (isFold) {
@@ -183,22 +184,26 @@ export function evaluateHighCardFlush({
     if (isRigged) {
       if (cmp > 0) {
         mainReturns += ante + raise;
+        raiseReturns = raise;
         notes.push('Dealer No Qualify: Ante & Raise Push');
         summaryText = 'NO QUALIFY · PUSH';
       } else {
         notes.push(`Ante -${format(ante)}`);
         notes.push('Raise Push');
         mainReturns += raise;
+        raiseReturns = raise;
         summaryText = 'LOSS';
       }
     } else {
       mainReturns += ante * 2 + raise;
+      raiseReturns = raise;
       notes.push(`Ante +${format(ante)} (dealer no qualify)`);
       notes.push('Raise Push');
       summaryText = 'DEALER NO QUALIFY · WIN';
     }
   } else if (cmp > 0) {
     mainReturns += ante * 2 + raise * 2;
+    raiseReturns = raise * 2;
     notes.push(`Ante +${format(ante)}`);
     notes.push(`Raise +${format(raise)}`);
     summaryText = 'WIN';
@@ -208,6 +213,7 @@ export function evaluateHighCardFlush({
       summaryText = 'LOSS';
     } else {
       mainReturns += ante + raise;
+      raiseReturns = raise;
       notes.push('Ante & Raise Push');
       summaryText = 'PUSH';
     }
@@ -220,6 +226,7 @@ export function evaluateHighCardFlush({
   const mainInvested = ante + raise;
   const sideInvested = flushBonus + straightFlushBonus;
   const mainNet = Math.round(mainReturns - mainInvested);
+  const raiseNet = Math.round(raiseReturns - raise);
   const sideNet = Math.round(flushReturn + sfReturn - sideInvested);
 
   return {
@@ -227,6 +234,7 @@ export function evaluateHighCardFlush({
     dHand,
     dealerQualifies,
     mainNet,
+    raiseNet,
     sideNet,
     netProfit: mainNet + sideNet,
     maxRaiseMultiplier: getHcfMaxRaise(pHand, { isAdvantage, isUnfair, isRigged }),

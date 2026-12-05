@@ -24,7 +24,7 @@ const SIDE_LABELS = {
 };
 
 export default function DoubleDownMadnessGame({ ctx }) {
-  const { bankroll, currentBjTier, heistSideBetSpots = null, heistMaxSideBet = null, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge, activeChallengeId } = ctx;
+  const { bankroll, currentBjTier, heistSideBetSpots = null, heistMaxSideBet = null, heistQuarantined = false, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge, activeChallengeId } = ctx;
 
   const opts = { isUnfair, isRigged, isAdvantage };
   const rules = ddmRules(opts);
@@ -353,6 +353,16 @@ export default function DoubleDownMadnessGame({ ctx }) {
     if (base + sidesSum > bankroll) {
       setError('Bankroll does not cover the main wager and side bets.');
       return;
+    }
+
+    if (heistQuarantined) {
+      for (const key of offeredSides) {
+        const cap = sideCap(key);
+        if ((sides[key] || 0) < cap) {
+          setError(`Quarantine active: Maximum bet of ${money(cap)} is required on every side bet (${SIDE_LABELS[key] || key}).`);
+          return;
+        }
+      }
     }
 
     setError('');

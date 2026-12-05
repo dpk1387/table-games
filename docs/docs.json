@@ -130,7 +130,11 @@
             "group": "House Deck Heist",
             "pages": [
               "heist/overview",
+              "heist/run-briefing",
               "heist/features",
+              "heist/deck-and-vault",
+              "heist/shop",
+              "heist/objectives",
               "heist/how-to-win",
               "heist/wings-and-tables"
             ]

@@ -19,7 +19,18 @@ const modeLabel = ({ isUnfair, isRigged, isAdvantage }) =>
 const payKey = ({ isUnfair, isRigged }) => (isRigged ? 'rigged' : isUnfair ? 'unfair' : 'fair');
 
 export default function CasinoHoldemGame({ ctx }) {
-  const { bankroll, currentChTier, isAdvantage, isRigged, isUnfair, money, onSettle } = ctx;
+  const {
+    bankroll,
+    currentChTier,
+    heistMaxAa = null,
+    heistMaxAnte = null,
+    heistSideBetRequired = false,
+    isAdvantage,
+    isRigged,
+    isUnfair,
+    money,
+    onSettle,
+  } = ctx;
   const opts = { isUnfair, isRigged, isAdvantage };
   const callMult = getChCallMultiplier({ isRigged });
   const qualifyRank = getChQualifyRank(opts);
@@ -64,8 +75,40 @@ export default function CasinoHoldemGame({ ctx }) {
   const callCost = roundUnits(bets.ante * callMult);
   const totalWager = roundUnits(bets.ante + bets.aa);
   // The AA Bonus may equal the Ante, so leave room for Ante + AA + call.
-  const maxAnte = Math.max(0, Math.floor((bankroll / (2 + callMult)) * 4) / 4);
-  const maxAa = Math.max(0, Math.min(bets.ante, roundUnits(bankroll - bets.ante - callCost)));
+  const bankrollMaxAnte = Math.max(0, Math.floor((bankroll / (2 + callMult)) * 4) / 4);
+  const maxAnte = typeof heistMaxAnte === 'number'
+    ? Math.max(0, Math.min(bankrollMaxAnte, heistMaxAnte))
+    : bankrollMaxAnte;
+  const resolveMaxAa = (anteVal) => {
+    const baseCap = Math.max(0, Math.min(anteVal, roundUnits(bankroll - anteVal - roundUnits(anteVal * callMult))));
+    if (typeof heistMaxAa === 'number') {
+      return Math.max(0, Math.min(baseCap, heistMaxAa));
+    }
+    return baseCap;
+  };
+  const maxAa = resolveMaxAa(bets.ante);
+
+  useEffect(() => {
+    if (stage !== 'betting' || dealing) return;
+    const curAnte = betsRef.current.ante;
+    const curAa = betsRef.current.aa;
+    let nextAnte = curAnte;
+    if (heistSideBetRequired && nextAnte > 0 && nextAnte < currentChTier.minBet) {
+      nextAnte = clampAnte(currentChTier.minBet);
+    } else if (typeof heistMaxAnte === 'number' && nextAnte > heistMaxAnte) {
+      nextAnte = clampAnte(nextAnte);
+    }
+    const aaCap = resolveMaxAa(nextAnte);
+    let nextAa = curAa;
+    if (heistSideBetRequired) {
+      nextAa = aaCap;
+    } else if (nextAa > aaCap) {
+      nextAa = aaCap;
+    }
+    if (nextAnte !== curAnte || nextAa !== curAa) {
+      commitBets({ ante: nextAnte, aa: nextAa });
+    }
+  }, [heistMaxAnte, heistMaxAa, heistSideBetRequired, currentChTier.minBet, stage, dealing, bankroll]);
 
   const clampAnte = (raw) => {
     let next = roundUnits(Math.max(0, raw));
@@ -77,8 +120,8 @@ export default function CasinoHoldemGame({ ctx }) {
   const setAnte = (raw) => {
     if (stage !== 'betting' || dealing) return;
     const next = clampAnte(raw);
-    const room = Math.max(0, roundUnits(bankroll - next - roundUnits(next * callMult)));
-    const aa = isRigged ? next : Math.min(betsRef.current.aa, next, room);
+    const aaCap = resolveMaxAa(next);
+    const aa = (isRigged || heistSideBetRequired) ? aaCap : Math.min(betsRef.current.aa, aaCap);
     commitBets({ ante: next, aa });
     setError('');
   };
@@ -86,7 +129,11 @@ export default function CasinoHoldemGame({ ctx }) {
   const setAa = (raw) => {
     if (stage !== 'betting' || isRigged || dealing) return;
     const ante = betsRef.current.ante;
-    const room = Math.max(0, Math.min(ante, roundUnits(bankroll - ante - roundUnits(ante * callMult))));
+    const room = resolveMaxAa(ante);
+    if (heistSideBetRequired) {
+      commitBets({ ante, aa: room });
+      return;
+    }
     let next = roundUnits(Math.max(0, raw));
     if (next > 0) next = Math.max(currentChTier.chips[0], next);
     commitBets({ ante, aa: Math.min(next, room) });
@@ -130,13 +177,15 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const settle = (player, dealer, board, betsUsed, isFold) => {
+    const flop = board.slice(0, 3);
+    const callWager = isFold ? 0 : roundUnits(betsUsed.ante * callMult);
     const res = evaluateCasinoHoldem({
       playerCards: player,
       dealerCards: dealer,
       communityCards: board,
-      flopCards: board.slice(0, 3),
+      flopCards: flop,
       ante: betsUsed.ante,
-      call: isFold ? 0 : roundUnits(betsUsed.ante * callMult),
+      call: callWager,
       aaBonus: betsUsed.aa,
       isFold,
       isUnfairMode: isUnfair,
@@ -145,7 +194,18 @@ export default function CasinoHoldemGame({ ctx }) {
       format: money,
     });
     setResultBanner(res);
-    onSettle({ netProfit: res.netProfit, mainNetDelta: res.mainNet, sideNetDelta: res.sideNet });
+    onSettle({
+      netProfit: res.netProfit,
+      mainNetDelta: res.mainNet,
+      sideNetDelta: res.sideNet,
+      res,
+      playerCards: player,
+      dealerCards: dealer,
+      communityCards: board,
+      flopCards: flop,
+      bets: { ante: betsUsed.ante, aa: betsUsed.aa, call: callWager },
+      isFold,
+    });
     return res;
   };
 
@@ -196,13 +256,14 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const handleCall = () => {
-    if (stage !== 'decision') return;
+    if (stage !== 'decision' || dealing) return;
     const call = roundUnits(betsRef.current.ante * callMult);
     if (call > bankroll) {
       setError('Not enough bankroll to call.');
       return;
     }
     setError('');
+    setDealing(true);
     const revealed = dealerCards.map((card) => ({ ...card, hidden: false }));
     setDealerCards(revealed);
     // Turn, then river, then showdown.
@@ -215,25 +276,44 @@ export default function CasinoHoldemGame({ ctx }) {
     timersRef.current.push(setTimeout(() => {
       const board = communityCards.map((card) => ({ ...card, hidden: false }));
       settle(playerCards, revealed, board, betsRef.current, false);
+      setDealing(false);
       setStage('showdown');
     }, 520));
   };
 
   const handleFold = () => {
-    if (stage !== 'decision') return;
+    if (stage !== 'decision' || dealing) return;
+    setError('');
+    setDealing(true);
     const revealed = dealerCards.map((card) => ({ ...card, hidden: false }));
     const board = communityCards.map((card) => ({ ...card, hidden: false }));
-    setDealerCards(revealed);
-    setCommunityCards(board);
-    settle(playerCards, revealed, board, betsRef.current, true);
-    setStage('showdown');
+    // Turn, then river, then dealer cards one at a time with animation.
+    timersRef.current.push(setTimeout(() => {
+      setCommunityCards((prev) => prev.map((card, idx) => (idx === 3 ? { ...card, hidden: false } : card)));
+    }, 170));
+    timersRef.current.push(setTimeout(() => {
+      setCommunityCards((prev) => prev.map((card, idx) => (idx === 4 ? { ...card, hidden: false } : card)));
+    }, 340));
+    timersRef.current.push(setTimeout(() => {
+      setDealerCards((prev) => prev.map((card, idx) => (idx === 0 ? { ...card, hidden: false } : card)));
+    }, 510));
+    timersRef.current.push(setTimeout(() => {
+      setDealerCards(revealed);
+    }, 680));
+    timersRef.current.push(setTimeout(() => {
+      settle(playerCards, revealed, board, betsRef.current, true);
+      setDealing(false);
+      setStage('showdown');
+    }, 860));
   };
 
   const handleNextHand = () => {
     const room = Math.max(0, roundUnits(bankroll));
     let ante = Math.min(lastBets.ante, Math.floor((room / (1 + callMult)) * 4) / 4);
+    if (typeof heistMaxAnte === 'number') ante = Math.min(ante, heistMaxAnte);
     if (ante > 0 && ante < currentChTier.minBet) ante = 0;
-    let aa = isRigged ? ante : Math.min(lastBets.aa, ante);
+    const aaCap = resolveMaxAa(ante);
+    let aa = (isRigged || heistSideBetRequired) ? aaCap : Math.min(lastBets.aa, aaCap);
     if (ante > 0 && roundUnits(ante * (1 + callMult) + aa) > room) {
       ante = 0;
       aa = 0;
@@ -252,8 +332,10 @@ export default function CasinoHoldemGame({ ctx }) {
 
   const handleRebet = () => {
     const room = Math.max(0, roundUnits(bankroll));
-    const ante = Math.min(lastBets.ante, Math.floor((room / (1 + callMult)) * 4) / 4);
-    const aa = isRigged ? ante : Math.min(lastBets.aa, ante);
+    let ante = Math.min(lastBets.ante, Math.floor((room / (1 + callMult)) * 4) / 4);
+    if (typeof heistMaxAnte === 'number') ante = Math.min(ante, heistMaxAnte);
+    const aaCap = resolveMaxAa(ante);
+    const aa = (isRigged || heistSideBetRequired) ? aaCap : Math.min(lastBets.aa, aaCap);
     if (ante <= 0) return;
     commitBets({ ante, aa });
     timersRef.current.forEach(clearTimeout);
@@ -284,13 +366,13 @@ export default function CasinoHoldemGame({ ctx }) {
     if (key === 'enter') {
       event.preventDefault();
       if (stage === 'betting') handleDeal();
-      else if (stage === 'decision') handleCall();
-      else handleNextHand();
+      else if (stage === 'decision' && !dealing) handleCall();
+      else if (stage === 'showdown') handleNextHand();
       return;
     }
     if (stage === 'betting' && key === 'D') handleDeal();
-    else if (stage === 'decision' && key === 'C') handleCall();
-    else if (stage === 'decision' && key === 'F') handleFold();
+    else if (stage === 'decision' && !dealing && key === 'C') handleCall();
+    else if (stage === 'decision' && !dealing && key === 'F') handleFold();
     else if (stage === 'showdown' && key === 'N') handleNextHand();
     else if (stage === 'showdown' && key === 'R') handleRebet();
   };
@@ -357,9 +439,10 @@ export default function CasinoHoldemGame({ ctx }) {
     Array.from({ length: count }, (_, idx) => {
       if (!cards[idx]) return <CardSlot key={`${prefix}-slot-${idx}`} size={size} />;
       const card = <CardView card={cards[idx]} size={size} />;
+      const flipKey = `${prefix}-${idx}-${cards[idx].hidden ? 'down' : 'up'}`;
       return animate
-        ? <div key={`${prefix}-${idx}`} className="animate-fade-in">{card}</div>
-        : <React.Fragment key={`${prefix}-${idx}`}>{card}</React.Fragment>;
+        ? <div key={flipKey} className="animate-fade-in">{card}</div>
+        : <React.Fragment key={flipKey}>{card}</React.Fragment>;
     });
 
   return (
@@ -551,22 +634,23 @@ export default function CasinoHoldemGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleFold}
-                    className="px-3.5 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 border border-rose-500/70 text-white font-black text-xs cursor-pointer transition-all active:scale-95"
+                    disabled={dealing}
+                    className="px-3.5 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed border border-rose-500/70 text-white font-black text-xs cursor-pointer transition-all active:scale-95"
                   >
                     Fold <Key>F</Key>
                   </button>
                   <button
                     type="button"
                     onClick={handleCall}
-                    disabled={callCost > bankroll}
+                    disabled={dealing || callCost > bankroll}
                     className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                      callCost > bankroll
+                      dealing || callCost > bankroll
                         ? 'bg-stone-800 text-stone-500 border border-stone-700 cursor-not-allowed'
                         : 'bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-stone-950 active:scale-95'
                     }`}
                   >
                     <Play size={14} />
-                    <span>Call {money(callCost)}</span>
+                    <span>{dealing ? 'Dealing…' : `Call ${money(callCost)}`}</span>
                   </button>
                 </div>
               </>

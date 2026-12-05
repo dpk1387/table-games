@@ -292,16 +292,16 @@ export default function Crazy4PokerGame({ ctx }) {
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase tracking-widest text-pink-300 font-black">Play wager</span>
                   <span className="text-[10px] font-mono text-pink-300/70">
-                    1x = {money(ante)} · max {maxMult}x = {money(ante * maxMult)}
+                    {maxMult > 1 ? `1x = ${money(ante)} · max ${maxMult}x = ${money(ante * maxMult)}` : `1x = ${money(ante)} (max 1x)`}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {[1, 2, 3].map((mult) => (
+                  {[1, 2, 3].filter((mult) => mult <= maxMult).map((mult) => (
                     <button
                       key={mult}
                       type="button"
                       onClick={() => handleC4Play(mult)}
-                      disabled={mult > maxMult || (ante + sideSum + ante * mult) > bankroll}
+                      disabled={(ante + sideSum + ante * mult) > bankroll}
                       className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 disabled:border-slate-800 border border-amber-300/60 text-slate-950 font-black text-[11px] shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
                     >
                       Play {mult}x
@@ -414,7 +414,7 @@ export default function Crazy4PokerGame({ ctx }) {
             </div>
           ) : (
             <div className="flex items-center justify-between bg-[#1a0410] px-3 py-2 rounded-xl border border-pink-800/80 text-xs font-mono text-pink-200">
-              <span>{c4Dealing ? 'Dealing cards...' : <>Play 1x–{maxMult}x to stay in, or Fold<Key>F</Key></>}</span>
+              <span>{c4Dealing ? 'Dealing cards...' : <>Play {maxMult > 1 ? `1x–${maxMult}x` : '1x'} to stay in, or Fold<Key>F</Key></>}</span>
               <span className="font-black text-amber-300">
                 Total In: {money(ante + sideSum + (c4Bets.play || 0))}
               </span>

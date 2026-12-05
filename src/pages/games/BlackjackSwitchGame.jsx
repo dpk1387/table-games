@@ -17,7 +17,7 @@ const DEALER_CARD_MS = 500;
 const EMPTY_HAND = () => ({ cards: [], bet: 0, isDoubled: false, isSplit: false, isNatural: false, fromSplitAces: false });
 
 export default function BlackjackSwitchGame({ ctx }) {
-  const { bankroll, currentBjTier, heistMaxSideBet = null, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
+  const { bankroll, currentBjTier, heistMaxSideBet = null, heistQuarantined = false, isAdvantage, isUnfair, isRigged, money, recordRound, onPhaseChange, trackChallenge } = ctx;
 
   const [phase, setPhase] = useState('betting');
   const [wager, setWager] = useState(0);
@@ -239,6 +239,13 @@ export default function BlackjackSwitchGame({ ctx }) {
     if (superVal + pushVal + base * 2 > bankroll) {
       setError('Bankroll does not cover the main wagers and side bets.');
       return;
+    }
+
+    if (heistQuarantined) {
+      if (superVal < sideMax || pushVal < sideMax) {
+        setError(`Quarantine active: Maximum bet of ${money(sideMax)} is required on both Super Match and Push 22 side bets.`);
+        return;
+      }
     }
 
     setError('');

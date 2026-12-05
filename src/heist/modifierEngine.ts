@@ -12,6 +12,10 @@ import {
   VAULT_UNLOCK_THRESHOLD,
   getScoutCost,
 } from './config';
+import { CLUBS_WING_OBJECTIVE_TARGETS } from './evaluators/clubsWing';
+import { DIAMONDS_WING_OBJECTIVE_TARGETS } from './evaluators/diamondsWing';
+import { HEARTS_WING_OBJECTIVE_TARGETS } from './evaluators/heartsWing';
+import { SPADES_OBJECTIVE_TARGETS } from './evaluators/spadesWing';
 import type {
   CurseId,
   GameObjectiveProgress,
@@ -25,6 +29,12 @@ import type {
 
 const WINGS: readonly WingId[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 const OBJECTIVE_TYPES: readonly ObjectiveType[] = ['A', 'B', 'C', 'D'];
+const DEFAULT_OBJECTIVE_TARGETS: Record<string, Record<ObjectiveType, number>> = {
+  ...SPADES_OBJECTIVE_TARGETS,
+  ...HEARTS_WING_OBJECTIVE_TARGETS,
+  ...CLUBS_WING_OBJECTIVE_TARGETS,
+  ...DIAMONDS_WING_OBJECTIVE_TARGETS,
+};
 
 export interface EffectiveLimits {
   wingId: WingId;
@@ -154,8 +164,8 @@ export function getEffectiveLimits(
 
     for (const eqSpot of rule.equalToMainSpots) {
       const cap = Math.min(maxBet, refMain);
-      // Spanish 21 Match the Dealer is an optional side bet; Crazy 4 Super Bonus & DJ Wild Blind match Ante.
-      const isOptionalSide = gameId === 'spanish21';
+      // Spanish 21 Match the Dealer and Casino Hold'em AA Bonus are optional side bets; Crazy 4 Super Bonus & DJ Wild Blind match Ante.
+      const isOptionalSide = gameId === 'spanish21' || gameId === 'casinoholdem';
       const effectiveEqCap =
         sideBetLock && isOptionalSide ? Math.min(cap, CURSE_VALUES.side_bet_lock_cap) : cap;
       sideBetSpots[eqSpot] = effectiveEqCap;
@@ -363,7 +373,9 @@ function adjustWingObjectiveTargets(
       const prog = updatedGame[objType];
       if (!prog || prog.completed) continue;
 
-      const remaining = Math.max(0, prog.target - prog.current);
+      const baseTarget =
+        prog.target > 0 ? prog.target : (DEFAULT_OBJECTIVE_TARGETS[gameId]?.[objType] ?? 0);
+      const remaining = Math.max(0, baseTarget - prog.current);
       if (remaining <= 0) continue;
 
       if (mode === 'relief') {
@@ -371,7 +383,7 @@ function adjustWingObjectiveTargets(
         if (reduction > 0) {
           updatedGame[objType] = {
             ...prog,
-            target: Math.max(prog.current + 1, prog.target - reduction),
+            target: Math.max(prog.current + 1, baseTarget - reduction),
           };
         }
       } else {
@@ -379,7 +391,7 @@ function adjustWingObjectiveTargets(
         if (increase > 0) {
           updatedGame[objType] = {
             ...prog,
-            target: prog.target + increase,
+            target: baseTarget + increase,
           };
         }
       }

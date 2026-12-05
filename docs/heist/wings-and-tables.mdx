@@ -1,30 +1,31 @@
 ---
 title: "Wings, Tables & Limits"
-description: "How all 21 casino games map across Spades, Hearts, Clubs, and Diamonds in House Deck Heist, plus autoplay and side-bet caps."
+description: "How all 23 casino games map across Spades, Hearts, Clubs, and Diamonds in House Deck Heist, plus autoplay and side-bet caps."
 ---
 
-Each seeded Heist run selects **20 active tables** (5 per Wing) from the casino's 21 games. Every table uses **`5–25`** base main wagers (`1`, `5`, `25` chip denominations) unless modified by **High-Roller Ceiling (`+10` max)**, **Min Bet Hike (`+5` min)**, or **Bet Ceiling Drop (`-5` max)**.
+Each seeded Heist run selects **20 active tables** (5 per Wing) from the casino's 23 games. **Blackjack**, **Baccarat**, **Roulette**, and **Craps** are pinned core tables that are guaranteed in every run and never excluded during drafting. Every table uses **`5–25`** base main wagers (`1`, `5`, `25` chip denominations) unless modified by **High-Roller Ceiling (`+10` max)**, **Min Bet Hike (`+5` min)**, or **Bet Ceiling Drop (`-5` max)**.
 
 ## ♠ Spades Wing — Blackjack Variants
 
-All 5 Blackjack variants always appear in **Spades**:
+**Blackjack** is always active in every run, joined by **4 of these remaining 5 Blackjack variants** drafted per seed (1 variant sits out for that run):
 
 | Table | Autoplay | Native Side-Bet Caps |
 | :--- | :--- | :--- |
-| **Blackjack** | No | **Perfect Pairs** & **21+3** up to `50%` of table max; **777**, **Buster**, **Lucky Lucky** up to `25%`. |
+| **Blackjack** *(Always Included)* | No | **Perfect Pairs** & **21+3** up to `50%` of table max; **777**, **Buster**, **Lucky Lucky** up to `25%`. |
 | **Free Bet Blackjack** | No | **TriLux** up to `50%` of table max; **Pot of Gold** up to `20%`. |
 | **Spanish 21** | No | **Match the Dealer** capped at your active seat main wager (up to table max). |
 | **Blackjack Switch** | No | **Super Match** & **Push 22** each up to `75%` of table max. |
 | **Double Down Madness** | No | **Push 22**, **Matchmaker**, **House Money** up to `25%` of table max; **War** up to `100%`. |
+| **Power Blackjack** | No | **21+3** up to `50%` of table max; **Any Pair**, **Hot 3**, **Bust It** up to `25%`. |
 
 ## ♥ Hearts Wing — Table & Dice
 
-**Hearts** always contains the 4 core Table & Dice games plus **Casino War**:
+**Hearts** always keeps core staples **Baccarat**, **Roulette**, and **Craps** active alongside **Sic Bo** and **Casino War**:
 
 | Table | Autoplay | Native Spot & Side-Bet Caps |
 | :--- | :--- | :--- |
 | **Baccarat** | Yes | **Cover All** `100%`; **Panda 8**, **Heavenly 9**, **Dragon Bonus**, **Pairs** `50%`; **Fortune 7**, **Blazing 7s** `25%`; **Perfect Pair** `20%` of table max. |
-| **Roulette** | Yes | Inside chips min `1`, total spin min `5`. Caps scale by spot: `5%` Straight/Green, `10%` Split, `15%` Street/Trio, `20%` Corner/First 4/Basket, `30%` Six Line, `50%` Dozen/Column, `100%` Even Money. |
+| **Roulette** | Yes | Inside chips min `1`, total spin min `5`. Caps scale by spot: `16%` Straight/Green (`4`), `28%` Split (`7`), `48%` Street/Trio (`12`), `68%` Corner/First 4/Basket (`17`), `100%` Six Line (`25`). |
 | **Craps** | No | Line/Place/Field up to `100%` of table max; **Center Props & Hardways** up to `10%`; **All Small / Tall / Make 'Em All** up to `5%`. |
 | **Sic Bo** | Yes | All board spots accept `1` chip up to `100%` of table max (`5` total spin min); no separate side bets. |
 | **Casino War** | Yes | **Tie** side bet up to `100%` of table max. |
@@ -33,7 +34,7 @@ In Heist, **Roulette** locks the outside layout: even-money, dozen and column be
 
 ## ♣ Clubs Wing — House Poker
 
-All 5 house-banked poker games always appear in **Clubs**:
+Each seed drafts **5 of these 6 house-banked poker games** for **Clubs** (1 game sits out for that run):
 
 | Table | Autoplay | Native Side-Bet Caps |
 | :--- | :--- | :--- |
@@ -41,9 +42,10 @@ All 5 house-banked poker games always appear in **Clubs**:
 | **3 Card Poker** | No | **Pair Plus** up to `15%` of table max; **6-Card Bonus** up to `10%`. |
 | **Caribbean Stud** | No | No side bets (**Ante** and `2x` **Raise** only). |
 | **Crazy 4 Poker** | No | **Super Bonus** matches Ante (up to table max); **Queens Up** & **DiamondZ** up to `50%` of table max. |
-| **High Card Flush** | No | **Flush Bonus** up to `50%` of table max; **Straight Flush Bonus** up to `25%`. |
+| **Casino Hold'em** | No | **AA Bonus** capped at your active Ante wager (up to table max). |
+| **Mississippi Stud** | No | **3 Card Bonus** up to `100%` of table max. |
 
-## ♦ Diamonds Wing — Stud, Pai Gow & Specialty
+## ♦ Diamonds Wing — Flush, Pai Gow & Specialty
 
 Each seed drafts **5 of these 6 games** for **Diamonds** (1 game sits out for that run):
 
@@ -51,9 +53,9 @@ Each seed drafts **5 of these 6 games** for **Diamonds** (1 game sits out for th
 | :--- | :--- | :--- |
 | **DJ Wild Poker** | No | **Blind** matches Ante (up to table max); **Trips** up to `50%`; **Two-Way Bad Beat** up to `25%`. |
 | **Face Up Pai Gow** | No | **Ace-High** up to `50%` of table max; **Fortune Bonus** up to `25%`. |
-| **Mississippi Stud** | No | **3 Card Bonus** up to `100%` of table max. |
+| **High Card Flush** | No | **Flush Bonus** up to `50%` of table max; **Straight Flush Bonus** up to `25%`. |
 | **Let It Ride** | No | **3 Card Bonus** up to `100%` of table max. |
-| **Video Poker** | No | No side bets (`1–5` coins per hand within table wager limits). |
+| **Video Poker** | No | No side bets (`1–5` coins per hand at `5` units per coin, `5–25`). |
 | **Keno** | Yes | No side bets (single ticket wager). |
 
 <Note>
