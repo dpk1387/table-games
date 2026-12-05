@@ -245,7 +245,7 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
 // ============================================================================
 export const ROULETTE_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 50,
-  B: 4,
+  B: 5,
   C: 25,
   D: 12,
 };
@@ -265,15 +265,6 @@ const ROULETTE_INSIDE_TYPES = new Set([
 function normalizeRouletteNum(n: unknown): string {
   if (n == null) return '';
   return String(n).trim();
-}
-
-function getRouletteDozen(winStr: string): 1 | 2 | 3 | null {
-  if (winStr === '0' || winStr === '00' || winStr === '000') return null;
-  const num = Number(winStr);
-  if (!Number.isInteger(num) || num < 1 || num > 36) return null;
-  if (num <= 12) return 1;
-  if (num <= 24) return 2;
-  return 3;
 }
 
 function isDoubleZeroBasketBet(bet: RouletteBetLike, outcome: Record<string, unknown>): boolean {
@@ -361,57 +352,18 @@ export const rouletteEvaluator: GameEvaluatorFn = (
     ticksA = straightWon ? 2 : 1;
   }
 
-  // B [4]: Hit a straight-up number in all 3 Dozens, 4 separate times (<= 2 straight-ups/spin;
-  // +2 if every hit in the cycle used only 1 straight-up on the board), tracked in metadata
-  let ticksB = 0;
-  let metaUpdateB: Record<string, unknown> | undefined;
-  const dozen = getRouletteDozen(winStr);
-  const straightHitWithTwoOrLess =
-    straightNumbers.size >= 1 &&
-    straightNumbers.size <= 2 &&
-    straightNumbers.has(winStr);
+  // B [5]: Profit at least 100 chips on a single spin (profit, not turnover)
+  const spinNet = Math.round(
+    typeof outcome.netWin === 'number'
+      ? outcome.netWin
+      : typeof outcome.netProfit === 'number'
+        ? outcome.netProfit
+        : Number(outcome.totalPayout ?? 0) - Number(outcome.totalWager ?? 0),
+  );
+  const ticksB = spinNet >= 100 ? 1 : 0;
 
-  if (dozen !== null && straightHitWithTwoOrLess) {
-    const prevMeta = currentObjectives?.B?.metadata ?? {};
-    const hadAnyDozen = Boolean(prevMeta.d1 || prevMeta.d2 || prevMeta.d3);
-    let d1 = Boolean(prevMeta.d1);
-    let d2 = Boolean(prevMeta.d2);
-    let d3 = Boolean(prevMeta.d3);
-    let allSingleStraight = hadAnyDozen
-      ? typeof prevMeta.allSingleStraight === 'boolean'
-        ? prevMeta.allSingleStraight
-        : true
-      : true;
-
-    allSingleStraight = allSingleStraight && straightNumbers.size === 1;
-
-    if (dozen === 1) d1 = true;
-    else if (dozen === 2) d2 = true;
-    else if (dozen === 3) d3 = true;
-
-    if (d1 && d2 && d3) {
-      ticksB = allSingleStraight ? 2 : 1;
-      metaUpdateB = {
-        d1: false,
-        d2: false,
-        d3: false,
-        allSingleStraight: true,
-        cyclesCompleted:
-          (typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0) + 1,
-      };
-    } else {
-      metaUpdateB = {
-        d1,
-        d2,
-        d3,
-        allSingleStraight,
-        cyclesCompleted:
-          typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0,
-      };
-    }
-  }
-
-  // C [25]: Win spins hitting 2+ overlapping inside bets covering <= 6 numbers (+2 on 0/00/000)
+  // C [25]: Win a spin with 2+ different inside bets on the winning number,
+  //         while covering at most 6 numbers on the board (+2 on a 0/00/000 win)
   let ticksC = 0;
   if (allCoveredNumbers.size > 0 && allCoveredNumbers.size <= 6) {
     const distinctWinningSpots = new Set(
@@ -449,7 +401,6 @@ export const rouletteEvaluator: GameEvaluatorFn = (
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
-    metadataUpdates: metaUpdateB ? { B: metaUpdateB } : undefined,
   });
 };
 
@@ -775,13 +726,12 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // D [12]: Win rolls on a Double bet, an Any Triple, or a Specific Triple
-  //         (a Specific Triple counts as 2). Two winning Doubles in one roll is
-  //         impossible in Sic Bo (a roll holds at most one pair), so a single
-  //         Double win counts as 1.
+  // D [12]: Win rolls on two Combo bets in the same hand, an Any Triple, or a
+  //         Specific Triple (a Specific Triple counts as 2). A roll of three
+  //         different dice wins the three possible Combos at once.
   let ticksD = 0;
-  const doubleWins = winningBets.filter(
-    (b) => String(b.type ?? '').toLowerCase() === 'double',
+  const comboWins = winningBets.filter(
+    (b) => String(b.type ?? '').toLowerCase() === 'combo',
   ).length;
   const specificTripleWon = winningBets.some(
     (b) => String(b.type ?? '').toLowerCase() === 'triple',
@@ -789,7 +739,7 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
 
   if (specificTripleWon) {
     ticksD = 2;
-  } else if (anyTripleWon || doubleWins >= 1) {
+  } else if (anyTripleWon || comboWins >= 2) {
     ticksD = 1;
   }
 
@@ -798,6 +748,175 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
   });
 };
 
+function normalizeCardRank(rank: unknown): string {
+  if (rank == null) return '';
+  return String(rank).trim().toUpperCase();
+}
+
+function rankValueNoJokerAsAce(rank: unknown): number {
+  const r = normalizeCardRank(rank);
+  if (r === 'A') return 14;
+  if (r === 'K') return 13;
+  if (r === 'Q') return 12;
+  if (r === 'J') return 11;
+  const n = Number(r);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function readNum(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  return fallback;
+}
+
+// ============================================================================
+// 10. Casino War (Hearts Wing)
+// ============================================================================
+export const CASINOWAR_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 175,
+  B: 6,
+  C: 25,
+  D: 10,
+};
+
+function readWarCardRank(
+  cardOrVal: unknown,
+  fallbackRankVal: unknown = 0,
+): number {
+  if (typeof fallbackRankVal === 'number' && fallbackRankVal > 0) {
+    return Math.trunc(fallbackRankVal);
+  }
+  if (cardOrVal && typeof cardOrVal === 'object') {
+    return rankValueNoJokerAsAce((cardOrVal as CardLike).rank);
+  }
+  return rankValueNoJokerAsAce(cardOrVal);
+}
+
+export const casinowarEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
+  const pRank = readWarCardRank(
+    outcome.playerCard ?? outcome.pCard,
+    outcome.pRank ?? outcome.playerRank ?? outcome.rank,
+  );
+  const dRank = readWarCardRank(
+    outcome.dealerCard ?? outcome.dCard,
+    outcome.dRank ?? outcome.dealerRank,
+  );
+  const wpRank = readWarCardRank(
+    outcome.warPlayerCard ?? outcome.warPlayer,
+    outcome.wpRank ?? outcome.warPlayerRank,
+  );
+  const wdRank = readWarCardRank(
+    outcome.warDealerCard ?? outcome.warDealer,
+    outcome.wdRank ?? outcome.warDealerRank,
+  );
+
+  const summaryText = String(outcome.summaryText ?? '').toUpperCase();
+  const isUnfair = Boolean(outcome.isUnfair ?? outcome.isUnfairMode);
+
+  const isTie =
+    typeof outcome.isTie === 'boolean'
+      ? outcome.isTie
+      : pRank > 0 && dRank > 0
+        ? pRank === dRank
+        : summaryText.startsWith('WAR') || summaryText === 'SURRENDERED';
+
+  const surrendered = Boolean(
+    outcome.surrendered ?? summaryText === 'SURRENDERED',
+  );
+
+  const wentToWar = Boolean(
+    outcome.wentToWar ??
+      (!surrendered &&
+        (outcome.warOutcome != null ||
+          wpRank > 0 ||
+          wdRank > 0 ||
+          summaryText.startsWith('WAR'))),
+  );
+
+  let warOutcome: 'win' | 'loss' | null = null;
+  if (outcome.warOutcome === 'win' || outcome.warOutcome === 'loss') {
+    warOutcome = outcome.warOutcome;
+  } else if (typeof outcome.warWon === 'boolean' && wentToWar) {
+    warOutcome = outcome.warWon ? 'win' : 'loss';
+  } else if (wentToWar) {
+    if (summaryText === 'WAR WON' || summaryText === 'WAR TIED · RAISE PAID') {
+      warOutcome = 'win';
+    } else if (summaryText === 'WAR LOST') {
+      warOutcome = 'loss';
+    } else if (wpRank > 0 && wdRank > 0) {
+      const dealerWinsWar = wdRank > wpRank || (wdRank === wpRank && isUnfair);
+      warOutcome = dealerWinsWar ? 'loss' : 'win';
+    }
+  }
+
+  const mainNet = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
+  const wonRegularMain =
+    !isTie &&
+    !wentToWar &&
+    !surrendered &&
+    (pRank > 0 && dRank > 0
+      ? pRank > dRank
+      : summaryText === 'PLAYER WINS' ||
+        outcome.won === true ||
+        outcome.mainWon === true ||
+        (Number.isFinite(mainNet) && mainNet > 0));
+
+  const wonWar = wentToWar && warOutcome === 'win';
+  const wonMain = wonRegularMain || wonWar;
+
+  // A [175]: Win 175 main hands (winning a War counts as 3)
+  const ticksA = wonWar ? 3 : wonRegularMain ? 1 : 0;
+
+  // B [6]: Win 6 Wars that tie again on a 10, J, Q, K or A
+  const warTiedAgain =
+    outcome.warTieAgain === true ||
+    summaryText === 'WAR TIED · RAISE PAID' ||
+    (wpRank > 0 && wdRank > 0 && wpRank === wdRank);
+  const secondTieRank = wpRank > 0 ? wpRank : wdRank;
+  const ticksB =
+    wonWar && warTiedAgain && secondTieRank >= 10 && secondTieRank <= 14
+      ? 1
+      : 0;
+
+  // C [25]: Win 25 momentum combos (3 main wins in a row, or a War on 10 or a Face Card)
+  const prevMainWinStreak = readInt(
+    currentObjectives?.C?.metadata?.mainWinStreak,
+    0,
+  );
+  let nextMainWinStreak = 0;
+  let streakComboTicks = 0;
+  if (wonMain) {
+    const accumulated = prevMainWinStreak + 1;
+    streakComboTicks = Math.floor(accumulated / 3);
+    nextMainWinStreak = accumulated % 3;
+  }
+
+  const tieCardRank = pRank > 0 ? pRank : dRank;
+  const warOn10OrFaceCard =
+    wonWar && tieCardRank >= 10 && tieCardRank <= 13;
+
+  const ticksC = streakComboTicks + (warOn10OrFaceCard ? 1 : 0);
+
+  // D [10]: Win 5 Wars after tying on a 2, 3 or 4 (each counts as 2),
+  //         or surrender 10 times after tying on a 10–A
+  let ticksD = 0;
+  if (wonWar && tieCardRank >= 2 && tieCardRank <= 4) {
+    ticksD = 2;
+  } else if (isTie && surrendered && tieCardRank >= 10 && tieCardRank <= 14) {
+    ticksD = 1;
+  }
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+    resetStreaks: wonMain ? undefined : ['C'],
+    metadataUpdates: {
+      C: { mainWinStreak: nextMainWinStreak },
+    },
+  });
+};
+
+
 export const HEARTS_WING_OBJECTIVE_TARGETS: Readonly<
   Record<string, Record<ObjectiveType, number>>
 > = {
@@ -805,6 +924,7 @@ export const HEARTS_WING_OBJECTIVE_TARGETS: Readonly<
   roulette: ROULETTE_OBJECTIVE_TARGETS,
   craps: CRAPS_OBJECTIVE_TARGETS,
   sicbo: SICBO_OBJECTIVE_TARGETS,
+  casinowar: CASINOWAR_OBJECTIVE_TARGETS,
 };
 
 export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -812,4 +932,5 @@ export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> =
   roulette: rouletteEvaluator,
   craps: crapsEvaluator,
   sicbo: sicboEvaluator,
+  casinowar: casinowarEvaluator,
 };

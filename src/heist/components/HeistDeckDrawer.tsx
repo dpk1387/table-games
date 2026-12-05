@@ -5,6 +5,7 @@ import {
   Lock,
   ScrollText,
   ShieldAlert,
+  ShoppingBag,
   Trash2,
   Unlock,
   X,
@@ -23,9 +24,12 @@ import type {
   CurseId,
   HeistRunState,
   PerkId,
+  ShopItemId,
   VaultRank,
   WingId,
 } from '../types';
+import type { ShopTarget } from '../shop';
+import HeistShopPanel from './HeistShopPanel';
 import type { WingEffectsSummary } from '../useHeistRun';
 import {
   CURSE_META,
@@ -38,7 +42,7 @@ import {
   getCardScoutCost,
 } from './HeistHudBar';
 
-type DrawerTab = 'wings' | 'vault' | 'log';
+type DrawerTab = 'wings' | 'vault' | 'log' | 'shop';
 
 const VAULT_WAVES: readonly VaultRank[] = ['Q', 'K', 'A'];
 const WING_TOGGLE_ORDER: readonly WingId[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -54,6 +58,7 @@ export interface HeistDeckDrawerProps {
   activeWingEffects: Record<WingId, WingEffectsSummary>;
   onScoutCard: (cardId: string) => void;
   onToggleEquipVaultCard: (cardId: string) => void;
+  onBuyShopItem: (itemId: ShopItemId, target?: ShopTarget) => void;
   onSelectGame?: (gameId: string) => void;
   onAbandonRun: () => void;
 }
@@ -69,6 +74,7 @@ export default function HeistDeckDrawer({
   activeWingEffects,
   onScoutCard,
   onToggleEquipVaultCard,
+  onBuyShopItem,
   onSelectGame,
   onAbandonRun,
 }: HeistDeckDrawerProps) {
@@ -227,6 +233,18 @@ export default function HeistDeckDrawer({
           >
             <ScrollText size={13} />
             Dealer Log ({runState.dealerLog.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('shop')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+              activeTab === 'shop'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-[#161f1a] hover:bg-[#1e2a23] text-slate-200'
+            }`}
+          >
+            <ShoppingBag size={13} />
+            Shop
           </button>
         </div>
       </div>
@@ -477,6 +495,17 @@ export default function HeistDeckDrawer({
                                           <div className="text-[11px] text-slate-500 mt-0.5 truncate">
                                             Hidden rank, suit &amp; effect
                                           </div>
+                                          {card.isPolarityRevealed && (
+                                            <div
+                                              className={`text-[10px] font-black mt-0.5 ${
+                                                card.kind === 'curse'
+                                                  ? 'text-rose-300'
+                                                  : 'text-emerald-300'
+                                              }`}
+                                            >
+                                              {card.kind === 'curse' ? 'Curse' : 'Perk'} (effect hidden)
+                                            </div>
+                                          )}
                                         </>
                                       )}
                                     </div>
@@ -515,6 +544,10 @@ export default function HeistDeckDrawer({
                   </div>
                 )}
               </div>
+            )}
+
+            {activeTab === 'shop' && (
+              <HeistShopPanel runState={runState} onBuy={onBuyShopItem} />
             )}
 
             {activeTab === 'vault' && (

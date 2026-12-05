@@ -16,7 +16,8 @@ import {
 } from './modifierEngine';
 import { adaptGameResultToHeistOutcome } from './roundAdapter';
 import { createNewHeistRun } from './runGenerator';
-import type { CurseId, HeistRunState, PerkId, WingId } from './types';
+import { buyShopItem, type ShopTarget } from './shop';
+import type { CurseId, HeistRunState, PerkId, ShopItemId, WingId } from './types';
 
 export const HEIST_RUN_STORAGE_KEY = 'heist_run_v1';
 
@@ -45,6 +46,7 @@ export interface UseHeistRunResult {
   clearRun: () => void;
   scoutCard: (cardId: string) => HeistRunState | null;
   toggleEquipVaultCard: (cardId: string) => HeistRunState | null;
+  buyShop: (itemId: ShopItemId, target?: ShopTarget) => HeistRunState | null;
   checkWager: (
     gameId: string,
     mainBet: number,
@@ -86,7 +88,17 @@ function loadStoredHeistRun(): HeistRunState | null {
     const raw = window.localStorage.getItem(HEIST_RUN_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isValidStoredRunState(parsed) ? parsed : null;
+    if (!isValidStoredRunState(parsed)) return null;
+    // Runs saved before the Shop existed get an empty ledger.
+    return {
+      ...parsed,
+      shop: parsed.shop ?? {
+        purchases: {},
+        pairPeekExempt: [],
+        revealedPairGameIds: [],
+        pendingQuarantineRounds: 0,
+      },
+    };
   } catch {
     return null;
   }
@@ -263,6 +275,17 @@ export function useHeistRun(): UseHeistRunResult {
     [commitState],
   );
 
+  const buyShop = useCallback(
+    (itemId: ShopItemId, target?: ShopTarget): HeistRunState | null => {
+      const current = runStateRef.current;
+      if (!current) return null;
+      const result = buyShopItem(current, itemId, target);
+      if (result.state === current) return current;
+      return commitState(result.state);
+    },
+    [commitState],
+  );
+
   const checkWager = useCallback(
     (
       gameId: string,
@@ -323,6 +346,7 @@ export function useHeistRun(): UseHeistRunResult {
     clearRun,
     scoutCard,
     toggleEquipVaultCard,
+    buyShop,
     checkWager,
     recordRound,
     unlockedBaseCount,

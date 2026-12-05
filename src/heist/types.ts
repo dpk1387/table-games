@@ -31,6 +31,8 @@ export interface BaseDeckCard {
   effectId: PerkId | CurseId;
   isRevealed: boolean;
   isUnlocked: boolean;
+  /** Polarity Reveal shows whether a face-down card is a perk or a curse, not its effect. */
+  isPolarityRevealed?: boolean;
 }
 
 export type ObjectiveType = 'A' | 'B' | 'C' | 'D';
@@ -90,6 +92,31 @@ export interface HeistRunState {
     lockdownActive: boolean;
   };
   dealerLog: HeistDealerLogEntry[];
+  shop: HeistShopState;
+}
+
+export type ShopItemId =
+  | 'blind_pull'
+  | 'wing_call'
+  | 'polarity_reveal'
+  | 'curse_reroll'
+  | 'pair_reveal'
+  | 'target_trim'
+  | 'quarantine_bailout'
+  | 'pair_peek'
+  | 'mystery_vault';
+
+export type ShopCategory = 'cards' | 'board' | 'shortcuts' | 'other';
+
+export interface HeistShopState {
+  /** Times each Shop item has been bought this run. */
+  purchases: Partial<Record<ShopItemId, number>>;
+  /** Objectives that no longer need their pair partner to claim the card. */
+  pairPeekExempt: Array<{ gameId: string; type: ObjectiveType }>;
+  /** Games whose objective pairings are visible in the deck drawer. */
+  revealedPairGameIds: string[];
+  /** Rounds of quarantine the next game played will carry (Mystery Envelope). */
+  pendingQuarantineRounds: number;
 }
 
 export type NativeSideBetRuleKind =

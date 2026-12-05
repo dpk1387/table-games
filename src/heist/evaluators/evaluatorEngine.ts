@@ -137,11 +137,11 @@ function getWingTotalTicks(state: HeistRunState, wingId: WingId): number {
   return sum;
 }
 
-function getTotalRoundsPlayed(state: HeistRunState): number {
+export function getTotalRoundsPlayed(state: HeistRunState): number {
   return WINGS.reduce((sum, w) => sum + (state.wings[w]?.pushSaveCounter ?? 0), 0);
 }
 
-function appendDealerLogs(
+export function appendDealerLogs(
   existing: readonly HeistDealerLogEntry[],
   round: number,
   messages: readonly string[],
@@ -348,20 +348,7 @@ export function evaluateRound(
     },
   };
 
-  // Each hosted card unlocks only when both objectives of its seeded pair are complete.
-  const hostedCards = nextState.baseCards
-    .filter((c) => c.hostedOnGameId === gameId)
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const objectivePairs = getGameObjectivePairs(nextState, gameId);
-
-  objectivePairs.forEach((pair, idx) => {
-    const card = hostedCards[idx];
-    if (!card || card.isUnlocked) return;
-    const pairComplete = pair.every((objType) => updatedGameObjectives[objType]?.completed);
-    if (pairComplete) {
-      nextState = unlockBaseCard(nextState, card.id);
-    }
-  });
+  nextState = applyObjectiveCardUnlocks(nextState, gameId);
 
   if (evalResult.logEvents && evalResult.logEvents.length > 0) {
     nextState = {
@@ -376,6 +363,38 @@ export function evaluateRound(
   }
 
   return nextState;
+}
+
+/**
+ * Unlocks each hosted card whose seeded objective pair is complete. A Pair Peek
+ * purchase exempts one objective from its pair, so the partner alone claims the card.
+ */
+export function applyObjectiveCardUnlocks(
+  state: HeistRunState,
+  gameId: string,
+): HeistRunState {
+  const objectives = state.gameObjectives[gameId];
+  if (!objectives) return state;
+
+  const hostedCards = state.baseCards
+    .filter((c) => c.hostedOnGameId === gameId)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const objectivePairs = getGameObjectivePairs(state, gameId);
+  const exempt = (state.shop?.pairPeekExempt ?? [])
+    .filter((e) => e.gameId === gameId)
+    .map((e) => e.type);
+
+  let next = state;
+  objectivePairs.forEach((pair, idx) => {
+    const card = hostedCards[idx];
+    if (!card || card.isUnlocked) return;
+    const required = pair.filter((objType) => !exempt.includes(objType));
+    const pairComplete = required.every((objType) => objectives[objType]?.completed);
+    if (pairComplete) {
+      next = unlockBaseCard(next, card.id);
+    }
+  });
+  return next;
 }
 
 /**
