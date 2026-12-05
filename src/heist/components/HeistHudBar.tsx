@@ -155,16 +155,16 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   Record<string, Record<ObjectiveType, string>>
 > = {
   blackjack: {
-    A: 'Stand 12–16 vs bust card',
+    A: '50 stiff wins + 50 wins',
     B: 'Natural blackjacks',
-    C: 'Win side bets',
+    C: 'Win 50 hands',
     D: 'Win doubles & splits',
   },
   freebet: {
     A: 'Win with free tokens',
     B: 'Token win vs 19–21',
-    C: 'Win Pot of Gold / TriLux',
-    D: 'Free double 11 vs A',
+    C: 'Win 50, 35 from Pot of Gold',
+    D: 'Win suboptimal doubles/splits',
   },
   spanish21: {
     A: 'Double-after-hit / Rescue',
@@ -198,39 +198,39 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   },
   craps: {
     A: 'Make pass / come points',
-    B: 'Hot shooter: 3+ points',
+    B: 'Make 3 points before 7-out',
     C: 'Win hardways / horn / All',
-    D: "Don't Pass 2/3 or any 7",
+    D: "Don't Come or any 7 (point)",
   },
   sicbo: {
     A: 'Win Big or Small',
     B: 'Exact sum 4, 5, 16, 17',
-    C: 'Win 2+ categories in a roll',
-    D: 'Big + Small + Doubles',
+    C: 'Win with under 4 bets placed',
+    D: 'Double / Any / Specific Triple',
   },
   ultimateth: {
-    A: 'Check & win via raise',
+    A: 'Win vs qualifying dealer',
     B: 'Flush+ at showdown',
     C: 'Win Trips',
     D: 'Win 4x with bottom-30%',
   },
   threecard: {
-    A: 'Beat Q-6-4+ dealer',
-    B: 'Three of a kind+',
+    A: 'Beat qualifying dealer',
+    B: 'Win main with trips+',
     C: 'Win Pair Plus / 6 Card',
     D: 'Raise & win J-high or worse',
   },
   caribbeanstud: {
-    A: 'Beat qualifying dealer',
+    A: 'Beat qualifier with 2 pair or worse',
     B: 'Two Pair+ vs Two Pair+',
     C: 'Trips+ vs qualifying dealer',
-    D: '2x win J-high vs 7–10 up',
+    D: '2x win with J-high or worse',
   },
   crazy4poker: {
     A: 'Win 1x with K-high+',
-    B: 'Win 3x with aces+',
+    B: 'Win 3x with flush+',
     C: 'Win Queens Up / DiamondZ',
-    D: 'Win 1x with J-high or worse',
+    D: 'Win 1x with Q-high or worse',
   },
   highcardflush: {
     A: 'Win with a 3–4 card flush',
@@ -246,9 +246,9 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   },
   paigow: {
     A: 'Sweep both hands',
-    B: 'Sweep after splitting Two Pair',
+    B: 'Sweep, keep a full house+',
     C: 'Win Ace-High / Fortune',
-    D: 'Sweep with a non-House-Way split',
+    D: 'Sweep keeping straight/flush',
   },
   mississippistud: {
     A: 'Hit Jacks or Better+',
@@ -266,13 +266,13 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
     A: 'Hit Two Pair to Flush',
     B: 'Hit Full House+',
     C: 'Draw to a paying hand',
-    D: 'Break a paying hand into FH+',
+    D: 'Win holding one low card',
   },
   keno: {
     A: 'Win 6+ spot tickets',
-    B: 'Catch 50%+ on 2-for-1+',
+    B: 'Win 3-for-1+ tickets',
     C: 'Win split top/bottom tickets',
-    D: 'Win 10+ spot with 0 catches',
+    D: 'Win 10-spot with 0 catches',
   },
   casinowar: {
     A: 'Win main hands',
@@ -287,13 +287,16 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
   Record<string, Partial<Record<ObjectiveType, string>>>
 > = {
   blackjack: {
+    A: 'Every win counts once; a win that stood on hard 12–16 against a dealer bust counts twice.',
     B: 'A natural is an ace plus any ten-value card on the first two cards; A♠ + J♠ counts as 2.',
+    C: 'Any winning hand counts toward the 50.',
     D: 'Qualifying doubles and splits: hard 4–8; soft 18–20 against a 9 through ace; 10s, 5s and 4s against a 7 through ace.',
   },
   freebet: {
     A: 'Free Bet tokens double and split for free on 9, 10 and 11; a round with 2+ token wins counts as 2.',
     B: 'Win a hand played with a Free Bet token against a dealer total of 19–21.',
-    D: 'Qualifying plays: free double on 11 vs an ace, hit hard 17, or hit soft 19.',
+    C: 'At least 35 of the 50 wins must come from Pot of Gold; TriLux wins count for at most 15.',
+    D: 'Win after doubling a hard 4–8 or hard 12+, or after splitting a pair of 10s.',
   },
   spanish21: {
     B: '5+ card hands and the 6-7-8 and 7-7-7 bonus hands.',
@@ -311,17 +314,20 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
     D: 'Win the lone double-zero basket bet covering 0, 00, 1, 2 and 3.',
   },
   craps: {
-    B: 'A hot shooter makes 3+ pass/come points before the 7-out.',
+    B: 'Make three points before the 7-out; five or more points in the streak counts as 2.',
+    D: "Win a Don't Come bet, or win Any 7 during the point phase.",
   },
   ultimateth: {
+    A: 'Only wins against a dealer who qualified (a pair or better) count.',
     D: 'Bottom-30% hole cards: suited 83s 82s 73s 72s 63s 62s 52s 43s 42s 32s; offsuit J3o J2o T5o T4o T3o T2o 95o 94o 93o 92o 86o 85o 84o 83o 76o 75o 74o 73o 72o 65o 64o 63o 62o 54o 53o 52o 43o 42o 32o.',
   },
   threecard: {
-    B: 'Three of a kind or better; a straight flush counts as 2 and a mini royal counts as 2.',
+    A: 'Any player hand beats a qualifying dealer; Q-6-4 is only the dealer\'s bar to qualify.',
+    B: 'Win the ante/play bet with three of a kind or better; a straight flush counts as 2 and a mini royal counts as 2.',
   },
   caribbeanstud: {
-    A: 'The dealer must qualify with ace-king or better (ace-king, any pair, or two pair+).',
-    D: 'Win a 2x raise with jack-high or worse against a dealer 7–10 upcard.',
+    A: 'Beat a dealer who qualified (ace-king or better) while holding two pair or worse yourself.',
+    D: 'Win after raising 2x with jack-high or worse.',
   },
   djwild: {
     B: 'Four of a kind or better; five of a kind and a wild royal count as 2.',
@@ -332,16 +338,18 @@ export const GAME_OBJECTIVE_DETAILS: Readonly<
     D: 'Win a War on a 2, 3 or 4, or surrender a 10–A tie.',
   },
   mississippistud: {
-    D: '3x on 3rd Street with an unpaired, unsuited hand worth 1 point or less.',
+    D: 'Win 8 hands after raising 3x on 3rd Street with an unpaired, unsuited hand worth 0 or 1 point.',
   },
   letitride: {
     D: 'Let Bet #1 ride with no pair and no three-flush, then win the hand.',
   },
   videopoker: {
-    D: 'Break a dealt paying pair or two pair and still make full house or better.',
+    B: 'A full house or four of a kind counts as 1; a straight flush or royal flush counts as 2.',
+    D: 'Win holding exactly one dealt card of rank 10 or lower.',
   },
   keno: {
-    D: 'Win a net-positive 10+ spot ticket that caught no numbers.',
+    B: 'A ticket pays at least 3-for-1.',
+    D: 'Win a net-positive 10-spot ticket that caught none of its numbers.',
   },
 };
 
