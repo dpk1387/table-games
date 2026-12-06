@@ -1,7 +1,7 @@
 import { Key } from '@/lib/shortcut';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
+import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, REDDOG_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
 import { SUIT_SYMBOL, getBjCutCard, getHiLoCountValue, create4DeckShoe, createSpanish21Shoe, createPowerBlackjackShoe, getHiLoCardValue, create6DeckShoe, create8DeckShoe, create1DeckShoe, cardValue, calculateHandTotal, canSplitCards, CardView } from '@/lib/casino/cards';
@@ -104,6 +104,7 @@ import DjWildPokerGame from './games/DjWildPokerGame';
 import BlackjackSwitchGame from './games/BlackjackSwitchGame';
 import DoubleDownMadnessGame from './games/DoubleDownMadnessGame';
 import CasinoHoldemGame from './games/CasinoHoldemGame';
+import RedDogGame from './games/RedDogGame';
 import { ddmRules } from '@/lib/casino/doubledownmadness';
 import VideoPokerGame from './games/VideoPokerGame';
 import PaiGowGame from './games/PaiGowGame';
@@ -1577,6 +1578,7 @@ export default function CasinoGames() {
   const currentBaccaratTier = heistTierFor('baccarat', BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0]);
   const currentSicboTier = heistTierFor('sicbo', SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0]);
   const currentKenoTier = heistTierFor('keno', KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0]);
+  const currentReddogTier = REDDOG_TABLE_TIERS.find((t) => t.id === tcpTierId) || REDDOG_TABLE_TIERS[0];
 
   // Every amount displayed at a table is formatted for that table's stake tier.
   const activeTier =
@@ -1591,6 +1593,7 @@ export default function CasinoGames() {
     : activeGame === 'sicbo' ? currentSicboTier
     : activeGame === 'keno' ? currentKenoTier
     : activeGame === 'letitride' ? currentLirTier
+    : activeGame === 'reddog' ? currentReddogTier
     : activeGame === 'caribbeanstud' ? currentCspTier
     : activeGame === 'casinoholdem' ? currentChTier
     : activeGame === 'crazy4poker' ? currentC4Tier
@@ -11130,6 +11133,19 @@ export default function CasinoGames() {
                       ? "Standard Craps · Push 2 on Pass · Push 11 on Don't Pass · Free Odds."
                       : "Standard Craps · Pass/Don't Pass · Field 12 (3:1) · Free Odds.",
                   },
+                  {
+                    key: 'reddog',
+                    name: 'Red Dog',
+                    accent: 'rose',
+                    badge: '52-Cards',
+                    blurb: isRigged
+                      ? 'Consecutive Ranks Lose · 2-Card Spread 3:1 · Pair 11:1 · 3 Side Bets.'
+                      : isUnfair
+                      ? 'No Raise on Spreads 7–11 · Pair 11:1 · Consecutive Ties · 3 Side Bets.'
+                      : isAdvantage
+                      ? 'Raise 1x–2x on Spreads 7–11 · Pair 11:1 · 5:1 to Even · 3 Side Bets.'
+                      : 'Gap 1–11 · 5:1 to Even · Pair 11:1 · Consecutive Ties · 3 Side Bets.',
+                  },
                 ],
               },
               {
@@ -12743,6 +12759,39 @@ export default function CasinoGames() {
                   <div>Flush Bonus Max: <span className="text-amber-400 font-bold">{money(sideBetCap(currentHcfTier, 50))}</span> · SF Bonus Max: <span className="text-amber-400 font-bold">{money(sideBetCap(currentHcfTier, 25))}</span></div>
                 </div>
               </div>
+                        ) : activeGame === 'reddog' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">1. Ante, Call &amp; Raise</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-rose-300">Ante:</strong> Mandatory bet before the two cards are dealt.</li>
+                    <li><strong className="text-rose-300">Spread:</strong> Ranks strictly between the two cards (5 and 9 = 3).</li>
+                    <li><strong className="text-rose-300">Call:</strong> Stand on the Ante and take the third card at {isRigged ? '3:1 to Even' : '5:1 to Even'}.</li>
+                    <li><strong className="text-rose-300">Raise:</strong> Add {isAdvantage ? '1x–2x' : 'up to 1x'} your Ante; blocked on spreads 7–11 at unfair tables.</li>
+                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Loses the Ante (rigged).' : 'Automatic push.'}</li>
+                    <li><strong className="text-rose-300">Pair:</strong> No raise allowed; third card matching pays 11:1, otherwise push.</li>
+                  </ul>
+                </div>
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">2. Main Paytable</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-rose-300">1-Card Spread:</strong> 5:1</li>
+                    <li><strong className="text-rose-300">2-Card Spread:</strong> {isRigged ? '3:1' : '4:1'}</li>
+                    <li><strong className="text-rose-300">3-Card Spread:</strong> 2:1</li>
+                    <li><strong className="text-rose-300">4–11 Card Spread:</strong> 1:1 (Even)</li>
+                    <li><strong className="text-rose-300">Pair + Match:</strong> 11:1</li>
+                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Lose' : 'Push'}</li>
+                  </ul>
+                </div>
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">3. Side Bets</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-rose-300">Red / Black:</strong> 3:1 when all three cards share a suit colour; 7:1 on one exact suit.</li>
+                    <li><strong className="text-rose-300">Pair / Trips:</strong> 5:1 for any pair among the three cards; 30:1 for three of a kind.</li>
+                    <li><strong className="text-rose-300">Narrow Spread:</strong> 4:1 when the opening two-card spread is 1–3.</li>
+                  </ul>
+                </div>
+              </div>
             ) : (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
@@ -13129,7 +13178,40 @@ export default function CasinoGames() {
                   </ul>
                 </div>
               </div>
-            ) : activeGame === 'caribbeanstud' ? (
+                        ) : activeGame === 'reddog' ? (
+              <div className="space-y-3 text-xs">
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">1. Ante, Call &amp; Raise</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-rose-300">Ante:</strong> Mandatory bet before the two cards are dealt.</li>
+                    <li><strong className="text-rose-300">Spread:</strong> Ranks strictly between the two cards (5 and 9 = 3).</li>
+                    <li><strong className="text-rose-300">Call:</strong> Stand on the Ante and take the third card at {isRigged ? '3:1 to Even' : '5:1 to Even'}.</li>
+                    <li><strong className="text-rose-300">Raise:</strong> Add {isAdvantage ? '1x–2x' : 'up to 1x'} your Ante; blocked on spreads 7–11 at unfair tables.</li>
+                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Loses the Ante (rigged).' : 'Automatic push.'}</li>
+                    <li><strong className="text-rose-300">Pair:</strong> No raise allowed; third card matching pays 11:1, otherwise push.</li>
+                  </ul>
+                </div>
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">2. Main Paytable</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
+                    <li><strong className="text-rose-300">1-Card Spread:</strong> 5:1</li>
+                    <li><strong className="text-rose-300">2-Card Spread:</strong> {isRigged ? '3:1' : '4:1'}</li>
+                    <li><strong className="text-rose-300">3-Card Spread:</strong> 2:1</li>
+                    <li><strong className="text-rose-300">4–11 Card Spread:</strong> 1:1 (Even)</li>
+                    <li><strong className="text-rose-300">Pair + Match:</strong> 11:1</li>
+                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Lose' : 'Push'}</li>
+                  </ul>
+                </div>
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm">3. Side Bets</div>
+                  <ul className="text-rose-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
+                    <li><strong className="text-rose-300">Red / Black:</strong> 3:1 when all three cards share a suit colour; 7:1 on one exact suit.</li>
+                    <li><strong className="text-rose-300">Pair / Trips:</strong> 5:1 for any pair among the three cards; 30:1 for three of a kind.</li>
+                    <li><strong className="text-rose-300">Narrow Spread:</strong> 4:1 when the opening two-card spread is 1–3.</li>
+                  </ul>
+                </div>
+              </div>
+) : activeGame === 'caribbeanstud' ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#071f20] p-3 rounded-xl border border-teal-700/60 space-y-1.5">
                   <div className="text-amber-300 font-bold text-sm">1. Ante, Raise &amp; Showdown</div>
@@ -14080,6 +14162,8 @@ export default function CasinoGames() {
                 <span>Sic Bo</span>
               ) : activeGame === 'keno' ? (
                 <span>Keno</span>
+              ) : activeGame === 'reddog' ? (
+                <span>Red Dog</span>
               ) : activeGame === 'djwild' ? (
                 <span>DJ Wild Poker</span>
               ) : activeGame === 'casinowar' ? (
@@ -14159,6 +14243,12 @@ export default function CasinoGames() {
                     : isUnfair
                     ? 'Ante + Raise 2x · A-K Qualifies · Reduced Raise Paytable (Royal 70:1)'
                     : 'Ante + Raise 2x · A-K Qualifies · Royal 100:1')
+                : activeGame === 'reddog'
+                ? (isAdvantage ? 'Ante + Raise 1x–2x on Spreads 7–11 · Pair 11:1 · Consecutive Ties · 3 Side Bets' : isRigged
+                    ? 'Ante + Raise 1x · Consecutive Ranks Lose · 2-Card Spread 3:1 · Pair 11:1 · 3 Side Bets'
+                    : isUnfair
+                    ? 'Ante + Raise 1x · No Raise on Spreads 7–11 · Pair 11:1 · Consecutive Ties · 3 Side Bets'
+                    : 'Ante + Raise 1x · Gap 1–11 Pays 5:1 to Even · Pair 11:1 · Consecutive Ties · 3 Side Bets')
                 : activeGame === 'casinoholdem'
                 ? (isAdvantage ? 'Dealer Always Qualifies · Tie Pays Ante · Call 2x · AA Bonus' : isRigged
                     ? 'Jacks+ Qualifies · Call 3x · Dealer Wins Ties · AA Bonus Required'
@@ -14461,6 +14551,11 @@ export default function CasinoGames() {
         <ThreeCardPokerGame ctx={{ bankroll, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPlay, isAdvantage, isRigged, isUnfair, money, setTcpSelectedChip, tcpBets, tcpCardsRevealed, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage }} />
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
+      ) : activeGame === 'reddog' ? (
+        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta }) => {
+          const newBal = Math.max(0, roundUnits(bankroll + netProfit));
+          updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta, gameKey: 'reddog' });
+        } }} />
       ) : activeGame === 'casinoholdem' ? (
         <CasinoHoldemGame ctx={{
           bankroll,

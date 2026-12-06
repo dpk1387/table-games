@@ -1,0 +1,96 @@
+---
+title: "Red Dog"
+description: "A two-card gap game — call or raise, then hope the third card lands strictly inside the spread."
+---
+
+**Red Dog** (also called Red Dog Poker) is a gap game. The dealer turns two cards face up with a gap between their ranks, and a third card decides whether the gap was worth betting on.
+
+Aces are low (`A` = 1) and Kings are high (`K` = 13). Suits never matter for the main bet.
+
+## How to Play
+
+<Steps>
+  <Step title="Place the Ante">
+    Put a **BET** wager in the bottom betting spot. This is the mandatory Ante.
+  </Step>
+  <Step title="Deal the opening pair">
+    Press `Enter` or click **Deal**. Two cards are dealt face up with a gap between them. For example, `4` and `10` leaves ranks `5, 6, 7, 8, 9` between them — a **5-card spread**.
+  </Step>
+  <Step title="Call or Raise">
+    When the opening cards form a spread of `1` to `11`, choose:
+    - **Call** (`C`) — stand on the Ante only and draw the third card.
+    - **Raise** (`R`) — add a wager up to `1x` your Ante, then draw.
+  </Step>
+  <Step title="Resolve the third card">
+    The third card must land **strictly between** the first two ranks to win. Otherwise the Ante and Raise lose.
+  </Step>
+</Steps>
+
+## Payouts
+
+| Opening spread | Pays |
+| :--- | :--- |
+| 1 card between | `5:1` |
+| 2 cards between | `4:1` |
+| 3 cards between | `2:1` |
+| 4–11 cards between | `1:1` (even money) |
+
+Payouts apply to both the Ante and any Raise.
+
+### Consecutive cards
+
+If the opening cards are consecutive (for example `6` and `7`), no card can land between them. The hand is an automatic **push** and the Ante is returned.
+
+### Pairs
+
+If the opening cards share a rank (for example `8` and `8`), a third card is dealt immediately and **no Raise is allowed**:
+
+- Third card matches the pair → **three of a kind**, Ante pays **`11:1`**.
+- Third card does not match → **push**, Ante returned.
+
+## Side Bets
+
+All three side bets are always available alongside the Ante.
+
+| Side Bet | Pays |
+| :--- | :--- |
+| **Red / Black** (colour match) | `3:1` when all three cards share a suit colour; `7:1` when all three are the exact same suit |
+| **Pair / Trips** | `5:1` when any two of the three cards share a rank; `30:1` for three of a kind |
+| **Narrow Spread** | `4:1` when the opening two-card spread is `3` cards or fewer |
+
+The Red / Black bet needs a third card, so it pushes on a consecutive hand. Pair / Trips loses there, while Narrow Spread still pays `4:1` because a consecutive gap of `0` is inside the 1–3 band.
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `Enter` | Deal / Call / Next hand |
+| `C` *(decision)* | Call |
+| `R` *(decision)* | Raise `1x` |
+| `2` *(decision, Advantage)* | Raise `2x` on a 7–11 spread |
+| `N` *(settled)* | Next hand |
+
+## House Rule Modes
+
+### Fair
+
+Standard rules: consecutive cards push, a 2-card spread pays `4:1`, and the Raise is capped at `1x` the Ante.
+
+### Advantage
+
+- On spreads of **7–11**, the Raise may be **any amount from `1x` to `2x`** the Ante. Use the Raise field or chips for an in-between amount, or press `2` for a full `2x`.
+
+### Unfair
+
+- **No Raise on 7–11 spreads**: you must Call those hands.
+
+### Rigged
+
+- **Consecutive cards lose** the Ante instead of pushing.
+- A **2-card spread pays `3:1`** instead of `4:1`.
+
+## Felt Layout
+
+- **BET** — the bottom semi-circle holds the mandatory Ante.
+- **RAISE** — the top semi-circle takes the optional Raise after the spread is known.
+- The centre ribbon lists spreads `1–11` with the payout under each number. The current spread lights up in gold after the deal; on a pair or consecutive hand the matching box at the right end (**CONS / TIE**, **NO RAISE / PAIR / TIE**, **3 OF A KIND / 11:1**) lights up instead.

@@ -27,6 +27,7 @@ const GAME_LABELS = {
   letitride: 'Let It Ride',
   sicbo: 'Sic Bo',
   keno: 'Keno',
+  reddog: 'Red Dog',
 };
 
 function formatSignedNet(val) {
