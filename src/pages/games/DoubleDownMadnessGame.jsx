@@ -12,7 +12,6 @@ import {
   pickDdmSideBets,
   settleDdmHand,
 } from '@/lib/casino/doubledownmadness';
-import SideBetResultsModal from '@/components/casino/SideBetResultsModal';
 
 const DEALER_CARD_MS = 520;
 
@@ -51,8 +50,6 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const [insuranceBet, setInsuranceBet] = useState(0);
   const [insuranceTaken, setInsuranceTaken] = useState(/** @type {boolean | null} */ (null));
   const [summary, setSummary] = useState(/** @type {any} */ (null));
-  const [sideRows, setSideRows] = useState([]);
-  const [sideModalOpen, setSideModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [lastBets, setLastBets] = useState({ wager: 0, sides: { push22: 0, matchmaker: 0, war: 0, housemoney: 0 } });
   const shoeRef = useRef([]);
@@ -258,29 +255,6 @@ export default function DoubleDownMadnessGame({ ctx }) {
       sideResults: stateRef.current.sideResults,
       dealerPushes: ddmDealerPushesSafe(finalDealerCards, opts),
     });
-    const modalRows = stateRef.current.sideResults
-      .filter((r) => r.key !== 'push22')
-      .map((r) => ({
-        key: r.key,
-        label: r.label || SIDE_LABELS[r.key] || r.key,
-        bet: r.bet,
-        net: r.net || 0,
-        note: r.pending ? 'open' : r.win ? `${r.multiplier}:1` : '',
-      }));
-    if (push22Entry && push22Entry.bet > 0) {
-      modalRows.push({
-        key: 'push22',
-        label: 'Push 22',
-        bet: push22Entry.bet,
-        net: push22Net,
-        note: push22Win ? 'Dealer 22' : `Dealer ${calculateHandTotal(finalDealerCards).total}`,
-      });
-    }
-    if (insBet > 0) {
-      modalRows.push({ key: 'insurance', label: 'Insurance', bet: insBet, net: insuranceNet, note: dealerNatural ? 'Dealer blackjack' : '' });
-    }
-    setSideRows(modalRows);
-    setSideModalOpen(modalRows.some((r) => r.bet > 0));
     setPhase('settled');
     dealingRef.current = false;
   };
@@ -535,7 +509,6 @@ export default function DoubleDownMadnessGame({ ctx }) {
     setPlayerCards([]);
     setDealerCards([]);
     setSummary(null);
-    setSideModalOpen(false);
     setSideResults([]);
     setHouseMoney(null);
     setPressed(0);
@@ -605,7 +578,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
   const dealerShownTotal = dealerCards.length > 1 ? dealerInfo.total : 0;
 
   return (
-    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#0e4422] via-[#0b381b] to-[#06200f] border-4 sm:border-8 border-[#15532b] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
+    <div className="max-w-6xl mx-auto w-full my-2 sm:my-4 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#33373b] via-[#202326] to-[#1b1e21] border-4 sm:border-8 border-slate-700 shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
       {/* FELT HEADER */}
       <div className="text-center pointer-events-none select-none space-y-0.5 z-0 pt-1">
         <div className="text-amber-300 font-serif font-black tracking-wider sm:tracking-[0.2em] text-xs sm:text-base uppercase drop-shadow-md">
@@ -724,12 +697,12 @@ export default function DoubleDownMadnessGame({ ctx }) {
             phase === 'betting' ? 'min-h-[220px] sm:min-h-[260px] justify-between' : ''
           } ${
             canActNow
-              ? 'border-amber-400 bg-[#0c361c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
+              ? 'border-amber-400 bg-[#25282c] ring-4 ring-amber-400/40 shadow-[0_0_30px_rgba(245,158,11,0.35)]'
               : phase === 'betting'
-              ? 'border-emerald-700/50 bg-[#061d0e]/80'
-              : 'border-emerald-600/80 bg-[#092b16]'
+              ? 'border-slate-700/60 bg-[#16181b]/80'
+              : 'border-slate-600/80 bg-[#1e2124]'
           }`}>
-          <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-emerald-800/60">
+          <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-amber-300 pb-1.5 border-b border-slate-700/60">
             <span className="truncate">Hand 1{startAce ? ' (Ace Start — one card only)' : ''}</span>
             {stake > 0 && (
               <span className="font-mono text-emerald-300 shrink-0">
@@ -746,7 +719,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                   <div key={key} className="flex items-center justify-center">
                     <div
                       onClick={() => handleClickSideSpot(key)}
-                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 bg-[#0b2413] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
+                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 bg-[#202326] flex flex-col items-center justify-center shadow-lg cursor-pointer transition-all hover:scale-105 ${
                         sideBets[key] > 0 ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-amber-400/60 hover:border-amber-300'
                       }`}
                       title={`Click to apply ${selectedChip === 'clear' ? 'Clear' : selectedChip === 'max' ? 'MAX' : money(selectedChip)} to ${SIDE_LABELS[key]}`}
@@ -772,7 +745,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
               <div className="flex flex-col items-center">
                 <div
                   onClick={handleClickMainSpot}
-                  className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#0d3b1f] to-[#072412] shadow-2xl flex flex-col items-center justify-center space-y-1 relative cursor-pointer transition-all hover:scale-105 ${
+                  className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 bg-gradient-to-b from-[#33373b] to-[#1b1e21] shadow-2xl flex flex-col items-center justify-center space-y-1 relative cursor-pointer transition-all hover:scale-105 ${
                     wager > 0 ? 'border-amber-400 ring-4 ring-amber-400/30' : 'border-amber-400/70 hover:border-amber-300'
                   }`}
                   title={`Click to apply ${selectedChip === 'clear' ? 'Clear' : selectedChip === 'max' ? 'MAX' : money(selectedChip)} to Main Bet`}
@@ -787,14 +760,14 @@ export default function DoubleDownMadnessGame({ ctx }) {
                     placeholder="0"
                     className="w-18 sm:w-20 bg-black/40 border border-amber-400/40 rounded-lg py-0.5 text-center font-mono font-black text-amber-300 text-sm sm:text-base focus:outline-none focus:border-amber-300"
                   />
-                  <span className="text-[8px] font-bold text-emerald-300/80">{renderChipHint()}</span>
+                  <span className="text-[8px] font-bold text-slate-300/80">{renderChipHint()}</span>
                 </div>
               </div>
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch justify-between">
               <div className="flex-1 min-w-0">
-                <div className="p-2.5 sm:p-3 rounded-2xl border bg-[#0e2c18] border-emerald-700/60">
+                <div className="p-2.5 sm:p-3 rounded-2xl border bg-[#1b1e21] border-slate-700">
                   <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[74px]">
                     {playerCards.map((c, i) => (
                       <CardView key={`p-${i}`} card={c} />
@@ -837,8 +810,8 @@ export default function DoubleDownMadnessGame({ ctx }) {
               </div>
 
               {offeredSides.some((k) => (sideBets[k] || 0) > 0) && (
-                <div className="w-full sm:w-40 shrink-0 bg-[#061e0e] border border-amber-500/30 rounded-2xl p-2.5 text-[11px] space-y-1.5">
-                  <div className="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] pb-1 border-b border-amber-500/20">
+                <div className="w-full sm:w-40 shrink-0 bg-[#181b1e] border border-slate-700 rounded-2xl p-2.5 text-[11px] space-y-1.5">
+                  <div className="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] pb-1 border-b border-slate-700">
                     Side Bets
                   </div>
                   {offeredSides.map((key) => {
@@ -870,11 +843,11 @@ export default function DoubleDownMadnessGame({ ctx }) {
       </div>
 
       {/* BOTTOM ACTION BAR */}
-      <div className="z-20 mt-2 bg-[#091a0e] p-2.5 sm:p-4 rounded-2xl border border-emerald-700/80 shadow-2xl">
+      <div className="z-20 mt-2 bg-[#181b1e] p-2.5 sm:p-4 rounded-2xl border border-slate-700/80 shadow-2xl">
         {phase === 'betting' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-emerald-300 mr-0.5">Chip:</span>
+              <span className="text-xs font-bold text-slate-300 mr-0.5">Chip:</span>
               {currentBjTier.chips.map((chip) => (
                 <button
                   key={chip}
@@ -883,7 +856,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
                   className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs cursor-pointer border transition-transform ${
                     selectedChip === chip
                       ? 'bg-amber-400 text-black border-amber-300 scale-105 shadow-lg'
-                      : 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-700'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
                   }`}
                 >
                   {money(chip)}
@@ -921,13 +894,13 @@ export default function DoubleDownMadnessGame({ ctx }) {
                 type="button"
                 onClick={handleRebet}
                 disabled={lastBets.wager === 0}
-                className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
                 Same Bet
               </button>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-emerald-800/60">
+            <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-700/60">
               <div className="text-left sm:text-right">
                 <div className="text-[10px] text-slate-400 font-bold">Total Wager</div>
                 <div className="text-sm sm:text-base font-black font-mono text-amber-300">{money(totalWager)}</div>
@@ -996,14 +969,6 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
         )}
       </div>
-      {sideModalOpen && phase === 'settled' && (
-        <SideBetResultsModal
-          rows={sideRows}
-          net={sideRows.reduce((sum, r) => sum + (r.net || 0), 0)}
-          money={money}
-          onClose={() => setSideModalOpen(false)}
-        />
-      )}
     </div>
   );
 }

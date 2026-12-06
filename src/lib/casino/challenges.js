@@ -24,6 +24,8 @@ const VP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', '
 const ROULETTE_NUMBERS = ['0', '00', '000', ...Array.from({ length: 36 }, (_, i) => String(i + 1))];
 const CRAPS_POINTS = [4, 5, 6, 8, 9, 10];
 const BACCARAT_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const BACCARAT_TWO_CARD_TOTALS = [3, 4, 5, 6, 7, 8, 9];
+const BACCARAT_THREE_CARD_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SICBO_TOTALS = Array.from({ length: 14 }, (_, i) => i + 4);
 
 // Ultimate Texas Hold'em starting hands: 13 pairs, 78 suited and 78 offsuit = 169.
@@ -1144,7 +1146,7 @@ export function getChallengeGroups(state) {
   const bjTotalsDone = countKeys(s.bjTotals.hard, HARD_TOTALS) + countKeys(s.bjTotals.soft, SOFT_TOTALS);
   const upDone = UP_CARDS.reduce((n, r) => n + Math.min(10, s.bjUpcards.up[r] || 0), 0);
   const rouletteDone = countKeys(s.roulette.numbers, ROULETTE_NUMBERS);
-  const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TOTALS) + countKeys(s.baccarat.three, BACCARAT_TOTALS);
+  const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TWO_CARD_TOTALS) + countKeys(s.baccarat.three, BACCARAT_THREE_CARD_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
   const warCardsDone = WAR_DISTINCT_CARDS.filter((c) => s.warCards.cards[c.key]).length;
@@ -1323,14 +1325,14 @@ export function getChallengeGroups(state) {
           accent: 'red',
           bankrollUnits: 100,
           name: 'Total Control',
-          detail: 'Win with every total 1-9, both as a two-card and a three-card hand.',
+          detail: 'Win with totals 3-9 as a two-card hand, and every total 1-9 as a three-card hand.',
           unit: 'hands',
           played: s.baccarat.played,
           done: baccaratDone,
-          total: 18,
+          total: 16,
           keys: keyList([
-            ...BACCARAT_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1, s.baccarat.twoAt?.[t] ?? null]),
-            ...BACCARAT_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1, s.baccarat.threeAt?.[t] ?? null]),
+            ...BACCARAT_TWO_CARD_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1, s.baccarat.twoAt?.[t] ?? null]),
+            ...BACCARAT_THREE_CARD_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1, s.baccarat.threeAt?.[t] ?? null]),
           ]),
         }),
       ],

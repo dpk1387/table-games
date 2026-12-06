@@ -187,7 +187,7 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
   const dims = sideways
     ? (size === 'small' ? 'w-14 sm:w-16 h-10 sm:h-11' : 'w-[62px] sm:w-[82px] h-12 sm:h-16')
     : (size === 'small' ? 'w-10 sm:w-11 h-14 sm:h-16' : 'w-12 sm:w-16 h-[70px] sm:h-22');
-  const layout = sideways ? 'flex-row gap-1' : 'flex-col';
+  const layout = sideways ? 'flex-row items-center justify-center gap-1' : 'flex-col items-center justify-center';
   if (!card) return null;
   if (card.hidden) {
     return (
@@ -207,10 +207,10 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
           ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
           : 'border-2 border-purple-500'
       } ${dims} text-purple-800`}>
-        <span className={size === 'small' ? 'text-[8px] sm:text-[9px] font-black tracking-tighter leading-none' : 'text-[10px] sm:text-xs font-black tracking-tight leading-none'}>
+        <span className={sideways ? 'inline-flex items-center shrink-0 text-[9px] font-black tracking-tight leading-none' : (size === 'small' ? 'text-[8px] sm:text-[9px] font-black tracking-tighter leading-none' : 'text-[10px] sm:text-xs font-black tracking-tight leading-none')}>
           JOKER
         </span>
-        <span className={size === 'small' ? 'text-base sm:text-lg leading-tight text-amber-500' : 'text-xl sm:text-2xl leading-tight text-amber-500'}>
+        <span className={sideways ? 'inline-flex items-center shrink-0 text-base leading-tight text-amber-500' : (size === 'small' ? 'text-base sm:text-lg leading-tight text-amber-500' : 'text-xl sm:text-2xl leading-tight text-amber-500')}>
           ★
         </span>
       </div>
@@ -219,16 +219,24 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
   const isRed = card.suit === 'h' || card.suit === 'd';
   const textColor = isRed ? 'text-red-600' : 'text-slate-950';
 
+  const rankClass = sideways
+    ? `inline-flex items-center justify-center shrink-0 ${size === 'small' ? 'text-xs sm:text-sm font-black leading-none' : 'text-sm sm:text-lg font-black leading-none'}`
+    : `block w-full text-center ${size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-none' : 'text-sm sm:text-lg font-black leading-none'}`;
+
+  const suitClass = sideways
+    ? `inline-flex items-center justify-center shrink-0 ${size === 'small' ? 'text-sm sm:text-base leading-none' : 'text-lg sm:text-2xl leading-none'}`
+    : `block w-full text-center ${size === 'small' ? 'text-sm sm:text-base leading-none' : 'text-lg sm:text-2xl leading-none'}`;
+
   return (
     <div className={`rounded-xl bg-white shadow-md flex ${layout} items-center justify-center p-1 font-black select-none ${
       highlight
         ? 'border-2 border-amber-400 ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
         : 'border border-slate-300'
     } ${dims} ${textColor}`}>
-      <span className={`block w-full text-center ${size === 'small' ? 'text-xs sm:text-sm font-extrabold leading-none' : 'text-sm sm:text-lg font-black leading-none'}`}>
+      <span className={rankClass}>
         {card.rank}
       </span>
-      <span className={`block w-full text-center ${size === 'small' ? 'text-sm sm:text-base leading-none' : 'text-lg sm:text-2xl leading-none'}`}>
+      <span className={suitClass}>
         {SUIT_SYMBOL[card.suit]}
       </span>
     </div>

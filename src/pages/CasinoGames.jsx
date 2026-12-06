@@ -235,7 +235,7 @@ const CHALLENGE_RULES_BY_ID = {
     'Switch between Single-Zero, Double-Zero (for 00), and Triple-Zero (for 000) wheels freely. Starting bankroll: 350 units.',
   ],
   'baccarat-totals': [
-    'Goal: Win on Player or Banker with every final hand total 1–9, both as a 2-card hand and as a 3-card hand (18 targets).',
+    'Goal: Win on Player or Banker with 2-card totals 3–9 and 3-card totals 1–9 (16 targets).',
     'You must hold a winning wager on the side (Player or Banker) whose total hit; Ties do not count.',
     'Starting bankroll: 100 units.',
   ],

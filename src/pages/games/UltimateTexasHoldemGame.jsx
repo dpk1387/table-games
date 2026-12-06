@@ -156,7 +156,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
         <div className="lg:col-span-5 bg-[#160933] p-2.5 sm:p-3 rounded-2xl border-2 border-purple-500/70 shadow-2xl flex flex-col justify-between gap-2">
           {/* TOP ROW: TRIPS DIAMOND (LEFT) & TRIPS PAYTABLE (RIGHT) */}
           <div className="grid grid-cols-2 items-center gap-2.5">
-            <div className="flex items-center justify-center py-1">
+            <div className="flex items-center justify-center">
               <div
                 onClick={() => handleAddUthChip('trips', uthSelectedChip)}
                 className="relative w-20 h-20 sm:w-22 sm:h-22 flex items-center justify-center cursor-pointer transition-all group shrink-0"
@@ -201,8 +201,8 @@ export default function UltimateTexasHoldemGame({ ctx }) {
           </div>
 
           {/* MIDDLE ROW: ANTE CIRCLE = BLIND CIRCLE */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="flex justify-center">
+          <div className="relative grid grid-cols-2 items-center gap-2.5">
+            <div className="flex items-center justify-center">
               <div
                 onClick={() => handleAddUthChip('ante', uthSelectedChip)}
                 className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow shrink-0 ${
@@ -226,9 +226,9 @@ export default function UltimateTexasHoldemGame({ ctx }) {
               </div>
             </div>
 
-            <span className="text-xl font-black text-purple-200 select-none">=</span>
+            <span className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 text-xl font-black text-purple-200 select-none pointer-events-none z-10">=</span>
 
-            <div className="flex justify-center">
+            <div className="flex items-center justify-center">
               <div
                 onClick={() => handleAddUthChip('blind', uthSelectedChip)}
                 className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 shadow shrink-0 ${
@@ -255,18 +255,20 @@ export default function UltimateTexasHoldemGame({ ctx }) {
 
           {/* BOTTOM ROW: PLAY CIRCLE + SCHEDULE (UNDER ANTE) & BLIND PAYTABLE (UNDER BLIND) */}
           <div className="grid grid-cols-2 items-start gap-2.5">
-            <div className="flex flex-col items-center gap-1.5">
-              <div
-                className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center gap-0.5 shadow shrink-0 ${
-                  uthBets.play > 0
-                    ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
-                    : 'bg-[#0d041c] border-purple-300/60'
-                }`}
-              >
-                <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">Play</span>
-                <span className="text-xs sm:text-sm font-mono font-black text-amber-200 tabular-nums">
-                  {money(uthBets.play || 0)}
-                </span>
+            <div className="flex flex-col items-center gap-1.5 w-full">
+              <div className="flex items-center justify-center w-full">
+                <div
+                  className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center gap-0.5 shadow shrink-0 ${
+                    uthBets.play > 0
+                      ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                      : 'bg-[#0d041c] border-purple-300/60'
+                  }`}
+                >
+                  <span className="text-[10px] font-black text-amber-300 tracking-wider uppercase">Play</span>
+                  <span className="text-xs sm:text-sm font-mono font-black text-amber-200 tabular-nums">
+                    {money(uthBets.play || 0)}
+                  </span>
+                </div>
               </div>
 
               <div className="w-full bg-[#0d041c]/80 border border-purple-800/70 rounded-xl p-1.5 text-[8.5px] sm:text-[9px] font-mono">
