@@ -92,7 +92,7 @@ export default function HeistIntroModal({
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 Each Wing holds 5 tables with base limits of <span className="font-mono text-white">5–25</span>.{' '}
-                <strong className="text-white">Blackjack, Baccarat, Roulette, and Craps</strong> are guaranteed in every run alongside drafted variants and poker tables.
+                <strong className="text-white">Blackjack</strong> is guaranteed in every run, and the Hearts Wing always drafts <strong className="text-white">2 of Baccarat, Roulette and Craps</strong> alongside drafted variants and poker tables (the third can still appear as a filler).
               </p>
             </div>
 

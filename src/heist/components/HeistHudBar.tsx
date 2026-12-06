@@ -155,415 +155,620 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
   Record<string, Record<ObjectiveType, string>>
 > = {
   blackjack: {
-    A: 'Win profit on main bets',
+    A: 'Win 2,400 profit on the main bet',
     B: 'Natural blackjacks',
-    C: 'Win side bet payouts',
-    D: 'Win doubles & splits',
+    C: 'Win a payout on side bet 50 times',
+    D: 'Win qualifying doubles & splits',
   },
   freebet: {
-    A: 'Win profit with tokens',
-    B: 'Token wins vs 19–21',
-    C: 'Pot of Gold / TriLux wins',
+    A: 'Win 2,000 profit with free tokens',
+    B: 'Token win vs 19–21',
+    C: 'Win 50, 35 from Pot of Gold',
     D: 'Win suboptimal doubles/splits',
   },
   spanish21: {
-    A: 'Win DAH / Rescue / 5+ cards',
+    A: 'Win 1,600 on DAH / Rescue / 5+ cards',
     B: '5+ card or bonus hands',
-    C: 'Match the Dealer wins',
-    D: 'Hit 17, soft 18, double 8',
+    C: 'Win Match the Dealer',
+    D: 'Hit 17 / soft 18, double 8',
   },
   blackjackswitch: {
-    A: 'Win profit on switches',
-    B: 'Sweep both with 21',
-    C: 'Push 22 side bet wins',
+    A: 'Win 1,500 profit on switched hands',
+    B: 'Sweep both with a 21',
+    C: 'Win Push 22',
     D: 'Switch 19/20 into 12–16',
   },
   doubledownmadness: {
-    A: 'Win profit on redoubles',
+    A: 'Win 2,200 on doubled / redoubled hands',
     B: 'Re-double & beat 18–20',
-    C: 'Featured side bet wins',
+    C: 'Win featured side bets',
     D: 'Double 17–19 or 12–16',
   },
   powerblackjack: {
-    A: 'Win on powered downs',
-    B: '3x/4x wins vs non-bust dealer',
-    C: 'Side bet payout wins',
-    D: 'Suboptimal power down wins',
+    A: 'Win 4,000 on powered down hands',
+    B: '3x/4x win beating non-bust dealer',
+    C: 'Win 40 side bet payouts',
+    D: 'Win 10 suboptimal 3x/4x power downs',
   },
   baccarat: {
-    A: 'Win on 3-card hands',
-    B: 'Natural 9 wins',
-    C: 'Featured side bet wins',
-    D: 'Tie or Pair wagers only',
+    A: 'Win 1,600 on Player/Banker 3-card wins',
+    B: 'Win a natural 9',
+    C: 'Win featured side bets',
+    D: 'Win Tie / Pair only',
   },
   roulette: {
-    A: 'Win inside bet profit',
-    B: 'Profit 100+ on single spin',
-    C: 'Multi-inside wins per spin',
-    D: '0-00 basket wins',
+    A: 'Win 1,100 profit on inside bets',
+    B: 'Profit 100+ on one spin',
+    C: 'Win 2 inside bets in one spin',
+    D: 'Win lone 0-00 basket',
   },
   craps: {
-    A: 'Win Pass / Come bets',
-    B: 'Make 3 points before 7',
-    C: 'Props, Hardways & All wins',
-    D: "Don't Come / Point 7 wins",
+    A: 'Win 1,800 on Pass Line or Come',
+    B: 'Make 3 points before 7-out',
+    C: 'Win hardways / horn / All',
+    D: "Don't Come or any 7 (point)",
   },
   sicbo: {
-    A: 'Win Big/Small/Odd/Even',
-    B: 'Exact sums 4, 5, 16, 17',
-    C: 'Wins with <4 bets placed',
-    D: 'Dice combos & triples',
+    A: 'Win 1,600 on Big, Small, Odd or Even',
+    B: 'Exact sum 4, 5, 16, 17',
+    C: 'Win with under 4 bets placed',
+    D: 'Win 2 dice combos / triples',
   },
   ultimateth: {
-    A: 'Win Ante/Play/Blind profit',
+    A: 'Win 3,500 on Ante, Play & Blind',
     B: 'Flush+ at showdown',
-    C: 'Trips side bet wins',
-    D: '4x wins with bottom-30%',
+    C: 'Win Trips',
+    D: 'Win 4x with bottom-30%',
   },
   threecard: {
-    A: 'Win main vs qualifier',
-    B: 'Main wins with trips+',
-    C: 'Pair Plus / 6 Card wins',
+    A: 'Win 2,000 on main vs qualifier',
+    B: 'Win main with trips+',
+    C: 'Win Pair Plus / 6 Card',
     D: 'Raise & win J-high or worse',
   },
   caribbeanstud: {
-    A: 'Win vs qualifier (2 pair–)',
+    A: 'Win 1,100 vs qualifier (2 pair or worse)',
     B: 'Two Pair+ vs Two Pair+',
-    C: 'Trips+ vs qualified dealer',
+    C: 'Trips+ vs qualifying dealer',
     D: '2x win with J-high or worse',
   },
   crazy4poker: {
-    A: 'Win Play profit',
-    B: '3x wins with flush+',
-    C: 'Queens Up / DiamondZ wins',
-    D: '1x wins with Q-high or worse',
+    A: 'Win 2,000 profit on the Play bet',
+    B: 'Win 3x with flush+',
+    C: 'Win Queens Up / DiamondZ',
+    D: 'Win 1x with Q-high or worse',
   },
   casinoholdem: {
-    A: 'Win Play profit',
-    B: 'Flush+ wins',
-    C: 'AA Bonus wins',
-    D: 'Call wins with high card / no draw',
+    A: 'Win 2,500 profit on the Play bet',
+    B: 'Win 10 hands with a Flush+',
+    C: 'Win AA Bonus 20 times',
+    D: 'Win 12 calls with high card & no draw',
   },
   highcardflush: {
-    A: 'Win Raise profit',
-    B: '5+ card flush wins',
-    C: 'Flush bonus wins',
-    D: '8-high flush raise wins',
+    A: 'Win 2,000 profit on the Raise bet',
+    B: 'Win with a 5+ card flush',
+    C: 'Win flush bonuses',
+    D: 'Raise & win 8-high flush',
   },
   djwild: {
-    A: 'Win with natural 8s+',
-    B: 'Four of a kind+ wins',
-    C: 'Trips / Bad Beat wins',
-    D: '2x wins with pair of 6s-',
+    A: 'Win 2,200 with natural pair of 8s+',
+    B: 'Four of a kind+',
+    C: 'Win Trips / Bad Beat',
+    D: '2x win, pair of 6s or less',
   },
   paigow: {
-    A: 'Win hand sweeps',
-    B: 'Sweeps with Full House+',
-    C: 'Ace-High / Fortune wins',
-    D: 'Sweeps keeping straight/flush',
+    A: 'Win 2,200 by sweeping both hands',
+    B: 'Sweep, keep a full house+',
+    C: 'Win Ace-High / Fortune',
+    D: 'Sweep keeping straight/flush',
   },
   mississippistud: {
-    A: 'Win after 3x street raise',
+    A: 'Win 2,000 after a 3x street raise',
     B: '3x all streets, Two Pair+',
-    C: '3 Card Bonus wins',
-    D: '3x on 3rd street with junk',
+    C: 'Win 3 Card Bonus',
+    D: '3x on 3rd with junk',
   },
   letitride: {
-    A: 'Win main profit',
-    B: 'Wins with all 3 bets riding',
-    C: '3 Card Bonus wins',
-    D: 'Ride Bet #1 junk wins',
+    A: 'Win 2,000 profit on the main bet',
+    B: 'Win with all 3 bets riding',
+    C: 'Win 3 Card Bonus',
+    D: 'Ride Bet #1 with junk & win',
   },
   videopoker: {
-    A: 'Win Two Pair to Flush',
-    B: 'Full House+ wins',
-    C: 'Paying draw wins',
-    D: 'Wins holding one low card',
+    A: 'Win 2,000 on Two Pair to Flush',
+    B: 'Hit Full House+',
+    C: 'Draw to a paying hand',
+    D: 'Win holding one low card',
   },
   keno: {
-    A: 'Win 6-spot tickets',
-    B: '3-for-1+ ticket wins',
-    C: 'Split board ticket wins',
-    D: '10-spot zero catch wins',
+    A: 'Win 1,800 on 6-spot tickets',
+    B: 'Win 3-for-1+ tickets',
+    C: 'Win split top/bottom tickets',
+    D: 'Win 10-spot with 0 catches',
+  },
+  reddog: {
+    A: 'Win 1,500 profit on the main hand',
+    B: 'Win on a 1–2 card spread',
+    C: '4 raised wins in a row ×3',
+    D: 'Raise and win a 1–2 card spread',
   },
   casinowar: {
-    A: 'Win main war profit',
-    B: 'Re-tied war wins (10–A)',
+    A: 'Win 1,800 profit on the main hand',
+    B: 'Win re-tied wars (10–A)',
     C: '3 wins in a row / War 10–K',
-    D: 'War 2–4 or Tie bet wins',
+    D: 'War win on 2–4 or Tie bet (round profit)',
   },
 };
 
+// Exact definitions for the terse on-table labels above; shown in Rules & Limits.
 export const GAME_OBJECTIVE_DETAILS: Readonly<
   Record<string, Partial<Record<ObjectiveType, string>>>
 > = {
   blackjack: {
-    A: 'Accumulate 2,000 in net profit on main bets (max +50 per winning round).',
-    B: 'Deal and win with natural blackjacks.',
-    C: 'Win optional side bet payouts.',
-    D: 'Win hands that involved a double down or split.',
+    A: 'Win 2,400 chips of profit on the main bet. Every winning non-surrendered split hand counts, max +50 per round, and the round must net a profit.',
+    D: 'Win 20 qualifying doubles or splits. Doubles: hard 4–8, hard 12+, or soft 18+ vs 9/10/A. Splits: 10s vs any, 5s vs any, 4s vs 7–A. A round counts at most 2 qualifying splits, however many times a hand is split.',
+    B: 'A natural is an ace plus any ten-value card on the first two cards; A♠ + J♠ counts as 2.',
+    C: 'Win a payout on any active Blackjack side bet 50 times (Pairs, 21+3, 777, Buster, or Lucky Lucky).',
   },
   freebet: {
-    A: 'Accumulate 2,000 in net profit using free bet tokens (max +50 per winning round).',
-    B: 'Win a free bet hand against a dealer upcard or total of 19–21.',
-    C: 'Win 50 side bet payouts, with at least 35 from Pot of Gold.',
-    D: 'Win hands after taking free double downs or free splits on high-variance totals.',
+    A: 'Win 2,000 chips of profit on the main bet on hands with at least one Free Bet token. Every split hand counts, max +50 per round, and the round must net a profit.',
+    B: 'Win a hand played with a Free Bet token against a dealer total of 19–21.',
+    C: 'At least 35 of the 50 wins must come from Pot of Gold; TriLux wins count for at most 15.',
+    D: 'Win after doubling a hard 4–8 or hard 12+, or after splitting a pair of 10s.',
   },
   spanish21: {
-    A: 'Accumulate 1,600 in net profit on DAH, Rescue, or 5+ card hands (max +50 per winning round).',
-    B: 'Win hands containing 5 or more cards or high-bonus 21 totals.',
-    C: 'Win Match the Dealer side bet payouts.',
-    D: 'Win hands hitting stiff 17s, soft 18s, or doubling on 8.',
+    A: 'Win 1,600 chips of profit on the main bet using Double After Hit, Double Down Rescue, or a 5+ card hand. Every split hand counts, max +50 per round, and the round must net a profit.',
+    B: '5+ card hands and the 6-7-8 and 7-7-7 bonus hands.',
+    D: 'Qualifying plays: hit hard 17, hit soft 18, or double hard 8 against a 7 through ace.',
   },
   blackjackswitch: {
-    A: 'Accumulate 1,500 in net profit on switched hands (max +50 per winning round).',
-    B: 'Successfully sweep both hands in a round with a 21.',
-    C: 'Win Push 22 side bet payouts.',
-    D: 'Win hands where you switched poor starting totals (19/20) into playable 12–16 totals.',
+    A: 'Win 1,500 chips of profit on the main bet on switched hands. Every split hand counts, max +50 per round, and the round must net a profit.',
   },
   doubledownmadness: {
-    A: 'Accumulate 2,200 in net profit on doubled or redoubled hands (max +100 per winning round).',
-    B: 'Re-double your wager and beat dealer totals of 18–20.',
-    C: 'Win featured side bet payouts (Push 22, Matchmaker, House Money, War).',
-    D: 'Win hands after doubling on 17–19 or 12–16 totals.',
+    A: 'Win 2,200 chips of profit on the main bet on doubled or redoubled hands. Max +100 per round, and the round must net a profit.',
+    B: 'Re-double at least twice in the hand, then beat a dealer total of 18–20.',
+    D: 'Double hard 17–19, or hard 12–16 against a 10 or ace.',
   },
   powerblackjack: {
-    A: 'Accumulate 4,000 in net profit on powered down hands (2x, 3x, or 4x down; max +50/round).',
-    B: 'Win 15 hands after a 3x or 4x power down where the dealer stands (dealer must not bust).',
-    C: 'Win 40 side bet payouts across any optional spot.',
-    D: 'Win 10 hands after making suboptimal 3x/4x power downs (hard 12+, soft 19+, or hard 4–8).',
+    A: 'Win 4,000 chips of profit on hands where you powered down (2x, 3x, or 4x). Every qualifying split hand counts, max +50 per round, and the round must net a profit.',
+    B: 'Win 15 hands after a 3x or 4x power down and beat the dealer directly (if the dealer busts, it does not count).',
+    C: 'Win a payout on any active Power Blackjack side bet 40 times (Any Pair, 21+3, Hot 3, or Bust It).',
+    D: 'Win 10 hands after making a suboptimal 3x or 4x power down on a hard 12+, a soft 19+, or a hard 4–8.',
   },
   baccarat: {
-    A: 'Accumulate 1,600 in net profit on winning hands settled by a 3-card draw (max +50/round).',
-    B: 'Win a coup with a natural 9 (two-card total of 9).',
-    C: 'Win Panda 8, Heavenly 9, Dragon Bonus, or Pair side bets.',
-    D: 'Win rounds wagering exclusively on Tie or Pair bets.',
-  },
-  roulette: {
-    A: 'Accumulate 1,100 in net profit on inside bets (Straight, Split, Street, Corner, Six Line, Basket; max +50/round).',
-    B: 'Secure a net profit of 100+ chips on a single spin.',
-    C: 'Win at least 2 inside bets on a single spin (requires positive round profit).',
-    D: 'Hit and win the 0-00 basket bet.',
-  },
-  craps: {
-    A: 'Accumulate 1,800 in net profit on Pass Line or Come bets (max +50 per winning round).',
-    B: 'Make 3 established points before a 7-out.',
-    C: 'Win Center Props, Hardways, or All/Tall/Small bonus bets.',
-    D: 'Win Don\'t Come bets or settle successful point-establishing rolls.',
+    A: 'Win 1,600 chips of profit on Player or Banker 3-card wins. Max +50 per round, and the round must net a profit.',
   },
   sicbo: {
-    A: 'Accumulate 1,600 in net profit on Big, Small, Odd, or Even wagers (max +50 per winning round).',
-    B: 'Hit exact dice sums of 4, 5, 16, or 17.',
-    C: 'Win a roll with fewer than 4 total active bets placed.',
-    D: 'Win specific two-dice combinations or triple bets.',
+    A: 'Win 1,600 chips of profit on Big, Small, Odd, or Even bets. Max +50 per round, and the round must net a profit.',
+    D: 'Win a hand holding at least two winning two-dice Combo bets, an Any Triple, or a Specific Triple (a Specific Triple counts as 2). A roll of three different dice wins the three possible Combos at once.',
+  },
+  roulette: {
+    A: 'Win 1,100 chips of profit on inside bets (straights, splits, streets, trios, corners, first-four, baskets, six-lines, green). Max +50 per round, and the spin must net a profit.',
+    B: 'Bank a profit of at least 100 chips on a single spin. Only spins that finish 100 or more chips ahead count; a spin that merely returns your stake does not.',
+    C: 'Win 2 or more distinct inside bets on the winning number in a single spin (for example a straight-up plus a split, or two splits). The spin must net a profit in the round; winning on 0, 00, or 000 counts as 2.',
+    D: 'Win the lone double-zero basket bet covering 0, 00, 1, 2 and 3.',
+  },
+  craps: {
+    A: 'Win 1,800 chips of profit on Pass Line or Come bets. Max +50 per round, and the roll must net a profit.',
+    B: 'Make three points before the 7-out; five or more points in the streak counts as 2.',
+    D: "Win a Don't Come bet, or win Any 7 during the point phase.",
   },
   ultimateth: {
-    A: 'Accumulate 3,500 in net profit across Ante, Play, and Blind bets (max +50 per winning round).',
-    B: 'Reach showdown and win with a Flush or better.',
-    C: 'Win Trips side bet payouts.',
-    D: 'Win a 4x Play raise holding bottom-30% starting hole cards.',
+    A: 'Win 3,500 chips of profit on Ante, Play, and Blind bets combined (excluding Trips). Max +50 per round, and the round must net a profit.',
+    D: 'Bottom-30% hole cards: suited 83s 82s 73s 72s 63s 62s 52s 43s 42s 32s; offsuit J3o J2o T5o T4o T3o T2o 95o 94o 93o 92o 86o 85o 84o 83o 76o 75o 74o 73o 72o 65o 64o 63o 62o 54o 53o 52o 43o 42o 32o.',
   },
   threecard: {
-    A: 'Accumulate 2,000 in net profit on main bets against a qualifying dealer (Q-high or better; max +50/round).',
-    B: 'Win the main bet holding a Straight, Flush, or Three of a Kind.',
-    C: 'Win Pair Plus or 6-Card Bonus side bets.',
-    D: 'Raise and win the hand holding J-high or worse.',
+    A: 'Win 2,000 chips of profit on the main Ante/Play bet against a qualifying dealer (queen-high or better). Wins where the dealer does not qualify do not add progress. Max +50 per round, and the round must net a profit.',
+    B: 'Win the ante/play bet with three of a kind or better; a straight flush counts as 2 and a mini royal counts as 2.',
   },
   caribbeanstud: {
-    A: 'Accumulate 1,100 in net profit against a qualifying dealer when holding 2 pair or worse (max +50/round).',
-    B: 'Win Two Pair or better against a dealer holding Two Pair or better.',
-    C: 'Win bonus side bets against a qualifying dealer.',
-    D: 'Complete a 2x raise and win holding J-high or worse.',
+    A: 'Win 1,100 chips of profit on the main Ante/Raise bet against a qualifying dealer (ace-king or better) while holding two pair or worse. Max +50 per round, and the round must net a profit.',
+    D: 'Win after raising 2x with jack-high or worse.',
   },
   crazy4poker: {
-    A: 'Accumulate 2,000 in net profit on the Play bet (max +50 per winning round).',
-    B: 'Win a 3x Play raise holding a Flush or better.',
-    C: 'Win Queens Up or DiamondZ side bet payouts.',
-    D: 'Win a 1x Play bet holding Q-high or worse.',
+    A: 'Win 2,000 chips of profit on the Play bet alone (excluding Ante/Queens Up bonuses). Max +50 per round, and the round must net a profit.',
   },
   casinoholdem: {
-    A: 'Accumulate 2,500 in net profit on the Play bet (max +50 per winning round).',
-    B: 'Win 10 hands with a Flush or better.',
-    C: 'Win the AA Bonus side bet 20 times.',
-    D: 'Win 12 call bets after calling with high card and no frontdoor straight/flush draw.',
+    A: 'Win 2,500 chips of profit on the Play (Call) bet against a qualifying dealer. Max +50 per round, and the round must net a profit.',
+    D: 'Win 12 hands after calling when your two hole cards plus the three flop cards make only High Card, with no pair, no 4-card flush draw, and no 4-card straight draw.',
   },
   highcardflush: {
-    A: 'Accumulate 2,000 in net profit on the Raise bet (max +50 per winning round).',
-    B: 'Win a hand holding a flush of 5 or more cards.',
-    C: 'Win Flush Bonus or Straight Flush Bonus side bets.',
-    D: 'Raise and win holding an 8-high flush.',
+    A: 'Win 2,000 chips of profit on the Raise bet alone (against a qualifying dealer). Max +50 per round, and the round must net a profit.',
   },
   djwild: {
-    A: 'Accumulate 2,200 in net profit on main bets with a natural pair of 8s+ (natural hand beats dealer even if holding wilds; max +50/round).',
-    B: 'Win holding Four of a Kind or better.',
-    C: 'Win Trips or Two-Way Bad Beat side bet payouts.',
-    D: 'Win a 2x bet holding a pair of 6s or lower.',
+    A: 'Win 2,200 chips of profit on the main bet with a natural Pair of 8s or better. Even if you hold a wild card, it still counts as long as your best natural 5-card hand is at least a Pair of 8s and still beats the dealer. Max +50 per round, and the round must net a profit.',
+    B: 'Four of a kind or better; five of a kind and a wild royal count as 2.',
   },
   paigow: {
-    A: 'Accumulate 2,200 in net profit by sweeping both the high and low hands against the dealer (max +50/round).',
-    B: 'Sweep both hands while holding a Full House or better.',
-    C: 'Win Ace-High or Fortune Bonus side bet payouts.',
-    D: 'Sweep both hands while keeping a straight or flush.',
+    A: 'Win 2,200 chips of profit on the main bet by sweeping both hands against the dealer. Max +50 per round, and the round must net a profit.',
   },
-  mississippistud: {
-    A: 'Accumulate 2,000 in net profit after raising 3x on at least one street (max +50 per winning round).',
-    B: 'Raise 3x across all streets and win with Two Pair or better.',
-    C: 'Win 3 Card Bonus side bet payouts.',
-    D: 'Raise 3x on 3rd street holding high-card junk and still win.',
-  },
-  letitride: {
-    A: 'Accumulate 2,000 in net profit on the main betting spots (max +50 per winning round).',
-    B: 'Win a hand with all 3 bets riding to the end.',
-    C: 'Win 3 Card Bonus side bet payouts.',
-    D: 'Let Ride Bet #1 stay out with low starting cards and still win.',
-  },
-  videopoker: {
-    A: 'Accumulate 2,000 in net profit on hands from Two Pair up to a Flush (5 units per coin; max +50/round).',
-    B: 'Draw into a Full House, Four of a Kind, or better.',
-    C: 'Successfully draw to any paying video poker hand.',
-    D: 'Win a hand while holding only a single low card.',
-  },
-  keno: {
-    A: 'Accumulate 1,800 in net profit on winning 6-spot tickets (max +50 per winning round).',
-    B: 'Hit tickets paying 3-for-1 or higher.',
-    C: 'Win on tickets split evenly across top and bottom board zones.',
-    D: 'Hit a 10-spot ticket with 0 catches.',
+  reddog: {
+    A: 'Win 1,500 chips of profit on the main hand. Max +50 per round, and the round must net a profit.',
+    B: 'Win 15 hands where the first two cards have a 1- or 2-card spread.',
+    C: 'Win four consecutive raised hands. Completing this three times finishes the objective; the streak does not reset between completions.',
+    D: 'Win 10 raised hands where the first two cards have a 1- or 2-card spread.',
   },
   casinowar: {
-    A: 'Accumulate 2,000 in net profit on main war hands (max +50 per winning round).',
-    B: 'Win wars after going to war and re-tying (ranks 10–A).',
-    C: 'Score 3 main hand wins in a row or win a war on 10–K cards.',
-    D: 'Win a war starting on 2–4 or win on an optional Tie side bet (net positive round profit required).',
+    A: 'Win 1,800 chips of profit on the main hand (including War wins). Max +50 per round, and the round must net a profit.',
+    C: 'Three main wins in a row, or a War triggered on a 10 through king.',
+    D: 'Win a War on a 2, 3, or 4 (counts as 2), or win on a Tie bet (for the Tie bet to count, you must net a profit in the round).',
+  },
+  mississippistud: {
+    A: 'Win 2,000 chips of profit on the main bet after raising 3x on at least one street. Max +50 per round, and the round must net a profit.',
+    D: 'Win 8 hands after raising 3x on 3rd Street with an unpaired, unsuited hand worth 0 or 1 point.',
+  },
+  letitride: {
+    A: 'Win 2,000 chips of profit on the main bet. Max +50 per round, and the round must net a profit.',
+    D: 'Let Bet #1 ride with no pair and no three-flush, then win the hand.',
+  },
+  videopoker: {
+    A: 'Win 2,000 chips of profit on Two Pair, Three of a Kind, Straight, or Flush hands. Max +50 per round, and the round must net a profit.',
+    B: 'A full house or four of a kind counts as 1; a straight flush or royal flush counts as 2.',
+    D: 'Win holding exactly one dealt card of rank 10 or lower.',
+  },
+  keno: {
+    A: 'Win 1,800 chips of profit on net-winning 6-spot tickets. Max +50 per round, and the round must net a profit.',
+    B: 'A ticket pays at least 3-for-1.',
+    D: 'Win a net-positive 10-spot ticket that caught none of its numbers.',
   },
 };
+
+export function getCardScoutCost(state: HeistRunState, card: BaseDeckCard): number {
+  if (state.freeScoutsRemaining > 0) {
+    return 0;
+  }
+  const basePeekCost = getScoutCost(state.paidPeeksCount);
+  const hasBlackout = state.baseCards.some(
+    (c) =>
+      c.isUnlocked &&
+      c.targetWing === card.targetWing &&
+      c.kind === 'curse' &&
+      c.effectId === 'scout_blackout',
+  );
+  return hasBlackout ? basePeekCost * 2 : basePeekCost;
+}
 
 export function getCardEffectDisplay(card: BaseDeckCard): { name: string; description: string } {
   if (card.kind === 'perk') {
     const meta = PERK_META[card.effectId as PerkId];
-    return { name: meta?.name ?? card.effectId, description: meta?.description ?? '' };
+    return meta ?? { name: String(card.effectId), description: 'Wing perk effect.' };
   }
   const meta = CURSE_META[card.effectId as CurseId];
-  return { name: meta?.name ?? card.effectId, description: meta?.description ?? '' };
+  return meta ?? { name: String(card.effectId), description: 'Wing curse effect.' };
 }
 
-export function getCardScoutCost(runState: HeistRunState, card: BaseDeckCard): number {
-  if (runState.freeScoutsRemaining > 0) return 0;
-  return getScoutCost(runState.paidPeeksCount);
+export interface HeistHudBarProps {
+  runState: HeistRunState;
+  activeGameId: string;
+  unlockedBaseCount: number;
+  totalUnlockedCount: number;
+  currentPeekCost: number;
+  activeWingEffects: Record<WingId, WingEffectsSummary>;
+  onScoutCard: (cardId: string) => void;
 }
 
 export default function HeistHudBar({
   runState,
   activeGameId,
+  unlockedBaseCount,
+  totalUnlockedCount,
   currentPeekCost,
+  activeWingEffects,
   onScoutCard,
-}: {
-  runState: HeistRunState;
-  activeGameId: string;
-  currentPeekCost: number;
-  onScoutCard: (cardId: string) => void;
-}) {
-  const activeGameConfig = GAME_REGISTRY[activeGameId];
-  const activeWingId = activeGameConfig?.wing ?? 'spades';
-  const activeWingMeta = WING_META[activeWingId];
+}: HeistHudBarProps) {
+  const lockdownActive =
+    runState.vault.lockdownActive ||
+    totalUnlockedCount === 51 ||
+    WING_ORDER.some((w) => activeWingEffects[w]?.lockdownActive);
 
-  const tableCards = runState.baseCards.filter((c) => c.hostedOnGameId === activeGameId);
-  const objectives = runState.gameObjectives[activeGameId];
+  const collateralWarning =
+    runState.vault.isOpen && runState.bankroll < COLLATERAL_RELOCK_FLOOR;
+
+  const roundsPlayed = WING_ORDER.reduce(
+    (sum, w) => sum + (runState.wings[w]?.pushSaveCounter ?? 0),
+    0,
+  );
+
+  const progressText = runState.vault.isOpen
+    ? `Vault Wave ${runState.vault.activeWave ?? 'Q'}: ${totalUnlockedCount}/52`
+    : `Base ${unlockedBaseCount}/40`;
+
+  const hostedCards = runState.baseCards.filter(
+    (c) => c.hostedOnGameId === activeGameId,
+  );
+  const gameObjectives = runState.gameObjectives[activeGameId];
+  const gameDisplayName = GAME_REGISTRY[activeGameId]?.displayName ?? activeGameId;
+
+  const activeTableWing =
+    WING_ORDER.find((w) => runState.wings[w]?.activeGameIds.includes(activeGameId)) ??
+    GAME_REGISTRY[activeGameId]?.wing ??
+    'spades';
+
+  const activeQuarantines = WING_ORDER.map((w) => ({
+    wingId: w,
+    gameId: activeWingEffects[w]?.quarantineGameId ?? null,
+    roundsLeft: activeWingEffects[w]?.quarantineRoundsLeft ?? 0,
+  })).filter((q) => q.gameId !== null && q.roundsLeft > 0);
 
   return (
-    <div className="bg-[#0e1612] border-b border-emerald-900/60 px-4 py-2.5 shadow-md">
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-        {/* Left: Active Wing & Table Name */}
-        <div className="flex items-center gap-2.5">
-          <span className={`text-base font-bold ${activeWingMeta.accentClass}`}>
-            {activeWingMeta.symbol}
+    <section
+      aria-label="House Deck Heist HUD"
+      className="max-w-6xl mx-auto w-full mb-3 rounded-2xl bg-[#0b1b11] border border-amber-500/45 p-3 sm:p-3.5 shadow-xl space-y-3 z-10"
+    >
+      {/* Top Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-emerald-800/60">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[11px] font-semibold text-emerald-300/80">
+              Heist Bankroll
+            </span>
+            <span
+              className={`text-base font-bold font-mono tabular-nums ${
+                collateralWarning ? 'text-rose-300' : 'text-amber-300'
+              }`}
+            >
+              {runState.bankroll.toLocaleString('en-US')}
+            </span>
+          </div>
+
+          <span className="text-slate-600" aria-hidden="true">
+            ·
           </span>
-          <div>
-            <div className="font-bold text-white flex items-center gap-1.5">
-              <span>{activeGameConfig?.displayName ?? activeGameId}</span>
-              <span className="text-[10px] text-slate-400">({activeWingMeta.name})</span>
-            </div>
+
+          <div className="flex items-baseline gap-1.5 text-xs font-mono tabular-nums">
+            <span className="text-[11px] font-sans font-semibold text-emerald-300/80">
+              Rounds
+            </span>
+            <span className="font-bold text-white">{roundsPlayed.toLocaleString('en-US')}</span>
           </div>
-        </div>
 
-        {/* Center: Objective Trackers A, B, C, D */}
-        {objectives && (
-          <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
-            {OBJECTIVE_TYPES.map((t) => {
-              const prog = objectives[t];
-              const target =
-                prog?.target > 0
-                  ? prog.target
-                  : (GAME_OBJECTIVE_TARGETS[activeGameId]?.[t] ?? 0);
-              return (
-                <div
-                  key={t}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${
-                    prog?.completed
-                      ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200'
-                      : 'bg-[#121915] border-emerald-900/50 text-slate-300'
-                  }`}
-                  title={`${t}: ${GAME_OBJECTIVE_LABELS[activeGameId]?.[t] ?? t}`}
-                >
-                  <span className="font-black text-amber-300">{t}:</span>
-                  <span>
-                    {prog?.current ?? 0}/{target}
-                  </span>
-                  {prog?.completed && <CheckCircle2 size={12} className="text-emerald-400 shrink-0" />}
-                </div>
-              );
-            })}
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+
+          <div className="text-xs font-semibold text-white font-mono tabular-nums">
+            {progressText}
           </div>
-        )}
 
-        {/* Right: Hosted Table Cards / Scout actions */}
-        <div className="flex items-center gap-2">
-          {tableCards.map((card) => {
-            const cardWing = WING_META[card.targetWing];
-            const isVisible = card.isRevealed || card.isUnlocked;
-            const effect = getCardEffectDisplay(card);
-            const scoutCost = getCardScoutCost(runState, card);
-            const scoutingExhausted =
-              runState.freeScoutsRemaining <= 0 && runState.paidPeeksCount >= MAX_PAID_SCOUTS;
-            const canAfford = runState.bankroll >= scoutCost && !scoutingExhausted;
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
 
-            return (
-              <div
-                key={card.id}
-                className="rounded-lg bg-[#141b18] border border-emerald-900/60 px-2 py-1 flex items-center gap-2"
-              >
-                <div className="text-[11px]">
-                  {isVisible ? (
-                    <span className={`font-bold ${cardWing.accentClass}`}>
-                      {card.rank}
-                      {cardWing.symbol} · {effect.name}
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">
-                      ?? · {card.kind === 'curse' ? 'Curse' : 'Perk'}
-                    </span>
-                  )}
-                </div>
+          <div className="text-xs text-slate-300 whitespace-nowrap">
+            <span className={WING_META[activeTableWing].accentClass}>
+              {WING_META[activeTableWing].symbol}
+            </span>{' '}
+            {WING_META[activeTableWing].shortName} · {gameDisplayName}
+          </div>
 
-                {card.isUnlocked ? (
-                  <CheckCircle2 size={13} className="text-emerald-400" />
-                ) : isVisible ? (
-                  <span className="text-[10px] text-slate-400">Revealed</span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!canAfford}
-                    onClick={() => onScoutCard(card.id)}
-                    className="px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Eye size={10} />
-                    {scoutCost === 0 ? 'Free' : scoutCost}
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {runState.freeScoutsRemaining > 0 ? (
+            <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 text-[11px] font-semibold whitespace-nowrap">
+              Free Scout ×{runState.freeScoutsRemaining}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-300 font-mono tabular-nums whitespace-nowrap">
+              {runState.paidPeeksCount >= MAX_PAID_SCOUTS
+                ? `Scouting exhausted (${MAX_PAID_SCOUTS}/${MAX_PAID_SCOUTS})`
+                : `Next Scout: ${currentPeekCost}`}
+            </span>
+          )}
+
+          {collateralWarning && (
+            <span className="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+              <AlertTriangle size={12} /> Collateral Risk (&lt; {COLLATERAL_RELOCK_FLOOR.toLocaleString()})
+            </span>
+          )}
+
+          {lockdownActive && (
+            <span className="px-2 py-0.5 rounded bg-rose-600 border border-rose-400 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+              <Lock size={12} /> LOCKDOWN
+            </span>
+          )}
+
+          {activeQuarantines.map((q) => (
+            <span
+              key={q.wingId}
+              className="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/50 text-amber-200 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap font-mono tabular-nums"
+            >
+              <ShieldAlert size={12} />
+              Quarantine ({WING_META[q.wingId].symbol}):{' '}
+              {GAME_REGISTRY[q.gameId!]?.displayName ?? q.gameId} · {q.roundsLeft} rounds
+            </span>
+          ))}
         </div>
       </div>
-    </div>
+
+      {/* Hosted Cards + Table Objectives */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* 2 Hosted Cards on Current Table */}
+        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {hostedCards.length === 0 ? (
+            <div className="sm:col-span-2 rounded-xl bg-[#07130c] border border-emerald-800/50 p-3 text-xs text-slate-300">
+              {gameDisplayName} is not one of the 20 sampled tables in this run. Open Deck &amp; Vault from the top bar to pick an active table.
+            </div>
+          ) : (
+            hostedCards.map((card) => {
+              const targetMeta = WING_META[card.targetWing];
+              const isForeign = card.targetWing !== activeTableWing;
+              const isVisible = card.isRevealed || card.isUnlocked;
+              const effect = getCardEffectDisplay(card);
+              const scoutCost = getCardScoutCost(runState, card);
+              const scoutingExhausted =
+                runState.freeScoutsRemaining <= 0 && runState.paidPeeksCount >= MAX_PAID_SCOUTS;
+              const canAffordScout = runState.bankroll >= scoutCost && !scoutingExhausted;
+
+              return (
+                <div
+                  key={card.id}
+                  className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${
+                    card.isUnlocked
+                      ? 'bg-[#0c2416] border-emerald-500/60'
+                      : card.isRevealed
+                        ? card.kind === 'perk'
+                          ? 'bg-[#0e1f18] border-emerald-500/40'
+                          : 'bg-[#221114] border-rose-500/40'
+                        : 'bg-[#12161b] border-[#2a2f37]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    {isVisible ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className={`text-sm font-bold ${targetMeta.accentClass}`}>
+                          {card.rank}
+                          {targetMeta.symbol}
+                        </span>
+                        <span className="text-[11px] text-slate-300 truncate">
+                          Targets {targetMeta.shortName}
+                          {isForeign ? ' (Foreign)' : ' (Native)'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-bold text-slate-400">??</span>
+                        <span className="text-[11px] text-slate-400 truncate">
+                          Hidden Card
+                        </span>
+                      </div>
+                    )}
+
+                    {card.isUnlocked ? (
+                      <span className="text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                        <CheckCircle2 size={12} /> Unlocked
+                      </span>
+                    ) : card.isRevealed ? (
+                      <span
+                        className={`text-[11px] font-bold whitespace-nowrap shrink-0 ${
+                          card.kind === 'perk' ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {card.kind === 'perk' ? 'Perk' : 'Curse'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                        Face-Down
+                      </span>
+                    )}
+                  </div>
+
+                  {isVisible ? (
+                    <div className="space-y-0.5">
+                      <div
+                        className={`text-xs font-bold ${
+                          card.kind === 'perk' ? 'text-emerald-200' : 'text-rose-200'
+                        }`}
+                      >
+                        {effect.name}
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-snug">
+                        {effect.description}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] text-slate-400">
+                        Hidden card
+                        {card.isPolarityRevealed && (
+                          <span
+                            className={`ml-1.5 font-black ${
+                              card.kind === 'curse' ? 'text-rose-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            · {card.kind === 'curse' ? 'Curse' : 'Perk'}
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!canAffordScout}
+                        onClick={() => onScoutCard(card.id)}
+                        title={
+                          scoutingExhausted
+                            ? `Scouting is capped at ${MAX_PAID_SCOUTS} cards per run`
+                            : canAffordScout
+                              ? `Reveal card details (${scoutCost === 0 ? 'Free Scout' : `${scoutCost} chips`})`
+                              : `Requires ${scoutCost} chips to scout`
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
+                          scoutCost === 0
+                            ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                            : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                        }`}
+                      >
+                        <Eye size={12} />
+                        {scoutCost === 0 ? 'Free Scout' : `Scout · ${scoutCost}`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Active Game A/B/C/D Objectives */}
+        <div className="lg:col-span-7 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-emerald-300/85">
+              Table Objectives
+            </span>
+            <span className="text-amber-200/85">
+              All objectives imply you won the hand or round unless stated otherwise.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {gameObjectives ? (
+              OBJECTIVE_TYPES.map((objType) => {
+                const prog = gameObjectives[objType];
+                const target =
+                  prog?.target > 0
+                    ? prog.target
+                    : (GAME_OBJECTIVE_TARGETS[activeGameId]?.[objType] ?? 0);
+                const current = prog?.current ?? 0;
+                const pct =
+                  target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+                const desc =
+                  GAME_OBJECTIVE_LABELS[activeGameId]?.[objType] ?? `Objective ${objType}`;
+
+                return (
+                  <div
+                    key={objType}
+                    className={`rounded-xl border px-2.5 py-2 space-y-1 ${
+                      prog?.completed
+                        ? 'bg-[#0c2416] border-emerald-500/60'
+                        : 'bg-[#07130c] border-emerald-800/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-amber-300 truncate">
+                        {objType}. {desc}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums font-bold shrink-0 ${
+                          prog?.completed ? 'text-emerald-300' : 'text-white'
+                        }`}
+                      >
+                        {prog?.completed ? `Done (${current}/${target})` : `${current}/${target}`}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-200 ${
+                          prog?.completed ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="sm:col-span-2 rounded-xl bg-[#07130c] border border-emerald-800/50 p-3 text-xs text-slate-400">
+                No objectives assigned to {gameDisplayName} in this run.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

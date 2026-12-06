@@ -492,4 +492,19 @@ export const GAME_REGISTRY: Readonly<Record<string, HeistGameConfig>> = {
       description: 'Tie side bet capped at 100% of table max.',
     },
   },
+  reddog: {
+    gameId: 'reddog',
+    displayName: 'Red Dog',
+    wing: 'hearts',
+    supportsAutoplay: false,
+    mainBetMin: MAIN_BET_MIN,
+    mainBetMax: MAIN_BET_MAX,
+    sideBetMin: SIDE_BET_MIN,
+    nativeSideBetRule: {
+      kind: 'none',
+      spotPercentOfMax: {},
+      equalToMainSpots: [],
+      description: 'No side bets; single Ante with an optional Raise.',
+    },
+  },
 };
