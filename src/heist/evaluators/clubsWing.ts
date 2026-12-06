@@ -458,16 +458,16 @@ export const ultimatethEvaluator: GameEvaluatorFn = (outcome) => {
     outcome.dealerQualifies === true || outcome.dealerQualified === true;
   const roundHasNetProfit = hasRoundNetProfit(outcome);
 
-  // A [3500]: Win 3,500 profit on Ante, Play, and Blind bets (max +50/round, round net profit > 0)
+  // A [3500]: Win 3,500 profit on Ante, Play, and Blind bets (round net profit > 0)
   let ticksA = 0;
   if (!isFold && summaryText !== 'LOSS' && summaryText !== 'PUSH' && roundHasNetProfit) {
     if (Number.isFinite(mainNet)) {
       if (mainNet > 0) {
-        ticksA = Math.min(50, Math.round(mainNet));
+        ticksA = Math.round(mainNet);
       }
     } else if (beatDealer) {
       const baseProfit = dealerQualified ? anteWager + blindWager + playWager : blindWager + playWager;
-      ticksA = Math.min(50, Math.max(0, baseProfit));
+      ticksA = Math.max(0, baseProfit);
     }
   }
 

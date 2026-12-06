@@ -9,6 +9,8 @@ import {
   isReddogConsecutive,
   isReddogPair,
 } from '../src/lib/casino/reddog';
+import { reddogEvaluator } from '../src/heist/evaluators/heartsWing';
+import { createNewHeistRun } from '../src/heist/runGenerator';
 
 const c = (rank, suit) => ({ rank, suit, id: `${rank}${suit}-${Math.random()}` });
 
@@ -110,57 +112,6 @@ test('A pair pays 11:1 only when the third card matches it', () => {
   assert.equal(missed.mainReturns, 10);
 });
 
-test('Red Dog side bets pay colour, pair / trips and narrow spread', () => {
-  const colour = evaluateReddog({
-    ante: 1,
-    firstCard: c('2', 'h'),
-    secondCard: c('9', 'd'),
-    thirdCard: c('K', 'h'),
-    sideBets: { colorMatch: 5 },
-  });
-  assert.equal(colour.sideReturns.colorMatch, 20);
-  assert.equal(colour.sideProfit, 15);
-
-  const suit = evaluateReddog({
-    ante: 1,
-    firstCard: c('2', 'h'),
-    secondCard: c('9', 'h'),
-    thirdCard: c('K', 'h'),
-    sideBets: { colorMatch: 5 },
-  });
-  assert.equal(suit.sideReturns.colorMatch, 40);
-
-  const trips = evaluateReddog({
-    ante: 1,
-    firstCard: c('8', 's'),
-    secondCard: c('8', 'h'),
-    thirdCard: c('8', 'c'),
-    sideBets: { pairTrips: 5 },
-  });
-  assert.equal(trips.sideReturns.pairTrips, 155);
-
-  const narrow = evaluateReddog({
-    ante: 1,
-    firstCard: c('5', 's'),
-    secondCard: c('9', 'h'),
-    thirdCard: c('7', 'c'),
-    sideBets: { narrowSpread: 5 },
-  });
-  assert.equal(narrow.sideReturns.narrowSpread, 25);
-});
-
-test('Narrow Spread still pays on consecutive cards while Pair / Trips loses', () => {
-  const result = evaluateReddog({
-    ante: 10,
-    firstCard: c('6', 's'),
-    secondCard: c('7', 'h'),
-    sideBets: { colorMatch: 5, pairTrips: 5, narrowSpread: 5 },
-  });
-  assert.equal(result.sideReturns.narrowSpread, 25);
-  assert.equal(result.sideReturns.pairTrips, 0);
-  assert.equal(result.sideReturns.colorMatch, 5);
-});
-
 test('Raise limits: unfair blocks 7-11, advantage allows up to 2x', () => {
   assert.equal(canReddogRaise(6, { isUnfair: true }), true);
   assert.equal(canReddogRaise(7, { isUnfair: true }), false);
@@ -169,4 +120,36 @@ test('Raise limits: unfair blocks 7-11, advantage allows up to 2x', () => {
   assert.equal(getReddogRaiseCap(10, 11, { isAdvantage: true }), 20);
   assert.equal(getReddogRaiseCap(10, 6, { isAdvantage: true }), 10);
   assert.equal(getReddogRaiseCap(10, 3), 10);
+});
+
+test('Heist Red Dog evaluator tracks profit, narrow spreads and raised streaks', () => {
+  const first = reddogEvaluator({ outcome: 'win', spread: 1, raised: 5, mainProfit: 60 }, null);
+  assert.deepEqual(first.ticksEarned, { A: 50, B: 1, C: 0, D: 1 });
+  assert.equal(first.metadataUpdates.C.raisedWinStreak, 1);
+
+  const fourth = reddogEvaluator(
+    { outcome: 'win', spread: 2, raised: 5, mainProfit: 10 },
+    { C: { metadata: { raisedWinStreak: 3 } } },
+  );
+  assert.deepEqual(fourth.ticksEarned, { A: 10, B: 1, C: 1, D: 1 });
+  assert.equal(fourth.metadataUpdates.C.raisedWinStreak, 0);
+
+  const loss = reddogEvaluator({ outcome: 'lose', spread: 1, raised: 5, mainProfit: 0 }, null);
+  assert.deepEqual(loss.ticksEarned, { A: 0, B: 0, C: 0, D: 0 });
+  assert.deepEqual(loss.resetStreaks, ['C']);
+});
+
+test('Heist Hearts drafts two core tables, then fills from the remaining roster', () => {
+  const core = new Set(['baccarat', 'roulette', 'craps']);
+  let sawThreeCore = false;
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const run = createNewHeistRun(seed);
+    const hearts = run.wings.hearts.activeGameIds;
+    const coreCount = hearts.filter((id) => core.has(id)).length;
+    assert.equal(hearts.length, 5);
+    assert.equal(new Set(hearts).size, 5);
+    assert.ok(coreCount >= 2, `seed ${seed} drafted ${coreCount} core tables`);
+    if (coreCount === 3) sawThreeCore = true;
+  }
+  assert.equal(sawThreeCore, true);
 });

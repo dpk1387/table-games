@@ -536,10 +536,10 @@ function countWinningSideBets(
 // 1. Standard Blackjack
 // ============================================================================
 export const BLACKJACK_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 2000,
+  A: 2400,
   B: 12,
   C: 50,
-  D: 15,
+  D: 20,
 };
 
 const ALL_BJ_SIDE_BETS = ['pairs', 'twentyOne', 'sevens', 'buster', 'luckyLucky'] as const;
@@ -556,7 +556,7 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
   for (const hand of hands) {
     const won = isHandWin(hand);
 
-    // A [2000]: Win 2,000 chips of profit on the main bet (every split hand counts,
+    // A [2400]: Win 2,400 chips of profit on the main bet (every split hand counts,
     //           max +50/round, round must net a profit).
     if (roundHasNetProfit && won && !hand.isSurrendered) {
       rawProfitA += resolveHandProfit(hand);
@@ -567,12 +567,13 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
       ticksB += isSuitedAceJackOfSpades(hand) ? 2 : 1;
     }
 
-    // D [15]: Win qualifying doubles or splits:
-    //   1) Double on hard 4–8
-    //   2) Double on soft 18–20 vs 9/10/A
+    // D [20]: Win qualifying doubles or splits:
+    //   1) Double on hard 4–8 or hard 12+
+    //   2) Double on soft 18+ vs 9/10/A
     //   3) Split 10s
     //   4) Split 5s
     //   5) Split 4s vs 7–A
+    //   A round counts at most 2 qualifying splits, however many times a hand is split.
     if (won) {
       let qualifiesD = hand.qualifyingDoubleOrSplit === true;
 
@@ -580,12 +581,12 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
         const pre = resolvePreDoubleState(hand);
         if (pre) {
           const doubleHard4to8 = !pre.isSoft && pre.total >= 4 && pre.total <= 8;
-          const doubleSoft18to20Vs9toA =
+          const doubleHard12Plus = !pre.isSoft && pre.total >= 12;
+          const doubleSoft18PlusVs9toA =
             pre.isSoft &&
             pre.total >= 18 &&
-            pre.total <= 20 &&
             isUpcard9ToA(dealer.upcardRank);
-          if (doubleHard4to8 || doubleSoft18to20Vs9toA) {
+          if (doubleHard4to8 || doubleHard12Plus || doubleSoft18PlusVs9toA) {
             qualifiesD = true;
           }
         }
@@ -616,6 +617,9 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
       }
     }
   }
+
+  // A qualifying split can only count twice for one original hand.
+  ticksD = Math.min(2, ticksD);
 
   const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
 
@@ -813,6 +817,9 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
       }
     }
   }
+
+  // A qualifying split can only count twice for one original hand.
+  ticksD = Math.min(2, ticksD);
 
   const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
 

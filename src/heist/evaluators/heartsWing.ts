@@ -1072,6 +1072,56 @@ export const casinowarEvaluator: GameEvaluatorFn = (outcome, currentObjectives) 
 };
 
 
+// ============================================================================
+// 11. Red Dog (Hearts Wing)
+// ============================================================================
+export const REDDOG_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 1500,
+  B: 15,
+  C: 3,
+  D: 10,
+};
+
+export const reddogEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
+  const won = outcome.outcome === 'win' || outcome.won === true;
+  const raised = Boolean(outcome.raised);
+  const spread = readNum(outcome.spread, 0);
+  const pair = Boolean(outcome.pair);
+  const mainProfit = Math.max(
+    0,
+    Math.round(readNum(outcome.mainProfit ?? outcome.mainNet, 0)),
+  );
+
+  // A [1500]: Win profit on the main bet (max +50/round)
+  const ticksA = won && mainProfit > 0 ? Math.min(50, mainProfit) : 0;
+
+  // B [15]: Win a hand on a 1- or 2-card spread
+  const narrowSpread = !pair && (spread === 1 || spread === 2);
+  const ticksB = won && narrowSpread ? 1 : 0;
+
+  // C [3]: Win 4 consecutive raised hands, three times
+  const prevStreak = readNum(
+    (currentObjectives?.C?.metadata as Record<string, unknown> | undefined)?.raisedWinStreak,
+    0,
+  );
+  let nextStreak = 0;
+  let ticksC = 0;
+  if (won && raised) {
+    const accumulated = prevStreak + 1;
+    ticksC = Math.floor(accumulated / 4);
+    nextStreak = accumulated % 4;
+  }
+
+  // D [10]: Win a raised hand on a 1- or 2-card spread
+  const ticksD = won && raised && narrowSpread ? 1 : 0;
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+    resetStreaks: won && raised ? undefined : ['C'],
+    metadataUpdates: { C: { raisedWinStreak: nextStreak } },
+  });
+};
+
 export const HEARTS_WING_OBJECTIVE_TARGETS: Readonly<
   Record<string, Record<ObjectiveType, number>>
 > = {
@@ -1080,6 +1130,7 @@ export const HEARTS_WING_OBJECTIVE_TARGETS: Readonly<
   craps: CRAPS_OBJECTIVE_TARGETS,
   sicbo: SICBO_OBJECTIVE_TARGETS,
   casinowar: CASINOWAR_OBJECTIVE_TARGETS,
+  reddog: REDDOG_OBJECTIVE_TARGETS,
 };
 
 export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -1088,4 +1139,5 @@ export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> =
   craps: crapsEvaluator,
   sicbo: sicboEvaluator,
   casinowar: casinowarEvaluator,
+  reddog: reddogEvaluator,
 };

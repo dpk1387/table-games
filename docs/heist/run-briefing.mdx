@@ -17,7 +17,7 @@ Every new run of **House Deck Heist** begins with a structured run setup designe
   <Step title="Read the Run Briefing">
     Before starting play, a full-screen **Run Briefing** modal appears outlining:
     * Your **`7,000`** starting chips (capped at **`12,500`**).
-    * The 4 Wings, 20 active tables (with **Blackjack**, **Baccarat**, **Roulette**, and **Craps** always pinned in every run).
+    * The 4 Wings, 20 active tables (with **Blackjack** always pinned and **two of Baccarat, Roulette and Craps** in Hearts).
     * Your **7 initial revealed Base cards** (while 33 face-down cards remain across the floor).
   </Step>
   <Step title="Choose Your Opening Table">
@@ -28,7 +28,7 @@ Every new run of **House Deck Heist** begins with a structured run setup designe
 ## Seeds & Determinism
 
 Every Heist run is driven by a seeded pseudo-random generator:
-* **Seeded Table Draft:** Samples 20 active tables across the 4 Wings while guaranteeing core staples.
+* **Seeded Table Draft:** Samples 20 active tables across the 4 Wings while guaranteeing **Blackjack** and drafting **2 of 3** Hearts core tables.
 * **Deck Distribution:** Distributes the 40 Base cards and 12 Vault cards deterministically.
 * **Perks & Curses:** Selects 5 Perks and 5 Curses per run.
 * **Vault Archetypes:** Assigns `A`, `B`, `C`, or `D` progression archetypes to every `Q`, `K`, and `A` card.

@@ -25,20 +25,13 @@ const payLabel = (spread, isRigged) => {
   return 'EVEN';
 };
 
-const SIDE_BETS = [
-  { id: 'colorMatch', label: 'Red / Black', hint: '3:1 · same suit 7:1', accent: 'text-rose-200' },
-  { id: 'pairTrips', label: 'Pair / Trips', hint: '5:1 · trips 30:1', accent: 'text-amber-200' },
-  { id: 'narrowSpread', label: 'Narrow Spread', hint: '4:1 · 1-3 gap', accent: 'text-orange-200' },
-];
-
 export default function RedDogGame({ ctx }) {
   const { bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle } = ctx;
   const opts = { isUnfair, isRigged, isAdvantage };
   const chipOptions = isUnfair ? [1, 5, 25, 100] : currentReddogTier.chips;
 
   const [selectedChip, setSelectedChip] = useState(/** @type {any} */ (chipOptions[0]));
-  const [bets, setBets] = useState({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
-  const [inputTexts, setInputTexts] = useState({ ante: '0', colorMatch: '0', pairTrips: '0', narrowSpread: '0' });
+  const [bets, setBets] = useState({ ante: 0 });
   const [lastBets, setLastBets] = useState(/** @type {any} */ (null));
   const [stage, setStage] = useState('betting'); // betting | decision | settled
   const [dealing, setDealing] = useState(false);
@@ -48,7 +41,7 @@ export default function RedDogGame({ ctx }) {
   const [result, setResult] = useState(/** @type {any} */ (null));
   const [error, setError] = useState('');
   const timersRef = useRef(/** @type {any[]} */ ([]));
-  const betsRef = useRef({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
+  const betsRef = useRef({ ante: 0 });
   const cardsRef = useRef(/** @type {any[]} */ ([]));
   const deckRef = useRef(/** @type {any[]} */ ([]));
   const settledRef = useRef(false);
@@ -73,17 +66,9 @@ export default function RedDogGame({ ctx }) {
   const commitBets = (next) => {
     betsRef.current = next;
     setBets(next);
-    setInputTexts({
-      ante: next.ante > 0 ? money(next.ante) : '0',
-      colorMatch: next.colorMatch > 0 ? money(next.colorMatch) : '0',
-      pairTrips: next.pairTrips > 0 ? money(next.pairTrips) : '0',
-      narrowSpread: next.narrowSpread > 0 ? money(next.narrowSpread) : '0',
-    });
   };
 
-  const sideTotal = (b = betsRef.current) =>
-    (b.colorMatch || 0) + (b.pairTrips || 0) + (b.narrowSpread || 0);
-  const totalWager = bets.ante + sideTotal(bets);
+  const totalWager = bets.ante;
   const spread = cards.length === 2 ? getReddogSpread(cards[0], cards[1]) : null;
   const pair = cards.length === 2 && isReddogPair(cards[0], cards[1]);
   const consecutive = cards.length === 2 && isReddogConsecutive(cards[0], cards[1]);
@@ -132,7 +117,7 @@ export default function RedDogGame({ ctx }) {
 
   const clearAll = () => {
     if (stage !== 'betting' || dealing || stage === 'settled') return;
-    commitBets({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
+    commitBets({ ante: 0 });
     setError('');
   };
 
@@ -146,16 +131,15 @@ export default function RedDogGame({ ctx }) {
       firstCard: first,
       secondCard: second,
       thirdCard: third,
-      sideBets: { colorMatch: side.colorMatch, pairTrips: side.pairTrips, narrowSpread: side.narrowSpread },
       ...opts,
     });
     setThirdCard(third);
     setResult(res);
     setStage('settled');
     setDealing(false);
-    setLastBets({ ...side });
-    if (roundUnits(res.totalProfit) !== 0 || res.mainWager || res.sideStake) {
-      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit });
+    setLastBets({ ante: side.ante });
+    if (roundUnits(res.totalProfit) !== 0 || res.mainWager) {
+      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, res: { ...res, raised } });
     }
   };
 
@@ -183,7 +167,7 @@ export default function RedDogGame({ ctx }) {
       setError(`Minimum Ante is ${money(minBet)}.`);
       return;
     }
-    if (roundUnits(ante + sideTotal()) > bankroll) {
+    if (roundUnits(ante) > bankroll) {
       setError('Wagers exceed your bankroll.');
       return;
     }
@@ -228,7 +212,7 @@ export default function RedDogGame({ ctx }) {
     if (multiplier === 2 && !canRaiseDouble) return;
     const target = multiplier === 2 ? bets.ante * 2 : bets.ante;
     const raised = roundUnits(Math.min(raiseCap, Math.max(bets.ante, target)));
-    if (roundUnits(bets.ante + sideTotal() + raised) > bankroll) {
+    if (roundUnits(bets.ante + raised) > bankroll) {
       setError('Not enough bankroll to raise.');
       return;
     }
@@ -252,9 +236,8 @@ export default function RedDogGame({ ctx }) {
 
   const handleRebet = () => {
     if (stage !== 'betting' || !lastBets) return;
-    const next = { ...lastBets };
-    const room = bankroll;
-    if (roundUnits(next.ante + sideTotal(next)) > room) {
+    const next = { ante: lastBets.ante };
+    if (roundUnits(next.ante) > bankroll) {
       setError('Not enough bankroll to repeat that bet.');
       return;
     }
@@ -475,35 +458,8 @@ export default function RedDogGame({ ctx }) {
               </div>
               <div className="flex items-center justify-between text-[10px] font-mono px-1">
                 <span className="text-rose-200/60">In play</span>
-                <span className="text-amber-200">{money(stage === 'settled' ? result?.mainWager || 0 : bets.ante + raiseAmount + sideTotal())}</span>
+                <span className="text-amber-200">{money(stage === 'settled' ? result?.mainWager || 0 : bets.ante + raiseAmount)}</span>
               </div>
-            </div>
-
-            <div className="rounded-2xl border border-rose-300/20 bg-black/20 p-2 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[9px] uppercase tracking-widest text-rose-200/55">Side bets</span>
-                <span className="text-[9px] font-mono text-amber-200/70">{money(sideTotal())}</span>
-              </div>
-              {SIDE_BETS.map((side) => (
-                <div key={side.id} className="relative">
-                  {betSpot({
-                    id: side.id,
-                    label: side.label,
-                    hint: side.hint,
-                    value: bets[side.id] || 0,
-                    accent: side.accent,
-                    disabled: stage !== 'betting' || dealing,
-                    onAdd: () => addToBet(side.id, selectedChip),
-                    onSet: (raw) => setBet(side.id, raw),
-                    onClear: () => clearBet(side.id),
-                  })}
-                  {stage === 'settled' && result?.sideReturns?.[side.id] > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-400 text-emerald-950 text-[9px] font-black px-1.5 py-0.5 shadow">
-                      +{money(result.sideReturns[side.id] - (bets[side.id] || 0))}
-                    </span>
-                  )}
-                </div>
-              ))}
             </div>
           </div>
         </div>

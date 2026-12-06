@@ -33,6 +33,12 @@ export const PINNED_HEIST_GAME_IDS: ReadonlySet<string> = new Set([
   'baccarat',
 ]);
 
+const HEARTS_CORE_GAME_IDS: ReadonlySet<string> = new Set([
+  'baccarat',
+  'roulette',
+  'craps',
+]);
+
 const ALL_PERK_IDS: readonly PerkId[] = [
   'progress_accelerator',
   'bankroll_injection',
@@ -84,8 +90,24 @@ function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
   };
   const usedGameIds = new Set<string>();
 
-  // Always keep core pinned tables (Blackjack, Roulette, Craps, Baccarat) and fill remaining Wing slots randomly
+  // Hearts picks exactly two of Baccarat, Roulette and Craps, then fills the
+  // remaining three slots from the rest of the Hearts roster.
+  const heartsGames = allGames.filter((g) => g.wing === 'hearts').map((g) => g.gameId);
+  const heartsCore = shuffleWithRng(
+    heartsGames.filter((id) => HEARTS_CORE_GAME_IDS.has(id)),
+    rng,
+  ).slice(0, 2);
+  // The unchosen core table may still come back as one of the three fillers.
+  const heartsFillers = shuffleWithRng(
+    heartsGames.filter((id) => !heartsCore.includes(id)),
+    rng,
+  ).slice(0, GAMES_PER_WING - heartsCore.length);
+  pickedByWing.hearts = [...heartsCore, ...heartsFillers];
+  for (const id of pickedByWing.hearts) usedGameIds.add(id);
+
+  // Other Wings keep their pinned core tables and fill remaining slots randomly.
   for (const wing of SUITS) {
+    if (wing === 'hearts') continue;
     const wingGames = allGames.filter((g) => g.wing === wing).map((g) => g.gameId);
     const pinned = wingGames.filter((id) => PINNED_HEIST_GAME_IDS.has(id));
     const optionalPool = shuffleWithRng(
