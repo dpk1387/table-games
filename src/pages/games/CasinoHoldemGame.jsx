@@ -25,10 +25,12 @@ export default function CasinoHoldemGame({ ctx }) {
     heistMaxAa = null,
     heistMaxAnte = null,
     heistSideBetRequired = false,
+    initialLastBets = null,
     isAdvantage,
     isRigged,
     isUnfair,
     money,
+    onLastBetsChange = null,
     onSettle,
   } = ctx;
   const opts = { isUnfair, isRigged, isAdvantage };
@@ -36,10 +38,52 @@ export default function CasinoHoldemGame({ ctx }) {
   const qualifyRank = getChQualifyRank(opts);
   const chipOptions = isUnfair ? [1, 5, 25, 100] : currentChTier.chips;
 
+  const computeAnteCap = (room, needAaMatch = isRigged || heistSideBetRequired) => {
+    const divisor = needAaMatch ? 2 + callMult : 1 + callMult;
+    const bankrollCap = Math.max(0, Math.floor(Math.max(0, room) / divisor));
+    const tierCap = Math.min(
+      currentChTier.maxBet,
+      typeof heistMaxAnte === 'number' ? heistMaxAnte : currentChTier.maxBet,
+    );
+    return Math.max(0, Math.min(bankrollCap, tierCap));
+  };
+
+  const computeAaCap = (anteVal, room = bankroll) => {
+    const safeAnte = Math.max(0, Math.round(anteVal || 0));
+    const rem = Math.max(0, Math.floor(Math.max(0, room) - safeAnte * (1 + callMult)));
+    const baseCap = Math.max(0, Math.min(safeAnte, rem));
+    if (typeof heistMaxAa === 'number') {
+      return Math.max(0, Math.min(baseCap, Math.floor(heistMaxAa)));
+    }
+    return baseCap;
+  };
+
+  const resolveRestoredBets = (source) => {
+    const room = Math.max(0, Math.floor(bankroll));
+    const anteCap = computeAnteCap(room);
+    let ante = Math.min(Math.max(0, Math.round(source?.ante || 0)), anteCap);
+    if (ante > 0 && ante < currentChTier.minBet) ante = 0;
+    const aaCap = computeAaCap(ante, room);
+    const aa = (isRigged || heistSideBetRequired)
+      ? aaCap
+      : ante > 0
+        ? Math.min(Math.max(0, Math.round(source?.aa || 0)), aaCap)
+        : 0;
+    return { ante, aa };
+  };
+
+  const initialRestored = initialLastBets?.ante > 0 ? resolveRestoredBets(initialLastBets) : { ante: 0, aa: 0 };
+
   const [selectedChip, setSelectedChip] = useState(/** @type {any} */ (chipOptions[0]));
-  const [bets, setBets] = useState({ ante: 0, aa: 0 });
-  const [inputTexts, setInputTexts] = useState({ ante: '0', aa: '0' });
-  const [lastBets, setLastBets] = useState({ ante: 0, aa: 0 });
+  const [bets, setBets] = useState(initialRestored);
+  const [inputTexts, setInputTexts] = useState(() => ({
+    ante: initialRestored.ante > 0 ? money(initialRestored.ante) : '0',
+    aa: initialRestored.aa > 0 ? money(initialRestored.aa) : '0',
+  }));
+  const [lastBets, setLastBets] = useState(() => ({
+    ante: Math.max(0, Math.round(initialLastBets?.ante || 0)),
+    aa: Math.max(0, Math.round(initialLastBets?.aa || 0)),
+  }));
   const [stage, setStage] = useState('betting'); // betting | decision | showdown
   const [dealing, setDealing] = useState(false);
   const [playerCards, setPlayerCards] = useState(/** @type {any[]} */ ([]));
@@ -50,7 +94,7 @@ export default function CasinoHoldemGame({ ctx }) {
   const timersRef = useRef(/** @type {any[]} */ ([]));
   // Live mirrors of the wagers, so a shortcut pressed right after blurring a wager
   // box (Enter commits then deals) sees the committed amount instead of stale state.
-  const betsRef = useRef({ ante: 0, aa: 0 });
+  const betsRef = useRef(initialRestored);
 
   useEffect(() => {
     setSelectedChip(chipOptions[0]);
@@ -68,24 +112,15 @@ export default function CasinoHoldemGame({ ctx }) {
 
   useEffect(() => {
     if (isRigged && betsRef.current.ante > 0 && betsRef.current.aa !== betsRef.current.ante) {
-      commitBets({ ante: betsRef.current.ante, aa: betsRef.current.ante });
+      const aaCap = computeAaCap(betsRef.current.ante, bankroll);
+      commitBets({ ante: betsRef.current.ante, aa: aaCap });
     }
-  }, [isRigged, bets.ante]);
+  }, [isRigged, bets.ante, bankroll]);
 
   const callCost = roundUnits(bets.ante * callMult);
   const totalWager = roundUnits(bets.ante + bets.aa);
-  // The AA Bonus may equal the Ante, so leave room for Ante + AA + call.
-  const bankrollMaxAnte = Math.max(0, Math.floor((bankroll / (2 + callMult)) * 4) / 4);
-  const maxAnte = typeof heistMaxAnte === 'number'
-    ? Math.max(0, Math.min(bankrollMaxAnte, heistMaxAnte))
-    : bankrollMaxAnte;
-  const resolveMaxAa = (anteVal) => {
-    const baseCap = Math.max(0, Math.min(anteVal, roundUnits(bankroll - anteVal - roundUnits(anteVal * callMult))));
-    if (typeof heistMaxAa === 'number') {
-      return Math.max(0, Math.min(baseCap, heistMaxAa));
-    }
-    return baseCap;
-  };
+  const maxAnte = computeAnteCap(bankroll);
+  const resolveMaxAa = (anteVal) => computeAaCap(anteVal, bankroll);
   const maxAa = resolveMaxAa(bets.ante);
 
   useEffect(() => {
@@ -95,7 +130,7 @@ export default function CasinoHoldemGame({ ctx }) {
     let nextAnte = curAnte;
     if (heistSideBetRequired && nextAnte > 0 && nextAnte < currentChTier.minBet) {
       nextAnte = clampAnte(currentChTier.minBet);
-    } else if (typeof heistMaxAnte === 'number' && nextAnte > heistMaxAnte) {
+    } else if (nextAnte > maxAnte) {
       nextAnte = clampAnte(nextAnte);
     }
     const aaCap = resolveMaxAa(nextAnte);
@@ -108,12 +143,13 @@ export default function CasinoHoldemGame({ ctx }) {
     if (nextAnte !== curAnte || nextAa !== curAa) {
       commitBets({ ante: nextAnte, aa: nextAa });
     }
-  }, [heistMaxAnte, heistMaxAa, heistSideBetRequired, currentChTier.minBet, stage, dealing, bankroll]);
+  }, [heistMaxAnte, heistMaxAa, heistSideBetRequired, currentChTier.minBet, currentChTier.maxBet, stage, dealing, bankroll, maxAnte]);
 
   const clampAnte = (raw) => {
-    let next = roundUnits(Math.max(0, raw));
+    let next = Math.max(0, Math.round(Number(raw) || 0));
     if (next > 0) next = Math.max(currentChTier.minBet, next);
     next = Math.min(next, maxAnte);
+    if (next > 0 && next < currentChTier.minBet) next = 0;
     return next;
   };
 
@@ -134,18 +170,18 @@ export default function CasinoHoldemGame({ ctx }) {
       commitBets({ ante, aa: room });
       return;
     }
-    let next = roundUnits(Math.max(0, raw));
+    let next = Math.max(0, Math.round(Number(raw) || 0));
     if (next > 0) next = Math.max(currentChTier.chips[0], next);
     commitBets({ ante, aa: Math.min(next, room) });
   };
 
   const handleAnteBlur = () => {
-    const parsed = parseBetInput(inputTexts.ante, currentChTier.minBet, Math.max(currentChTier.minBet, maxAnte));
+    const parsed = parseBetInput(inputTexts.ante);
     setAnte(parsed || 0);
   };
 
   const handleAaBlur = () => {
-    const parsed = parseBetInput(inputTexts.aa, 0, maxAa);
+    const parsed = parseBetInput(inputTexts.aa);
     setAa(parsed || 0);
   };
 
@@ -211,6 +247,17 @@ export default function CasinoHoldemGame({ ctx }) {
 
   const handleDeal = () => {
     if (stage !== 'betting' || dealing) return;
+    const parsedAnte = clampAnte(parseBetInput(inputTexts.ante) || betsRef.current.ante);
+    const parsedAaRaw = parseBetInput(inputTexts.aa);
+    const aaCap = resolveMaxAa(parsedAnte);
+    const resolvedAa = (isRigged || heistSideBetRequired)
+      ? aaCap
+      : parsedAnte > 0
+        ? Math.min(Math.max(0, Math.round(parsedAaRaw || betsRef.current.aa)), aaCap)
+        : 0;
+    if (parsedAnte !== betsRef.current.ante || resolvedAa !== betsRef.current.aa) {
+      commitBets({ ante: parsedAnte, aa: resolvedAa });
+    }
     const { ante, aa } = betsRef.current;
     if (ante <= 0) {
       setError('Place an Ante bet to deal.');
@@ -233,7 +280,9 @@ export default function CasinoHoldemGame({ ctx }) {
     setPlayerCards([]);
     setDealerCards([]);
     setCommunityCards([]);
-    setLastBets({ ante, aa });
+    const remembered = { ante, aa };
+    setLastBets(remembered);
+    onLastBetsChange?.(remembered);
     setResultBanner(null);
     setDealing(true);
     // Deal one card at a time: player, dealer, player, dealer, then the flop.
@@ -308,17 +357,8 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const handleNextHand = () => {
-    const room = Math.max(0, roundUnits(bankroll));
-    let ante = Math.min(lastBets.ante, Math.floor((room / (1 + callMult)) * 4) / 4);
-    if (typeof heistMaxAnte === 'number') ante = Math.min(ante, heistMaxAnte);
-    if (ante > 0 && ante < currentChTier.minBet) ante = 0;
-    const aaCap = resolveMaxAa(ante);
-    let aa = (isRigged || heistSideBetRequired) ? aaCap : Math.min(lastBets.aa, aaCap);
-    if (ante > 0 && roundUnits(ante * (1 + callMult) + aa) > room) {
-      ante = 0;
-      aa = 0;
-    }
-    commitBets({ ante, aa });
+    const restored = resolveRestoredBets(lastBets);
+    commitBets(restored);
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
     setDealing(false);
@@ -331,16 +371,18 @@ export default function CasinoHoldemGame({ ctx }) {
   };
 
   const handleRebet = () => {
-    const room = Math.max(0, roundUnits(bankroll));
-    let ante = Math.min(lastBets.ante, Math.floor((room / (1 + callMult)) * 4) / 4);
-    if (typeof heistMaxAnte === 'number') ante = Math.min(ante, heistMaxAnte);
-    const aaCap = resolveMaxAa(ante);
-    const aa = (isRigged || heistSideBetRequired) ? aaCap : Math.min(lastBets.aa, aaCap);
-    if (ante <= 0) return;
-    commitBets({ ante, aa });
+    const restored = resolveRestoredBets(lastBets);
+    if (restored.ante <= 0) {
+      setError('Not enough bankroll to repeat the previous Ante and 2x Call.');
+      return;
+    }
+    commitBets(restored);
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
     setDealing(false);
+    setPlayerCards([]);
+    setDealerCards([]);
+    setCommunityCards([]);
     setStage('betting');
     setResultBanner(null);
     setError('');
@@ -613,9 +655,9 @@ export default function CasinoHoldemGame({ ctx }) {
                   <button
                     type="button"
                     onClick={handleDeal}
-                    disabled={bets.ante <= 0 || dealing}
+                    disabled={(bets.ante <= 0 && parseBetInput(inputTexts.ante) <= 0) || dealing}
                     className={`px-4 py-1.5 rounded-xl font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all ${
-                      bets.ante <= 0 || dealing
+                      (bets.ante <= 0 && parseBetInput(inputTexts.ante) <= 0) || dealing
                         ? 'bg-stone-800 text-stone-500 border border-stone-700 cursor-not-allowed'
                         : 'bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 hover:brightness-110 text-stone-950 active:scale-95'
                     }`}

@@ -621,7 +621,7 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
   // A qualifying split can only count twice for one original hand.
   ticksD = Math.min(2, ticksD);
 
-  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+  const ticksA = roundHasNetProfit ? Math.max(0, rawProfitA) : 0;
 
   // C [50]: Win payouts on active side bets
   const featuredRaw = Array.isArray(outcome.featuredSideBets)
@@ -648,7 +648,7 @@ export const blackjackEvaluator: GameEvaluatorFn = (outcome) => {
 // 2. Free Bet Blackjack
 // ============================================================================
 export const FREEBET_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 2000,
+  A: 2400,
   B: 10,
   C: 50,
   D: 15,
@@ -718,7 +718,7 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) =>
     }
   }
 
-  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+  const ticksA = roundHasNetProfit ? Math.max(0, rawProfitA) : 0;
 
   // C [50]: 50 side-bet wins, at most 15 of them from TriLux, so at least 35 come
   //         from Pot of Gold. Capping the non-Pot-of-Gold wins enforces the split.
@@ -742,10 +742,10 @@ export const freebetEvaluator: GameEvaluatorFn = (outcome, currentObjectives) =>
 // 3. Spanish 21
 // ============================================================================
 export const SPANISH21_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 1600,
+  A: 2000,
   B: 8,
   C: 30,
-  D: 10,
+  D: 15,
 };
 
 function is678Or777Hand(hand: GenericHandLike): boolean {
@@ -821,7 +821,7 @@ export const spanish21Evaluator: GameEvaluatorFn = (outcome) => {
   // A qualifying split can only count twice for one original hand.
   ticksD = Math.min(2, ticksD);
 
-  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+  const ticksA = roundHasNetProfit ? Math.max(0, rawProfitA) : 0;
 
   // C [30]: Win Match the Dealer payouts
   const ticksC =
@@ -933,7 +933,7 @@ export const blackjackSwitchEvaluator: GameEvaluatorFn = (outcome) => {
     }
   });
 
-  const ticksA = roundHasNetProfit ? Math.min(50, rawProfitA) : 0;
+  const ticksA = roundHasNetProfit ? Math.max(0, rawProfitA) : 0;
 
   // B [8]: Sweep both hands where at least one hand hits 21
   const ticksB = hands.length >= 2 && winCount === hands.length && has21InWin ? 1 : 0;
@@ -1053,7 +1053,7 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
               : hand
                 ? resolveHandProfit(hand)
                 : 0;
-      ticksA = Math.min(100, Math.max(0, rawProfit));
+      ticksA = Math.max(0, rawProfit);
     }
 
     // B [6]: Re-double at least twice and beat a dealer 18, 19 or 20
@@ -1061,9 +1061,10 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
       ticksB = 1;
     }
 
-    // D [12]: Win by doubling a hard 17–19, or a hard 12–16 against a 10 or Ace
+    // D [12]: Win by doubling a soft 17+ or a hard 12+
     if (doublesUsed >= 1) {
       if (
+        outcome.doubledSoft17PlusOrHard12Plus === true ||
         outcome.doubledHard17to19Or12to16vs10A === true ||
         outcome.doubledSuboptimal === true
       ) {
@@ -1071,9 +1072,8 @@ export const doubleDownMadnessEvaluator: GameEvaluatorFn = (outcome) => {
       } else {
         const states = collectDdmDoubleStates(outcome, hand, doublesUsed);
         const matchesD = states.some((st) => {
-          if (st.isSoft) return false;
-          if (st.total >= 17 && st.total <= 19) return true;
-          if (st.total >= 12 && st.total <= 16 && isUpcard10OrA(dealer.upcardRank)) return true;
+          if (st.isSoft && st.total >= 17) return true;
+          if (!st.isSoft && st.total >= 12) return true;
           return false;
         });
         if (matchesD) ticksD = 1;
@@ -1163,7 +1163,7 @@ export const powerblackjackEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  ticksA = Math.min(50, ticksA);
+  ticksA = Math.max(0, ticksA);
 
   // C [40]: Win 40 side bet payouts (Any Pair, 21+3, Hot 3, Bust It)
   const ticksC =

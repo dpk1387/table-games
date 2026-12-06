@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { UNIFIED_TABLE_TIERS, BJ_TABLE_TIERS, ROULETTE_TABLE_TIERS, CRAPS_TABLE_TIERS, BACCARAT_TABLE_TIERS, UTH_TABLE_TIERS, TCP_TABLE_TIERS, PG_TABLE_TIERS, MS_TABLE_TIERS, SICBO_TABLE_TIERS, KENO_TABLE_TIERS, LIR_TABLE_TIERS, REDDOG_TABLE_TIERS, VP_TABLE_TIERS, GAME_DISPLAY_NAMES, summarizeGameStats } from '@/lib/casino/tiers';
 import { ROULETTE_NUMBERS, AMERICAN_ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, isRedNumber, rouletteWinAmount, getStraightNum, getVertSplitNums, getHorizSplitNums, getCornerNums, getStreetNums, getSixLineNums } from '@/lib/casino/roulette';
 import { parseBetInput, gcd, lcm, roundUnits, adjustBetToConstraints, sideBetCap } from '@/lib/casino/bets';
@@ -82,6 +82,8 @@ import {
   recordLetItRideHand,
   recordThreeCardMainHand,
   recordThreeCardSideBets,
+  recordCasinoHoldemHand,
+  recordReddogHand,
   noteChallengeStart,
   syncChallengeMeta,
 } from '@/lib/casino/challenges';
@@ -256,7 +258,7 @@ const CHALLENGE_RULES_BY_ID = {
     'Starting bankroll: 350 units.',
   ],
   'hcf-flushes': [
-    'Goal: Win 5 main hands with each 3, 4, 5, and 6+ card flush across all 4 suits (16 flush categories × 5 wins = 80), win Flush Bonus 15 times, and win Straight Flush Bonus 5 times (100 total completions).',
+    'Goal: Win 5 main hands with each 3, 4, and 5 card flush, 3 with each 6+ card flush across all 4 suits (72 wins), win Flush Bonus 20 times, and win Straight Flush Bonus 7 times (99 total completions).',
     'Folds and dealer showdown losses do not count toward main hand flush wins.',
     'Starting bankroll: 250 units.',
   ],
@@ -358,6 +360,16 @@ const CHALLENGE_RULES_BY_ID = {
     'Exclusion: Tickets that pay 1 for 1 (push return) do NOT count their catches toward progress.',
     'Starting bankroll: 275 units.',
   ],
+  'casinoholdem-ranks': [
+    'Goal: Win with each hand High Card to Flush 10 times each, Full House 5 times, 4 of a Kind 3 times, and SF/RF 1 time by the river after making a 2x raise on the flop (69 total completions).',
+    'Folds and hands where you did not make a 2x Call do not count toward completion.',
+    'Starting bankroll: 250 units.',
+  ],
+  'reddog-spreads': [
+    'Goal: Make a raise and win with each spread 7–11 10 times each, 4–6 8 times each, 3 5 times, 2 4 times, 1 3 times, plus 2 Three of a Kind payouts (88 total completions).',
+    'Calling without a raise does not count toward spread wins. Three of a kind pays 11:1 on the Ante when the 3rd card matches a dealt pair.',
+    'Starting bankroll: 175 units.',
+  ],
 };
 
 // ==========================================
@@ -403,10 +415,19 @@ const dealOneByOne = (cards, setCards, done) => {
 
 export default function CasinoGames() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const heist = useHeistRun();
-  const isHeistUrl = searchParams.get('heist') === '1';
+  const isHeistPath = location.pathname === '/heist';
+  const isHeistUrl = isHeistPath || searchParams.get('heist') === '1';
   const heistMode = isHeistUrl;
+
+  useEffect(() => {
+    if (!isHeistPath && searchParams.get('heist') === '1') {
+      navigate('/heist', { replace: true });
+    }
+  }, [isHeistPath, searchParams, navigate]);
+
   const [showHeistDrawer, setShowHeistDrawer] = useState(false);
   const [showHeistModifiersModal, setShowHeistModifiersModal] = useState(false);
   const heistExitingRef = useRef(false);
@@ -419,7 +440,7 @@ export default function CasinoGames() {
   }, [showGameSelector]);
   const [showTableGamesMenu, setShowTableGamesMenu] = useState(false);
   const [showOtherGamesMenu, setShowOtherGamesMenu] = useState(false);
-  const [showSessionModal, setShowSessionModal] = useState(() => !new URLSearchParams(window.location.search).get('heist') && !loadActiveChallengeId() && loadSavedSessions().length === 0);
+  const [showSessionModal, setShowSessionModal] = useState(() => window.location.pathname !== '/heist' && !new URLSearchParams(window.location.search).get('heist') && !loadActiveChallengeId() && loadSavedSessions().length === 0);
 
   // SESSIONS STATE
   const [sessions, setSessions] = useState(() => loadSavedSessions());
@@ -440,24 +461,20 @@ export default function CasinoGames() {
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const hasSession = sessions.length > 0;
   const hasTable = hasSession || challengeMode || heistMode;
-  // The heist has no session object; it keeps its own bankroll trend for the Stats modal.
-  const [heistChart, setHeistChart] = useState(/** @type {{ seed: number | null, history: number[] }} */ ({ seed: null, history: [] }));
-  useEffect(() => {
-    if (!heistMode || !heist.runState) return;
-    const { seed, bankroll } = heist.runState;
-    setHeistChart((prev) => {
-      if (prev.seed !== seed) return { seed, history: [HEIST_STARTING_BANKROLL, bankroll] };
-      if (prev.history[prev.history.length - 1] === bankroll) return prev;
-      return { seed, history: [...prev.history, bankroll] };
-    });
-  }, [heistMode, heist.runState]);
+  const heistRoundsPlayed = heistMode && heist.runState
+    ? (typeof heist.runState.roundsPlayed === 'number'
+        ? heist.runState.roundsPlayed
+        : Object.values(heist.runState.wings).reduce((sum, w) => sum + (w.pushSaveCounter || 0), 0))
+    : 0;
   const heistStatsEntity = heistMode && heist.runState
     ? {
         name: `Seed #${heist.runState.seed}`,
         bankroll: heist.runState.bankroll,
         initialBankroll: HEIST_STARTING_BANKROLL,
-        chipHistory: heistChart.history,
-        roundsPlayed: Object.values(heist.runState.wings).reduce((sum, w) => sum + (w.pushSaveCounter || 0), 0),
+        chipHistory: Array.isArray(heist.runState.chipHistory) && heist.runState.chipHistory.length > 0
+          ? heist.runState.chipHistory
+          : [HEIST_STARTING_BANKROLL, heist.runState.bankroll],
+        roundsPlayed: heistRoundsPlayed,
         gameStats: {},
       }
     : null;
@@ -505,7 +522,7 @@ export default function CasinoGames() {
     if (!liveChallenge && savedChallengeId) {
       saveActiveChallengeId(null);
     }
-    if (list.length === 0 && !liveChallenge && !new URLSearchParams(window.location.search).get('heist')) {
+    if (list.length === 0 && !liveChallenge && window.location.pathname !== '/heist' && !new URLSearchParams(window.location.search).get('heist')) {
       setShowSessionModal(true);
       return;
     }
@@ -595,8 +612,8 @@ export default function CasinoGames() {
         const nextGameStats = incrementRound
           ? addGameStatDelta(run.gameStats, gameKey, mDelta, sDelta, 1)
           : normalizeGameStats(run.gameStats);
-        const prevHist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, run.bankroll ?? CHALLENGE_UNIT, 1000);
-        const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-1000) : prevHist;
+        const prevHist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, run.bankroll ?? CHALLENGE_UNIT);
+        const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll] : prevHist;
         const nextGameHistory = incrementRound
           ? appendGameHistory(run.gameHistory, gameKey, [roundedNet])
           : run.gameHistory;
@@ -678,8 +695,8 @@ export default function CasinoGames() {
           const nextGameStats = incrementRound
             ? addGameStatDelta(s.gameStats, gameKey, mDelta, sDelta, 1)
             : normalizeGameStats(s.gameStats);
-          const prevHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, s.bankroll ?? DEFAULT_STARTING_BANKROLL, 1000);
-          const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll].slice(-1000) : prevHist;
+          const prevHist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, s.bankroll ?? DEFAULT_STARTING_BANKROLL);
+          const nextChipHistory = incrementRound ? [...prevHist, roundedBankroll] : prevHist;
           const nextGameHistory = incrementRound
             ? appendGameHistory(s.gameHistory, gameKey, [roundedNet])
             : s.gameHistory;
@@ -751,7 +768,7 @@ export default function CasinoGames() {
         let peak = run.peakBankroll || run.initialBankroll || CHALLENGE_UNIT;
         let totalNet = 0;
         let finalBal = run.bankroll ?? CHALLENGE_UNIT;
-        let hist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, finalBal, 1000);
+        let hist = normalizeChipHistory(run.chipHistory, run.initialBankroll || CHALLENGE_UNIT, finalBal);
         let gameHist = run.gameHistory;
 
         roundSummaries.forEach((r) => {
@@ -763,7 +780,7 @@ export default function CasinoGames() {
           peak = Math.max(peak, bal);
           totalNet += net;
           finalBal = bal;
-          hist = [...hist, bal].slice(-1000);
+          hist = [...hist, bal];
           gameHist = appendGameHistory(gameHist, 'keno', [net]);
         });
 
@@ -836,7 +853,7 @@ export default function CasinoGames() {
           let peak = s.peakBankroll || s.initialBankroll || DEFAULT_STARTING_BANKROLL;
           let totalNet = 0;
           let finalBal = s.bankroll ?? DEFAULT_STARTING_BANKROLL;
-          let hist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, finalBal, 1000);
+          let hist = normalizeChipHistory(s.chipHistory, s.initialBankroll || DEFAULT_STARTING_BANKROLL, finalBal);
           let gameHist = s.gameHistory;
 
           roundSummaries.forEach((r) => {
@@ -848,7 +865,7 @@ export default function CasinoGames() {
             peak = Math.max(peak, bal);
             totalNet += net;
             finalBal = bal;
-            hist = [...hist, bal].slice(-1000);
+            hist = [...hist, bal];
             gameHist = appendGameHistory(gameHist, 'keno', [net]);
           });
 
@@ -1572,13 +1589,14 @@ export default function CasinoGames() {
   const heistBjGameId = ['freebet', 'spanish21', 'blackjackswitch', 'doubledownmadness', 'powerblackjack'].includes(activeGame) ? activeGame : 'blackjack';
   const currentBjTier = heistTierFor(heistBjGameId, BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0]);
   const currentChTier = heistTierFor('casinoholdem', TCP_TABLE_TIERS.find((t) => t.id === tcpTierId) || TCP_TABLE_TIERS[0]);
+  const [chLastBets, setChLastBets] = useState({ ante: 0, aa: 0 });
   const ddmTableRules = ddmRules({ isUnfair, isRigged, isAdvantage });
   const ddmRatio = (r) => (r === 1.5 ? '3:2' : r === 1.2 ? '6:5' : `${r}:1`);
   const currentRouletteTier = heistTierFor('roulette', ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0]);
   const currentBaccaratTier = heistTierFor('baccarat', BACCARAT_TABLE_TIERS.find((t) => t.id === baccaratTierId) || BACCARAT_TABLE_TIERS[0]);
   const currentSicboTier = heistTierFor('sicbo', SICBO_TABLE_TIERS.find((t) => t.id === sicboTierId) || SICBO_TABLE_TIERS[0]);
   const currentKenoTier = heistTierFor('keno', KENO_TABLE_TIERS.find((t) => t.id === kenoTierId) || KENO_TABLE_TIERS[0]);
-  const currentReddogTier = REDDOG_TABLE_TIERS.find((t) => t.id === tcpTierId) || REDDOG_TABLE_TIERS[0];
+  const currentReddogTier = heistTierFor('reddog', REDDOG_TABLE_TIERS.find((t) => t.id === tcpTierId) || REDDOG_TABLE_TIERS[0]);
 
   // Every amount displayed at a table is formatted for that table's stake tier.
   const activeTier =
@@ -7650,7 +7668,11 @@ export default function CasinoGames() {
   const bjShoeRef = useRef(makeBjShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
   const [bjRunningCount, setBjRunningCount] = useState(0);
-  const [activeSideBetTypes, setActiveSideBetTypes] = useState(() => ['pairs', 'twentyOne', 'buster']);
+  const [activeSideBetTypes, setActiveSideBetTypes] = useState(() =>
+    window.location.pathname === '/heist' || new URLSearchParams(window.location.search).get('heist') === '1'
+      ? ['pairs', 'twentyOne']
+      : ['pairs', 'twentyOne', 'buster']
+  );
   const [bjSelectedChip, setBjSelectedChip] = useState(/** @type {number | 'clear' | 'max'} */ (currentBjTier.chips[0]));
 
   const drawBjCard = (hidden = false) => {
@@ -7743,7 +7765,7 @@ export default function CasinoGames() {
       // Spanish 21 (Match the Dealer) and Free Bet (Pot of Gold, TriLux).
       const standard = BJ_SIDE_BET_DEFINITIONS.filter((s) => !['matchDealer', 'potOfGold', 'triLux', 'anyPair', 'hot3', 'bustIt'].includes(s.id));
       const shuffle = [...standard].sort(() => 0.5 - Math.random());
-      const count = Math.random() > 0.5 ? 3 : 2;
+      const count = heistMode ? 2 : Math.random() > 0.5 ? 3 : 2;
       setActiveSideBetTypes(shuffle.slice(0, count).map((s) => s.id));
     }
 
@@ -7779,7 +7801,7 @@ export default function CasinoGames() {
       setLastSideWagers((prev) => prev.map((sw) => ({ ...sw, anyPair: 0, hot3: 0, bustIt: 0 })));
     }
     setDealError('');
-  }, [bjTierId, isFreeBet, isSpanish21, isPowerBj]);
+  }, [bjTierId, isFreeBet, isSpanish21, isPowerBj, heistMode]);
 
   // ==========================================
   // ROULETTE STATE
@@ -11133,19 +11155,6 @@ export default function CasinoGames() {
                       ? "Standard Craps · Push 2 on Pass · Push 11 on Don't Pass · Free Odds."
                       : "Standard Craps · Pass/Don't Pass · Field 12 (3:1) · Free Odds.",
                   },
-                  {
-                    key: 'reddog',
-                    name: 'Red Dog',
-                    accent: 'rose',
-                    badge: '52-Cards',
-                    blurb: isRigged
-                      ? 'Consecutive Ranks Lose · 2-Card Spread 3:1 · Pair 11:1.'
-                      : isUnfair
-                      ? 'No Raise on Spreads 7–11 · Pair 11:1 · Consecutive Ties.'
-                      : isAdvantage
-                      ? 'Raise 1x–2x on Spreads 7–11 · Pair 11:1 · 5:1 to Even.'
-                      : 'Gap 1–11 · 5:1 to Even · Pair 11:1 · Consecutive Ties.',
-                  },
                 ],
               },
               {
@@ -11391,6 +11400,19 @@ export default function CasinoGames() {
                       : isUnfair
                       ? 'Pick 1–10 Spots · 20 Drawn · Quick Pick 5/10 & Autoplay · Max 5,000 for 1.'
                       : 'Pick 1–10 Spots · 20 Drawn · Quick Pick 5/10 & Autoplay · Max 10,000 for 1.',
+                  },
+                  {
+                    key: 'reddog',
+                    name: 'Red Dog',
+                    accent: 'rose',
+                    badge: '6-Deck CSM',
+                    blurb: isRigged
+                      ? 'Consecutive Ranks Lose · 2-Card Spread 3:1 · Pair 11:1.'
+                      : isUnfair
+                      ? 'No Raise on Spreads 7–11 · Pair 11:1 · Consecutive Ties.'
+                      : isAdvantage
+                      ? 'Raise 1x–2x on Spreads 7–11 · Pair 11:1 · 5:1 to Even.'
+                      : 'Gap 1–11 · 5:1 to Even · Pair 11:1 · Consecutive Ties.',
                   },
                 ],
               },
@@ -12760,28 +12782,37 @@ export default function CasinoGames() {
                 </div>
               </div>
                         ) : activeGame === 'reddog' ? (
-              <div className="space-y-3 text-xs">
-                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
-                  <div className="text-rose-200 font-bold text-sm">1. Ante, Call &amp; Raise</div>
-                  <ul className="text-rose-100/90 text-[11px] space-y-1 list-disc pl-4 font-mono">
-                    <li><strong className="text-rose-300">Ante:</strong> Mandatory bet before the two cards are dealt.</li>
-                    <li><strong className="text-rose-300">Spread:</strong> Ranks strictly between the two cards (5 and 9 = 3).</li>
-                    <li><strong className="text-rose-300">Call:</strong> Stand on the Ante and take the third card at {isRigged ? '3:1 to Even' : '5:1 to Even'}.</li>
-                    <li><strong className="text-rose-300">Raise:</strong> Add {isAdvantage ? '1x–2x' : 'up to 1x'} your Ante; blocked on spreads 7–11 at unfair tables.</li>
-                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Loses the Ante (rigged).' : 'Automatic push.'}</li>
-                    <li><strong className="text-rose-300">Pair:</strong> No raise allowed; third card matching pays 11:1, otherwise push.</li>
-                  </ul>
+              <div className="space-y-3.5 text-xs">
+                {/* 1. HOW TO PLAY */}
+                <div className="bg-[#2a1015] p-3.5 rounded-xl border border-rose-700/60 space-y-2">
+                  <div className="text-rose-200 font-bold text-sm uppercase tracking-wide">1. How to Play (Game Loop)</div>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-rose-100/90 leading-relaxed font-sans">
+                    <li><strong>Place Ante:</strong> Place your mandatory <strong>BET</strong> wager in the bottom spot, then click <em>Deal</em> <Key>Enter</Key>.</li>
+                    <li><strong>Opening Deal (6-Deck CSM):</strong> Two cards are dealt face up from a freshly shuffled 6-deck continuous shuffling machine. Aces are low (<code>A</code> = 1) and Kings are high (<code>K</code> = 13); suits do not matter.</li>
+                    <li><strong>Consecutive or Pair:</strong> If the two ranks are consecutive (gap 0), {isRigged ? 'the Ante loses immediately (Rigged)' : 'the hand pushes immediately'}. If they form a pair, no raise is allowed and a 3rd card is dealt automatically — a matching rank pays <strong>11:1</strong> (Three of a Kind), otherwise the Ante pushes.</li>
+                    <li><strong>Call or Raise:</strong> When there is a spread of 1–11 ranks strictly between the two cards, either <strong>Call</strong> <Key>C</Key> (stay on Ante) or <strong>Raise</strong> <Key>R</Key> ({isAdvantage ? 'up to 1x Ante, or 1x–2x on 7–11 spreads' : isUnfair ? 'up to 1x Ante on 1–6 spreads; blocked on 7–11' : 'up to 1x Ante'}).</li>
+                    <li><strong>Settlement:</strong> The third card is dealt. If its rank falls strictly between the first two cards, both Ante and Raise pay per the spread table; otherwise both lose.</li>
+                  </ol>
                 </div>
-                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 space-y-1.5">
-                  <div className="text-rose-200 font-bold text-sm">2. Main Paytable</div>
+
+                {/* 2. PAYOUTS & ACTIONS */}
+                <div className="bg-[#2a1015] p-3.5 rounded-xl border border-rose-700/60 space-y-1.5">
+                  <div className="text-rose-200 font-bold text-sm uppercase tracking-wide">2. Spread Paytable &amp; Spots</div>
                   <ul className="text-rose-100/90 text-[11px] space-y-0.5 list-disc pl-4 font-mono grid grid-cols-2 gap-x-3">
                     <li><strong className="text-rose-300">1-Card Spread:</strong> 5:1</li>
                     <li><strong className="text-rose-300">2-Card Spread:</strong> {isRigged ? '3:1' : '4:1'}</li>
                     <li><strong className="text-rose-300">3-Card Spread:</strong> 2:1</li>
                     <li><strong className="text-rose-300">4–11 Card Spread:</strong> 1:1 (Even)</li>
-                    <li><strong className="text-rose-300">Pair + Match:</strong> 11:1</li>
-                    <li><strong className="text-rose-300">Consecutive:</strong> {isRigged ? 'Lose' : 'Push'}</li>
+                    <li><strong className="text-rose-300">Pair + Match (3 of a Kind):</strong> 11:1</li>
+                    <li><strong className="text-rose-300">Consecutive Ranks:</strong> {isRigged ? 'Lose' : 'Push'}</li>
                   </ul>
+                </div>
+
+                {/* 3. TABLE LIMITS & RULES */}
+                <div className="bg-[#2a1015] p-3 rounded-xl border border-rose-700/60 font-mono space-y-1">
+                  <div className="text-rose-200 font-bold text-xs">{currentReddogTier.name} ({money(currentReddogTier.minBet)}–{money(currentReddogTier.maxBet)})</div>
+                  <div>Ante: <span className="text-amber-400 font-bold">{money(currentReddogTier.minBet)}</span> – <span className="text-amber-400 font-bold">{money(currentReddogTier.maxBet)}</span> · Max Raise: <span className="text-amber-400 font-bold">{isAdvantage ? '2x on 7–11 (1x else)' : isUnfair ? '1x on 1–6 (none 7–11)' : '1x Ante'}</span></div>
+                  <div>Shoe: <span className="text-rose-200 font-bold">6-Deck CSM (shuffled every round)</span></div>
                 </div>
               </div>
             ) : (
@@ -14536,7 +14567,15 @@ export default function CasinoGames() {
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'reddog' ? (
-        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, res }) => {
+        <RedDogGame ctx={{ bankroll, currentReddogTier, heistMode, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, res }) => {
+          if (challengeMode && res) {
+            recordChallenge(recordReddogHand, {
+              outcome: res.outcome,
+              spread: res.spread,
+              pair: res.pair,
+              raised: res.raised,
+            });
+          }
           const newBal = Math.max(0, roundUnits(bankroll + netProfit));
           updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta: 0, gameKey: 'reddog' });
           if (heistMode && res) {
@@ -14544,6 +14583,7 @@ export default function CasinoGames() {
               outcome: res.outcome,
               spread: res.spread,
               pair: res.pair,
+              threeOfAKind: Boolean(res.pair && res.outcome === 'win'),
               consecutive: res.consecutive,
               raised: res.raised,
               mainProfit: res.mainProfit,
@@ -14558,11 +14598,21 @@ export default function CasinoGames() {
           heistMaxAnte: heistMode ? currentChTier.maxBet : null,
           heistMaxAa: heistMode ? (getHeistOv('casinoholdem')?.sideBetSpots?.aa ?? null) : null,
           heistSideBetRequired: heistMode ? Boolean(getHeistOv('casinoholdem')?.sideBetRequired) : false,
+          initialLastBets: chLastBets,
           isAdvantage,
           isRigged,
           isUnfair,
           money,
+          onLastBetsChange: setChLastBets,
           onSettle: ({ netProfit, mainNetDelta, sideNetDelta, res, playerCards, dealerCards, communityCards, flopCards, bets, isFold }) => {
+            if (challengeMode && res) {
+              recordChallenge(recordCasinoHoldemHand, {
+                pHand: res.pHand,
+                summaryText: res.summaryText,
+                bets,
+                isFold,
+              });
+            }
             const newBal = Math.max(0, roundUnits(bankroll + netProfit));
             updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta, gameKey: 'casinoholdem' });
             if (heistMode && res) {

@@ -452,6 +452,8 @@ export function createNewHeistRun(seed?: number): HeistRunState {
       revealedPairGameIds: [],
       pendingQuarantineRounds: 0,
     },
+    chipHistory: [STARTING_BANKROLL],
+    roundsPlayed: 0,
     hasSeenIntro: false,
     hasPickedInitialTable: false,
   };

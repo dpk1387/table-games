@@ -9,7 +9,7 @@ import {
   isReddogConsecutive,
   isReddogPair,
 } from '../src/lib/casino/reddog';
-import { reddogEvaluator } from '../src/heist/evaluators/heartsWing';
+import { REDDOG_OBJECTIVE_TARGETS, reddogEvaluator } from '../src/heist/evaluators/heartsWing';
 import { createNewHeistRun } from '../src/heist/runGenerator';
 
 const c = (rank, suit) => ({ rank, suit, id: `${rank}${suit}-${Math.random()}` });
@@ -122,19 +122,23 @@ test('Raise limits: unfair blocks 7-11, advantage allows up to 2x', () => {
   assert.equal(getReddogRaiseCap(10, 3), 10);
 });
 
-test('Heist Red Dog evaluator tracks profit, narrow spreads and raised streaks', () => {
-  const first = reddogEvaluator({ outcome: 'win', spread: 1, raised: 5, mainProfit: 60 }, null);
-  assert.deepEqual(first.ticksEarned, { A: 50, B: 1, C: 0, D: 1 });
+test('Heist Red Dog evaluator tracks Ante+Raise profit, Three of a Kind, narrow raises and raised streaks', () => {
+  assert.deepEqual(REDDOG_OBJECTIVE_TARGETS, { A: 3000, B: 6, C: 3, D: 10 });
+  const first = reddogEvaluator({ outcome: 'win', spread: 1, pair: false, raised: 5, mainProfit: 60 }, null);
+  assert.deepEqual(first.ticksEarned, { A: 60, B: 0, C: 0, D: 1 });
   assert.equal(first.metadataUpdates.C.raisedWinStreak, 1);
 
+  const trips = reddogEvaluator({ outcome: 'win', spread: null, pair: true, raised: 0, mainProfit: 110 }, null);
+  assert.deepEqual(trips.ticksEarned, { A: 110, B: 1, C: 0, D: 0 });
+
   const fourth = reddogEvaluator(
-    { outcome: 'win', spread: 2, raised: 5, mainProfit: 10 },
+    { outcome: 'win', spread: 2, pair: false, raised: 5, mainProfit: 10 },
     { C: { metadata: { raisedWinStreak: 3 } } },
   );
-  assert.deepEqual(fourth.ticksEarned, { A: 10, B: 1, C: 1, D: 1 });
+  assert.deepEqual(fourth.ticksEarned, { A: 10, B: 0, C: 1, D: 1 });
   assert.equal(fourth.metadataUpdates.C.raisedWinStreak, 0);
 
-  const loss = reddogEvaluator({ outcome: 'lose', spread: 1, raised: 5, mainProfit: 0 }, null);
+  const loss = reddogEvaluator({ outcome: 'lose', spread: 1, pair: false, raised: 5, mainProfit: 0 }, null);
   assert.deepEqual(loss.ticksEarned, { A: 0, B: 0, C: 0, D: 0 });
   assert.deepEqual(loss.resetStreaks, ['C']);
 });

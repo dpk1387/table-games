@@ -23,7 +23,7 @@ export default function ChipsHistoryChart({
   const rawUid = useId();
   const safeUid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
 
-  const points = normalizeChipHistory(history, initialBankroll, currentBankroll, 1000);
+  const points = normalizeChipHistory(history, initialBankroll, currentBankroll);
   const startVal = points[0] ?? initialBankroll;
   const endVal = points[points.length - 1] ?? currentBankroll;
   const startRound = Math.max(0, (roundsPlayed || 0) - (points.length - 1));
@@ -79,8 +79,19 @@ export default function ChipsHistoryChart({
   const baseLineY = getY(initialBankroll);
   const activeCoord =
     hoveredIdx !== null && coords[hoveredIdx] ? coords[hoveredIdx] : coords[coords.length - 1];
-  const activePrevVal = activeCoord && activeCoord.idx > 0 ? coords[activeCoord.idx - 1].val : initialBankroll;
+  const activePrevVal = activeCoord
+    ? activeCoord.idx > 0
+      ? coords[activeCoord.idx - 1].val
+      : activeCoord.val
+    : initialBankroll;
+  const activeNetFromStart = activeCoord ? activeCoord.val - initialBankroll : 0;
   const activeDelta = activeCoord ? activeCoord.val - activePrevVal : 0;
+  const formatSigned = (val) =>
+    val === 0
+      ? formatBankroll(0)
+      : val > 0
+        ? `+${formatBankroll(val)}`
+        : `-${formatBankroll(Math.abs(val))}`;
 
   // Snap to the nearest x-axis point, whether or not the cursor is on the line itself.
   const handlePlotMove = (event) => {
@@ -117,9 +128,20 @@ export default function ChipsHistoryChart({
           Chips Over Time
         </span>
         {activeCoord && (
-          <div className="flex items-center gap-2 text-[11px] tabular-nums">
+          <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
             <span className="text-slate-400">Game #{activeCoord.round}</span>
             <span className="font-black text-white">{formatBankroll(activeCoord.val)}</span>
+            <span
+              className={
+                activeNetFromStart > 0
+                  ? 'text-emerald-400 font-semibold'
+                  : activeNetFromStart < 0
+                    ? 'text-rose-400 font-semibold'
+                    : 'text-slate-400 font-semibold'
+              }
+            >
+              ({formatSigned(activeNetFromStart)})
+            </span>
             <span
               className={
                 activeDelta > 0
@@ -129,11 +151,7 @@ export default function ChipsHistoryChart({
                     : 'text-slate-400 font-semibold'
               }
             >
-              {activeDelta === 0
-                ? formatBankroll(0)
-                : activeDelta > 0
-                  ? `+${formatBankroll(activeDelta)}`
-                  : `-${formatBankroll(Math.abs(activeDelta))}`}
+              {formatSigned(activeDelta)}
             </span>
           </div>
         )}
@@ -202,6 +220,8 @@ export default function ChipsHistoryChart({
 
           {coords.map((c) => {
             const showDot = coords.length <= 40 || c.idx === hoveredIdx || c.idx === coords.length - 1;
+            const renderHitTarget = coords.length <= 60;
+            if (!showDot && !renderHitTarget) return null;
             return (
               <g key={c.idx}>
                 {showDot && (
@@ -212,18 +232,21 @@ export default function ChipsHistoryChart({
                     fill={c.idx === hoveredIdx ? '#fbbf24' : strokeColor}
                     stroke={dotStroke}
                     strokeWidth="1.2"
+                    pointerEvents="none"
                   />
                 )}
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r="10"
-                  fill="transparent"
-                  className="cursor-pointer"
-                  onMouseEnter={() => setHoveredIdx(c.idx)}
-                  onMouseLeave={() => setHoveredIdx(null)}
-                  onClick={() => setHoveredIdx(c.idx)}
-                />
+                {renderHitTarget && (
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r="10"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredIdx(c.idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    onClick={() => setHoveredIdx(c.idx)}
+                  />
+                )}
               </g>
             );
           })}
@@ -266,7 +289,9 @@ export default function ChipsHistoryChart({
             width={plotW}
             height={plotH}
             fill="transparent"
+            className="cursor-crosshair"
             onMouseMove={handlePlotMove}
+            onClick={handlePlotMove}
             onMouseLeave={() => setHoveredIdx(null)}
           />
         </svg>

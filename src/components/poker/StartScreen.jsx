@@ -170,9 +170,9 @@ export default function StartScreen() {
             runOutcomeStatus={heist.runOutcomeStatus}
             onStartNewRun={(seed) => {
               heist.startNewRun(seed);
-              navigate('/casino?heist=1');
+              navigate('/heist');
             }}
-            onResumeRun={() => navigate('/casino?heist=1')}
+            onResumeRun={() => navigate('/heist')}
             onAbandonRun={() => heist.clearRun()}
           />
         </div>

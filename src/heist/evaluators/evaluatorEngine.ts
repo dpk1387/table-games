@@ -350,6 +350,16 @@ export function evaluateRound(
 
   nextState = applyObjectiveCardUnlocks(nextState, gameId);
 
+  if (
+    Array.isArray(nextState.chipHistory) &&
+    nextState.chipHistory.length > 0 &&
+    nextState.chipHistory[nextState.chipHistory.length - 1] !== nextState.bankroll
+  ) {
+    const syncedHistory = [...nextState.chipHistory];
+    syncedHistory[syncedHistory.length - 1] = nextState.bankroll;
+    nextState = { ...nextState, chipHistory: syncedHistory };
+  }
+
   if (evalResult.logEvents && evalResult.logEvents.length > 0) {
     nextState = {
       ...nextState,

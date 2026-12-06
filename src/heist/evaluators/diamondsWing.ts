@@ -614,7 +614,7 @@ export const djwildEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNet)
       ? Math.max(0, Math.round(mainNet))
       : Math.max(0, anteWager + blindWager + playWager);
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [8]: Win 8 hands with Four of a Kind or better (Five of a Kind or Wild Royal counts as 2)
@@ -1226,7 +1226,7 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNetPg)
       ? Math.max(0, Math.round(mainNetPg))
       : Math.max(0, readInt(bets.main ?? bets.ante ?? outcome.mainBet ?? outcome.mainWager, 0));
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   const pBest7 = pCardsRaw.length === 7 ? evaluatePaiGow7CardBest5(pCardsRaw) : null;
@@ -1307,7 +1307,7 @@ export const paigowEvaluator: GameEvaluatorFn = (outcome) => {
 export const HIGHCARDFLUSH_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
   A: 2000,
   B: 8,
-  C: 14,
+  C: 20,
   D: 12,
 };
 
@@ -1500,13 +1500,13 @@ export const highcardflushEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksA = 0;
   if (!isFold && roundHasNetProfit) {
     if (Number.isFinite(explicitRaiseNet)) {
-      ticksA = explicitRaiseNet > 0 ? Math.min(50, Math.round(explicitRaiseNet)) : 0;
+      ticksA = explicitRaiseNet > 0 ? Math.round(explicitRaiseNet) : 0;
     } else if (
       dealerQualifies &&
       !isNonWinSummary &&
       (dHand && pHand ? cmp > 0 : playerWonMain)
     ) {
-      ticksA = Math.min(50, Math.max(0, raiseWager));
+      ticksA = Math.max(0, raiseWager);
     }
   }
 
@@ -1644,7 +1644,7 @@ export const letitrideEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNetLir)
       ? Math.max(0, Math.round(mainNetLir))
       : Math.max(0, readInt(outcome.mainBet, 0) || readInt(outcome.baseBet, 0) * (activeSpots > 0 ? activeSpots : 3));
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [10]: Win 10 hands where all 3 bets ride to the river
@@ -2019,7 +2019,7 @@ export const videopokerEvaluator: GameEvaluatorFn = (outcome) => {
         rawProfit = Math.round((finalEval.perCoin - 1) * coins * coinValue);
       }
     }
-    ticksA = Math.min(50, Math.max(0, rawProfit));
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [8]: Hit 8 Full House or better hands; Full House and Quads count 1,
@@ -2165,16 +2165,16 @@ export const kenoEvaluator: GameEvaluatorFn = (outcome) => {
 
   const isNetWin = netProfit > 0 || mult > 1;
 
-  // A [1800]: Win 1,800 profit on net-winning 6-spot tickets (max +50/round, round net profit > 0)
+  // A [1800]: Win 1,800 profit on net-winning 6+ spot tickets (round net profit > 0)
   const roundHasNetProfit = hasRoundNetProfit(outcome);
   const ticksA =
-    spotsCount === 6 && isNetWin && roundHasNetProfit && netProfit > 0
-      ? Math.min(50, Math.round(netProfit))
+    spotsCount >= 6 && isNetWin && roundHasNetProfit && netProfit > 0
+      ? Math.round(netProfit)
       : 0;
 
-  // B [10]: Hit 10 tickets paying at least 3-for-1
-  const paysThreeForOneOrMore = mult >= 3 || (wager > 0 && payoutReturn >= wager * 3);
-  const ticksB = paysThreeForOneOrMore ? 1 : 0;
+  // B [10]: Hit 10 tickets paying at least 5-for-1
+  const paysFiveForOneOrMore = mult >= 5 || (wager > 0 && payoutReturn >= wager * 5);
+  const ticksB = paysFiveForOneOrMore ? 1 : 0;
 
   // C [28]: Win 28 net-winning 8–10 spot tickets split top/bottom with both halves catching 2+
   let splitTopBottomWithTwoEach = false;

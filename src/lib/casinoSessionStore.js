@@ -74,7 +74,7 @@ export function createEmptyGameStats() {
   };
 }
 
-export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_BANKROLL, currentVal = DEFAULT_STARTING_BANKROLL, maxLen = 1000) {
+export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_BANKROLL, currentVal = DEFAULT_STARTING_BANKROLL, maxLen = null) {
   const safeInit = toSafeInt(initialVal, DEFAULT_STARTING_BANKROLL, 0);
   const safeCur = toSafeInt(currentVal, safeInit, 0);
   if (Array.isArray(rawHistory) && rawHistory.length > 0) {
@@ -82,7 +82,7 @@ export function normalizeChipHistory(rawHistory, initialVal = DEFAULT_STARTING_B
       .map((n) => Math.max(0, Math.round(Number(n) || 0)))
       .filter((n) => Number.isFinite(n));
     if (cleaned.length > 0) {
-      return cleaned.slice(-maxLen);
+      return typeof maxLen === 'number' && maxLen > 0 ? cleaned.slice(-maxLen) : cleaned;
     }
   }
   return safeInit === safeCur ? [safeInit] : [safeInit, safeCur];
@@ -171,25 +171,27 @@ export function createEmptyGameHistory() {
   return out;
 }
 
-export function normalizeGameHistory(raw) {
+export function normalizeGameHistory(raw, maxLen = null) {
   const out = createEmptyGameHistory();
   if (!raw || typeof raw !== 'object') return out;
   for (const key of GAME_KEYS) {
     const arr = raw[key];
     if (Array.isArray(arr)) {
-      out[key] = arr.map((n) => Math.round(Number(n) || 0)).slice(-1000);
+      const mapped = arr.map((n) => Math.round(Number(n) || 0));
+      out[key] = typeof maxLen === 'number' && maxLen > 0 ? mapped.slice(-maxLen) : mapped;
     }
   }
   return out;
 }
 
 // Per-game round nets, so a session can chart profit/loss for one game over time.
-export function appendGameHistory(rawHistory, gameKey, nets, maxLen = 1000) {
+export function appendGameHistory(rawHistory, gameKey, nets, maxLen = null) {
   const next = normalizeGameHistory(rawHistory);
   if (!VALID_GAMES.has(gameKey)) return next;
   const list = Array.isArray(nets) ? nets : [nets];
   const cleaned = list.map((n) => Math.round(Number(n) || 0));
-  next[gameKey] = [...next[gameKey], ...cleaned].slice(-maxLen);
+  const combined = [...next[gameKey], ...cleaned];
+  next[gameKey] = typeof maxLen === 'number' && maxLen > 0 ? combined.slice(-maxLen) : combined;
   return next;
 }
 

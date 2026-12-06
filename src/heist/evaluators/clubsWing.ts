@@ -748,7 +748,7 @@ export const threecardEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNet)
       ? Math.max(0, Math.round(mainNet))
       : Math.max(0, anteWager + playWager);
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [8]: Win the main bet with Three of a Kind or better
@@ -899,7 +899,7 @@ export const caribbeanstudEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNet)
       ? Math.max(0, Math.round(mainNet))
       : Math.max(0, anteWager + raiseWager);
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [5]: Beat the dealer when both hands are Two Pair or better
@@ -1138,7 +1138,7 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
   let ticksA = 0;
   if (!isFold && roundHasNetProfit) {
     if (Number.isFinite(explicitPlayNet)) {
-      ticksA = explicitPlayNet > 0 ? Math.min(50, Math.round(explicitPlayNet)) : 0;
+      ticksA = explicitPlayNet > 0 ? Math.round(explicitPlayNet) : 0;
     } else if (
       summaryText !== 'LOSS' &&
       summaryText !== 'PUSH' &&
@@ -1146,7 +1146,7 @@ export const crazy4pokerEvaluator: GameEvaluatorFn = (outcome) => {
       summaryText !== 'ANTE LOST' &&
       (!dealerQualifies || beatDealer || playerWonMain)
     ) {
-      ticksA = Math.min(50, Math.max(0, playWager));
+      ticksA = Math.max(0, playWager);
     }
   }
 
@@ -1361,7 +1361,7 @@ export const casinoholdemEvaluator: GameEvaluatorFn = (outcome) => {
   if (!isFold && roundHasNetProfit) {
     if (Number.isFinite(explicitCallNet)) {
       if (explicitCallNet > 0) {
-        ticksA = Math.min(50, Math.round(explicitCallNet));
+        ticksA = Math.round(explicitCallNet);
       }
     } else if (
       summaryText !== 'LOSS' &&
@@ -1370,7 +1370,7 @@ export const casinoholdemEvaluator: GameEvaluatorFn = (outcome) => {
       beatDealer
     ) {
       const derivedCall = callWager > 0 ? callWager : anteWager * (isRigged ? 3 : 2);
-      ticksA = Math.min(50, Math.max(0, derivedCall));
+      ticksA = Math.max(0, derivedCall);
     }
   }
 
@@ -1517,7 +1517,7 @@ export const mississippistudEvaluator: GameEvaluatorFn = (outcome) => {
     const rawProfit = Number.isFinite(mainNetMs)
       ? Math.max(0, Math.round(mainNetMs))
       : Math.max(0, anteWager + street3Wager + street4Wager + street5Wager);
-    ticksA = Math.min(50, rawProfit);
+    ticksA = Math.max(0, rawProfit);
   }
 
   // B [8]: Win 8 hands raising 3x on all three streets and finishing Two Pair or better

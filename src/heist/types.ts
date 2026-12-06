@@ -93,6 +93,8 @@ export interface HeistRunState {
   };
   dealerLog: HeistDealerLogEntry[];
   shop: HeistShopState;
+  chipHistory?: number[];
+  roundsPlayed?: number;
   hasSeenIntro?: boolean;
   hasPickedInitialTable?: boolean;
 }

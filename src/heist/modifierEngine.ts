@@ -9,6 +9,7 @@ import {
   MAX_PAID_SCOUTS,
   PERK_VALUES,
   SIDE_BET_MIN,
+  STARTING_BANKROLL,
   VAULT_UNLOCK_THRESHOLD,
   getScoutCost,
 } from './config';
@@ -646,12 +647,26 @@ export function settleRoundBankroll(
     }
   }
 
+  const priorRounds =
+    typeof state.roundsPlayed === 'number'
+      ? state.roundsPlayed
+      : WINGS.reduce((sum, w) => sum + (state.wings[w]?.pushSaveCounter ?? 0), 0);
+  const nextRoundsPlayed = priorRounds + 1;
+  const prevChipHistory =
+    Array.isArray(state.chipHistory) && state.chipHistory.length > 0
+      ? state.chipHistory
+      : priorRounds === 0 && state.bankroll !== STARTING_BANKROLL
+        ? [STARTING_BANKROLL, state.bankroll]
+        : [state.bankroll];
+
   return {
     ...state,
     bankroll: nextBankroll,
     wings: nextWings,
     vault: nextVault,
     dealerLog: nextDealerLog,
+    chipHistory: [...prevChipHistory, nextBankroll],
+    roundsPlayed: nextRoundsPlayed,
     shop: { ...state.shop, pendingQuarantineRounds: 0 },
   };
 }

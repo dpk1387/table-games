@@ -15,6 +15,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<StartScreen />} />
           <Route path="/casino" element={<CasinoGames />} />
+          <Route path="/heist" element={<CasinoGames />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </Router>

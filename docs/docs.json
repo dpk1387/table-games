@@ -94,6 +94,7 @@
             "group": "Poker Games",
             "pages": [
               "challenges/poker-games/ultimate-texas-holdem",
+              "challenges/poker-games/casino-holdem",
               "challenges/poker-games/high-card-flush",
               "challenges/poker-games/caribbean-stud",
               "challenges/poker-games/crazy-4-poker",
@@ -119,7 +120,8 @@
             "pages": [
               "challenges/luck-games/sic-bo",
               "challenges/luck-games/casino-war",
-              "challenges/luck-games/keno"
+              "challenges/luck-games/keno",
+              "challenges/luck-games/red-dog"
             ]
           }
         ]

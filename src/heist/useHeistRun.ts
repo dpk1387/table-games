@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { GAME_REGISTRY, MAX_PAID_SCOUTS, getScoutCost } from './config';
+import { GAME_REGISTRY, MAX_PAID_SCOUTS, STARTING_BANKROLL, getScoutCost } from './config';
 import {
   GAME_OBJECTIVE_TARGETS,
   advanceVaultProgress,
@@ -99,13 +99,22 @@ function migrateStoredObjectives(
       if (!prog || latestTarget <= 0) continue;
 
       let nextTarget = prog.target;
+      const isLegacyTarget =
+        (gameId === 'blackjack' && objType === 'A' && prog.target === 2000 && latestTarget === 2400) ||
+        (gameId === 'freebet' && objType === 'A' && prog.target === 2000 && latestTarget === 2400) ||
+        (gameId === 'spanish21' && objType === 'A' && prog.target === 1600 && latestTarget === 2000) ||
+        (gameId === 'spanish21' && objType === 'D' && prog.target === 10 && latestTarget === 15) ||
+        (gameId === 'highcardflush' && objType === 'C' && prog.target === 14 && latestTarget === 20) ||
+        (gameId === 'reddog' && objType === 'A' && prog.target === 1500 && latestTarget === 3000) ||
+        (gameId === 'reddog' && objType === 'B' && prog.target === 15 && latestTarget === 6);
       if (prog.target <= 0) {
         nextTarget = latestTarget;
       } else if (
         !prog.completed &&
-        latestTarget >= 1000 &&
-        (prog.target < Math.round(latestTarget * 0.8) ||
-          (gameId === 'casinowar' && objType === 'A' && prog.target === 2000 && latestTarget === 1800))
+        (isLegacyTarget ||
+          (latestTarget >= 1000 &&
+            (prog.target < Math.round(latestTarget * 0.8) ||
+              (gameId === 'casinowar' && objType === 'A' && prog.target === 2000 && latestTarget === 1800))))
       ) {
         nextTarget = latestTarget;
       }
@@ -135,10 +144,28 @@ function loadStoredHeistRun(): HeistRunState | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidStoredRunState(parsed)) return null;
-    // Runs saved before the Shop existed get an empty ledger; migrate stale objective targets.
+    // Runs saved before the Shop or chipHistory existed get clean defaults without fabricating false drops.
+    const totalWingRounds = WINGS.reduce(
+      (sum, w) => sum + (parsed.wings[w]?.pushSaveCounter ?? 0),
+      0,
+    );
+    const roundsPlayed =
+      typeof parsed.roundsPlayed === 'number' ? parsed.roundsPlayed : totalWingRounds;
+    const chipHistory =
+      Array.isArray(parsed.chipHistory) && parsed.chipHistory.length > 0
+        ? parsed.chipHistory
+        : roundsPlayed === 0
+          ? parsed.bankroll === STARTING_BANKROLL
+            ? [STARTING_BANKROLL]
+            : [STARTING_BANKROLL, parsed.bankroll]
+          : roundsPlayed === 1
+            ? [STARTING_BANKROLL, parsed.bankroll]
+            : [parsed.bankroll];
     return {
       ...parsed,
       gameObjectives: migrateStoredObjectives(parsed.gameObjectives),
+      chipHistory,
+      roundsPlayed,
       shop: parsed.shop ?? {
         purchases: {},
         pairPeekExempt: [],
