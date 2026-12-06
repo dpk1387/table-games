@@ -40,7 +40,7 @@ export function parseBankrollInput(str) {
   return isNaN(num) ? 0 : Math.round(num);
 }
 
-export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'powerblackjack', 'blackjackswitch', 'doubledownmadness', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'casinoholdem', 'crazy4poker', 'highcardflush', 'djwild', 'casinowar', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride'];
+export const GAME_KEYS = ['blackjack', 'freebet', 'spanish21', 'powerblackjack', 'blackjackswitch', 'doubledownmadness', 'roulette', 'baccarat', 'craps', 'ultimateth', 'threecard', 'caribbeanstud', 'casinoholdem', 'crazy4poker', 'highcardflush', 'djwild', 'casinowar', 'videopoker', 'paigow', 'mississippistud', 'sicbo', 'keno', 'letitride', 'reddog'];
 
 // Derived so a new game key is never silently dropped from stats or history.
 const VALID_GAMES = new Set(GAME_KEYS);
@@ -70,6 +70,7 @@ export function createEmptyGameStats() {
     sicbo: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     keno: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
     letitride: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
+    reddog: { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0 },
   };
 }
 
