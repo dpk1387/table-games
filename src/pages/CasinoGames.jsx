@@ -404,6 +404,9 @@ export default function CasinoGames() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const heist = useHeistRun();
+  // Vault cards never credit autoplay wins; tag every heist round with it.
+  const recordHeistRound = (/** @type {string} */ gameId, /** @type {any} */ payload) =>
+    heist.recordRound(gameId, payload, { byAutoplay: autoplayGameRef.current === gameId });
   const isHeistUrl = searchParams.get('heist') === '1';
   const heistMode = isHeistUrl;
   const [showHeistDrawer, setShowHeistDrawer] = useState(false);
@@ -712,7 +715,7 @@ export default function CasinoGames() {
     if (!Array.isArray(roundSummaries) || roundSummaries.length === 0) return;
     if (heistMode) {
       roundSummaries.forEach((r) => {
-        if (r.heistPayload) heist.recordRound('keno', r.heistPayload);
+        if (r.heistPayload) recordHeistRound('keno', r.heistPayload);
       });
       return;
     }
@@ -2366,7 +2369,7 @@ export default function CasinoGames() {
         gameKey: 'craps',
       });
       if (heistMode) {
-        heist.recordRound('craps', {
+        recordHeistRound('craps', {
           d1,
           d2,
           sum,
@@ -2985,7 +2988,7 @@ export default function CasinoGames() {
       gameKey: 'ultimateth',
     });
     if (heistMode) {
-      heist.recordRound('ultimateth', {
+      recordHeistRound('ultimateth', {
         pCards,
         dCards: dCardsRevealed,
         commCards,
@@ -3346,7 +3349,7 @@ export default function CasinoGames() {
       gameKey: 'threecard',
     });
     if (heistMode) {
-      heist.recordRound('threecard', {
+      recordHeistRound('threecard', {
         pCards,
         dCards: dCardsRevealed,
         bets: betsObj,
@@ -3646,7 +3649,7 @@ export default function CasinoGames() {
         gameKey: 'caribbeanstud',
       });
       if (heistMode) {
-        heist.recordRound('caribbeanstud', {
+        recordHeistRound('caribbeanstud', {
           pCards,
           dCards: revealed,
           dealerUpcards: dCards.filter((c) => !c.hidden),
@@ -3955,7 +3958,7 @@ export default function CasinoGames() {
         gameKey: 'djwild',
       });
       if (heistMode) {
-        heist.recordRound('djwild', {
+        recordHeistRound('djwild', {
           pCards,
           dCards: revealed,
           bets,
@@ -4208,7 +4211,7 @@ export default function CasinoGames() {
   const [ddmPhase, setDdmPhase] = useState('betting');
   const recordDdmRound = (net, mainNet, sideNet, rawPayload = null) => {
     if (heistMode) {
-      heist.recordRound('doubledownmadness', rawPayload || { net, mainNet, sideNet });
+      recordHeistRound('doubledownmadness', rawPayload || { net, mainNet, sideNet });
       return;
     }
     const newBal = Math.max(0, bankroll + net);
@@ -4222,7 +4225,7 @@ export default function CasinoGames() {
   };
   const recordBjSwitchRound = (net, mainNet, sideNet, rawPayload = null) => {
     if (heistMode) {
-      heist.recordRound('blackjackswitch', rawPayload || { net, mainNet, sideNet });
+      recordHeistRound('blackjackswitch', rawPayload || { net, mainNet, sideNet });
       return;
     }
     const newBal = Math.max(0, bankroll + net);
@@ -4261,7 +4264,7 @@ export default function CasinoGames() {
       gameKey: 'crazy4poker',
     });
     if (heistMode) {
-      heist.recordRound('crazy4poker', {
+      recordHeistRound('crazy4poker', {
         pCards,
         dCards: revealed,
         bets,
@@ -4554,7 +4557,7 @@ export default function CasinoGames() {
       gameKey: 'highcardflush',
     });
     if (heistMode) {
-      heist.recordRound('highcardflush', {
+      recordHeistRound('highcardflush', {
         pCards,
         dCards,
         bets,
@@ -4857,7 +4860,7 @@ export default function CasinoGames() {
       gameKey: 'casinowar',
     });
     if (heistMode) {
-      heist.recordRound('casinowar', {
+      recordHeistRound('casinowar', {
         playerCard,
         dealerCard,
         warPlayer,
@@ -5159,8 +5162,8 @@ export default function CasinoGames() {
         sideNetDelta: 0,
         gameKey: activeGame,
       });
-      if (heistMode && activeGame === 'videopoker') {
-        heist.recordRound('videopoker', {
+      if (heistMode && isVpGame) {
+        recordHeistRound(activeGame, {
           wager,
           coins: activeCoins,
           coinValue: currentVpTier.coinValue,
@@ -5557,7 +5560,7 @@ export default function CasinoGames() {
           gameKey: 'paigow',
         });
         if (heistMode) {
-          heist.recordRound('paigow', {
+          recordHeistRound('paigow', {
             pCards,
             pHighCards: pCards.slice(0, 5),
             pLowCards: pCards.slice(5, 7),
@@ -5616,7 +5619,7 @@ export default function CasinoGames() {
           gameKey: 'paigow',
         });
         if (heistMode) {
-          heist.recordRound('paigow', {
+          recordHeistRound('paigow', {
             pCards,
             pHighCards: hw.highCards,
             pLowCards: hw.lowCards,
@@ -5730,7 +5733,7 @@ export default function CasinoGames() {
       gameKey: 'paigow',
     });
     if (heistMode) {
-      heist.recordRound('paigow', {
+      recordHeistRound('paigow', {
         pCards: pgPlayerCards,
         pHighCards,
         pLowCards,
@@ -6048,7 +6051,7 @@ export default function CasinoGames() {
       gameKey: 'mississippistud',
     });
     if (heistMode) {
-      heist.recordRound('mississippistud', {
+      recordHeistRound('mississippistud', {
         pCards,
         commCards: commCardsRevealed,
         bets: betsObj,
@@ -6431,7 +6434,7 @@ export default function CasinoGames() {
       gameKey: 'letitride',
     });
     if (heistMode) {
-      heist.recordRound('letitride', {
+      recordHeistRound('letitride', {
         pCards,
         commCards: commCardsRevealed,
         baseBet,
@@ -6853,7 +6856,7 @@ export default function CasinoGames() {
         gameKey: 'sicbo',
       });
       if (heistMode) {
-        heist.recordRound('sicbo', {
+        recordHeistRound('sicbo', {
           dice: finalDice,
           bets: normalizedBets,
           totalWager,
@@ -7152,7 +7155,7 @@ export default function CasinoGames() {
           gameKey: 'keno',
         });
         if (heistMode) {
-          heist.recordRound('keno', {
+          recordHeistRound('keno', {
             spots: sortedSpots,
             drawn: drawn20,
             catches,
@@ -9180,7 +9183,7 @@ export default function CasinoGames() {
       gameKey: isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : isPowerBj ? 'powerblackjack' : 'blackjack',
     });
     if (heistMode) {
-      heist.recordRound(isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : 'blackjack', {
+      recordHeistRound(isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : 'blackjack', {
         slots: settledSlots,
         dealerCards: finalDealerCards,
         dealerTotal: dealerInfo.total,
@@ -9460,7 +9463,7 @@ export default function CasinoGames() {
       gameKey: 'roulette',
     });
     if (heistMode) {
-      heist.recordRound('roulette', {
+      recordHeistRound('roulette', {
         winningNum,
         bets: normalizedBets,
         totalWager,
@@ -9885,7 +9888,7 @@ export default function CasinoGames() {
         gameKey: 'baccarat',
       });
       if (heistMode) {
-        heist.recordRound('baccarat', {
+        recordHeistRound('baccarat', {
           finalPCards,
           finalBCards,
           mainBets: normMain,

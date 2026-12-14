@@ -21,6 +21,7 @@ import type {
   HeistRunState,
   ObjectiveType,
   PerkId,
+  VaultArchetype,
   WingId,
 } from '../types';
 import type { WingEffectsSummary } from '../useHeistRun';
@@ -133,23 +134,41 @@ export const CURSE_META: Readonly<Record<CurseId, { name: string; description: s
 };
 
 export const VAULT_ARCHETYPE_META: Readonly<
-  Record<ObjectiveType, { name: string; description: string }>
+  Record<VaultArchetype, { name: string; description: string }>
 > = {
   A: {
     name: 'Accumulation',
-    description: 'Cumulative qualifying wins across any active table.',
+    description:
+      'Accumulative qualifying wins across any table. Autoplay wins do not count; in dealer-qualification games the dealer must qualify.',
   },
   B: {
     name: 'Multi-Table Sweep',
-    description: 'Qualifying wins across distinct casino games.',
+    description:
+      'Score the required number of qualifying wins on each of several distinct games (Q 6×30, K 10×50, A 14×80). Autoplay wins and non-qualifying dealer hands do not count.',
   },
   C: {
     name: 'Rolling Hit Window',
-    description: 'Qualifying wins within your last 10 rounds.',
+    description:
+      'Qualifying wins inside your last 200 rounds (slides with every round; autoplay wins do not count). You must play at least 200 rounds before this card earns progress.',
   },
   D: {
     name: 'Clean Streak',
-    description: 'Consecutive qualifying wins without a loss (pushes preserve streak).',
+    description:
+      'Consecutive main-bet wins without a main-bet loss (pushes preserve the streak; side bets do not count). In Craps the main bet is Pass or Don’t Pass.',
+  },
+  E: {
+    name: 'Side-Bet Haul',
+    description: 'Rounds where your side bets alone finish in profit, on any table.',
+  },
+  F: {
+    name: 'Qualification Wall',
+    description:
+      'Qualifying wins in dealer-qualification games only (Ultimate Texas Hold’em, Three Card Poker, Caribbean Stud, Crazy 4 Poker, Casino Hold’em, DJ Wild). The dealer must qualify.',
+  },
+  G: {
+    name: 'Big Haul',
+    description:
+      'Single rounds with a big main-bet profit: +250 (Q), +400 (K), or +600 (A) or more on the main bet in one round.',
   },
 };
 
@@ -265,6 +284,24 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
     D: 'Let Bet #1 ride with no pair & no 3-flush and win',
   },
   videopoker: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
+  },
+  doubledoublebonus: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
+  },
+  tripledoublebonus: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
+  },
+  deuceswild: {
     A: 'Hit Two Pair, Trips, Straight, or Flush',
     B: 'Hit Full House+ (Four of a Kind = 2)',
     C: 'Convert unmade dealt hand to paying draw',

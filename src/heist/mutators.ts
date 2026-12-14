@@ -57,7 +57,7 @@ export const MUTATOR_META: Readonly<
     name: 'Cold Start',
     short: 'Cold Start · first 60 rounds',
     description:
-      'Only the first 60 rounds played on this table count toward the objective.',
+      'Only the first 60 rounds played on this table count toward the objective. The only escapes are Pair Peek (50% chance it fails to remove this) or Target Trim if your progress already clears the trimmed target.',
   },
 };
 

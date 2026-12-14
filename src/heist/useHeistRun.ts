@@ -281,10 +281,15 @@ export function useHeistRun(): UseHeistRunResult {
   );
 
   const recordRound = useCallback(
-    (gameId: string, rawGameResult: unknown): HeistRunState | null => {
+    (
+      gameId: string,
+      rawGameResult: unknown,
+      options?: { byAutoplay?: boolean },
+    ): HeistRunState | null => {
       const current = runStateRef.current;
       if (!current) return null;
       const adapted = adaptGameResultToHeistOutcome(gameId, rawGameResult);
+      if (options?.byAutoplay) adapted.byAutoplay = true;
       const afterBase = evaluateRound(current, gameId, adapted);
       const next = advanceVaultProgress(afterBase, gameId, adapted);
       return commitState(next);

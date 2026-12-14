@@ -73,10 +73,12 @@ export interface GameObjectiveProgress {
   metadata?: Record<string, unknown>;
 }
 
+export type VaultArchetype = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+
 export interface VaultCardState {
   id: string;
   rank: VaultRank;
-  archetype: ObjectiveType;
+  archetype: VaultArchetype;
   isUnlocked: boolean;
   isEquipped: boolean;
   progress: number;

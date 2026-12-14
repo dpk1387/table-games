@@ -1465,6 +1465,9 @@ export function adaptGameResultToHeistOutcome(
     case 'letitride':
       return adaptLetItRide(raw);
     case 'videopoker':
+    case 'doubledoublebonus':
+    case 'tripledoublebonus':
+    case 'deuceswild':
       return adaptVideoPoker(raw);
     case 'keno':
       return adaptKeno(raw);
