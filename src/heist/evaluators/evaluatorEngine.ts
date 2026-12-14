@@ -39,8 +39,6 @@ const VAULT_ROLLING_WINDOW_SIZE = 200;
 const VAULT_B_WINS_PER_GAME: Record<VaultRank, number> = { Q: 30, K: 50, A: 80 };
 
 /** G archetype: single-round main-bet profit that counts as one haul. */
-const VAULT_G_HAUL_THRESHOLD: Record<VaultRank, number> = { Q: 250, K: 400, A: 600 };
-
 /** Games where the dealer must qualify for a win to count toward Vault cards. */
 const VAULT_DEALER_QUALIFY_GAMES = new Set([
   'ultimateth',
@@ -181,9 +179,9 @@ function appendDealerLogs(
 export function getDefaultVaultTarget(rank: VaultRank, archetype: VaultArchetype): number {
   const matrix: Record<VaultRank, Record<VaultArchetype, number>> = {
     // B counts distinct games reaching VAULT_B_WINS_PER_GAME wins each.
-    Q: { A: 250, B: 6, C: 60, D: 3, E: 8, F: 10, G: 6 },
-    K: { A: 350, B: 10, C: 90, D: 4, E: 12, F: 16, G: 10 },
-    A: { A: 500, B: 14, C: 120, D: 6, E: 18, F: 25, G: 15 },
+    Q: { A: 250, B: 6, C: 60, D: 3, E: 8,  F: 10, G: 10 },
+    K: { A: 350, B: 10, C: 90, D: 4, E: 12, F: 16, G: 15 },
+    A: { A: 500, B: 14, C: 120, D: 6, E: 18, F: 25, G: 20 },
   };
   return matrix[rank][archetype];
 }
@@ -474,6 +472,14 @@ interface VaultRoundEvent {
   step: number;
   rawMainNet: number;
   rawSideNet: number;
+  /** Overall round profit (main + side net > 0). */
+  profit: boolean;
+  /** A side bet finished in profit this round. */
+  sideWon: boolean;
+  /** The main bet pushed (wagered, zero net) this round. */
+  mainPushed: boolean;
+  /** E (Max-Max): main at table max and at least one side bet at its defined max. */
+  maxMaxRound: boolean;
 }
 
 function doesRoundQualifyForVault(
@@ -517,6 +523,7 @@ function doesRoundQualifyForVault(
     dealerQualified &&
     (mainWon || (typeof eventMeta.qualifies === 'boolean' ? eventMeta.qualifies : isWin || isSpecial || explicitStep > 0));
 
+  const mainBetAmount = readInt(eventMeta.mainBet, 0);
   return {
     qualifies,
     anyWin: isWin || isSpecial || totalNet > 0,
@@ -527,6 +534,10 @@ function doesRoundQualifyForVault(
     step: explicitStep > 0 ? explicitStep : 1,
     rawMainNet,
     rawSideNet,
+    profit: totalNet > 0,
+    sideWon: rawSideNet > 0 || eventMeta.sideWon === true,
+    mainPushed: mainBetAmount > 0 && rawMainNet === 0,
+    maxMaxRound: eventMeta.maxMaxRound === true,
   };
 }
 
@@ -588,22 +599,23 @@ function updateSingleVaultCard(
       break;
     }
     case 'E': {
-      // Side-Bet Haul: rounds where side bets alone profit.
-      if (rawSideNet > 0) {
+      // Max-Max: main bet at table max AND at least one side bet at its defined
+      // max AND the overall round profits.
+      if (round.maxMaxRound && round.profit && !round.byAutoplay) {
         nextProgress = card.progress + 1;
       }
       break;
     }
     case 'F': {
-      // Qualification Wall: qualifying wins in dealer-qualification games.
-      if (qualifies && VAULT_DEALER_QUALIFY_GAMES.has(gameId)) {
-        nextProgress = card.progress + step;
+      // Bounce-Back: a profitable round immediately after a main-bet loss.
+      if (card.previousMainLost && round.profit && !round.byAutoplay) {
+        nextProgress = card.progress + 1;
       }
       break;
     }
     case 'G': {
-      // Big Haul: single rounds with a main-bet profit at/above the haul threshold.
-      if (rawMainNet >= VAULT_G_HAUL_THRESHOLD[card.rank]) {
+      // Push Tank: main bet pushes, a side bet wins, overall round profits.
+      if (round.mainPushed && round.sideWon && round.profit && !round.byAutoplay) {
         nextProgress = card.progress + 1;
       }
       break;
@@ -618,6 +630,8 @@ function updateSingleVaultCard(
     progress: nextProgress,
     perGameCounts: nextPerGameCounts,
     rollingWindowHistory: nextRollingWindow,
+    previousMainLost: round.mainLost,
+    maxMaxSeen: card.maxMaxSeen === true || round.maxMaxRound,
     completed,
     isUnlocked: completed ? true : card.isUnlocked,
     isEquipped: completed ? false : card.isEquipped,

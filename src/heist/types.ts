@@ -86,6 +86,10 @@ export interface VaultCardState {
   perGameCounts: Record<string, number>;
   rollingWindowHistory: boolean[];
   completed: boolean;
+  /** F (Bounce-Back): whether the last round seen by this card lost its main bet. */
+  previousMainLost?: boolean;
+  /** E (Max-Max): whether this card has seen a round at table maxes yet. */
+  maxMaxSeen?: boolean;
 }
 
 export interface HeistWingState {

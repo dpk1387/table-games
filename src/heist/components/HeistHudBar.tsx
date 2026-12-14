@@ -157,18 +157,19 @@ export const VAULT_ARCHETYPE_META: Readonly<
       'Consecutive main-bet wins without a main-bet loss (pushes preserve the streak; side bets do not count). In Craps the main bet is Pass or Don’t Pass.',
   },
   E: {
-    name: 'Side-Bet Haul',
-    description: 'Rounds where your side bets alone finish in profit, on any table.',
+    name: 'Max-Max',
+    description:
+      'Rounds fought at full strength: table-max main bet AND at least one side bet at that spot’s defined max, with the round finishing in profit (Q 8, K 12, A 18).',
   },
   F: {
-    name: 'Qualification Wall',
+    name: 'Bounce-Back',
     description:
-      'Qualifying wins in dealer-qualification games only (Ultimate Texas Hold’em, Three Card Poker, Caribbean Stud, Crazy 4 Poker, Casino Hold’em, DJ Wild). The dealer must qualify.',
+      'Win the round right after a main-bet loss — the round itself must finish in profit (Q 10, K 16, A 25).',
   },
   G: {
-    name: 'Big Haul',
+    name: 'Push Tank',
     description:
-      'Single rounds with a big main-bet profit: +250 (Q), +400 (K), or +600 (A) or more on the main bet in one round.',
+      'Rounds where the main bet pushes, a side bet wins, and the round still finishes in profit overall (Q 10, K 15, A 20).',
   },
 };
 
