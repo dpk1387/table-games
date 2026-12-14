@@ -155,7 +155,7 @@ export default function RedDogGame({ ctx }) {
     setDealing(false);
     setLastBets({ ...side });
     if (roundUnits(res.totalProfit) !== 0 || res.mainWager || res.sideStake) {
-      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit, spread: res.spread, tripsWin: Boolean(res.pair && res.outcome === 'win') });
+      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit, res: { ...res, raised } });
     }
   };
 

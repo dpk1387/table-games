@@ -276,7 +276,7 @@ export function createEmptyChallengeState() {
     warCards: { played: 0, cards: {}, cardsAt: {} },
     warWars: { played: 0, ranks: {}, ranksAt: {} },
     keno: { played: 0, caught: {}, caughtAt: {} },
-    reddog: { played: 0, spreads: {}, spreadsAt: {}, trips: 0 },
+    reddog: { played: 0, outcomes: {}, outcomesAt: {} },
     caribbeanstud: { played: 0, ranks: {}, ranksAt: {}, qualifyWins: 0, noQualifyWins: 0 },
     crazy4: { played: 0, ranks: {}, ranksAt: {}, threeXWins: 0, queensUpWins: 0, superBonusWins: 0 },
     djwild: {
@@ -475,7 +475,7 @@ const CHALLENGE_BUCKET_BY_ID = {
   'war-cards': 'warCards',
   'war-wars': 'warWars',
   'keno-catch': 'keno',
-  'reddog-spread-master': 'reddog',
+  'reddog-spreads': 'reddog',
   'caribbeanstud-ranks': 'caribbeanstud',
   'crazy4-ranks': 'crazy4',
   'djwild-ranks': 'djwild',
@@ -727,14 +727,34 @@ export function recordCasinoWarHand(
   return { ...state, warCards: w };
 }
 
-/** Red Dog: spread is the settled round's spread size (1-11); tripsWin when a pair improves to three of a kind. */
-export function recordReddogRound(state, { spread = null, tripsWin = false, challengeId = null } = {}) {
-  if (challengeId && challengeId !== 'reddog-spread-master') return state;
-  const r = cloneBucket(state.reddog || { played: 0, spreads: {}, spreadsAt: {}, trips: 0 });
+/**
+ * Red Dog: winning hands with a raise across spreads 1-11, plus Three of a Kind payouts.
+ */
+export function recordReddogHand(
+  state,
+  { outcome = '', spread = null, pair = false, raised = 0, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'reddog-spreads') return state;
+  const r = cloneBucket(state.reddog || { played: 0, outcomes: {}, outcomesAt: {} });
   r.played += 1;
-  const n = Math.round(Number(spread) || 0);
-  if (n >= 1 && n <= 11) bump(r.spreads, n, r.spreadsAt, r.played);
-  if (tripsWin) r.trips += 1;
+  if (outcome === 'win') {
+    if (pair) {
+      bump(r.outcomes, 'trips');
+      if ((r.outcomes['trips'] || 0) >= 3 && r.outcomesAt['trips'] == null) {
+        r.outcomesAt['trips'] = r.played;
+      }
+    } else if (Number(raised) > 0 && spread !== null) {
+      const sp = Number(spread);
+      if (sp >= 1 && sp <= 11) {
+        const key = String(sp);
+        bump(r.outcomes, key);
+        const target = REDDOG_CHALLENGE_KEYS.find(([k]) => k === key)?.[2] || 1;
+        if ((r.outcomes[key] || 0) >= target && r.outcomesAt[key] == null) {
+          r.outcomesAt[key] = r.played;
+        }
+      }
+    }
+  }
   return { ...state, reddog: r };
 }
 
@@ -1154,7 +1174,20 @@ function bestFor(state, id, unit) {
   return { text: `${best.progress}/${best.total} progress`, won: false, value: best.progress };
 }
 
-export const REDDOG_SPREAD_TARGETS = [[1, 3], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, 10], [8, 8], [9, 6], [10, 4], [11, 3]];
+export const REDDOG_CHALLENGE_KEYS = [
+  ['1', 'Spread 1', 3],
+  ['2', 'Spread 2', 4],
+  ['3', 'Spread 3', 6],
+  ['4', 'Spread 4', 8],
+  ['5', 'Spread 5', 10],
+  ['6', 'Spread 6', 12],
+  ['7', 'Spread 7', 10],
+  ['8', 'Spread 8', 8],
+  ['9', 'Spread 9', 6],
+  ['10', 'Spread 10', 4],
+  ['11', 'Spread 11', 3],
+  ['trips', '3 of a Kind', 3],
+];
 
 export function getChallengeGroups(state) {
   const s = mergeState(state);
@@ -1164,8 +1197,7 @@ export function getChallengeGroups(state) {
   const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TOTALS) + countKeys(s.baccarat.three, BACCARAT_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
-  const reddogSpreadDone = REDDOG_SPREAD_TARGETS.reduce((sum, [n, target]) => sum + Math.min(target, s.reddog.spreads[n] || 0), 0);
-  const reddogDone = reddogSpreadDone + Math.min(3, s.reddog.trips || 0);
+  const reddogDone = REDDOG_CHALLENGE_KEYS.reduce((sum, [k, , target]) => sum + Math.min(target, s.reddog.outcomes[k] || 0), 0);
   const warCardsDone = WAR_DISTINCT_CARDS.filter((c) => s.warCards.cards[c.key]).length;
   const warWarsDone = countKeys(s.warWars.ranks, WAR_ALL_RANKS);
   const vpDone = countKeys(s.videopoker.ranks, VP_RANKS);
@@ -1840,20 +1872,25 @@ export function getChallengeGroups(state) {
       game: 'Red Dog',
       items: [
         item({
-          id: 'reddog-spread-master',
+          id: 'reddog-spreads',
           gameKey: 'reddog',
           accent: 'rose',
-          bankrollUnits: 200,
+          bankrollUnits: 175,
           name: 'Spread Master',
-          detail: 'Settle rounds at every spread: 1 & 11 ×3, 2 & 10 ×4, 3 & 9 ×6, 4 & 8 ×8, 5 & 7 ×10, 6 ×12 — plus make three of a kind 3 times.',
-          unit: 'hands',
+          detail: 'Make a raise and win with each spread 1 & 11 (3x), 2 & 10 (4x), 3 & 9 (6x), 4 & 8 (8x), 5 & 7 (10x), 6 (12x), and land 3 Three of a Kind payouts.',
+          unit: 'rounds',
           played: s.reddog.played,
           done: reddogDone,
           total: 77,
-          keys: keyList([
-            ...REDDOG_SPREAD_TARGETS.map(([n, target]) => [n, `Spread ${n}`, s.reddog.spreads[n] || 0, target, s.reddog.spreadsAt?.[n] ?? null]),
-            ['trips', 'Three of a Kind', s.reddog.trips || 0, 3, null],
-          ]),
+          keys: keyList(
+            REDDOG_CHALLENGE_KEYS.map(([k, label, target]) => [
+              k,
+              label,
+              Math.min(target, s.reddog.outcomes[k] || 0),
+              target,
+              s.reddog.outcomesAt?.[k] ?? null,
+            ])
+          ),
         }),
       ],
     },

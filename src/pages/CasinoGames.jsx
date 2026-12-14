@@ -65,7 +65,7 @@ import {
   recordSicBoRoll,
   recordKenoTicket,
   recordCasinoWarHand,
-  recordReddogRound,
+  recordReddogHand,
   recordVideoPokerHand,
   recordUthHand,
   recordCrapsPointRoll,
@@ -14401,10 +14401,10 @@ export default function CasinoGames() {
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'reddog' ? (
-        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta, spread, tripsWin }) => {
+        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta, res }) => {
           const newBal = Math.max(0, roundUnits(bankroll + netProfit));
           updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta, gameKey: 'reddog' });
-          recordChallenge(recordReddogRound, { spread, tripsWin });
+          recordChallenge(recordReddogHand, { outcome: res?.outcome, spread: res?.spread, pair: res?.pair, raised: res?.raised });
         } }} />
       ) : activeGame === 'casinoholdem' ? (
         <CasinoHoldemGame ctx={{ bankroll, currentChTier: currentTcpTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta }) => {
