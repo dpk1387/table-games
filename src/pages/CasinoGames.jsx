@@ -440,7 +440,7 @@ export default function CasinoGames() {
   const hasSession = sessions.length > 0;
   const hasTable = hasSession || challengeMode || heistMode;
   const activeStatsEntity = challengeMode ? activeChallengeRun : currentSession;
-  const houseRulesMode = (challengeMode || heistMode) ? 'fair' : (currentSession?.houseRulesMode || 'fair');
+  const houseRulesMode = challengeMode ? 'fair' : heistMode ? (heist.runState?.houseRulesMode || 'fair') : (currentSession?.houseRulesMode || 'fair');
   const isAdvantage = houseRulesMode === 'advantage';
   const isRigged = houseRulesMode === 'rigged';
   const casinoHoldemCallMult = isRigged ? 3 : 2;
@@ -14468,11 +14468,11 @@ export default function CasinoGames() {
             runOutcomeStatus={heist.runOutcomeStatus}
             unlockedBaseCount={heist.unlockedBaseCount}
             totalUnlockedCount={heist.totalUnlockedCount}
-            onStartNewRun={(seed) => {
+            onStartNewRun={(seed, houseRulesMode) => {
               heistExitingRef.current = false;
               setShowHeistDrawer(false);
               setShowHeistModifiersModal(false);
-              heist.startNewRun(seed);
+              heist.startNewRun(seed, houseRulesMode);
             }}
             onExitToMenu={() => {
               heistExitingRef.current = true;

@@ -13,6 +13,7 @@ import {
   PEEK_COST_INCREMENT,
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
+import { heistModeLabel } from '../types';
 import type {
   BaseDeckCard,
   CurseId,
@@ -382,6 +383,17 @@ export default function HeistHudBar({
 
           <span className="text-slate-600" aria-hidden="true">
             ·
+          </span>
+
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+
+          <span
+            className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200"
+            title="House rules locked in at run creation"
+          >
+            {heistModeLabel(runState.houseRulesMode)} Rules
           </span>
 
           <div className="flex items-baseline gap-1.5 text-xs font-mono tabular-nums">

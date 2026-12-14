@@ -20,7 +20,7 @@ import {
 } from './modifierEngine';
 import { adaptGameResultToHeistOutcome } from './roundAdapter';
 import { createNewHeistRun } from './runGenerator';
-import type { CurseId, HeistRunState, PerkId, WingId } from './types';
+import type { CurseId, HeistRunState, HouseRulesMode, PerkId, WingId } from './types';
 
 export const HEIST_RUN_STORAGE_KEY = 'heist_run_v1';
 
@@ -44,7 +44,7 @@ export interface WingEffectsSummary {
 
 export interface UseHeistRunResult {
   runState: HeistRunState | null;
-  startNewRun: (seed?: number) => HeistRunState;
+  startNewRun: (seed?: number, houseRulesMode?: HouseRulesMode) => HeistRunState;
   clearRun: () => void;
   scoutCard: (cardId: string) => HeistRunState | null;
   toggleEquipVaultCard: (cardId: string) => HeistRunState | null;
@@ -227,8 +227,8 @@ export function useHeistRun(): UseHeistRunResult {
   }, []);
 
   const startNewRun = useCallback(
-    (seed?: number): HeistRunState => {
-      const next = createNewHeistRun(seed);
+    (seed?: number, houseRulesMode?: HouseRulesMode): HeistRunState => {
+      const next = createNewHeistRun(seed, houseRulesMode);
       commitState(next);
       return next;
     },

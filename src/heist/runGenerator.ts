@@ -11,6 +11,7 @@ import type {
   GameObjectiveProgress,
   HeistRunState,
   HeistWingState,
+  HouseRulesMode,
   ObjectiveType,
   PerkId,
   Suit,
@@ -354,7 +355,7 @@ function createInitialVaultCards(rng: () => number): VaultCardState[] {
   return cards;
 }
 
-export function createNewHeistRun(seed?: number): HeistRunState {
+export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode = 'fair'): HeistRunState {
   const resolvedSeed =
     typeof seed === 'number' && Number.isFinite(seed) ? Math.trunc(seed) : Date.now();
   const rng = createMulberry32(resolvedSeed);
@@ -398,6 +399,7 @@ export function createNewHeistRun(seed?: number): HeistRunState {
 
   return {
     seed: resolvedSeed,
+    houseRulesMode,
     bankroll: STARTING_BANKROLL,
     activePerks,
     activeCurses,

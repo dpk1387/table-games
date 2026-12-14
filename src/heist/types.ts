@@ -1,4 +1,17 @@
 export type Suit = 'spades' | 'hearts' | 'clubs' | 'diamonds';
+
+export type HouseRulesMode = 'advantage' | 'fair' | 'unfair' | 'rigged';
+
+export const HEIST_MODE_LABELS: Record<HouseRulesMode, string> = {
+  advantage: 'Advantage',
+  fair: 'Fair',
+  unfair: 'Unfair',
+  rigged: 'Rigged',
+};
+
+export function heistModeLabel(mode?: HouseRulesMode): string {
+  return HEIST_MODE_LABELS[mode ?? 'fair'] ?? 'Fair';
+}
 export type WingId = Suit;
 
 export type BaseRank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'J';
@@ -72,6 +85,9 @@ export interface HeistDealerLogEntry {
 
 export interface HeistRunState {
   seed: number;
+  /** House rules locked in at run creation. Optional so saved runs from before
+      mode selection existed still load (they fall back to 'fair'). */
+  houseRulesMode?: HouseRulesMode;
   bankroll: number;
   activePerks: PerkId[];
   activeCurses: CurseId[];
