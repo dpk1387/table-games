@@ -68,11 +68,6 @@ export function canReddogRaise(spread, { isUnfair = false, isAdvantage = false }
   return true;
 }
 
-function sameColor(a, b) {
-  const red = (card) => card.suit === 'h' || card.suit === 'd';
-  return red(a) === red(b);
-}
-
 function payout(bet, multiplier) {
   return bet > 0 ? bet * (multiplier + 1) : 0;
 }
@@ -87,7 +82,6 @@ export function evaluateReddog({
   firstCard,
   secondCard,
   thirdCard = null,
-  sideBets = { colorMatch: 0, pairTrips: 0, narrowSpread: 0 },
   isRigged = false,
   isUnfair = false,
   isAdvantage = false,
@@ -96,7 +90,6 @@ export function evaluateReddog({
   const spread = getReddogSpread(firstCard, secondCard);
   const consecutive = spread === 0;
   const mainWager = ante + raise;
-  const cards = [firstCard, secondCard, thirdCard].filter(Boolean);
   const notes = [];
 
   let mainReturns = 0;
@@ -154,65 +147,7 @@ export function evaluateReddog({
     }
   }
 
-  // Side bets settle independently of the main hand.
-  const sideReturns = {};
-  const sideProfits = {};
-  const colorBet = sideBets.colorMatch || 0;
-  const pairBet = sideBets.pairTrips || 0;
-  const narrowBet = sideBets.narrowSpread || 0;
-
-  if (consecutive) {
-    // No third card is drawn, so colour has no result. Pair / Trips needs a
-    // pair among the cards and loses; Narrow Spread is decided by the opening
-    // two cards alone, and a consecutive gap of 0 still pays 4:1.
-    sideReturns.colorMatch = colorBet;
-    sideReturns.pairTrips = 0;
-    sideReturns.narrowSpread = narrowBet > 0 ? payout(narrowBet, 4) : 0;
-    if (narrowBet > 0) notes.push(`Narrow Spread insurance pays 4:1 (+${narrowBet * 4})`);
-    if (pairBet > 0) notes.push('Consecutive hand: Pair / Trips loses');
-    if (colorBet > 0) notes.push('Consecutive hand: colour bet pushes (no third card)');
-  } else {
-    if (colorBet > 0) {
-      if (cards.length === 3) {
-        const sameSuit = cards.every((card) => card.suit === cards[0].suit);
-        const sameSuitColor = cards.every((card) => sameColor(card, cards[0]));
-        const mult = sameSuit ? 7 : sameSuitColor ? 3 : 0;
-        sideReturns.colorMatch = payout(colorBet, mult);
-        if (mult) notes.push(`Color Match pays ${mult}:1 (+${colorBet * mult})`);
-      } else {
-        sideReturns.colorMatch = colorBet;
-      }
-    }
-
-    if (pairBet > 0) {
-      if (cards.length === 3) {
-        const ranks = cards.map((card) => reddogRankValue(card));
-        const trips = ranks[0] === ranks[1] && ranks[1] === ranks[2];
-        const anyPair = ranks[0] === ranks[1] || ranks[1] === ranks[2] || ranks[0] === ranks[2];
-        const mult = trips ? 30 : anyPair ? 5 : 0;
-        sideReturns.pairTrips = payout(pairBet, mult);
-        if (mult) notes.push(`Pair / Trips pays ${mult}:1 (+${pairBet * mult})`);
-      } else {
-        sideReturns.pairTrips = pairBet;
-      }
-    }
-
-    if (narrowBet > 0) {
-      const mult = spread >= 1 && spread <= 3 ? 4 : 0;
-      sideReturns.narrowSpread = payout(narrowBet, mult);
-      if (mult) notes.push(`Narrow Spread insurance pays 4:1 (+${narrowBet * 4})`);
-    }
-  }
-
-  for (const key of ['colorMatch', 'pairTrips', 'narrowSpread']) {
-    sideReturns[key] = sideReturns[key] || 0;
-    sideProfits[key] = sideReturns[key] - (sideBets[key] || 0);
-  }
-
-  const sideStake = colorBet + pairBet + narrowBet;
-  const sideReturnsTotal = sideReturns.colorMatch + sideReturns.pairTrips + sideReturns.narrowSpread;
   const mainProfit = mainReturns - mainWager;
-  const sideProfit = sideReturnsTotal - sideStake;
 
   return {
     outcome,
@@ -225,12 +160,7 @@ export function evaluateReddog({
     mainWager,
     mainReturns,
     mainProfit,
-    sideReturns,
-    sideProfits,
-    sideStake,
-    sideReturnsTotal,
-    sideProfit,
-    totalProfit: mainProfit + sideProfit,
+    totalProfit: mainProfit,
     thirdCard,
     canRaise: canReddogRaise(spread, { isUnfair, isAdvantage }),
   };

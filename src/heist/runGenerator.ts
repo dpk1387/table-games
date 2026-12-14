@@ -35,6 +35,19 @@ const VAULT_RANKS: readonly VaultRank[] = ['Q', 'K', 'A'];
 const OBJECTIVE_TYPES: readonly ObjectiveType[] = ['A', 'B', 'C', 'D'];
 const GAMES_PER_WING = 5;
 
+export const PINNED_HEIST_GAME_IDS: ReadonlySet<string> = new Set([
+  'blackjack',
+  'roulette',
+  'craps',
+  'baccarat',
+]);
+
+const HEARTS_CORE_GAME_IDS: ReadonlySet<string> = new Set([
+  'baccarat',
+  'roulette',
+  'craps',
+]);
+
 const ALL_PERK_IDS: readonly PerkId[] = [
   'progress_accelerator',
   'bankroll_injection',
@@ -102,13 +115,37 @@ function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
     if (VIDEO_POKER_GAME_IDS.has(id)) videoPokerDrafted = true;
   };
 
-  // Sample up to GAMES_PER_WING native games per Wing first
+  // Hearts picks exactly two of Baccarat, Roulette and Craps, then fills the
+  // remaining three slots from the rest of the Hearts roster.
+  const heartsGames = allGames.filter((g) => g.wing === 'hearts').map((g) => g.gameId);
+  const heartsCore = shuffleWithRng(
+    heartsGames.filter((id) => HEARTS_CORE_GAME_IDS.has(id)),
+    rng,
+  ).slice(0, 2);
+  // The unchosen core table may still come back as one of the three fillers.
+  const heartsFillers = shuffleWithRng(
+    heartsGames.filter((id) => !heartsCore.includes(id)),
+    rng,
+  ).slice(0, GAMES_PER_WING - heartsCore.length);
+  pickedByWing.hearts = [...heartsCore, ...heartsFillers];
+  for (const id of pickedByWing.hearts) usedGameIds.add(id);
+
+  // Other Wings keep their pinned core tables and fill remaining slots randomly.
   for (const wing of SUITS) {
-    const nativePool = shuffleWithRng(
-      allGames.filter((g) => g.wing === wing).map((g) => g.gameId),
+    if (wing === 'hearts') continue;
+    const wingGames = allGames.filter((g) => g.wing === wing).map((g) => g.gameId);
+    const pinned = wingGames.filter((id) => PINNED_HEIST_GAME_IDS.has(id));
+    const optionalPool = shuffleWithRng(
+      wingGames.filter((id) => !PINNED_HEIST_GAME_IDS.has(id)),
       rng,
     );
-    const chosen = nativePool.filter(canDraft).slice(0, GAMES_PER_WING);
+    const chosen = [];
+    for (const id of [...pinned, ...optionalPool]) {
+      if (chosen.length >= GAMES_PER_WING) break;
+      if (!canDraft(id) || usedGameIds.has(id)) continue;
+      chosen.push(id);
+      markDrafted(id);
+    }
     pickedByWing[wing] = chosen;
     for (const id of chosen) markDrafted(id);
   }
@@ -444,6 +481,7 @@ export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode 
       quarantineGameId: null,
       quarantineRoundsLeft: 0,
       pushSaveCounter: 0,
+      lossCounter: 0,
     };
   }
 
@@ -471,5 +509,15 @@ export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode 
       lockdownActive: false,
     },
     dealerLog: [],
+    shop: {
+      purchases: {},
+      pairPeekExempt: [],
+      revealedPairGameIds: [],
+      pendingQuarantineRounds: 0,
+    },
+    chipHistory: [STARTING_BANKROLL],
+    roundsPlayed: 0,
+    hasSeenIntro: false,
+    hasPickedInitialTable: false,
   };
 }

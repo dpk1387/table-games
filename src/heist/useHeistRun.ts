@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { GAME_REGISTRY, MAX_PAID_SCOUTS, STARTING_BANKROLL, getScoutCost } from './config';
 import {
-  GAME_REGISTRY,
-  PEEK_BASE_COST,
-  PEEK_COST_INCREMENT,
-} from './config';
-import {
+  GAME_OBJECTIVE_TARGETS,
   advanceVaultProgress,
   equipVaultCard,
   evaluateRound,
@@ -20,7 +17,8 @@ import {
 } from './modifierEngine';
 import { adaptGameResultToHeistOutcome } from './roundAdapter';
 import { createNewHeistRun } from './runGenerator';
-import type { CurseId, HeistRunState, HouseRulesMode, PerkId, WingId } from './types';
+import { buyShopItem, type ShopTarget } from './shop';
+import type { CurseId, HeistRunState, HouseRulesMode, PerkId, ShopItemId, WingId } from './types';
 
 export const HEIST_RUN_STORAGE_KEY = 'heist_run_v1';
 
@@ -39,6 +37,7 @@ export interface WingEffectsSummary {
   quarantineGameId: string | null;
   quarantineRoundsLeft: number;
   pushSaveCounter: number;
+  lossCounter: number;
   lockdownActive: boolean;
 }
 
@@ -46,8 +45,11 @@ export interface UseHeistRunResult {
   runState: HeistRunState | null;
   startNewRun: (seed?: number, houseRulesMode?: HouseRulesMode) => HeistRunState;
   clearRun: () => void;
+  markIntroSeen: () => void;
+  markInitialTablePicked: () => void;
   scoutCard: (cardId: string) => HeistRunState | null;
   toggleEquipVaultCard: (cardId: string) => HeistRunState | null;
+  buyShop: (itemId: ShopItemId, target?: ShopTarget) => HeistRunState | null;
   checkWager: (
     gameId: string,
     mainBet: number,
@@ -81,6 +83,58 @@ function isValidStoredRunState(value: unknown): value is HeistRunState {
   );
 }
 
+function migrateStoredObjectives(
+  gameObjectives: HeistRunState['gameObjectives'],
+): HeistRunState['gameObjectives'] {
+  const nextObjectives: HeistRunState['gameObjectives'] = { ...gameObjectives };
+  for (const [gameId, objs] of Object.entries(gameObjectives)) {
+    if (!objs) continue;
+    const latestGameTargets = GAME_OBJECTIVE_TARGETS[gameId];
+    if (!latestGameTargets) continue;
+    let gameChanged = false;
+    const updatedGame = { ...objs };
+    for (const objType of ['A', 'B', 'C', 'D'] as const) {
+      const prog = updatedGame[objType];
+      const latestTarget = latestGameTargets[objType] ?? 0;
+      if (!prog || latestTarget <= 0) continue;
+
+      let nextTarget = prog.target;
+      const isLegacyTarget =
+        (gameId === 'blackjack' && objType === 'A' && prog.target === 2000 && latestTarget === 2400) ||
+        (gameId === 'freebet' && objType === 'A' && prog.target === 2000 && latestTarget === 2400) ||
+        (gameId === 'spanish21' && objType === 'A' && prog.target === 1600 && latestTarget === 2000) ||
+        (gameId === 'spanish21' && objType === 'D' && prog.target === 10 && latestTarget === 15) ||
+        (gameId === 'highcardflush' && objType === 'C' && prog.target === 14 && latestTarget === 20) ||
+        (gameId === 'reddog' && objType === 'A' && prog.target === 1500 && latestTarget === 3000) ||
+        (gameId === 'reddog' && objType === 'B' && prog.target === 15 && latestTarget === 6);
+      if (prog.target <= 0) {
+        nextTarget = latestTarget;
+      } else if (
+        !prog.completed &&
+        (isLegacyTarget ||
+          (latestTarget >= 1000 &&
+            (prog.target < Math.round(latestTarget * 0.8) ||
+              (gameId === 'casinowar' && objType === 'A' && prog.target === 2000 && latestTarget === 1800))))
+      ) {
+        nextTarget = latestTarget;
+      }
+
+      if (nextTarget !== prog.target) {
+        updatedGame[objType] = {
+          ...prog,
+          target: nextTarget,
+          completed: prog.current >= nextTarget,
+        };
+        gameChanged = true;
+      }
+    }
+    if (gameChanged) {
+      nextObjectives[gameId] = updatedGame;
+    }
+  }
+  return nextObjectives;
+}
+
 function loadStoredHeistRun(): HeistRunState | null {
   if (typeof window === 'undefined' || !window.localStorage) {
     return null;
@@ -89,7 +143,38 @@ function loadStoredHeistRun(): HeistRunState | null {
     const raw = window.localStorage.getItem(HEIST_RUN_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isValidStoredRunState(parsed) ? parsed : null;
+    if (!isValidStoredRunState(parsed)) return null;
+    // Runs saved before the Shop or chipHistory existed get clean defaults without fabricating false drops.
+    const totalWingRounds = WINGS.reduce(
+      (sum, w) => sum + (parsed.wings[w]?.pushSaveCounter ?? 0),
+      0,
+    );
+    const roundsPlayed =
+      typeof parsed.roundsPlayed === 'number' ? parsed.roundsPlayed : totalWingRounds;
+    const chipHistory =
+      Array.isArray(parsed.chipHistory) && parsed.chipHistory.length > 0
+        ? parsed.chipHistory
+        : roundsPlayed === 0
+          ? parsed.bankroll === STARTING_BANKROLL
+            ? [STARTING_BANKROLL]
+            : [STARTING_BANKROLL, parsed.bankroll]
+          : roundsPlayed === 1
+            ? [STARTING_BANKROLL, parsed.bankroll]
+            : [parsed.bankroll];
+    return {
+      ...parsed,
+      gameObjectives: migrateStoredObjectives(parsed.gameObjectives),
+      chipHistory,
+      roundsPlayed,
+      shop: parsed.shop ?? {
+        purchases: {},
+        pairPeekExempt: [],
+        revealedPairGameIds: [],
+        pendingQuarantineRounds: 0,
+      },
+      hasSeenIntro: parsed.hasSeenIntro ?? true,
+      hasPickedInitialTable: parsed.hasPickedInitialTable ?? true,
+    };
   } catch {
     return null;
   }
@@ -126,6 +211,7 @@ export function computeActiveWingEffects(
         quarantineGameId: null,
         quarantineRoundsLeft: 0,
         pushSaveCounter: 0,
+        lossCounter: 0,
         lockdownActive: false,
       };
       continue;
@@ -152,6 +238,7 @@ export function computeActiveWingEffects(
       quarantineGameId: wingState?.quarantineGameId ?? null,
       quarantineRoundsLeft: wingState?.quarantineRoundsLeft ?? 0,
       pushSaveCounter: wingState?.pushSaveCounter ?? 0,
+      lossCounter: wingState?.lossCounter ?? 0,
       lockdownActive,
     };
   }
@@ -200,12 +287,12 @@ export function computeRunOutcomeStatus(
 
 export function computeCurrentPeekCost(state: HeistRunState | null): number {
   if (!state) {
-    return PEEK_BASE_COST;
+    return getScoutCost(0);
   }
   if (state.freeScoutsRemaining > 0) {
     return 0;
   }
-  return PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  return state.paidPeeksCount >= MAX_PAID_SCOUTS ? getScoutCost(MAX_PAID_SCOUTS - 1) : getScoutCost(state.paidPeeksCount);
 }
 
 export function useHeistRun(): UseHeistRunResult {
@@ -239,6 +326,18 @@ export function useHeistRun(): UseHeistRunResult {
     commitState(null);
   }, [commitState]);
 
+  const markIntroSeen = useCallback(() => {
+    const current = runStateRef.current;
+    if (!current || current.hasSeenIntro) return;
+    commitState({ ...current, hasSeenIntro: true });
+  }, [commitState]);
+
+  const markInitialTablePicked = useCallback(() => {
+    const current = runStateRef.current;
+    if (!current || current.hasPickedInitialTable) return;
+    commitState({ ...current, hasPickedInitialTable: true });
+  }, [commitState]);
+
   const scoutCard = useCallback(
     (cardId: string): HeistRunState | null => {
       const current = runStateRef.current;
@@ -260,6 +359,17 @@ export function useHeistRun(): UseHeistRunResult {
         ? unequipVaultCard(current, cardId)
         : equipVaultCard(current, cardId);
       return commitState(next);
+    },
+    [commitState],
+  );
+
+  const buyShop = useCallback(
+    (itemId: ShopItemId, target?: ShopTarget): HeistRunState | null => {
+      const current = runStateRef.current;
+      if (!current) return null;
+      const result = buyShopItem(current, itemId, target);
+      if (result.state === current) return current;
+      return commitState(result.state);
     },
     [commitState],
   );
@@ -359,8 +469,11 @@ export function useHeistRun(): UseHeistRunResult {
     runState,
     startNewRun,
     clearRun,
+    markIntroSeen,
+    markInitialTablePicked,
     scoutCard,
     toggleEquipVaultCard,
+    buyShop,
     checkWager,
     recordRound,
     unlockedBaseCount,

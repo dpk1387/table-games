@@ -4,7 +4,7 @@ import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULE
 import { Play } from 'lucide-react';
 
 export default function RouletteGame({ ctx }) {
-  const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, heistMode = false, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber } = ctx;
+  const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, heistMode = false, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber, outsideBetsBlocked = false } = ctx;
 
   // A challenge run may switch wheels mid-session, so the felt, the paytable and the
   // wheel all follow the variant in play instead of the mode's own house rules.
@@ -808,10 +808,13 @@ export default function RouletteGame({ ctx }) {
                       <div
                         key={colRow}
                         onClick={() => handlePlaceRouletteBet('column', colNums, colLabel)}
-                        className={`flex-1 rounded-xl border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer relative transition-colors ${
-                          colBet
-                            ? 'border-amber-400 bg-purple-900/60 text-amber-200'
-                            : 'border-purple-700/60 hover:bg-purple-800 text-purple-200'
+                        title={outsideBetsBlocked ? 'Blocked in House Deck Heist' : undefined}
+                        className={`flex-1 rounded-xl border p-1 flex flex-col items-center justify-center gap-0.5 relative transition-colors ${
+                          outsideBetsBlocked
+                            ? 'opacity-35 saturate-50 cursor-not-allowed pointer-events-none border-stone-600 text-stone-400'
+                            : colBet
+                              ? 'border-amber-400 bg-purple-900/60 text-amber-200 cursor-pointer'
+                              : 'border-purple-700/60 hover:bg-purple-800 text-purple-200 cursor-pointer'
                         }`}
                       >
                         <span className="font-bold text-[10px]">2:1</span>
@@ -847,10 +850,13 @@ export default function RouletteGame({ ctx }) {
                     <div
                       key={i}
                       onClick={() => handlePlaceRouletteBet('dozen', doz.nums, doz.label)}
-                      className={`py-2 px-3 rounded-xl border font-bold flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer shadow transition-colors ${
-                        dozBet
-                          ? 'bg-purple-900/70 border-amber-400 text-white'
-                          : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200'
+                      title={outsideBetsBlocked ? 'Blocked in House Deck Heist' : undefined}
+                      className={`py-2 px-3 rounded-xl border font-bold flex flex-col items-center justify-center text-center gap-1.5 shadow transition-colors ${
+                        outsideBetsBlocked
+                          ? 'opacity-35 saturate-50 cursor-not-allowed pointer-events-none bg-stone-800 border-stone-600 text-stone-400'
+                          : dozBet
+                            ? 'bg-purple-900/70 border-amber-400 text-white cursor-pointer'
+                            : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200 cursor-pointer'
                       }`}
                     >
                       <span className="text-center font-black">{doz.label}</span>
@@ -889,15 +895,18 @@ export default function RouletteGame({ ctx }) {
                     <div
                       key={i}
                       onClick={() => handlePlaceRouletteBet(em.type, em.nums, em.label)}
-                      className={`py-2 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 cursor-pointer font-extrabold text-xs shadow transition-colors ${
-                        em.label === 'Red'
+                      title={outsideBetsBlocked ? 'Blocked in House Deck Heist' : undefined}
+                      className={`py-2 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 font-extrabold text-xs shadow transition-colors ${
+                        outsideBetsBlocked
+                          ? 'opacity-35 saturate-50 cursor-not-allowed pointer-events-none bg-stone-800 border-stone-600 text-stone-400'
+                          : em.label === 'Red'
                           ? 'bg-red-800 hover:bg-red-700 border-red-500 text-white'
                           : em.label.startsWith('Green')
                           ? 'bg-emerald-800 hover:bg-emerald-700 border-emerald-500 text-white'
                           : em.label === 'Black'
                           ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-white'
-                          : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200'
-                      } ${emBet ? 'ring-2 ring-amber-400' : ''}`}
+                            : 'bg-[#1d0d38] hover:bg-purple-800 border-purple-500/50 text-purple-200 cursor-pointer'
+                      } ${emBet && !outsideBetsBlocked ? 'ring-2 ring-amber-400' : ''}`}
                     >
                       <span className="text-center leading-tight">{em.label}</span>
                       <input

@@ -24,6 +24,8 @@ const VP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', '
 const ROULETTE_NUMBERS = ['0', '00', '000', ...Array.from({ length: 36 }, (_, i) => String(i + 1))];
 const CRAPS_POINTS = [4, 5, 6, 8, 9, 10];
 const BACCARAT_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const BACCARAT_TWO_CARD_TOTALS = [3, 4, 5, 6, 7, 8, 9];
+const BACCARAT_THREE_CARD_TOTALS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SICBO_TOTALS = Array.from({ length: 14 }, (_, i) => i + 4);
 
 // Ultimate Texas Hold'em starting hands: 13 pairs, 78 suited and 78 offsuit = 169.
@@ -75,6 +77,33 @@ export const HCF_FLUSH_KEYS = [3, 4, 5, 6].flatMap((len) =>
     suit,
   }))
 );
+
+// Casino Hold'em 7-card rank categories 0-9. Categories 8 & 9 both map to SF/RF.
+const CH_CATEGORY_TO_KEY = {
+  0: 'high',
+  1: 'pair',
+  2: 'twopair',
+  3: 'trips',
+  4: 'straight',
+  5: 'flush',
+  6: 'fullhouse',
+  7: 'quads',
+  8: 'sf_rf',
+  9: 'sf_rf',
+};
+
+export const CH_RANK_KEYS = [
+  ['high', 'High Card', 10],
+  ['pair', '1 Pair', 10],
+  ['twopair', '2 Pair', 10],
+  ['trips', '3 of a Kind', 10],
+  ['straight', 'Straight', 10],
+  ['flush', 'Flush', 10],
+  ['fullhouse', 'Full House', 5],
+  ['quads', '4 of a Kind', 3],
+  ['sf_rf', 'SF/RF', 1],
+];
+
 
 // Caribbean Stud uses standard 5-card ranks 0-9; the sweep stops at Full House.
 export const CARIBBEAN_RANK_KEYS = [
@@ -224,7 +253,7 @@ function lirRankKey(handEval) {
 // Challenge menu categories. Groups are assigned by their game key below.
 export const CHALLENGE_CATEGORIES = [
   { id: 'big-four', name: 'The Big Four', accent: 'emerald', detail: 'Blackjack, roulette, baccarat and craps.' },
-  { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, 3 Card Poker, the stud games and the rest of the poker table." },
+  { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, Casino Hold'em, 3 Card Poker, the stud games and the rest of the poker table." },
   { id: 'blackjack-games', name: 'Blackjack Games', accent: 'slate', detail: 'Free Bet Blackjack, Spanish 21, Blackjack Switch and Double Down Madness.' },
   { id: 'luck-games', name: 'Luck Games', accent: 'amber', detail: 'Sic Bo, Casino War, Keno and Red Dog.' },
 ];
@@ -235,6 +264,7 @@ const GAME_CATEGORY = {
   baccarat: 'big-four',
   craps: 'big-four',
   ultimateth: 'poker-games',
+  casinoholdem: 'poker-games',
   videopoker: 'poker-games',
   highcardflush: 'poker-games',
   caribbeanstud: 'poker-games',
@@ -263,6 +293,8 @@ export function createEmptyChallengeState() {
     crapsPoints: { played: 0, points: {}, sevens: 0, elevens: 0 },
     crapsCombos: { played: 0, combos: {}, combosAt: {} },
     uth: { played: 0, wins: {}, winsAt: {} },
+    casinoholdem: { played: 0, ranks: {}, ranksAt: {} },
+    reddog: { played: 0, outcomes: {}, outcomesAt: {} },
     hcf: { played: 0, flushes: {}, flushesAt: {}, flushBonusWins: 0, sfBonusWins: 0 },
     videopoker: { played: 0, ranks: {}, ranksAt: {} },
     freebet: { played: 0, pog: {}, pogAt: {}, twoTokenWins: 0 },
@@ -484,6 +516,8 @@ const CHALLENGE_BUCKET_BY_ID = {
   'letitride-ranks': 'letitride',
   'threecard-main': 'threecardMain',
   'threecard-sides': 'threecardSides',
+  'casinoholdem-ranks': 'casinoholdem',
+  'reddog-spreads': 'reddog',
 };
 
 const GAME_BUCKETS = {
@@ -498,6 +532,8 @@ const GAME_BUCKETS = {
   videopoker: ['videopoker'],
   craps: ['crapsPoints', 'crapsCombos'],
   ultimateth: ['uth'],
+  casinoholdem: ['casinoholdem'],
+  reddog: ['reddog'],
   freebet: ['freebet'],
   spanish21: ['spanish21Doubles', 'spanish21_21s'],
   blackjackswitch: ['switchBoth', 'switchDouble'],
@@ -898,13 +934,41 @@ export function recordHcfRound(
     const cappedLen = Math.min(6, Math.max(3, Number(flushLength) || 3));
     const key = `${cappedLen}-${String(flushSuit)}`;
     bump(h.flushes, key);
-    if ((h.flushes[key] || 0) >= 5 && h.flushesAt[key] == null) {
+    const target = cappedLen === 6 ? 3 : 5;
+    if ((h.flushes[key] || 0) >= target && h.flushesAt[key] == null) {
       h.flushesAt[key] = h.played;
     }
   }
   if (flushBonusWon) h.flushBonusWins += 1;
   if (straightFlushBonusWon) h.sfBonusWins += 1;
   return { ...state, hcf: h };
+}
+
+/**
+ * Casino Hold'em: winning hands High Card .. SF/RF after making a 2x raise on the flop.
+ */
+export function recordCasinoHoldemHand(
+  state,
+  { pHand = null, summaryText = '', bets = {}, isFold = false, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'casinoholdem-ranks') return state;
+  const c = cloneBucket(state.casinoholdem);
+  c.played += 1;
+  const won = !isFold && summaryText === 'WIN';
+  const ante = Number(bets?.ante || 0);
+  const call = Number(bets?.call || 0);
+  const made2xRaise = ante > 0 && call > 0 && Math.abs(call - ante * 2) < 0.01;
+  if (won && made2xRaise && pHand && typeof pHand.category === 'number') {
+    const key = CH_CATEGORY_TO_KEY[pHand.category];
+    if (key) {
+      bump(c.ranks, key);
+      const target = CH_RANK_KEYS.find(([k]) => k === key)?.[2] || 1;
+      if ((c.ranks[key] || 0) >= target && c.ranksAt[key] == null) {
+        c.ranksAt[key] = c.played;
+      }
+    }
+  }
+  return { ...state, casinoholdem: c };
 }
 
 /**
@@ -1194,7 +1258,7 @@ export function getChallengeGroups(state) {
   const bjTotalsDone = countKeys(s.bjTotals.hard, HARD_TOTALS) + countKeys(s.bjTotals.soft, SOFT_TOTALS);
   const upDone = UP_CARDS.reduce((n, r) => n + Math.min(10, s.bjUpcards.up[r] || 0), 0);
   const rouletteDone = countKeys(s.roulette.numbers, ROULETTE_NUMBERS);
-  const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TOTALS) + countKeys(s.baccarat.three, BACCARAT_TOTALS);
+  const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TWO_CARD_TOTALS) + countKeys(s.baccarat.three, BACCARAT_THREE_CARD_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
   const reddogDone = REDDOG_CHALLENGE_KEYS.reduce((sum, [k, , target]) => sum + Math.min(target, s.reddog.outcomes[k] || 0), 0);
@@ -1251,10 +1315,15 @@ export function getChallengeGroups(state) {
   };
   const ddmSidesDone = ddmSides.houseMoney + ddmSides.push22 + ddmSides.player21 + ddmSides.dealerBust;
 
-  const hcfFlushDone = HCF_FLUSH_KEYS.reduce((n, c) => n + Math.min(5, s.hcf.flushes[c.key] || 0), 0);
-  const hcfFlushBonusDone = Math.min(15, s.hcf.flushBonusWins || 0);
-  const hcfSfBonusDone = Math.min(5, s.hcf.sfBonusWins || 0);
+  const hcfFlushDone = HCF_FLUSH_KEYS.reduce((n, c) => {
+    const target = c.len === 6 ? 3 : 5;
+    return n + Math.min(target, s.hcf.flushes[c.key] || 0);
+  }, 0);
+  const hcfFlushBonusDone = Math.min(20, s.hcf.flushBonusWins || 0);
+  const hcfSfBonusDone = Math.min(7, s.hcf.sfBonusWins || 0);
   const hcfDone = hcfFlushDone + hcfFlushBonusDone + hcfSfBonusDone;
+
+  const chRanksDone = CH_RANK_KEYS.reduce((n, [k, , target]) => n + Math.min(target, s.casinoholdem.ranks[k] || 0), 0);
 
   const cspRanksDone = CARIBBEAN_RANK_KEYS.filter(([k]) => s.caribbeanstud.ranks[k]).length;
   const cspNoQualify = Math.min(25, s.caribbeanstud.noQualifyWins || 0);
@@ -1374,14 +1443,14 @@ export function getChallengeGroups(state) {
           accent: 'red',
           bankrollUnits: 100,
           name: 'Total Control',
-          detail: 'Win with every total 1-9, both as a two-card and a three-card hand.',
+          detail: 'Win with totals 3-9 as a two-card hand, and every total 1-9 as a three-card hand.',
           unit: 'hands',
           played: s.baccarat.played,
           done: baccaratDone,
-          total: 18,
+          total: 16,
           keys: keyList([
-            ...BACCARAT_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1, s.baccarat.twoAt?.[t] ?? null]),
-            ...BACCARAT_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1, s.baccarat.threeAt?.[t] ?? null]),
+            ...BACCARAT_TWO_CARD_TOTALS.map((t) => [`2-${t}`, `2-card ${t}`, s.baccarat.two[t] ? 1 : 0, 1, s.baccarat.twoAt?.[t] ?? null]),
+            ...BACCARAT_THREE_CARD_TOTALS.map((t) => [`3-${t}`, `3-card ${t}`, s.baccarat.three[t] ? 1 : 0, 1, s.baccarat.threeAt?.[t] ?? null]),
           ]),
         }),
       ],
@@ -1453,16 +1522,45 @@ export function getChallengeGroups(state) {
           accent: 'sky',
           bankrollUnits: 250,
           name: 'Flush Royalty',
-          detail: 'Win 5 main hands with each 3, 4, 5, and 6+ card flush in each suit, win Flush Bonus 15 times, and Straight Flush Bonus 5 times.',
+          detail: 'Win 5 main hands with each 3, 4, and 5 card flush, 3 with each 6+ card flush in each suit, win Flush Bonus 20 times, and SF Bonus 7 times.',
           unit: 'hands',
           played: s.hcf.played,
           done: hcfDone,
-          total: 100,
+          total: 99,
           keys: keyList([
-            ...HCF_FLUSH_KEYS.map((c) => [c.key, c.label, Math.min(5, s.hcf.flushes[c.key] || 0), 5, s.hcf.flushesAt?.[c.key] ?? null]),
-            ['flush-bonus', 'Flush Bonus Win', hcfFlushBonusDone, 15],
-            ['sf-bonus', 'Straight Flush Bonus Win', hcfSfBonusDone, 5],
+            ...HCF_FLUSH_KEYS.map((c) => {
+              const target = c.len === 6 ? 3 : 5;
+              return [c.key, c.label, Math.min(target, s.hcf.flushes[c.key] || 0), target, s.hcf.flushesAt?.[c.key] ?? null];
+            }),
+            ['flush-bonus', 'Flush Bonus Win', hcfFlushBonusDone, 20],
+            ['sf-bonus', 'SF Bonus Win', hcfSfBonusDone, 7],
           ]),
+        }),
+      ],
+    },
+    {
+      game: "Casino Hold'em",
+      items: [
+        item({
+          id: 'casinoholdem-ranks',
+          gameKey: 'casinoholdem',
+          accent: 'stone',
+          bankrollUnits: 250,
+          name: 'Rank Runner',
+          detail: 'Win with High Card through Flush 10 times each, Full House 5 times, 4 of a Kind 3 times, and SF/RF 1 time after making a 2x raise on the flop.',
+          unit: 'hands',
+          played: s.casinoholdem.played,
+          done: chRanksDone,
+          total: 69,
+          keys: keyList(
+            CH_RANK_KEYS.map(([k, label, target]) => [
+              k,
+              label,
+              Math.min(target, s.casinoholdem.ranks[k] || 0),
+              target,
+              s.casinoholdem.ranksAt?.[k] ?? null,
+            ])
+          ),
         }),
       ],
     },

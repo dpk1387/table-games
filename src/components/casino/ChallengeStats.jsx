@@ -30,6 +30,7 @@ const GAME_NAMES = {
   spanish21: 'Spanish 21',
   blackjackswitch: 'Blackjack Switch',
   doubledownmadness: 'Double Down Madness',
+  powerblackjack: 'Power Blackjack',
   roulette: 'Roulette',
   baccarat: 'Baccarat',
   sicbo: 'Sic Bo',
@@ -39,6 +40,15 @@ const GAME_NAMES = {
   ultimateth: "Ultimate Texas Hold'em",
   craps: 'Craps',
   highcardflush: 'High Card Flush',
+  caribbeanstud: 'Caribbean Stud',
+  crazy4poker: 'Crazy 4 Poker',
+  djwild: 'DJ Wild Poker',
+  paigow: 'Face Up Pai Gow',
+  mississippistud: 'Mississippi Stud',
+  letitride: 'Let It Ride',
+  threecard: '3 Card Poker',
+  casinoholdem: "Casino Hold'em",
+  reddog: 'Red Dog',
 };
 
 function StatCard({ label, value, hint, className = '' }) {

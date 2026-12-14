@@ -26,7 +26,7 @@ No two runs ask for exactly the same grind:
 
 At the start of a run, **only `7` of the `40` Base cards are revealed** (weighted so at least `4` are Perks across `7` different tables). The other **`33` cards start completely face-down**—their rank, suit, Foreign/Native Wing target, and Perk/Curse effect stay hidden until you either **Scout** them or unlock them.
 
-* **Base Scout Cost:** Starts at **`250`** chips and increases by **`+25`** after every paid scout (`250`, `275`, `300`, ...).
+* **Base Scout Cost:** A fixed ladder of **`200`**, **`300`**, **`450`**, **`600`**, **`800`** and **`1,100`** chips. Paid scouting is **capped at six reveals per run**; once all six are used the Scout buttons disable.
 * **Free Scouts:** Unlocking a `Free Scout` Perk adds `+1` Free Scout token, letting you reveal any face-down card for `0` chips without raising your paid scout counter.
 * **Scout Blackout Penalty:** If the `Scout Blackout` Curse is active on a card's target Wing, scouting that card costs **`2x`** the current scout price.
 
@@ -41,9 +41,9 @@ Each run selects **5 Perks** from the pool of 7 and assigns them to ranks `2–6
 | Perk | Effect on Target Wing |
 | :--- | :--- |
 | **Progress Accelerator** | Grants **`+1` bonus objective tick** every `5` ticks earned in that Wing. |
-| **Bankroll Injection** | Immediately adds **`+500`** chips to your bankroll on unlock (capped at `25,000`). |
+| **Bankroll Injection** | Immediately adds **`+500`** chips to your bankroll on unlock (capped at `12,500`). |
 | **Side-Bet Edge** | Refunds **`+1` chip** whenever an optional side bet (`> 0`) loses in that Wing. |
-| **Push Protection** | Every **`15th` round** played in that Wing converts a main-bet loss into a push (`0` net loss). |
+| **Push Protection** | Every **`15th` losing round** in that Wing converts that main-bet loss into a push (`0` net loss). |
 | **High-Roller Ceiling** | Raises the maximum main wager ceiling in that Wing by **`+10`** (to `35` base). |
 | **Free Scout** | Grants **`+1` free card scout token** immediately upon unlock. |
 | **Target Relief** | Cuts the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (floored, min `1` remaining). |
@@ -60,35 +60,58 @@ Each run selects **5 Curses** from the pool of 7 and assigns them to ranks `7–
 | **House Rake** | Deducts a **`5%` rake** (minimum `1` chip) on main-hand wins of **`10+` chips** in that Wing. |
 | **Objective Friction** | Increases the **remaining** ticks needed on incomplete objectives in that Wing by **`15%`** (rounded up). |
 | **Scout Blackout** | Doubles (`2x`) the scout cost for hidden cards targeting that Wing. |
-| **Wing Quarantine** | Locks you onto the table that triggered this Curse for **`25` rounds** across the floor—or clears immediately if you unlock that table's second hosted card. |
+| **Wing Quarantine** | Locks you onto the table that triggered this Curse for **`50` rounds** (**`100`** on autoplay tables) across the floor—or clears immediately if you unlock that table's second hosted card. The quarantined table raises its main minimum to **`15`**, requires at least one side bet every round, and pins any side bet in play to its maximum. |
 
 <Warning>
-  **Wing Quarantine** prevents switching to other tables until either `25` rounds are played on the quarantined table or you finish a second objective on that table to unlock its second card.
+  **Wing Quarantine** prevents switching to other tables until either `50` rounds (`100` on autoplay tables) are played on the quarantined table or you clear the objective pair that hosts its second card.
 </Warning>
 
 ## Heist Interface & Controls
 
-When playing in Heist mode (`/casino?heist=1`), the header and felt include dedicated tools:
+When playing in Heist mode (`/heist`), the header and felt include dedicated tools:
 
 ### Top HUD Bar
 
 Sitting directly beneath the main header, the **Heist HUD Bar** keeps live run telemetry visible at all times:
 
-* **Heist Bankroll:** Whole-integer chip balance (highlights a warning if the Vault is open and bankroll dips near or below **`2,500`**).
+* **Heist Bankroll:** Whole-integer chip balance (highlights a warning if the Vault is open and bankroll dips near or below **`1,750`**).
 * **Rounds Counter:** Total rounds played across all four Wings during the current run.
 * **Deck Progress:** Shows `Base X/40` until the Vault opens, then `Vault Wave Q/K/A: X/52`.
 * **Lockdown / Quarantine Badges:** Alerts you immediately when **Lockdown Protocol (`51/52`)** or a **Wing Quarantine** is active.
 * **Current Table Cards & Inline `A / B / C / D` Trackers:** Displays the 2 hosted cards for the active table (with one-click **Scout** buttons if hidden) alongside live `current / target` progress bars for all 4 objectives.
 
-### Deck & Vault (Full-Screen Modal)
+### Run Briefing & Deck & Vault (Full-Screen Modal)
 
-**Deck & Vault** replaces the standard **Switch Game** button in the top header during a Heist run and opens a full-screen command center with three tabs:
+Starting a brand-new run opens the full-screen **Run Briefing** screen first—summarizing what to expect for the run alongside your `7` initial revealed Base cards—and then drops you straight into **Deck & Vault** so you pick your opening table directly instead of landing on a random game.
+
+During play, **Deck & Vault** replaces the standard **Switch Game** button in the top header and opens a full-screen command center with four tabs:
 
 1. **Wings & Tables:** Features a **4-Wing toggle (`Spades`, `Hearts`, `Diamonds`, `Clubs`)** at the top so you can inspect one Wing's 5 tables, objective progress, hosted cards, and Perks/Curses at a time—and jump straight to any unquarantined table via **Play Table**.
 2. **The Vault (`Q / K / A`):** Opens at `36/40` Base cards to let you equip and unequip up to **2 active Vault cards** in the current wave.
 3. **Dealer Log:** Chronological feed of unlocked cards, Vault transitions, Collateral seizures, Lockdown alerts, and notable objective events.
+4. **Shop:** Spends run chips on nine one-off tools, grouped as Cards, Board Manipulation, Shortcuts and Other.
 
 At the very bottom of **Deck & Vault**, **Abandon Run** lets you forfeit and exit cleanly: if no objective has been completed yet, clicking it abandons immediately; once at least one objective is complete, it asks for confirmation first.
+
+### Shop
+
+The **Shop** sits next to **Dealer Log** in **Deck & Vault**. Every item is bought with run chips and most have a per-run limit; the button disables once the limit is reached or you cannot afford it.
+
+| Item | Category | Cost | Limit | Effect |
+| :--- | :--- | :--- | :--- | :--- |
+| **Blind Pull** | Cards | `50%` of next scout (rounded to 25) | — | Reveals any face-down card: rank, suit and the game it is hosted on. |
+| **Wing Call** | Cards | `75%` of next scout (rounded to 25) | — | Reveals one random face-down card from a Wing you pick (it may be foreign). |
+| **Polarity Reveal** | Cards | `500` | 2 | Marks every face-down card in a Wing as a Perk or Curse without showing its effect. |
+| **Curse Reroll** | Board | `500` | 2 | A revealed, still-locked Curse swaps games with a random face-down card; the new card is revealed and the Curse returns face down. |
+| **Pair Reveal** | Board | `250` | 3 | Shows one table's objective pairings (which card needs which two objectives). |
+| **Target Trim** | Shortcuts | `700` | 2 | Shaves `25%` of the full target off all four objectives at one table. |
+| **Quarantine Bailout** | Shortcuts | `850` | 2 | Cuts `25` rounds off an active Wing quarantine. |
+| **Pair Peek** | Shortcuts | `400` | 2 | Removes one objective from the requirements of the card it is paired with. |
+| **Mystery Vault Envelope** | Other | `600` | 2 | Only once the Vault is open. Opening it rolls: `40%` `+2` progress ticks on all equipped Vault cards, `25%` `950` chips, `33%` nothing, `2%` a `200`-round quarantine on the next table you enter. |
+
+<Warning>
+  Shop purchases are locked to the run. Chips spent do not come back if the run fails, and the Mystery Vault Envelope can hand you a two-hundred-round quarantine right before your next table.
+</Warning>
 
 ### Modifiers Modal
 

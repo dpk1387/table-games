@@ -65,7 +65,7 @@ export default function VideoPokerGame({ ctx }) {
                         <button
                           key={`vp-col-${col}`}
                           type="button"
-                          disabled={vpDealing || isHoldStage || col * currentVpTier.coinValue > bankroll}
+                          disabled={vpDealing || isHoldStage || col < (currentVpTier.minBet || 1) || col * currentVpTier.coinValue > bankroll}
                           onClick={() => handleSelectVpCoins(col)}
                           className={`py-0.5 px-1 sm:px-1.5 rounded text-right transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap ${
                             isColActive
@@ -243,7 +243,7 @@ export default function VideoPokerGame({ ctx }) {
                     const isMaxBtn = coinNum === 5;
                     const isSelected = activeCoins === coinNum;
                     const cost = coinNum * currentVpTier.coinValue;
-                    const isDisabled = vpDealing || isHoldStage || cost > bankroll;
+                    const isDisabled = vpDealing || isHoldStage || coinNum < (currentVpTier.minBet || 1) || cost > bankroll;
                     return (
                       <button
                         key={`vp-coin-btn-${coinNum}`}

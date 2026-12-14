@@ -5,6 +5,7 @@ import {
   Lock,
   ScrollText,
   ShieldAlert,
+  ShoppingBag,
   Trash2,
   Unlock,
   X,
@@ -23,9 +24,12 @@ import type {
   CurseId,
   HeistRunState,
   PerkId,
+  ShopItemId,
   VaultRank,
   WingId,
 } from '../types';
+import type { ShopTarget } from '../shop';
+import HeistShopPanel from './HeistShopPanel';
 import type { WingEffectsSummary } from '../useHeistRun';
 import {
   CURSE_META,
@@ -38,7 +42,7 @@ import {
   getCardScoutCost,
 } from './HeistHudBar';
 
-type DrawerTab = 'wings' | 'vault' | 'log';
+type DrawerTab = 'wings' | 'vault' | 'log' | 'shop';
 
 const VAULT_WAVES: readonly VaultRank[] = ['Q', 'K', 'A'];
 const WING_TOGGLE_ORDER: readonly WingId[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -54,6 +58,7 @@ export interface HeistDeckDrawerProps {
   activeWingEffects: Record<WingId, WingEffectsSummary>;
   onScoutCard: (cardId: string) => void;
   onToggleEquipVaultCard: (cardId: string) => void;
+  onBuyShopItem: (itemId: ShopItemId, target?: ShopTarget) => void;
   onSelectGame?: (gameId: string) => void;
   onAbandonRun: () => void;
 }
@@ -69,6 +74,7 @@ export default function HeistDeckDrawer({
   activeWingEffects,
   onScoutCard,
   onToggleEquipVaultCard,
+  onBuyShopItem,
   onSelectGame,
   onAbandonRun,
 }: HeistDeckDrawerProps) {
@@ -77,24 +83,28 @@ export default function HeistDeckDrawer({
     GAME_REGISTRY[activeGameId]?.wing ??
     'spades';
 
+  const isSelectingInitialTable = runState.hasPickedInitialTable === false;
+
   const [activeTab, setActiveTab] = useState<DrawerTab>('wings');
-  const [selectedWing, setSelectedWing] = useState<WingId>(activeGameWing);
+  const [selectedWing, setSelectedWing] = useState<WingId>(
+    isSelectingInitialTable ? 'spades' : activeGameWing,
+  );
   const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    setSelectedWing(activeGameWing);
+    setSelectedWing(isSelectingInitialTable ? 'spades' : activeGameWing);
     setConfirmAbandon(false);
-  }, [isOpen, activeGameWing]);
+  }, [isOpen, activeGameWing, isSelectingInitialTable]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isSelectingInitialTable) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isSelectingInitialTable]);
 
   if (!isOpen) {
     return null;
@@ -171,22 +181,30 @@ export default function HeistDeckDrawer({
               <span>
                 {runState.freeScoutsRemaining > 0
                   ? `Free Scouts: ${runState.freeScoutsRemaining}`
-                  : `Scout Cost: ${currentPeekCost}`}
+                  : runState.paidPeeksCount >= 6
+                    ? 'Scouting exhausted (6/6)'
+                    : `Scout Cost: ${currentPeekCost}`}
               </span>
               <span aria-hidden="true">·</span>
               <span>Seed #{runState.seed}</span>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Deck and Vault"
-            className="p-2 rounded-xl bg-[#1a221d] hover:bg-[#243029] border border-emerald-800/60 text-slate-200 cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <X size={18} />
-            <span className="hidden sm:inline">Close</span>
-          </button>
+          {isSelectingInitialTable ? (
+            <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold shrink-0">
+              Pick any table to start
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Deck and Vault"
+              className="p-2 rounded-xl bg-[#1a221d] hover:bg-[#243029] border border-emerald-800/60 text-slate-200 cursor-pointer transition-colors shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <X size={18} />
+              <span className="hidden sm:inline">Close</span>
+            </button>
+          )}
         </div>
 
         {/* Top-Level Navigation Tabs */}
@@ -225,6 +243,18 @@ export default function HeistDeckDrawer({
           >
             <ScrollText size={13} />
             Dealer Log ({runState.dealerLog.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('shop')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+              activeTab === 'shop'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-[#161f1a] hover:bg-[#1e2a23] text-slate-200'
+            }`}
+          >
+            <ShoppingBag size={13} />
+            Shop
           </button>
         </div>
       </div>
@@ -268,7 +298,7 @@ export default function HeistDeckDrawer({
                               {meta.shortName}
                             </span>
                           </div>
-                          {containsActiveGame && (
+                          {containsActiveGame && !isSelectingInitialTable && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold shrink-0">
                               Active
                             </span>
@@ -300,7 +330,7 @@ export default function HeistDeckDrawer({
                         </div>
                         {hasPushProtection && (
                           <div className="text-[11px] text-emerald-300 font-mono tabular-nums mt-1">
-                            Push Protection round: {(wingState.pushSaveCounter % pushInterval)} / {pushInterval}
+                            Push Protection losses: {(wingState.lossCounter % pushInterval)} / {pushInterval}
                           </div>
                         )}
                       </div>
@@ -363,7 +393,7 @@ export default function HeistDeckDrawer({
                           <div
                             key={gameId}
                             className={`rounded-xl border p-3.5 space-y-2.5 ${
-                              isCurrent
+                              isCurrent && !isSelectingInitialTable
                                 ? 'bg-[#15281d] border-amber-400/70'
                                 : 'bg-[#0b120e] border-emerald-900/60'
                             }`}
@@ -379,7 +409,7 @@ export default function HeistDeckDrawer({
                                       (Cross-Wing Table)
                                     </span>
                                   )}
-                                  {isCurrent && (
+                                  {isCurrent && !isSelectingInitialTable && (
                                     <span className="text-[11px] font-bold text-amber-300">
                                       · Active Table
                                     </span>
@@ -406,7 +436,7 @@ export default function HeistDeckDrawer({
                                 )}
                               </div>
 
-                              {onSelectGame && !isCurrent && (
+                              {onSelectGame && (!isCurrent || isSelectingInitialTable) && (
                                 <button
                                   type="button"
                                   disabled={blockedByQuarantine}
@@ -429,7 +459,10 @@ export default function HeistDeckDrawer({
                                 const isVisible = card.isRevealed || card.isUnlocked;
                                 const effect = getCardEffectDisplay(card);
                                 const scoutCost = getCardScoutCost(runState, card);
-                                const canAfford = runState.bankroll >= scoutCost;
+                                const scoutingExhausted =
+                                  runState.freeScoutsRemaining <= 0 &&
+                                  runState.paidPeeksCount >= 6;
+                                const canAfford = runState.bankroll >= scoutCost && !scoutingExhausted;
 
                                 return (
                                   <div
@@ -472,6 +505,17 @@ export default function HeistDeckDrawer({
                                           <div className="text-[11px] text-slate-500 mt-0.5 truncate">
                                             Hidden rank, suit &amp; effect
                                           </div>
+                                          {card.isPolarityRevealed && (
+                                            <div
+                                              className={`text-[10px] font-black mt-0.5 ${
+                                                card.kind === 'curse'
+                                                  ? 'text-rose-300'
+                                                  : 'text-emerald-300'
+                                              }`}
+                                            >
+                                              {card.kind === 'curse' ? 'Curse' : 'Perk'} (effect hidden)
+                                            </div>
+                                          )}
                                         </>
                                       )}
                                     </div>
@@ -510,6 +554,10 @@ export default function HeistDeckDrawer({
                   </div>
                 )}
               </div>
+            )}
+
+            {activeTab === 'shop' && (
+              <HeistShopPanel runState={runState} onBuy={onBuyShopItem} />
             )}
 
             {activeTab === 'vault' && (

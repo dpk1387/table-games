@@ -6,12 +6,17 @@ import {
   MAIN_BET_MAX,
   MAIN_BET_MIN,
   MAX_BANKROLL,
-  PEEK_BASE_COST,
-  PEEK_COST_INCREMENT,
+  MAX_PAID_SCOUTS,
   PERK_VALUES,
   SIDE_BET_MIN,
+  STARTING_BANKROLL,
   VAULT_UNLOCK_THRESHOLD,
+  getScoutCost,
 } from './config';
+import { CLUBS_WING_OBJECTIVE_TARGETS } from './evaluators/clubsWing';
+import { DIAMONDS_WING_OBJECTIVE_TARGETS } from './evaluators/diamondsWing';
+import { HEARTS_WING_OBJECTIVE_TARGETS } from './evaluators/heartsWing';
+import { SPADES_OBJECTIVE_TARGETS } from './evaluators/spadesWing';
 import type {
   CurseId,
   GameObjectiveProgress,
@@ -25,6 +30,12 @@ import type {
 
 const WINGS: readonly WingId[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 const OBJECTIVE_TYPES: readonly ObjectiveType[] = ['A', 'B', 'C', 'D'];
+const DEFAULT_OBJECTIVE_TARGETS: Record<string, Record<ObjectiveType, number>> = {
+  ...SPADES_OBJECTIVE_TARGETS,
+  ...HEARTS_WING_OBJECTIVE_TARGETS,
+  ...CLUBS_WING_OBJECTIVE_TARGETS,
+  ...DIAMONDS_WING_OBJECTIVE_TARGETS,
+};
 
 export interface EffectiveLimits {
   wingId: WingId;
@@ -36,6 +47,7 @@ export interface EffectiveLimits {
   isQuarantined: boolean;
   quarantineGameId: string | null;
   quarantineRoundsLeft: number;
+  sideBetRequired: boolean;
   lockdownActive: boolean;
 }
 
@@ -104,13 +116,20 @@ export function getEffectiveLimits(
   const baseMin = config?.mainBetMin ?? MAIN_BET_MIN;
   const baseMax = config?.mainBetMax ?? MAIN_BET_MAX;
 
+  const wingState = state.wings[wingId];
+  const quarantinedTable =
+    Boolean(wingState?.quarantineGameId === gameId) && (wingState?.quarantineRoundsLeft ?? 0) > 0;
+
   const minBetHike = hasUnlockedCurse(state, wingId, 'min_bet_hike') || lockdown;
   const highRoller = hasUnlockedPerk(state, wingId, 'high_roller_ceiling');
   const ceilingDrop = hasUnlockedCurse(state, wingId, 'bet_ceiling_drop');
   const sideBetLock = hasUnlockedCurse(state, wingId, 'side_bet_lock');
   const scoutBlackout = hasUnlockedCurse(state, wingId, 'scout_blackout');
 
-  const minBet = baseMin + (minBetHike ? CURSE_VALUES.min_bet_hike_delta : 0);
+  const minBet = Math.max(
+    baseMin + (minBetHike ? CURSE_VALUES.min_bet_hike_delta : 0),
+    quarantinedTable ? CURSE_VALUES.wing_quarantine_min_bet : 0,
+  );
   const maxBet = Math.max(
     minBet,
     baseMax +
@@ -146,8 +165,8 @@ export function getEffectiveLimits(
 
     for (const eqSpot of rule.equalToMainSpots) {
       const cap = Math.min(maxBet, refMain);
-      // Spanish 21 Match the Dealer is an optional side bet; Crazy 4 Super Bonus & DJ Wild Blind match Ante.
-      const isOptionalSide = gameId === 'spanish21';
+      // Spanish 21 Match the Dealer and Casino Hold'em AA Bonus are optional side bets; Crazy 4 Super Bonus & DJ Wild Blind match Ante.
+      const isOptionalSide = gameId === 'spanish21' || gameId === 'casinoholdem';
       const effectiveEqCap =
         sideBetLock && isOptionalSide ? Math.min(cap, CURSE_VALUES.side_bet_lock_cap) : cap;
       sideBetSpots[eqSpot] = effectiveEqCap;
@@ -172,10 +191,9 @@ export function getEffectiveLimits(
       ? Math.min(nativeMaxSideBet, CURSE_VALUES.side_bet_lock_cap)
       : nativeMaxSideBet;
 
-  const basePeekCost = PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  const basePeekCost = getScoutCost(state.paidPeeksCount);
   const peekCost = scoutBlackout ? basePeekCost * 2 : basePeekCost;
 
-  const wingState = state.wings[wingId];
   const blocking = findBlockingQuarantine(state, gameId);
 
   return {
@@ -191,6 +209,7 @@ export function getEffectiveLimits(
     quarantineGameId: blocking?.quarantineGameId ?? wingState?.quarantineGameId ?? null,
     quarantineRoundsLeft:
       blocking?.quarantineRoundsLeft ?? wingState?.quarantineRoundsLeft ?? 0,
+    sideBetRequired: quarantinedTable,
     lockdownActive: lockdown,
   };
 }
@@ -234,6 +253,23 @@ export function validateWager(
   }
 
   const limits = getEffectiveLimits(state, gameId, mainBet);
+
+  const hasSideBetRule = (GAME_REGISTRY[gameId]?.nativeSideBetRule.kind ?? 'none') !== 'none';
+  if (limits.sideBetRequired && hasSideBetRule) {
+    const sideTotal =
+      gameId === 'roulette' && insideChips && insideChips.length > 0
+        ? insideChips.reduce((a, b) => a + b, 0)
+        : sideBet;
+    if (sideTotal <= 0) {
+      return { valid: false, reason: 'Quarantine: at least one side bet is required every round.' };
+    }
+    if (sideTotal < limits.maxSideBet) {
+      return {
+        valid: false,
+        reason: `Quarantine: side bets must be placed at their maximum (${limits.maxSideBet}).`,
+      };
+    }
+  }
 
   if (gameId === 'roulette') {
     if (mainBet < limits.minBet) {
@@ -298,8 +334,12 @@ export function peekCard(state: HeistRunState, cardId: string): HeistRunState {
     };
   }
 
+  if (state.paidPeeksCount >= MAX_PAID_SCOUTS) {
+    return state;
+  }
+
   const blackoutActive = hasUnlockedCurse(state, targetCard.targetWing, 'scout_blackout');
-  const basePeekCost = PEEK_BASE_COST + PEEK_COST_INCREMENT * state.paidPeeksCount;
+  const basePeekCost = getScoutCost(state.paidPeeksCount);
   const currentPeekCost = blackoutActive ? basePeekCost * 2 : basePeekCost;
 
   if (state.bankroll < currentPeekCost) {
@@ -334,7 +374,9 @@ function adjustWingObjectiveTargets(
       const prog = updatedGame[objType];
       if (!prog || prog.completed) continue;
 
-      const remaining = Math.max(0, prog.target - prog.current);
+      const baseTarget =
+        prog.target > 0 ? prog.target : (DEFAULT_OBJECTIVE_TARGETS[gameId]?.[objType] ?? 0);
+      const remaining = Math.max(0, baseTarget - prog.current);
       if (remaining <= 0) continue;
 
       if (mode === 'relief') {
@@ -342,7 +384,7 @@ function adjustWingObjectiveTargets(
         if (reduction > 0) {
           updatedGame[objType] = {
             ...prog,
-            target: Math.max(prog.current + 1, prog.target - reduction),
+            target: Math.max(prog.current + 1, baseTarget - reduction),
           };
         }
       } else {
@@ -350,7 +392,7 @@ function adjustWingObjectiveTargets(
         if (increase > 0) {
           updatedGame[objType] = {
             ...prog,
-            target: prog.target + increase,
+            target: baseTarget + increase,
           };
         }
       }
@@ -417,10 +459,13 @@ export function unlockBaseCard(state: HeistRunState, cardId: string): HeistRunSt
     );
   } else if (card.effectId === 'wing_quarantine') {
     const targetWingState = nextWings[card.targetWing];
+    const quarantineRounds = GAME_REGISTRY[card.hostedOnGameId]?.supportsAutoplay
+      ? CURSE_VALUES.wing_quarantine_rounds_autoplay
+      : CURSE_VALUES.wing_quarantine_rounds;
     nextWings[card.targetWing] = {
       ...targetWingState,
       quarantineGameId: card.hostedOnGameId,
-      quarantineRoundsLeft: CURSE_VALUES.wing_quarantine_rounds,
+      quarantineRoundsLeft: quarantineRounds,
     };
   }
 
@@ -469,6 +514,8 @@ export function settleRoundBankroll(
   const houseRake = hasUnlockedCurse(state, wingId, 'house_rake') || lockdown;
 
   const nextPushSaveCounter = (wingState?.pushSaveCounter ?? 0) + 1;
+  const isMainLoss = Math.trunc(rawMainNet) < 0;
+  const nextLossCounter = (wingState?.lossCounter ?? 0) + (isMainLoss ? 1 : 0);
 
   // Step quarantine countdowns when playing the quarantined game
   const nextWings = { ...state.wings } as Record<WingId, HeistWingState>;
@@ -489,16 +536,28 @@ export function settleRoundBankroll(
       quarantineGameId: qGame,
       quarantineRoundsLeft: qLeft,
       pushSaveCounter: wKey === wingId ? nextPushSaveCounter : w.pushSaveCounter,
+      lossCounter: wKey === wingId ? nextLossCounter : (w.lossCounter ?? 0),
+    };
+  }
+
+  // A Mystery Envelope can drop a 200-round quarantine on the next game played.
+  const pendingQuarantine = state.shop?.pendingQuarantineRounds ?? 0;
+  if (pendingQuarantine > 0 && nextWings[wingId]) {
+    nextWings[wingId] = {
+      ...nextWings[wingId],
+      quarantineGameId: gameId,
+      quarantineRoundsLeft: pendingQuarantine,
     };
   }
 
   let effectiveMainNet = Math.trunc(rawMainNet);
   let effectiveSideNet = Math.trunc(rawSideNet);
 
-  // Push Protection: every 15th round in that Wing converts a losing rawMainNet < 0 into 0
+  // Push Protection: every 15th loss in that Wing converts a losing rawMainNet < 0 into 0
   if (
     pushProtection &&
-    nextPushSaveCounter % PERK_VALUES.push_protection_interval === 0 &&
+    nextLossCounter > 0 &&
+    nextLossCounter % PERK_VALUES.push_protection_interval === 0 &&
     effectiveMainNet < 0
   ) {
     effectiveMainNet = 0;
@@ -529,7 +588,7 @@ export function settleRoundBankroll(
   let nextVault = state.vault;
   let nextDealerLog = state.dealerLog;
 
-  // Collateral Seized: if Vault is open and bankroll drops below 2500, re-lock 1 completed Q or K Vault card
+  // Collateral Seized: if Vault is open and bankroll drops below 1750, re-lock 1 completed Q or K Vault card
   if (state.vault.isOpen && nextBankroll < COLLATERAL_RELOCK_FLOOR) {
     const relockCandidate =
       state.vault.cards.find(
@@ -588,11 +647,26 @@ export function settleRoundBankroll(
     }
   }
 
+  const priorRounds =
+    typeof state.roundsPlayed === 'number'
+      ? state.roundsPlayed
+      : WINGS.reduce((sum, w) => sum + (state.wings[w]?.pushSaveCounter ?? 0), 0);
+  const nextRoundsPlayed = priorRounds + 1;
+  const prevChipHistory =
+    Array.isArray(state.chipHistory) && state.chipHistory.length > 0
+      ? state.chipHistory
+      : priorRounds === 0 && state.bankroll !== STARTING_BANKROLL
+        ? [STARTING_BANKROLL, state.bankroll]
+        : [state.bankroll];
+
   return {
     ...state,
     bankroll: nextBankroll,
     wings: nextWings,
     vault: nextVault,
     dealerLog: nextDealerLog,
+    chipHistory: [...prevChipHistory, nextBankroll],
+    roundsPlayed: nextRoundsPlayed,
+    shop: { ...state.shop, pendingQuarantineRounds: 0 },
   };
 }

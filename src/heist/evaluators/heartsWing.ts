@@ -18,6 +18,8 @@ interface BaccaratSideResultLike {
 interface BaccaratWinnerLike {
   total?: number;
   cards?: number;
+  profit?: number;
+  net?: number;
 }
 
 interface RouletteBetLike {
@@ -25,6 +27,8 @@ interface RouletteBetLike {
   numbers?: Array<string | number>;
   wager?: number;
   label?: string;
+  profit?: number;
+  net?: number;
 }
 
 interface SicBoBetLike {
@@ -34,6 +38,8 @@ interface SicBoBetLike {
   wager?: number;
   label?: string;
   win?: boolean;
+  profit?: number;
+  net?: number;
 }
 
 const ZERO_TICKS: Record<ObjectiveType, number> = { A: 0, B: 0, C: 0, D: 0 };
@@ -54,11 +60,56 @@ function readInt(value: unknown, fallback = 0): number {
   return fallback;
 }
 
+function getRoundNetProfit(outcome: Record<string, unknown>): number | null {
+  if (typeof outcome.rawMainNet === 'number' || typeof outcome.rawSideNet === 'number') {
+    const main =
+      typeof outcome.rawMainNet === 'number' && Number.isFinite(outcome.rawMainNet)
+        ? Math.round(outcome.rawMainNet)
+        : 0;
+    const side =
+      typeof outcome.rawSideNet === 'number' && Number.isFinite(outcome.rawSideNet)
+        ? Math.round(outcome.rawSideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.mainNet === 'number' || typeof outcome.sideNet === 'number') {
+    const main =
+      typeof outcome.mainNet === 'number' && Number.isFinite(outcome.mainNet)
+        ? Math.round(outcome.mainNet)
+        : 0;
+    const side =
+      typeof outcome.sideNet === 'number' && Number.isFinite(outcome.sideNet)
+        ? Math.round(outcome.sideNet)
+        : 0;
+    return main + side;
+  }
+  if (typeof outcome.netWin === 'number' && Number.isFinite(outcome.netWin)) {
+    return Math.round(outcome.netWin);
+  }
+  if (typeof outcome.netProfit === 'number' && Number.isFinite(outcome.netProfit)) {
+    return Math.round(outcome.netProfit);
+  }
+  if (
+    typeof outcome.totalPayout === 'number' &&
+    typeof outcome.totalWager === 'number' &&
+    Number.isFinite(outcome.totalPayout) &&
+    Number.isFinite(outcome.totalWager)
+  ) {
+    return Math.round(outcome.totalPayout - outcome.totalWager);
+  }
+  return null;
+}
+
+function hasRoundNetProfit(outcome: Record<string, unknown>): boolean {
+  const net = getRoundNetProfit(outcome);
+  return net === null ? true : net > 0;
+}
+
 // ============================================================================
 // 6. Baccarat
 // ============================================================================
 export const BACCARAT_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 75,
+  A: 1600,
   B: 8,
   C: 32,
   D: 20,
@@ -137,24 +188,49 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
 
   let ticksA = 0;
   let ticksB = 0;
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  const mainReturns =
+    typeof outcome.mainReturns === 'number' && Number.isFinite(outcome.mainReturns)
+      ? Math.round(outcome.mainReturns)
+      : null;
 
-  // A [75]: Win 3-card hands on Player or Banker
+  // A [1200]: Win 1,200 profit on Player or Banker 3-card wins (max +50/round, round net profit > 0)
   // B [8]: Win Natural 9s on Player or Banker
   if (finalPCards.length > 0 || finalBCards.length > 0) {
     if (winner === 'player' && pWager > 0) {
-      if (finalPCards.length >= 3) ticksA += 1;
+      if (finalPCards.length >= 3 && roundHasNetProfit) {
+        const profit =
+          typeof outcome.playerProfit === 'number' && Number.isFinite(outcome.playerProfit)
+            ? Math.round(outcome.playerProfit)
+            : mainReturns !== null && mainReturns > pWager
+              ? mainReturns - pWager
+              : pWager;
+        ticksA = Math.max(0, profit);
+      }
       if (finalPCards.length === 2 && pFinal === 9) ticksB += 1;
     } else if (winner === 'banker' && bWager > 0) {
-      if (finalBCards.length >= 3) ticksA += 1;
+      if (finalBCards.length >= 3 && roundHasNetProfit) {
+        const profit =
+          typeof outcome.bankerProfit === 'number' && Number.isFinite(outcome.bankerProfit)
+            ? Math.round(outcome.bankerProfit)
+            : mainReturns !== null && mainReturns > bWager
+              ? mainReturns - bWager
+              : Math.round(bWager * 1.95) - bWager;
+        ticksA = Math.max(0, profit);
+      }
       if (finalBCards.length === 2 && bFinal === 9) ticksB += 1;
     }
   } else if (Array.isArray(outcome.winners)) {
+    let rawProfitA = 0;
     for (const w of outcome.winners as BaccaratWinnerLike[]) {
       const cards = readInt(w?.cards);
       const total = readInt(w?.total, -1);
-      if (cards >= 3) ticksA += 1;
+      if (cards >= 3 && roundHasNetProfit) {
+        rawProfitA += Math.max(0, readInt(w?.profit ?? w?.net, 0));
+      }
       if (cards === 2 && total === 9) ticksB += 1;
     }
+    ticksA = Math.max(0, rawProfitA);
   }
 
   // C [32]: Win payouts across featured side bets for this run
@@ -185,9 +261,17 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // D [20]: Win hands on Tie, Player Pair, or Banker Pair with NO Player or Banker main bet
+  // D [20]: Win Tie, Player Pair, or Banker Pair when that single bet is the ONLY bet placed in the round
   let ticksD = 0;
-  if (pWager <= 0 && bWager <= 0) {
+  const ppWager = readInt(sideBets.playerPair);
+  const bpWager = readInt(sideBets.bankerPair);
+  const hasOtherSideBet = Object.entries(sideBets).some(
+    ([k, v]) => k !== 'playerPair' && k !== 'bankerPair' && readInt(v) > 0,
+  );
+  const activeQualifyingBets =
+    (tWager > 0 ? 1 : 0) + (ppWager > 0 ? 1 : 0) + (bpWager > 0 ? 1 : 0);
+
+  if (pWager <= 0 && bWager <= 0 && !hasOtherSideBet && activeQualifyingBets === 1) {
     const tieWin = tWager > 0 && winner === 'tie';
     const normBacRank = (r: unknown): string => {
       const s = String(r ?? '').trim().toUpperCase();
@@ -222,11 +306,11 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
           normBacRank(finalBCards[0]?.rank) === normBacRank(finalBCards[1]?.rank);
 
     const pPairWin =
-      readInt(sideBets.playerPair) > 0 &&
+      ppWager > 0 &&
       !pPairExplicitFalse &&
       (isBaccaratSideWin(sideResults.playerPair) || pPair2);
     const bPairWin =
-      readInt(sideBets.bankerPair) > 0 &&
+      bpWager > 0 &&
       !bPairExplicitFalse &&
       (isBaccaratSideWin(sideResults.bankerPair) || bPair2);
 
@@ -244,8 +328,8 @@ export const baccaratEvaluator: GameEvaluatorFn = (outcome) => {
 // 7. Roulette (Hearts Wing)
 // ============================================================================
 export const ROULETTE_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 50,
-  B: 4,
+  A: 1100,
+  B: 5,
   C: 25,
   D: 12,
 };
@@ -265,15 +349,6 @@ const ROULETTE_INSIDE_TYPES = new Set([
 function normalizeRouletteNum(n: unknown): string {
   if (n == null) return '';
   return String(n).trim();
-}
-
-function getRouletteDozen(winStr: string): 1 | 2 | 3 | null {
-  if (winStr === '0' || winStr === '00' || winStr === '000') return null;
-  const num = Number(winStr);
-  if (!Number.isInteger(num) || num < 1 || num > 36) return null;
-  if (num <= 12) return 1;
-  if (num <= 24) return 2;
-  return 3;
 }
 
 function isDoubleZeroBasketBet(bet: RouletteBetLike, outcome: Record<string, unknown>): boolean {
@@ -348,72 +423,52 @@ export const rouletteEvaluator: GameEvaluatorFn = (
     (b.numbers ?? []).map(normalizeRouletteNum).includes(winStr),
   );
 
-  // A [50]: Win inside bets (max 6 numbers covered per spin; Straight-Up hit = +2)
-  let ticksA = 0;
-  if (
-    allCoveredNumbers.size > 0 &&
-    allCoveredNumbers.size <= 6 &&
-    winningInsideBets.length > 0
-  ) {
-    const straightWon = winningInsideBets.some(
-      (b) => String(b.type ?? '').toLowerCase() === 'straight',
-    );
-    ticksA = straightWon ? 2 : 1;
-  }
+  const spinNet = Math.round(
+    getRoundNetProfit(outcome) ??
+      (Number(outcome.totalPayout ?? 0) - Number(outcome.totalWager ?? 0)),
+  );
 
-  // B [4]: Hit a straight-up number in all 3 Dozens, 4 separate times (<= 2 straight-ups/spin;
-  // +2 if every hit in the cycle used only 1 straight-up on the board), tracked in metadata
-  let ticksB = 0;
-  let metaUpdateB: Record<string, unknown> | undefined;
-  const dozen = getRouletteDozen(winStr);
-  const straightHitWithTwoOrLess =
-    straightNumbers.size >= 1 &&
-    straightNumbers.size <= 2 &&
-    straightNumbers.has(winStr);
+  const rouletteVariant = String(
+    outcome.rouletteVariant ?? outcome.rouletteWheel ?? outcome.wheel ?? '',
+  ).toLowerCase();
+  const isTripleWheel = rouletteVariant === 'triple' || outcome.isRigged === true;
 
-  if (dozen !== null && straightHitWithTwoOrLess) {
-    const prevMeta = currentObjectives?.B?.metadata ?? {};
-    const hadAnyDozen = Boolean(prevMeta.d1 || prevMeta.d2 || prevMeta.d3);
-    let d1 = Boolean(prevMeta.d1);
-    let d2 = Boolean(prevMeta.d2);
-    let d3 = Boolean(prevMeta.d3);
-    let allSingleStraight = hadAnyDozen
-      ? typeof prevMeta.allSingleStraight === 'boolean'
-        ? prevMeta.allSingleStraight
-        : true
-      : true;
-
-    allSingleStraight = allSingleStraight && straightNumbers.size === 1;
-
-    if (dozen === 1) d1 = true;
-    else if (dozen === 2) d2 = true;
-    else if (dozen === 3) d3 = true;
-
-    if (d1 && d2 && d3) {
-      ticksB = allSingleStraight ? 2 : 1;
-      metaUpdateB = {
-        d1: false,
-        d2: false,
-        d3: false,
-        allSingleStraight: true,
-        cyclesCompleted:
-          (typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0) + 1,
-      };
-    } else {
-      metaUpdateB = {
-        d1,
-        d2,
-        d3,
-        allSingleStraight,
-        cyclesCompleted:
-          typeof prevMeta.cyclesCompleted === 'number' ? prevMeta.cyclesCompleted : 0,
-      };
+  const resolveInsideBetProfit = (bet: RouletteBetLike): number => {
+    if (typeof bet.profit === 'number' && Number.isFinite(bet.profit)) {
+      return Math.max(0, Math.round(bet.profit));
     }
+    if (typeof bet.net === 'number' && Number.isFinite(bet.net)) {
+      return Math.max(0, Math.round(bet.net));
+    }
+    const wager = Math.max(0, Number(bet.wager ?? 0));
+    if (wager <= 0) return 0;
+    const t = String(bet.type ?? '').toLowerCase();
+    let mult = 0;
+    if (t === 'straight') mult = isTripleWheel ? 32 : 35;
+    else if (t === 'split') mult = 17;
+    else if (t === 'street' || t === 'trio' || t === 'green') mult = 11;
+    else if (t === 'corner' || t === 'first4') mult = 8;
+    else if (t === 'basket') mult = 6;
+    else if (t === 'sixline') mult = 5;
+    return Math.round(wager * mult);
+  };
+
+  // A [1100]: Win 1,100 profit on inside bets (max +50/round, spin must net a profit)
+  let ticksA = 0;
+  if (spinNet > 0 && winningInsideBets.length > 0) {
+    const insideProfit = winningInsideBets.reduce(
+      (sum, b) => sum + resolveInsideBetProfit(b),
+      0,
+    );
+    ticksA = Math.max(0, insideProfit);
   }
 
-  // C [25]: Win spins hitting 2+ overlapping inside bets covering <= 6 numbers (+2 on 0/00/000)
+  // B [5]: Profit at least 100 chips on a single spin (profit, not turnover)
+  const ticksB = spinNet >= 100 ? 1 : 0;
+
+  // C [25]: Win 2 inside bets in one spin (must net a profit in the round; +2 on 0/00/000)
   let ticksC = 0;
-  if (allCoveredNumbers.size > 0 && allCoveredNumbers.size <= 6) {
+  if (spinNet > 0) {
     const distinctWinningSpots = new Set(
       winningInsideBets.map(
         (b) =>
@@ -449,7 +504,6 @@ export const rouletteEvaluator: GameEvaluatorFn = (
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
-    metadataUpdates: metaUpdateB ? { B: metaUpdateB } : undefined,
   });
 };
 
@@ -457,7 +511,7 @@ export const rouletteEvaluator: GameEvaluatorFn = (
 // 8. Craps
 // ============================================================================
 export const CRAPS_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 55,
+  A: 1800,
   B: 6,
   C: 28,
   D: 12,
@@ -491,10 +545,10 @@ export const crapsEvaluator: GameEvaluatorFn = (
         : null;
 
   const passBet = readInt(bets.passLine);
-  const dontPassBet = readInt(bets.dontPass);
+  const comeBet = readInt(bets.come);
   const propSevenBet = readInt(bets.propSeven);
 
-  // A [55]: Establish and make Pass Line or Come points
+  // Points made (used for B streak tracker)
   let passPointMade = 0;
   if (
     (pointBeforeRoll !== null && sum > 0 && sum === pointBeforeRoll && passBet > 0) ||
@@ -505,6 +559,7 @@ export const crapsEvaluator: GameEvaluatorFn = (
   }
 
   let comePointsMade = 0;
+  let comePointProfitFallback = 0;
   if (Array.isArray(outcome.comePointsMade)) {
     comePointsMade = outcome.comePointsMade.length;
   } else if (typeof outcome.comePointsMade === 'number') {
@@ -515,6 +570,7 @@ export const crapsEvaluator: GameEvaluatorFn = (
     const comeMap = bets.comePoints as Record<string, unknown>;
     if (sum > 0 && sum !== 7 && readInt(comeMap[String(sum)]) > 0) {
       comePointsMade = 1;
+      comePointProfitFallback = readInt(comeMap[String(sum)]);
     }
   } else {
     comePointsMade = outcomeNotes.filter((n) =>
@@ -522,7 +578,44 @@ export const crapsEvaluator: GameEvaluatorFn = (
     ).length;
   }
 
-  const ticksA = passPointMade + comePointsMade;
+  const pointsMadeThisRoll = passPointMade + comePointsMade;
+
+  // A [1200]: Win 1,200 profit on Pass Line or Come bet (max +50/roll, roll must net profit)
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
+  const resObj = (outcome.res ?? {}) as Record<string, unknown>;
+  const explicitPassProfit =
+    typeof outcome.passProfit === 'number' && Number.isFinite(outcome.passProfit)
+      ? Math.round(outcome.passProfit)
+      : typeof resObj.passProfit === 'number' && Number.isFinite(resObj.passProfit)
+        ? Math.round(resObj.passProfit)
+        : null;
+  const explicitComeProfit =
+    typeof outcome.comeProfit === 'number' && Number.isFinite(outcome.comeProfit)
+      ? Math.round(outcome.comeProfit)
+      : typeof resObj.comeProfit === 'number' && Number.isFinite(resObj.comeProfit)
+        ? Math.round(resObj.comeProfit)
+        : null;
+
+  const derivedPassWin =
+    passBet > 0 &&
+    ((pointBeforeRoll === null && (sum === 7 || sum === 11)) ||
+      passPointMade > 0 ||
+      outcomeNotes.some((n) => /Pass Line (Win|Point Hit!)/i.test(n)));
+  const derivedComeWin =
+    (comeBet > 0 && (sum === 7 || sum === 11 || outcomeNotes.some((n) => /Come Win/i.test(n)))) ||
+    comePointProfitFallback > 0;
+
+  const passProfit =
+    explicitPassProfit !== null ? Math.max(0, explicitPassProfit) : derivedPassWin ? passBet : 0;
+  const comeProfit =
+    explicitComeProfit !== null
+      ? Math.max(0, explicitComeProfit)
+      : derivedComeWin
+        ? (comeBet > 0 && (sum === 7 || sum === 11 || outcomeNotes.some((n) => /Come Win/i.test(n))) ? comeBet : 0) +
+          comePointProfitFallback
+        : 0;
+
+  const ticksA = roundHasNetProfit ? Math.max(0, passProfit + comeProfit) : 0;
 
   // B [6]: Roll hot shooters making >= 3 Pass/Come points before sevening out (5+ points = 2)
   let ticksB = 0;
@@ -535,8 +628,8 @@ export const crapsEvaluator: GameEvaluatorFn = (
   if (isSevenOut) {
     shooterPoints = 0;
     shooterTierAwarded = 0;
-  } else if (ticksA > 0) {
-    shooterPoints += ticksA;
+  } else if (pointsMadeThisRoll > 0) {
+    shooterPoints += pointsMadeThisRoll;
     if (shooterPoints >= 5 && shooterTierAwarded < 2) {
       ticksB = 2 - shooterTierAwarded;
       shooterTierAwarded = 2;
@@ -573,10 +666,6 @@ export const crapsEvaluator: GameEvaluatorFn = (
   }
   if (readInt(bets.prop2or12) > 0 && (sum === 2 || sum === 12)) {
     ticksC += 2;
-  }
-  if (readInt(bets.horn) > 0) {
-    if (sum === 2 || sum === 12) ticksC += 2;
-    else if (sum === 3 || sum === 11) ticksC += 1;
   }
   if (readInt(bets.horn2) > 0 && sum === 2) ticksC += 2;
   if (readInt(bets.horn12) > 0 && sum === 12) ticksC += 2;
@@ -619,13 +708,17 @@ export const crapsEvaluator: GameEvaluatorFn = (
     ticksC += 2;
   }
 
-  // D [12]: Win on Don't Pass come-out (2 or 3) OR Any 7 during point phase
+  // D [12]: Win on a Don't Come bet, or on Any 7 during the point phase
   let ticksD = 0;
-  const dontPassComeOutWin =
-    pointBeforeRoll === null && dontPassBet > 0 && (sum === 2 || sum === 3);
+  const dontComeBet = readInt(bets.dontCome);
+  const dontComeWin =
+    outcome.dontComeWon === true ||
+    outcomeNotes.some((n) => /don'?t come win/i.test(n)) ||
+    (dontComeBet > 0 && pointBeforeRoll === null && (sum === 2 || sum === 3)) ||
+    (dontComeBet > 0 && pointBeforeRoll !== null && sum === 7);
   const any7PointWin =
     pointBeforeRoll !== null && propSevenBet > 0 && sum === 7;
-  if (dontPassComeOutWin || any7PointWin) {
+  if (dontComeWin || any7PointWin) {
     ticksD = 1;
   }
 
@@ -639,10 +732,10 @@ export const crapsEvaluator: GameEvaluatorFn = (
 // 9. Sic Bo
 // ============================================================================
 export const SICBO_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
-  A: 90,
+  A: 1600,
   B: 8,
-  C: 25,
-  D: 10,
+  C: 50,
+  D: 12,
 };
 
 function evaluateSicBoSingleBet(
@@ -717,27 +810,16 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     isAdvantage: Boolean(outcome.isAdvantage),
   };
 
-  let ticksA = 0;
+  let rawOutsideProfitA = 0;
   let ticksB = 0;
   const winningCategories = new Set<string>();
   let anyTripleWon = false;
-
-  let hasBigBet = false;
-  let hasSmallBet = false;
-  let bigWon = false;
-  let smallWon = false;
-  let hasDoubleOrTripleBet = false;
-  let hasDoubleOrTripleWin = false;
+  const roundHasNetProfit = hasRoundNetProfit(outcome);
 
   const winningBets: SicBoBetLike[] = [];
 
   for (const bet of activeBets) {
     const t = String(bet.type ?? '').toLowerCase();
-    if (t === 'big') hasBigBet = true;
-    if (t === 'small') hasSmallBet = true;
-    if (t === 'double' || t === 'triple' || t === 'anytriple') {
-      hasDoubleOrTripleBet = true;
-    }
 
     const won = evaluateSicBoSingleBet(bet, dice, opts);
     if (!won) continue;
@@ -745,11 +827,15 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     winningBets.push(bet);
     winningCategories.add(getSicBoBetCategory(t));
 
-    // A [90]: Win Big/Small bets
-    if (t === 'big' || t === 'small') {
-      ticksA += 1;
-      if (t === 'big') bigWon = true;
-      if (t === 'small') smallWon = true;
+    // A [1600]: Win 1,600 profit on Big, Small, Odd or Even (max +50/roll, roll must net profit)
+    if (roundHasNetProfit && (t === 'big' || t === 'small' || t === 'odd' || t === 'even')) {
+      const betProfit =
+        typeof bet.profit === 'number' && Number.isFinite(bet.profit)
+          ? Math.max(0, Math.round(bet.profit))
+          : typeof bet.net === 'number' && Number.isFinite(bet.net)
+            ? Math.max(0, Math.round(bet.net))
+            : Math.max(0, readInt(bet.wager, 0));
+      rawOutsideProfitA += betProfit;
     }
 
     // B [8]: Hit exact Sum bets on 4, 5, 16 or 17
@@ -764,10 +850,9 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     if (t === 'anytriple') {
       anyTripleWon = true;
     }
-    if (t === 'double' || t === 'triple' || t === 'anytriple') {
-      hasDoubleOrTripleWin = true;
-    }
   }
+
+  const ticksA = roundHasNetProfit ? Math.max(0, rawOutsideProfitA) : 0;
 
   // Fallback for challenge-style wonTotals when bets array is not passed
   if (activeBets.length === 0 && Array.isArray(outcome.wonTotals)) {
@@ -778,51 +863,269 @@ export const sicboEvaluator: GameEvaluatorFn = (outcome) => {
     }
   }
 
-  // C [25]: Win rolls hitting >= 2 distinct bet categories (3 categories or Any Triple = 2)
+  // C [50]: Win 2+ non-outside bets with fewer than 4 total bets placed.
+  //         Small/Big/Odd/Even count toward the < 4 placed bets limit,
+  //         but do NOT count toward the 2 winning bets requirement.
+  const nonOutsideWinningBets = winningBets.filter(
+    (b) => getSicBoBetCategory(String(b.type ?? '')) !== 'outside',
+  );
   let ticksC = 0;
-  if (winningCategories.size >= 3 || anyTripleWon) {
-    ticksC = 2;
-  } else if (winningCategories.size >= 2) {
-    ticksC = 1;
+  if (activeBets.length < 4 && nonOutsideWinningBets.length >= 2) {
+    ticksC = nonOutsideWinningBets.length >= 3 || anyTripleWon ? 2 : 1;
   }
 
-  // D [10]: Win rolls on both Big and Small + one Double/Triple, OR a lone Sum 4 / 17
+  // D [12]: Win rolls on two Combo bets in the same hand, an Any Triple, or a
+  //         Specific Triple (a Specific Triple counts as 2). A roll of three
+  //         different dice wins the three possible Combos at once.
   let ticksD = 0;
-  const loneSum4Or17 =
-    activeBets.length === 1 &&
-    String(activeBets[0].type ?? '').toLowerCase() === 'total' &&
-    (() => {
-      const nums = Array.isArray(activeBets[0].nums)
-        ? activeBets[0].nums
-        : activeBets[0].numbers ?? [];
-      const target = readInt(nums[0], -1);
-      return (target === 4 || target === 17) && winningBets.length === 1;
-    })();
+  const comboWins = winningBets.filter(
+    (b) => String(b.type ?? '').toLowerCase() === 'combo',
+  ).length;
+  const specificTripleWon = winningBets.some(
+    (b) => String(b.type ?? '').toLowerCase() === 'triple',
+  );
 
-  const hasExplicitNet =
-    typeof outcome.rawMainNet === 'number' || typeof outcome.mainNet === 'number';
-  const net =
-    typeof outcome.rawMainNet === 'number'
-      ? outcome.rawMainNet
-      : typeof outcome.mainNet === 'number'
-        ? outcome.mainNet
-        : 1;
-
-  const bigSmallPlusDoubleTripleWin =
-    hasBigBet &&
-    hasSmallBet &&
-    bigWon &&
-    smallWon &&
-    hasDoubleOrTripleBet &&
-    hasDoubleOrTripleWin &&
-    (!hasExplicitNet || net > 0);
-
-  if (loneSum4Or17 || bigSmallPlusDoubleTripleWin) {
+  if (specificTripleWon) {
+    ticksD = 2;
+  } else if (anyTripleWon || comboWins >= 2) {
     ticksD = 1;
   }
 
   return emptyResult({
     ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+  });
+};
+
+function normalizeCardRank(rank: unknown): string {
+  if (rank == null) return '';
+  return String(rank).trim().toUpperCase();
+}
+
+function rankValueNoJokerAsAce(rank: unknown): number {
+  const r = normalizeCardRank(rank);
+  if (r === 'A') return 14;
+  if (r === 'K') return 13;
+  if (r === 'Q') return 12;
+  if (r === 'J') return 11;
+  const n = Number(r);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function readNum(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  return fallback;
+}
+
+// ============================================================================
+// 10. Casino War (Hearts Wing)
+// ============================================================================
+export const CASINOWAR_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 1800,
+  B: 6,
+  C: 25,
+  D: 10,
+};
+
+function readWarCardRank(
+  cardOrVal: unknown,
+  fallbackRankVal: unknown = 0,
+): number {
+  if (typeof fallbackRankVal === 'number' && fallbackRankVal > 0) {
+    return Math.trunc(fallbackRankVal);
+  }
+  if (cardOrVal && typeof cardOrVal === 'object') {
+    return rankValueNoJokerAsAce((cardOrVal as CardLike).rank);
+  }
+  return rankValueNoJokerAsAce(cardOrVal);
+}
+
+export const casinowarEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
+  const pRank = readWarCardRank(
+    outcome.playerCard ?? outcome.pCard,
+    outcome.pRank ?? outcome.playerRank ?? outcome.rank,
+  );
+  const dRank = readWarCardRank(
+    outcome.dealerCard ?? outcome.dCard,
+    outcome.dRank ?? outcome.dealerRank,
+  );
+  const wpRank = readWarCardRank(
+    outcome.warPlayerCard ?? outcome.warPlayer,
+    outcome.wpRank ?? outcome.warPlayerRank,
+  );
+  const wdRank = readWarCardRank(
+    outcome.warDealerCard ?? outcome.warDealer,
+    outcome.wdRank ?? outcome.warDealerRank,
+  );
+
+  const summaryText = String(outcome.summaryText ?? '').toUpperCase();
+  const isUnfair = Boolean(outcome.isUnfair ?? outcome.isUnfairMode);
+
+  const isTie =
+    typeof outcome.isTie === 'boolean'
+      ? outcome.isTie
+      : pRank > 0 && dRank > 0
+        ? pRank === dRank
+        : summaryText.startsWith('WAR') || summaryText === 'SURRENDERED';
+
+  const surrendered = Boolean(
+    outcome.surrendered ?? summaryText === 'SURRENDERED',
+  );
+
+  const wentToWar = Boolean(
+    outcome.wentToWar ??
+      (!surrendered &&
+        (outcome.warOutcome != null ||
+          wpRank > 0 ||
+          wdRank > 0 ||
+          summaryText.startsWith('WAR'))),
+  );
+
+  let warOutcome: 'win' | 'loss' | null = null;
+  if (outcome.warOutcome === 'win' || outcome.warOutcome === 'loss') {
+    warOutcome = outcome.warOutcome;
+  } else if (typeof outcome.warWon === 'boolean' && wentToWar) {
+    warOutcome = outcome.warWon ? 'win' : 'loss';
+  } else if (wentToWar) {
+    if (summaryText === 'WAR WON' || summaryText === 'WAR TIED · RAISE PAID') {
+      warOutcome = 'win';
+    } else if (summaryText === 'WAR LOST') {
+      warOutcome = 'loss';
+    } else if (wpRank > 0 && wdRank > 0) {
+      const dealerWinsWar = wdRank > wpRank || (wdRank === wpRank && isUnfair);
+      warOutcome = dealerWinsWar ? 'loss' : 'win';
+    }
+  }
+
+  const mainNet = readNum(outcome.rawMainNet ?? outcome.mainNet, NaN);
+  const wonRegularMain =
+    !isTie &&
+    !wentToWar &&
+    !surrendered &&
+    (pRank > 0 && dRank > 0
+      ? pRank > dRank
+      : summaryText === 'PLAYER WINS' ||
+        outcome.won === true ||
+        outcome.mainWon === true ||
+        (Number.isFinite(mainNet) && mainNet > 0));
+
+  const wonWar = wentToWar && warOutcome === 'win';
+  const wonMain = wonRegularMain || wonWar;
+  const roundNet = getRoundNetProfit(outcome);
+  const roundHasNetProfit = roundNet === null || roundNet > 0;
+
+  // A [2000]: Win 2,000 profit on the main hand (max +50/round, round must net profit)
+  const mainProfit = Number.isFinite(mainNet)
+    ? Math.max(0, Math.round(mainNet))
+    : wonMain
+      ? Math.max(0, readInt(outcome.mainBet ?? (outcome.bets as { main?: unknown } | undefined)?.main, 0))
+      : 0;
+  const ticksA = wonMain && roundHasNetProfit && mainProfit > 0 ? mainProfit : 0;
+
+  // B [6]: Win 6 Wars that tie again on a 10, J, Q, K or A
+  const warTiedAgain =
+    outcome.warTieAgain === true ||
+    summaryText === 'WAR TIED · RAISE PAID' ||
+    (wpRank > 0 && wdRank > 0 && wpRank === wdRank);
+  const secondTieRank = wpRank > 0 ? wpRank : wdRank;
+  const ticksB =
+    wonWar && warTiedAgain && secondTieRank >= 10 && secondTieRank <= 14
+      ? 1
+      : 0;
+
+  // C [25]: Win 25 momentum combos (3 main wins in a row, or a War on 10 or a Face Card)
+  const prevMainWinStreak = readInt(
+    currentObjectives?.C?.metadata?.mainWinStreak,
+    0,
+  );
+  let nextMainWinStreak = 0;
+  let streakComboTicks = 0;
+  if (wonMain) {
+    const accumulated = prevMainWinStreak + 1;
+    streakComboTicks = Math.floor(accumulated / 3);
+    nextMainWinStreak = accumulated % 3;
+  }
+
+  const tieCardRank = pRank > 0 ? pRank : dRank;
+  const warOn10OrFaceCard =
+    wonWar && tieCardRank >= 10 && tieCardRank <= 13;
+
+  const ticksC = streakComboTicks + (warOn10OrFaceCard ? 1 : 0);
+
+  // D [10]: Win a War after tying on 2–4 (counts as 2), or win on a Tie bet
+  //         (for the Tie bet to count, the player must net a profit in the round)
+  let ticksD = 0;
+  const tieBet = readInt(outcome.tieBet ?? (outcome.bets as { tie?: unknown } | undefined)?.tie, 0);
+  const rawSide = readNum(outcome.rawSideNet ?? outcome.sideNet, 0);
+  const tieBetWon = isTie && (rawSide > 0 || (tieBet > 0 && outcome.sideWon === true));
+  if (wonWar && tieCardRank >= 2 && tieCardRank <= 4) {
+    ticksD += 2;
+  }
+  if (tieBetWon && roundNet !== null && roundNet > 0) {
+    ticksD += 1;
+  }
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+    resetStreaks: wonMain ? undefined : ['C'],
+    metadataUpdates: {
+      C: { mainWinStreak: nextMainWinStreak },
+    },
+  });
+};
+
+
+// ============================================================================
+// 11. Red Dog (Hearts Wing)
+// ============================================================================
+export const REDDOG_OBJECTIVE_TARGETS: Record<ObjectiveType, number> = {
+  A: 3000,
+  B: 6,
+  C: 3,
+  D: 10,
+};
+
+export const reddogEvaluator: GameEvaluatorFn = (outcome, currentObjectives) => {
+  const won = outcome.outcome === 'win' || outcome.won === true;
+  const raised = Boolean(outcome.raised);
+  const spread = readNum(outcome.spread, 0);
+  const pair = Boolean(outcome.pair);
+  const mainProfit = Math.max(
+    0,
+    Math.round(readNum(outcome.mainProfit ?? outcome.mainNet, 0)),
+  );
+  const roundNet = getRoundNetProfit(outcome);
+  const roundHasNetProfit = roundNet === null || roundNet > 0;
+
+  // A [3000]: Win profit on Ante and Raise
+  const ticksA = won && roundHasNetProfit && mainProfit > 0 ? mainProfit : 0;
+
+  // B [6]: Win 3 of a Kind
+  const isThreeOfAKind = outcome.threeOfAKind === true || (won && pair);
+  const ticksB = isThreeOfAKind ? 1 : 0;
+
+  // C [3]: Win 4 consecutive raised hands, three times
+  const prevStreak = readNum(
+    (currentObjectives?.C?.metadata as Record<string, unknown> | undefined)?.raisedWinStreak,
+    0,
+  );
+  let nextStreak = 0;
+  let ticksC = 0;
+  if (won && raised) {
+    const accumulated = prevStreak + 1;
+    ticksC = Math.floor(accumulated / 4);
+    nextStreak = accumulated % 4;
+  }
+
+  // D [10]: Win a raised hand on a 1- or 2-card spread
+  const narrowSpread = !pair && (spread === 1 || spread === 2);
+  const ticksD = won && raised && narrowSpread ? 1 : 0;
+
+  return emptyResult({
+    ticksEarned: { A: ticksA, B: ticksB, C: ticksC, D: ticksD },
+    resetStreaks: won && raised ? undefined : ['C'],
+    metadataUpdates: { C: { raisedWinStreak: nextStreak } },
   });
 };
 
@@ -833,6 +1136,8 @@ export const HEARTS_WING_OBJECTIVE_TARGETS: Readonly<
   roulette: ROULETTE_OBJECTIVE_TARGETS,
   craps: CRAPS_OBJECTIVE_TARGETS,
   sicbo: SICBO_OBJECTIVE_TARGETS,
+  casinowar: CASINOWAR_OBJECTIVE_TARGETS,
+  reddog: REDDOG_OBJECTIVE_TARGETS,
 };
 
 export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> = {
@@ -840,4 +1145,6 @@ export const HEARTS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>> =
   roulette: rouletteEvaluator,
   craps: crapsEvaluator,
   sicbo: sicboEvaluator,
+  casinowar: casinowarEvaluator,
+  reddog: reddogEvaluator,
 };

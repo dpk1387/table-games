@@ -139,7 +139,7 @@ export default function HeistModifiersModal({
           </span>
           {hasPushProtection && wingState && (
             <span className="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 font-mono tabular-nums">
-              Push Protection: {wingState.pushSaveCounter % pushInterval}/{pushInterval}
+              Push Protection: {wingState.lossCounter % pushInterval}/{pushInterval}
             </span>
           )}
           {effects?.quarantineGameId && effects.quarantineRoundsLeft > 0 && (

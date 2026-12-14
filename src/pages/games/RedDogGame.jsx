@@ -1,6 +1,6 @@
 import { Key } from '@/lib/shortcut';
 import React, { useEffect, useRef, useState } from 'react';
-import { CardView, CardSlot, create1DeckShoe } from '@/lib/casino/cards';
+import { CardView, CardSlot, create6DeckShoe } from '@/lib/casino/cards';
 import { parseBetInput, roundUnits } from '@/lib/casino/bets';
 import {
   evaluateReddog,
@@ -25,20 +25,14 @@ const payLabel = (spread, isRigged) => {
   return 'EVEN';
 };
 
-const SIDE_BETS = [
-  { id: 'colorMatch', label: 'Red / Black', hint: '3:1 · same suit 7:1', accent: 'text-rose-200' },
-  { id: 'pairTrips', label: 'Pair / Trips', hint: '5:1 · trips 30:1', accent: 'text-amber-200' },
-  { id: 'narrowSpread', label: 'Narrow Spread', hint: '4:1 · 1-3 gap', accent: 'text-orange-200' },
-];
-
 export default function RedDogGame({ ctx }) {
-  const { bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle } = ctx;
+  const { bankroll, currentReddogTier, heistMode, isAdvantage, isRigged, isUnfair, money, onSettle } = ctx;
   const opts = { isUnfair, isRigged, isAdvantage };
-  const chipOptions = isUnfair ? [1, 5, 25, 100] : currentReddogTier.chips;
+  const isHeist = Boolean(heistMode || currentReddogTier.id === 'heist');
+  const chipOptions = isHeist ? currentReddogTier.chips : isUnfair ? [1, 5, 25, 100] : currentReddogTier.chips;
 
   const [selectedChip, setSelectedChip] = useState(/** @type {any} */ (chipOptions[0]));
-  const [bets, setBets] = useState({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
-  const [inputTexts, setInputTexts] = useState({ ante: '0', colorMatch: '0', pairTrips: '0', narrowSpread: '0' });
+  const [bets, setBets] = useState({ ante: 0 });
   const [lastBets, setLastBets] = useState(/** @type {any} */ (null));
   const [stage, setStage] = useState('betting'); // betting | decision | settled
   const [dealing, setDealing] = useState(false);
@@ -48,14 +42,18 @@ export default function RedDogGame({ ctx }) {
   const [result, setResult] = useState(/** @type {any} */ (null));
   const [error, setError] = useState('');
   const timersRef = useRef(/** @type {any[]} */ ([]));
-  const betsRef = useRef({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
+  const betsRef = useRef({ ante: 0 });
   const cardsRef = useRef(/** @type {any[]} */ ([]));
   const deckRef = useRef(/** @type {any[]} */ ([]));
   const settledRef = useRef(false);
 
+  const chipKey = chipOptions.join(',');
   useEffect(() => {
     setSelectedChip(chipOptions[0]);
-  }, [currentReddogTier.id]);
+    if (betsRef.current.ante > currentReddogTier.maxBet) {
+      commitBets({ ante: 0 });
+    }
+  }, [currentReddogTier.id, chipKey, isHeist, isUnfair, currentReddogTier.maxBet]);
 
   useEffect(() => () => {
     timersRef.current.forEach(clearTimeout);
@@ -73,17 +71,9 @@ export default function RedDogGame({ ctx }) {
   const commitBets = (next) => {
     betsRef.current = next;
     setBets(next);
-    setInputTexts({
-      ante: next.ante > 0 ? money(next.ante) : '0',
-      colorMatch: next.colorMatch > 0 ? money(next.colorMatch) : '0',
-      pairTrips: next.pairTrips > 0 ? money(next.pairTrips) : '0',
-      narrowSpread: next.narrowSpread > 0 ? money(next.narrowSpread) : '0',
-    });
   };
 
-  const sideTotal = (b = betsRef.current) =>
-    (b.colorMatch || 0) + (b.pairTrips || 0) + (b.narrowSpread || 0);
-  const totalWager = bets.ante + sideTotal(bets);
+  const totalWager = bets.ante;
   const spread = cards.length === 2 ? getReddogSpread(cards[0], cards[1]) : null;
   const pair = cards.length === 2 && isReddogPair(cards[0], cards[1]);
   const consecutive = cards.length === 2 && isReddogConsecutive(cards[0], cards[1]);
@@ -132,7 +122,7 @@ export default function RedDogGame({ ctx }) {
 
   const clearAll = () => {
     if (stage !== 'betting' || dealing || stage === 'settled') return;
-    commitBets({ ante: 0, colorMatch: 0, pairTrips: 0, narrowSpread: 0 });
+    commitBets({ ante: 0 });
     setError('');
   };
 
@@ -146,16 +136,15 @@ export default function RedDogGame({ ctx }) {
       firstCard: first,
       secondCard: second,
       thirdCard: third,
-      sideBets: { colorMatch: side.colorMatch, pairTrips: side.pairTrips, narrowSpread: side.narrowSpread },
       ...opts,
     });
     setThirdCard(third);
     setResult(res);
     setStage('settled');
     setDealing(false);
-    setLastBets({ ...side });
-    if (roundUnits(res.totalProfit) !== 0 || res.mainWager || res.sideStake) {
-      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit, res: { ...res, raised } });
+    setLastBets({ ante: side.ante });
+    if (roundUnits(res.totalProfit) !== 0 || res.mainWager) {
+      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, res: { ...res, raised } });
     }
   };
 
@@ -166,9 +155,9 @@ export default function RedDogGame({ ctx }) {
     setRaiseAmount(raised);
     setStage('decision');
     const [first, second] = cardsRef.current;
-    // Keep drawing from the same deck so the third card cannot duplicate one
-    // already on the felt.
-    const deck = deckRef.current.length ? deckRef.current : create1DeckShoe();
+    // Keep drawing from the current round's 6-deck CSM deal so the third card
+    // uses the same deal state.
+    const deck = deckRef.current.length ? deckRef.current : create6DeckShoe();
     later(() => {
       const third = deck.pop();
       setThirdCard(third);
@@ -183,7 +172,7 @@ export default function RedDogGame({ ctx }) {
       setError(`Minimum Ante is ${money(minBet)}.`);
       return;
     }
-    if (roundUnits(ante + sideTotal()) > bankroll) {
+    if (roundUnits(ante) > bankroll) {
       setError('Wagers exceed your bankroll.');
       return;
     }
@@ -194,7 +183,7 @@ export default function RedDogGame({ ctx }) {
     setThirdCard(null);
     setRaiseAmount(0);
     setDealing(true);
-    const deck = create1DeckShoe();
+    const deck = create6DeckShoe();
     deckRef.current = deck;
     const first = deck.pop();
     const second = deck.pop();
@@ -228,7 +217,7 @@ export default function RedDogGame({ ctx }) {
     if (multiplier === 2 && !canRaiseDouble) return;
     const target = multiplier === 2 ? bets.ante * 2 : bets.ante;
     const raised = roundUnits(Math.min(raiseCap, Math.max(bets.ante, target)));
-    if (roundUnits(bets.ante + sideTotal() + raised) > bankroll) {
+    if (roundUnits(bets.ante + raised) > bankroll) {
       setError('Not enough bankroll to raise.');
       return;
     }
@@ -252,9 +241,8 @@ export default function RedDogGame({ ctx }) {
 
   const handleRebet = () => {
     if (stage !== 'betting' || !lastBets) return;
-    const next = { ...lastBets };
-    const room = bankroll;
-    if (roundUnits(next.ante + sideTotal(next)) > room) {
+    const next = { ante: lastBets.ante };
+    if (roundUnits(next.ante) > bankroll) {
       setError('Not enough bankroll to repeat that bet.');
       return;
     }
@@ -350,240 +338,194 @@ export default function RedDogGame({ ctx }) {
       <div className="relative z-10 flex items-center justify-between gap-3 px-1 pb-2">
         <div className="flex items-baseline gap-3">
           <span className="font-serif font-black tracking-[0.24em] text-xl sm:text-3xl text-amber-200 drop-shadow-[0_2px_0_rgba(0,0,0,0.6)]">RED DOG</span>
-          <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-rose-200/60">{modeLabel(opts)} · 52-card deck</span>
+          <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-rose-200/60">{modeLabel(opts)} · 6-deck CSM</span>
         </div>
         <div className="text-[10px] sm:text-xs font-mono text-amber-200/80">
           Limits {money(minBet)} – {money(currentReddogTier.maxBet)}
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-        <div className="lg:col-span-8 flex flex-col gap-2.5">
-          <div className="rounded-2xl border-2 border-rose-300/25 bg-black/25 p-2.5 sm:p-3 shadow-inner flex flex-col gap-2">
-            <div className="flex items-center justify-center gap-3 sm:gap-6 min-h-[92px] sm:min-h-[112px]">
-              {cards[0] ? <div className="animate-reddog-deal"><CardView card={cards[0]} /></div> : <CardSlot />}
-              <div className="w-20 sm:w-24 flex flex-col items-center justify-center gap-1">
-                {thirdCard ? (
-                  <div className="animate-reddog-deal -mt-4 sm:-mt-6">
-                    <CardView card={thirdCard} highlight={trips} />
-                  </div>
-                ) : cards.length === 2 ? (
-                  <>
-                    <span className="text-[9px] uppercase tracking-widest text-rose-200/60">
-                      {pair ? 'PAIR' : consecutive ? 'CONS' : 'GAP'}
-                    </span>
-                    <span className="text-2xl sm:text-3xl font-black font-mono text-amber-200">
-                      {pair ? '—' : consecutive ? '0' : spread}
-                    </span>
-                  </>
-                ) : (
-                  <CardSlot />
-                )}
-              </div>
-              {cards[1] ? <div className="animate-reddog-deal"><CardView card={cards[1]} /></div> : <CardSlot />}
-            </div>
-
-            <div className="rounded-2xl border-2 border-amber-300/50 bg-[#1b0407]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)] overflow-hidden">
-              <div className="flex items-stretch">
-                <div className="flex-1 grid grid-cols-11 gap-px bg-black/50 p-px">
-                  {SPREAD_COLUMNS.map((n) => {
-                    const hot = activeSpread === n && !pair && !consecutive;
-                    return (
-                      <div
-                        key={n}
-                        className={`flex flex-col items-center justify-center py-1 ${
-                          hot ? 'bg-amber-300 text-[#3a060d] shadow-[0_0_20px_rgba(252,211,77,0.6)]' : 'bg-[#2a060b] text-rose-100/85'
-                        }`}
-                      >
-                        <span className={`text-[8px] font-black uppercase tracking-widest ${hot ? 'text-[#5b1018]' : 'text-amber-200/60'}`}>SPREAD</span>
-                        <span className="text-sm sm:text-base font-black font-mono leading-tight">{n}</span>
-                        <span className={`text-[8px] sm:text-[9px] font-bold font-mono leading-tight ${hot ? 'text-[#3a060d]' : 'text-amber-200/80'}`}>
-                          {payLabel(n, isRigged)}
-                        </span>
-                      </div>
-                    );
-                  })}
+      <div className="relative z-10 flex flex-col gap-2.5">
+        <div className="rounded-2xl border-2 border-rose-300/25 bg-black/25 p-2.5 sm:p-4 shadow-inner flex flex-col gap-2.5 w-full">
+          <div className="flex items-center justify-center gap-4 sm:gap-8 min-h-[96px] sm:min-h-[116px]">
+            {cards[0] ? <div className="animate-reddog-deal"><CardView card={cards[0]} /></div> : <CardSlot />}
+            <div className="w-20 sm:w-28 flex flex-col items-center justify-center gap-1">
+              {thirdCard ? (
+                <div className="animate-reddog-deal -mt-4 sm:-mt-6">
+                  <CardView card={thirdCard} highlight={trips} />
                 </div>
-                <div className="w-[86px] sm:w-[112px] grid grid-rows-3 gap-px bg-black/50 p-px shrink-0">
-                  <div className={`flex flex-col items-center justify-center ${consecutive ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
-                    <span className="text-[7px] sm:text-[8px] font-black tracking-widest">CONS</span>
-                    <span className="text-[7px] sm:text-[8px] font-bold">TIE</span>
-                  </div>
-                  <div className={`flex flex-col items-center justify-center ${pair && !trips ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
-                    <span className="text-[7px] sm:text-[8px] font-black tracking-widest">NO RAISE</span>
-                    <span className="text-[7px] sm:text-[8px] font-bold">PAIR · TIE</span>
-                  </div>
-                  <div className={`flex flex-col items-center justify-center ${trips ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
-                    <span className="text-[7px] sm:text-[8px] font-black tracking-widest">3 OF A KIND</span>
-                    <span className="text-[7px] sm:text-[8px] font-bold">11:1</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between px-2 py-0.5 text-[8px] sm:text-[9px] uppercase tracking-widest text-amber-200/55 bg-black/60">
-                <span>Spread pays on the Ante &amp; Raise</span>
-                <span>{isRigged ? 'Rigged: 2-card pays 3:1 · CONS loses' : isAdvantage ? 'Advantage: raise up to 2x on 7-11' : isUnfair ? 'Unfair: no raise on 7-11' : 'Consecutive ranks tie'}</span>
-              </div>
-            </div>
-
-            {result && (
-              <div className={`rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-3 animate-fade-in ${
-                result.outcome === 'win' ? 'border-emerald-300/80 bg-emerald-900/50' : result.outcome === 'push' ? 'border-amber-300/70 bg-amber-900/40' : 'border-rose-400/70 bg-rose-950/60'
-              }`}>
-                <div>
-                  <div className="text-sm sm:text-base font-black tracking-wide">{result.headline}</div>
-                  <div className="text-[10px] sm:text-xs text-rose-100/80">{result.detail}</div>
-                </div>
-                <div className={`text-lg sm:text-2xl font-black font-mono ${result.totalProfit > 0 ? 'text-emerald-300' : result.totalProfit < 0 ? 'text-rose-300' : 'text-amber-200'}`}>
-                  {result.totalProfit > 0 ? '+' : ''}{money(result.totalProfit)}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-rose-300/20 bg-black/20 p-2 flex flex-col gap-1.5">
-              <div className="text-[9px] uppercase tracking-widest text-rose-200/55 px-1">Your wagers</div>
-              <div className="relative flex flex-col items-center gap-1.5">
-                <div className="w-full max-w-[190px]">
-                  {betSpot({
-                    id: 'raise',
-                    label: 'RAISE',
-                    hint: canRaiseDouble ? 'up to 2x' : canRaise ? 'up to 1x' : 'after the deal',
-                    value: stage === 'betting' ? 0 : raiseAmount,
-                    accent: 'text-orange-200',
-                    disabled: !canRaise || dealing,
-                    onAdd: () => addToBet('raise', selectedChip),
-                    onSet: (raw) => setBet('raise', raw),
-                    onClear: () => setRaiseAmount(0),
-                    shape: 'rounded-t-[999px]',
-                  })}
-                </div>
-                <div className="w-full max-w-[190px]">
-                  {betSpot({
-                    id: 'ante',
-                    label: 'BET',
-                    hint: `min ${money(minBet)}`,
-                    value: bets.ante,
-                    accent: 'text-amber-200',
-                    disabled: stage !== 'betting' || dealing,
-                    onAdd: () => addToBet('ante', selectedChip),
-                    onSet: (raw) => setBet('ante', raw),
-                    onClear: () => clearBet('ante'),
-                    shape: 'rounded-b-[999px]',
-                  })}
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[10px] font-mono px-1">
-                <span className="text-rose-200/60">In play</span>
-                <span className="text-amber-200">{money(stage === 'settled' ? result?.mainWager || 0 : bets.ante + raiseAmount + sideTotal())}</span>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-rose-300/20 bg-black/20 p-2 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[9px] uppercase tracking-widest text-rose-200/55">Side bets</span>
-                <span className="text-[9px] font-mono text-amber-200/70">{money(sideTotal())}</span>
-              </div>
-              {SIDE_BETS.map((side) => (
-                <div key={side.id} className="relative">
-                  {betSpot({
-                    id: side.id,
-                    label: side.label,
-                    hint: side.hint,
-                    value: bets[side.id] || 0,
-                    accent: side.accent,
-                    disabled: stage !== 'betting' || dealing,
-                    onAdd: () => addToBet(side.id, selectedChip),
-                    onSet: (raw) => setBet(side.id, raw),
-                    onClear: () => clearBet(side.id),
-                  })}
-                  {stage === 'settled' && result?.sideReturns?.[side.id] > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 rounded-full bg-emerald-400 text-emerald-950 text-[9px] font-black px-1.5 py-0.5 shadow">
-                      +{money(result.sideReturns[side.id] - (bets[side.id] || 0))}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-4 flex flex-col gap-2.5">
-          <div className="rounded-2xl border border-amber-300/25 bg-black/25 p-3 flex flex-col gap-2">
-            <div className="text-[10px] uppercase tracking-widest text-amber-200/70">How the hand stands</div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg bg-black/30 border border-rose-300/15 px-2 py-1.5">
-                <div className="text-[8px] uppercase tracking-widest text-rose-200/50">Spread</div>
-                <div className="font-mono font-black text-amber-200 text-base">{pair ? 'PAIR' : consecutive ? 'CONS' : spread ?? '—'}</div>
-              </div>
-              <div className="rounded-lg bg-black/30 border border-rose-300/15 px-2 py-1.5">
-                <div className="text-[8px] uppercase tracking-widest text-rose-200/50">Pays</div>
-                <div className="font-mono font-black text-amber-200 text-base">
-                  {pair ? '11:1' : consecutive ? 'TIE' : spread ? payLabel(spread, isRigged) : '—'}
-                </div>
-              </div>
-            </div>
-            <div className="text-[10px] leading-relaxed text-rose-100/65">
-              Aces are high. The third card must land strictly between the first two ranks. A pair pays 11:1 only when the third card matches; consecutive ranks tie.
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-rose-300/25 bg-black/25 p-3 flex flex-col gap-2 mt-auto">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-widest text-rose-200/60">Chip</span>
-              <span className="text-[10px] font-mono text-amber-200/80">{money(selectedChip)}</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {chipOptions.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setSelectedChip(chip)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono transition-all ${
-                    selectedChip === chip ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#2a060b] text-amber-200 border border-amber-800/70 hover:bg-[#3a0a10]'
-                  }`}
-                >
-                  {money(chip)}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={clearAll} disabled={stage !== 'betting' || dealing} className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide bg-[#2a060b] text-rose-200 border border-rose-800/70 hover:bg-[#3a0a10] disabled:opacity-40">
-                Clear All
-              </button>
-              <button type="button" onClick={handleRebet} disabled={stage !== 'betting' || !lastBets} className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide bg-[#2a060b] text-amber-200 border border-amber-800/70 hover:bg-[#3a0a10] disabled:opacity-40">
-                Same Bet
-              </button>
-              {stage === 'betting' ? (
-                <button type="button" onClick={handleDeal} disabled={dealing} className="flex-1 min-w-[96px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-[#3a060d] shadow hover:brightness-110 disabled:opacity-50 flex items-center justify-center gap-1">
-                  <Play size={12} /> Deal
-                </button>
-              ) : stage === 'dealing' ? (
-                <button type="button" disabled className="flex-1 min-w-[96px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-[#2a060b] text-rose-200/60 border border-rose-800/70 opacity-70">
-                  Dealing…
-                </button>
-              ) : stage === 'decision' ? (
+              ) : cards.length === 2 ? (
                 <>
-                  <button type="button" onClick={handleCall} disabled={dealing} className="flex-1 min-w-[80px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-emerald-400 to-teal-500 text-emerald-950 shadow hover:brightness-110 disabled:opacity-50">
-                    Call
-                  </button>
-                  <button type="button" onClick={() => handleRaise(1)} disabled={!canRaise || dealing} className="flex-1 min-w-[80px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow hover:brightness-110 disabled:opacity-40">
-                    Raise {money(bets.ante)}
-                  </button>
-                  {canRaiseDouble && (
-                    <button type="button" onClick={() => handleRaise(2)} disabled={dealing} className="flex-1 min-w-[80px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-fuchsia-500 to-rose-600 text-white shadow hover:brightness-110 disabled:opacity-40">
-                      Raise 2x
-                    </button>
-                  )}
+                  <span className="text-[9px] uppercase tracking-widest text-rose-200/60">
+                    {pair ? 'PAIR' : consecutive ? 'CONS' : 'GAP'}
+                  </span>
+                  <span className="text-2xl sm:text-3xl font-black font-mono text-amber-200">
+                    {pair ? '—' : consecutive ? '0' : spread}
+                  </span>
                 </>
               ) : (
-                <button type="button" onClick={handleNextHand} className="flex-1 min-w-[96px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-[#3a060d] shadow hover:brightness-110">
-                  Next Hand
-                </button>
+                <CardSlot />
               )}
             </div>
-            {error && <div className="text-[10px] text-rose-200 bg-rose-950/60 border border-rose-500/50 rounded px-2 py-1">{error}</div>}
+            {cards[1] ? <div className="animate-reddog-deal"><CardView card={cards[1]} /></div> : <CardSlot />}
+          </div>
+
+          <div className="rounded-2xl border-2 border-amber-300/50 bg-[#1b0407]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)] overflow-hidden w-full">
+            <div className="flex items-stretch">
+              <div className="flex-1 grid grid-cols-11 gap-px bg-black/50 p-px">
+                {SPREAD_COLUMNS.map((n) => {
+                  const hot = activeSpread === n && !pair && !consecutive;
+                  return (
+                    <div
+                      key={n}
+                      className={`flex flex-col items-center justify-center py-1.5 ${
+                        hot ? 'bg-amber-300 text-[#3a060d] shadow-[0_0_20px_rgba(252,211,77,0.6)]' : 'bg-[#2a060b] text-rose-100/85'
+                      }`}
+                    >
+                      <span className={`text-[8px] font-black uppercase tracking-widest ${hot ? 'text-[#5b1018]' : 'text-amber-200/60'}`}>SPREAD</span>
+                      <span className="text-sm sm:text-base font-black font-mono leading-tight">{n}</span>
+                      <span className={`text-[8px] sm:text-[9px] font-bold font-mono leading-tight ${hot ? 'text-[#3a060d]' : 'text-amber-200/80'}`}>
+                        {payLabel(n, isRigged)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="w-[92px] sm:w-[128px] grid grid-rows-3 gap-px bg-black/50 p-px shrink-0">
+                <div className={`flex flex-col items-center justify-center ${consecutive ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
+                  <span className="text-[7px] sm:text-[8px] font-black tracking-widest">CONS</span>
+                  <span className="text-[7px] sm:text-[8px] font-bold">TIE</span>
+                </div>
+                <div className={`flex flex-col items-center justify-center ${pair && !trips ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
+                  <span className="text-[7px] sm:text-[8px] font-black tracking-widest">NO RAISE</span>
+                  <span className="text-[7px] sm:text-[8px] font-bold">PAIR · TIE</span>
+                </div>
+                <div className={`flex flex-col items-center justify-center ${trips ? 'bg-amber-300 text-[#3a060d]' : 'bg-[#2a060b] text-rose-100/80'}`}>
+                  <span className="text-[7px] sm:text-[8px] font-black tracking-widest">3 OF A KIND</span>
+                  <span className="text-[7px] sm:text-[8px] font-bold">11:1</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between px-2.5 py-0.5 text-[8px] sm:text-[9px] uppercase tracking-widest text-amber-200/55 bg-black/60">
+              <span>Spread pays on the Ante &amp; Raise</span>
+              <span>{isRigged ? 'Rigged: 2-card pays 3:1 · CONS loses' : isAdvantage ? 'Advantage: raise up to 2x on 7-11' : isUnfair ? 'Unfair: no raise on 7-11' : 'Consecutive ranks tie'}</span>
+            </div>
+          </div>
+
+          {result && (
+            <div className={`rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-3 animate-fade-in ${
+              result.outcome === 'win' ? 'border-emerald-300/80 bg-emerald-900/50' : result.outcome === 'push' ? 'border-amber-300/70 bg-amber-900/40' : 'border-rose-400/70 bg-rose-950/60'
+            }`}>
+              <div>
+                <div className="text-sm sm:text-base font-black tracking-wide">{result.headline}</div>
+                <div className="text-[10px] sm:text-xs text-rose-100/80">{result.detail}</div>
+              </div>
+              <div className={`text-lg sm:text-2xl font-black font-mono ${result.totalProfit > 0 ? 'text-emerald-300' : result.totalProfit < 0 ? 'text-rose-300' : 'text-amber-200'}`}>
+                {result.totalProfit > 0 ? '+' : ''}{money(result.totalProfit)}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
+          <div className="md:col-span-5 rounded-2xl border border-rose-300/20 bg-black/20 p-2.5 flex flex-col justify-between gap-2">
+            <div className="text-[9px] uppercase tracking-widest text-rose-200/55 px-1">Your wagers</div>
+            <div className="relative flex flex-col items-center gap-1.5">
+              <div className="w-full max-w-[210px]">
+                {betSpot({
+                  id: 'raise',
+                  label: 'RAISE',
+                  hint: canRaiseDouble ? 'up to 2x' : canRaise ? 'up to 1x' : 'after the deal',
+                  value: stage === 'betting' ? 0 : raiseAmount,
+                  accent: 'text-orange-200',
+                  disabled: !canRaise || dealing,
+                  onAdd: () => addToBet('raise', selectedChip),
+                  onSet: (raw) => setBet('raise', raw),
+                  onClear: () => setRaiseAmount(0),
+                  shape: 'rounded-t-[999px]',
+                })}
+              </div>
+              <div className="w-full max-w-[210px]">
+                {betSpot({
+                  id: 'ante',
+                  label: 'BET',
+                  hint: `min ${money(minBet)}`,
+                  value: bets.ante,
+                  accent: 'text-amber-200',
+                  disabled: stage !== 'betting' || dealing,
+                  onAdd: () => addToBet('ante', selectedChip),
+                  onSet: (raw) => setBet('ante', raw),
+                  onClear: () => clearBet('ante'),
+                  shape: 'rounded-b-[999px]',
+                })}
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-mono px-1">
+              <span className="text-rose-200/60">In play</span>
+              <span className="text-amber-200">{money(stage === 'settled' ? result?.mainWager || 0 : bets.ante + raiseAmount)}</span>
+            </div>
+          </div>
+
+          <div className="md:col-span-7 rounded-2xl border border-rose-300/25 bg-black/25 p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-widest text-rose-200/60">Chip</span>
+                <span className="text-[10px] font-mono text-amber-200/80">{money(selectedChip)}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {chipOptions.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setSelectedChip(chip)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-black font-mono transition-all ${
+                      selectedChip === chip ? 'bg-amber-400 text-black shadow ring-2 ring-amber-300' : 'bg-[#2a060b] text-amber-200 border border-amber-800/70 hover:bg-[#3a0a10]'
+                    }`}
+                  >
+                    {money(chip)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={clearAll} disabled={stage !== 'betting' || dealing} className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide bg-[#2a060b] text-rose-200 border border-rose-800/70 hover:bg-[#3a0a10] disabled:opacity-40">
+                  Clear All
+                </button>
+                <button type="button" onClick={handleRebet} disabled={stage !== 'betting' || !lastBets} className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide bg-[#2a060b] text-amber-200 border border-amber-800/70 hover:bg-[#3a0a10] disabled:opacity-40">
+                  Same Bet
+                </button>
+                {stage === 'betting' ? (
+                  <button type="button" onClick={handleDeal} disabled={dealing} className="flex-1 min-w-[110px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-[#3a060d] shadow hover:brightness-110 disabled:opacity-50 flex items-center justify-center gap-1">
+                    <Play size={12} /> Deal
+                  </button>
+                ) : stage === 'dealing' ? (
+                  <button type="button" disabled className="flex-1 min-w-[110px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-[#2a060b] text-rose-200/60 border border-rose-800/70 opacity-70">
+                    Dealing…
+                  </button>
+                ) : stage === 'decision' ? (
+                  <>
+                    <button type="button" onClick={handleCall} disabled={dealing} className="flex-1 min-w-[90px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-emerald-400 to-teal-500 text-emerald-950 shadow hover:brightness-110 disabled:opacity-50">
+                      Call
+                    </button>
+                    <button type="button" onClick={() => handleRaise(1)} disabled={!canRaise || dealing} className="flex-1 min-w-[90px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow hover:brightness-110 disabled:opacity-40">
+                      Raise {money(bets.ante)}
+                    </button>
+                    {canRaiseDouble && (
+                      <button type="button" onClick={() => handleRaise(2)} disabled={dealing} className="flex-1 min-w-[90px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-fuchsia-500 to-rose-600 text-white shadow hover:brightness-110 disabled:opacity-40">
+                        Raise 2x
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button type="button" onClick={handleNextHand} className="flex-1 min-w-[110px] px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-[#3a060d] shadow hover:brightness-110">
+                    Next Hand
+                  </button>
+                )}
+              </div>
+              {error && <div className="text-[10px] text-rose-200 bg-rose-950/60 border border-rose-500/50 rounded px-2 py-1">{error}</div>}
+            </div>
           </div>
         </div>
       </div>
