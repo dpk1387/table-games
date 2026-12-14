@@ -48,6 +48,22 @@ export interface BaseDeckCard {
 
 export type ObjectiveType = 'A' | 'B' | 'C' | 'D';
 
+export type HeistMutatorId =
+  | 'short_stack'
+  | 'purist'
+  | 'side_action_required'
+  | 'no_aggressive_actions'
+  | 'full_send'
+  | 'no_bailouts'
+  | 'firm_finish'
+  | 'streak'
+  | 'cold_start';
+
+export interface HeistGameMutator {
+  objective: ObjectiveType;
+  mutatorId: HeistMutatorId;
+}
+
 export interface GameObjectiveProgress {
   type: ObjectiveType;
   current: number;
@@ -96,6 +112,10 @@ export interface HeistRunState {
   wings: Record<WingId, HeistWingState>;
   baseCards: BaseDeckCard[];
   gameObjectives: Record<string, Record<ObjectiveType, GameObjectiveProgress>>;
+  /** Optional per-run constraint on one objective per table. Absent on older saves. */
+  gameMutators?: Record<string, HeistGameMutator>;
+  /** Optional per-table round counts (drives the Cold Start mutator). Absent on older saves. */
+  gameRoundsPlayed?: Record<string, number>;
   vault: {
     isOpen: boolean;
     activeWave: VaultRank | null;

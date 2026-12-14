@@ -4,7 +4,8 @@ import {
   PERK_VALUES,
   STARTING_BANKROLL,
 } from '../config';
-import { settleRoundBankroll, unlockBaseCard } from '../modifierEngine';
+import { getEffectiveLimits, settleRoundBankroll, unlockBaseCard } from '../modifierEngine';
+import { isLossOutcome, mutatorAllowsRound } from '../mutators';
 import type {
   GameObjectiveProgress,
   HeistDealerLogEntry,
@@ -202,7 +203,9 @@ export function evaluateRound(
   const rawMainNet = readInt(roundOutcome.rawMainNet ?? roundOutcome.mainNet);
   const rawSideNet = readInt(roundOutcome.rawSideNet ?? roundOutcome.sideNet);
 
-  let nextState = settleRoundBankroll(
+  const roundNumber = (state.gameRoundsPlayed?.[gameId] ?? 0) + 1;
+
+  const nextStateBase = settleRoundBankroll(
     state,
     gameId,
     mainBet,
@@ -210,6 +213,13 @@ export function evaluateRound(
     rawMainNet,
     rawSideNet,
   );
+  let nextState: HeistRunState = {
+    ...nextStateBase,
+    gameRoundsPlayed: {
+      ...(state.gameRoundsPlayed ?? {}),
+      [gameId]: roundNumber,
+    },
+  };
 
   const evaluator = GAME_EVALUATOR_REGISTRY[gameId];
   if (!evaluator) {
@@ -238,13 +248,50 @@ export function evaluateRound(
     const effectiveTarget =
       prog.target > 0 ? prog.target : (GAME_OBJECTIVE_TARGETS[gameId]?.[objType] ?? 0);
     const metaPatch = evalResult.metadataUpdates?.[objType];
-    const nextMeta = metaPatch ? { ...(prog.metadata ?? {}), ...metaPatch } : prog.metadata;
+    let nextMeta = metaPatch ? { ...(prog.metadata ?? {}), ...metaPatch } : prog.metadata;
 
     const rawTicks = readInt(evalResult.ticksEarned?.[objType], 0);
-    const ticks = Math.max(0, rawTicks);
+    let ticks = Math.max(0, rawTicks);
+
+    // Per-run mutator constraint (skipped once the objective is complete).
+    const gameMutator = !prog.completed ? state.gameMutators?.[gameId] : undefined;
+    const isMutated = gameMutator?.objective === objType;
+    let streakMeta: number | undefined;
+    if (isMutated && gameMutator) {
+      const mutatorId = gameMutator.mutatorId;
+      if (mutatorId === 'streak') {
+        const currentStreak = typeof prog.metadata?.mutatorStreak === 'number'
+          ? prog.metadata.mutatorStreak
+          : 0;
+        if (ticks > 0) {
+          const nextStreakCount = currentStreak + 1;
+          if (nextStreakCount >= 3) {
+            ticks = 1;
+            streakMeta = 0;
+          } else {
+            ticks = 0;
+            streakMeta = nextStreakCount;
+          }
+        } else if (isLossOutcome(roundOutcome)) {
+          streakMeta = 0;
+        }
+      } else if (ticks > 0) {
+        const allowed = mutatorAllowsRound(mutatorId, roundOutcome, {
+          gameId,
+          roundNumber,
+          minBet: getEffectiveLimits(state, gameId).minBet,
+          mainBet,
+          sideBet,
+        });
+        if (!allowed) ticks = 0;
+      }
+      if (streakMeta !== undefined) {
+        nextMeta = { ...(nextMeta ?? {}), mutatorStreak: streakMeta };
+      }
+    }
 
     if (ticks <= 0) {
-      if (effectiveTarget !== prog.target || metaPatch) {
+      if (effectiveTarget !== prog.target || metaPatch || streakMeta !== undefined) {
         updatedGameObjectives[objType] = {
           ...prog,
           target: effectiveTarget,

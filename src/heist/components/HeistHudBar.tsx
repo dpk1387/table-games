@@ -14,6 +14,7 @@ import {
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
 import { heistModeLabel } from '../types';
+import { MUTATOR_META } from '../mutators';
 import type {
   BaseDeckCard,
   CurseId,
@@ -583,6 +584,11 @@ export default function HeistHudBar({
                 target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
               const desc =
                 GAME_OBJECTIVE_LABELS[activeGameId]?.[objType] ?? `Objective ${objType}`;
+              const gameMutator = runState.gameMutators?.[activeGameId];
+              const mutatorMeta =
+                gameMutator?.objective === objType
+                  ? MUTATOR_META[gameMutator.mutatorId]
+                  : undefined;
 
               return (
                 <div
@@ -605,6 +611,14 @@ export default function HeistHudBar({
                       {prog?.completed ? `Done (${current}/${target})` : `${current}/${target}`}
                     </span>
                   </div>
+                  {mutatorMeta && (
+                    <div
+                      className="inline-flex items-center gap-1 rounded-md border border-fuchsia-500/60 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200"
+                      title={mutatorMeta.description}
+                    >
+                      {mutatorMeta.short}
+                    </div>
+                  )}
                   <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
                     <div
                       className={`h-full transition-all duration-200 ${

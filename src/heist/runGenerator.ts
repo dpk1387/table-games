@@ -9,6 +9,7 @@ import type {
   BaseRank,
   CurseId,
   GameObjectiveProgress,
+  HeistGameMutator,
   HeistRunState,
   HeistWingState,
   HouseRulesMode,
@@ -19,6 +20,12 @@ import type {
   VaultRank,
   WingId,
 } from './types';
+import {
+  applyMutatorTargetAdjustment,
+  jitteredTarget,
+  rollGameMutator,
+} from './mutators';
+import { GAME_OBJECTIVE_TARGETS } from './evaluators/evaluatorEngine';
 
 const SUITS: readonly Suit[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 const PERK_RANKS: readonly BaseRank[] = [2, 3, 4, 5, 6];
@@ -318,16 +325,41 @@ function revealInitialCards(cards: BaseDeckCard[], rng: () => number): BaseDeckC
 
 function createInitialGameObjectives(
   activeGamesByWing: Record<WingId, string[]>,
+  rng: () => number,
+  mutators: Record<string, HeistGameMutator>,
 ): Record<string, Record<ObjectiveType, GameObjectiveProgress>> {
   const out: Record<string, Record<ObjectiveType, GameObjectiveProgress>> = {};
   for (const wing of SUITS) {
     for (const gameId of activeGamesByWing[wing]) {
-      out[gameId] = {
-        A: { type: 'A', current: 0, target: 0, streak: 0, completed: false },
-        B: { type: 'B', current: 0, target: 0, streak: 0, completed: false },
-        C: { type: 'C', current: 0, target: 0, streak: 0, completed: false },
-        D: { type: 'D', current: 0, target: 0, streak: 0, completed: false },
-      };
+      const base = GAME_OBJECTIVE_TARGETS[gameId];
+      const mutator = mutators[gameId] ?? null;
+      const entry = {} as Record<ObjectiveType, GameObjectiveProgress>;
+      for (const objType of OBJECTIVE_TYPES) {
+        const baseTarget = base?.[objType] ?? 0;
+        const jittered = jitteredTarget(rng, baseTarget, objType);
+        entry[objType] = {
+          type: objType,
+          current: 0,
+          target: applyMutatorTargetAdjustment(jittered, mutator, objType),
+          streak: 0,
+          completed: false,
+        };
+      }
+      out[gameId] = entry;
+    }
+  }
+  return out;
+}
+
+function rollRunMutators(
+  activeGamesByWing: Record<WingId, string[]>,
+  rng: () => number,
+): Record<string, HeistGameMutator> {
+  const out: Record<string, HeistGameMutator> = {};
+  for (const wing of SUITS) {
+    for (const gameId of activeGamesByWing[wing]) {
+      const rolled = rollGameMutator(rng, gameId);
+      if (rolled) out[gameId] = rolled;
     }
   }
   return out;
@@ -396,6 +428,7 @@ export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode 
   }
 
   const baseCards = revealInitialCards(rawBaseCards, rng);
+  const gameMutators = rollRunMutators(activeGamesByWing, rng);
 
   return {
     seed: resolvedSeed,
@@ -407,7 +440,9 @@ export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode 
     freeScoutsRemaining: 0,
     wings,
     baseCards,
-    gameObjectives: createInitialGameObjectives(activeGamesByWing),
+    gameObjectives: createInitialGameObjectives(activeGamesByWing, rng, gameMutators),
+    gameMutators,
+    gameRoundsPlayed: {},
     vault: {
       isOpen: false,
       activeWave: null,
