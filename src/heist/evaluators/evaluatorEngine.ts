@@ -4,12 +4,14 @@ import {
   PERK_VALUES,
   STARTING_BANKROLL,
 } from '../config';
-import { settleRoundBankroll, unlockBaseCard } from '../modifierEngine';
+import { getEffectiveLimits, settleRoundBankroll, unlockBaseCard } from '../modifierEngine';
+import { isLossOutcome, mutatorAllowsRound } from '../mutators';
 import type {
   GameObjectiveProgress,
   HeistDealerLogEntry,
   HeistRunState,
   ObjectiveType,
+  VaultArchetype,
   VaultCardState,
   VaultRank,
   WingId,
@@ -31,7 +33,21 @@ import {
 
 const WINGS: readonly WingId[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 const OBJECTIVE_TYPES: readonly ObjectiveType[] = ['A', 'B', 'C', 'D'];
-const VAULT_ROLLING_WINDOW_SIZE = 10;
+const VAULT_ROLLING_WINDOW_SIZE = 200;
+
+/** B archetype: qualifying wins needed on each distinct game. */
+const VAULT_B_WINS_PER_GAME: Record<VaultRank, number> = { Q: 30, K: 50, A: 80 };
+
+/** G archetype: single-round main-bet profit that counts as one haul. */
+/** Games where the dealer must qualify for a win to count toward Vault cards. */
+const VAULT_DEALER_QUALIFY_GAMES = new Set([
+  'ultimateth',
+  'threecard',
+  'caribbeanstud',
+  'crazy4poker',
+  'casinoholdem',
+  'djwild',
+]);
 
 export interface GameEvaluatorResult {
   ticksEarned: Record<ObjectiveType, number>;
@@ -210,13 +226,19 @@ export function getGameObjectivePairs(
   return pairs;
 }
 
-export function getDefaultVaultTarget(rank: VaultRank, archetype: ObjectiveType): number {
-  const matrix: Record<VaultRank, Record<ObjectiveType, number>> = {
-    Q: { A: 5, B: 3, C: 4, D: 3 },
-    K: { A: 8, B: 4, C: 6, D: 4 },
-    A: { A: 12, B: 5, C: 7, D: 5 },
+export function getDefaultVaultTarget(rank: VaultRank, archetype: VaultArchetype): number {
+  const matrix: Record<VaultRank, Record<VaultArchetype, number>> = {
+    // B counts distinct games reaching VAULT_B_WINS_PER_GAME wins each.
+    Q: { A: 250, B: 6, C: 60, D: 3, E: 8,  F: 10, G: 10 },
+    K: { A: 350, B: 10, C: 90, D: 4, E: 12, F: 16, G: 15 },
+    A: { A: 500, B: 14, C: 120, D: 6, E: 18, F: 25, G: 20 },
   };
   return matrix[rank][archetype];
+}
+
+/** Per-game qualifying-win threshold for a B card of the given rank. */
+export function getVaultBWinsPerGame(rank: VaultRank): number {
+  return VAULT_B_WINS_PER_GAME[rank];
 }
 
 export function getHeistCompletionStatus(state: HeistRunState): HeistCompletionStatus {
@@ -252,7 +274,9 @@ export function evaluateRound(
   const rawMainNet = readInt(roundOutcome.rawMainNet ?? roundOutcome.mainNet);
   const rawSideNet = readInt(roundOutcome.rawSideNet ?? roundOutcome.sideNet);
 
-  let nextState = settleRoundBankroll(
+  const roundNumber = (state.gameRoundsPlayed?.[gameId] ?? 0) + 1;
+
+  const nextStateBase = settleRoundBankroll(
     state,
     gameId,
     mainBet,
@@ -260,6 +284,13 @@ export function evaluateRound(
     rawMainNet,
     rawSideNet,
   );
+  let nextState: HeistRunState = {
+    ...nextStateBase,
+    gameRoundsPlayed: {
+      ...(state.gameRoundsPlayed ?? {}),
+      [gameId]: roundNumber,
+    },
+  };
 
   const evaluator = GAME_EVALUATOR_REGISTRY[gameId];
   if (!evaluator) {
@@ -288,13 +319,50 @@ export function evaluateRound(
     const effectiveTarget =
       prog.target > 0 ? prog.target : (GAME_OBJECTIVE_TARGETS[gameId]?.[objType] ?? 0);
     const metaPatch = evalResult.metadataUpdates?.[objType];
-    const nextMeta = metaPatch ? { ...(prog.metadata ?? {}), ...metaPatch } : prog.metadata;
+    let nextMeta = metaPatch ? { ...(prog.metadata ?? {}), ...metaPatch } : prog.metadata;
 
     const rawTicks = readInt(evalResult.ticksEarned?.[objType], 0);
-    const ticks = Math.max(0, rawTicks);
+    let ticks = Math.max(0, rawTicks);
+
+    // Per-run mutator constraint (skipped once the objective is complete).
+    const gameMutator = !prog.completed ? state.gameMutators?.[gameId] : undefined;
+    const isMutated = gameMutator?.objective === objType;
+    let streakMeta: number | undefined;
+    if (isMutated && gameMutator) {
+      const mutatorId = gameMutator.mutatorId;
+      if (mutatorId === 'streak') {
+        const currentStreak = typeof prog.metadata?.mutatorStreak === 'number'
+          ? prog.metadata.mutatorStreak
+          : 0;
+        if (ticks > 0) {
+          const nextStreakCount = currentStreak + 1;
+          if (nextStreakCount >= 3) {
+            ticks = 1;
+            streakMeta = 0;
+          } else {
+            ticks = 0;
+            streakMeta = nextStreakCount;
+          }
+        } else if (isLossOutcome(roundOutcome)) {
+          streakMeta = 0;
+        }
+      } else if (ticks > 0) {
+        const allowed = mutatorAllowsRound(mutatorId, roundOutcome, {
+          gameId,
+          roundNumber,
+          minBet: getEffectiveLimits(state, gameId).minBet,
+          mainBet,
+          sideBet,
+        });
+        if (!allowed) ticks = 0;
+      }
+      if (streakMeta !== undefined) {
+        nextMeta = { ...(nextMeta ?? {}), mutatorStreak: streakMeta };
+      }
+    }
 
     if (ticks <= 0) {
-      if (effectiveTarget !== prog.target || metaPatch) {
+      if (effectiveTarget !== prog.target || metaPatch || streakMeta !== undefined) {
         updatedGameObjectives[objType] = {
           ...prog,
           target: effectiveTarget,
@@ -467,11 +535,35 @@ export function unequipVaultCard(state: HeistRunState, cardId: string): HeistRun
   };
 }
 
-function doesRoundQualifyForVault(eventMeta: Record<string, unknown>): {
+interface VaultRoundEvent {
+  /** Qualifying win: main-bet win, no autoplay, dealer qualified where required. */
   qualifies: boolean;
+  /** Any win at all (main or side), for E (Side-Bet Haul needs side profit instead). */
+  anyWin: boolean;
   isPush: boolean;
+  /** True when the main bet itself won (rawMainNet > 0), regardless of side bets. */
+  mainWon: boolean;
+  /** True when the round was played by autoplay (never counts toward the Vault). */
+  byAutoplay: boolean;
+  /** True when the main bet lost (side-bet wins do not save a D streak). */
+  mainLost: boolean;
   step: number;
-} {
+  rawMainNet: number;
+  rawSideNet: number;
+  /** Overall round profit (main + side net > 0). */
+  profit: boolean;
+  /** A side bet finished in profit this round. */
+  sideWon: boolean;
+  /** The main bet pushed (wagered, zero net) this round. */
+  mainPushed: boolean;
+  /** E (Max-Max): main at table max and at least one side bet at its defined max. */
+  maxMaxRound: boolean;
+}
+
+function doesRoundQualifyForVault(
+  gameId: string,
+  eventMeta: Record<string, unknown>,
+): VaultRoundEvent {
   const explicitStep = readInt(eventMeta.progressDelta ?? eventMeta.delta, 0);
   const rawMainNet = readInt(eventMeta.rawMainNet ?? eventMeta.mainNet, 0);
   const rawSideNet = readInt(eventMeta.rawSideNet ?? eventMeta.sideNet, 0);
@@ -493,27 +585,48 @@ function doesRoundQualifyForVault(eventMeta: Record<string, unknown>): {
       (!isWin && !isSpecial && rawMainNet === 0 && rawSideNet === 0 && eventMeta.lost !== true && readInt(eventMeta.mainBet, 0) > 0),
   );
 
-  const qualifies =
-    typeof eventMeta.qualifies === 'boolean'
-      ? eventMeta.qualifies
-      : isWin || isSpecial || explicitStep > 0;
+  const mainWon = rawMainNet > 0;
+  const mainLost =
+    eventMeta.lost === true ? true : rawMainNet < 0 || (readInt(eventMeta.mainBet, 0) > 0 && rawMainNet < 0);
 
+  // Autoplay wins never count toward Vault objectives.
+  const byAutoplay = eventMeta.byAutoplay === true || eventMeta.autoplay === true;
+
+  // Dealer-qualification games: the dealer must qualify for the win to count.
+  const dealerQualified =
+    !VAULT_DEALER_QUALIFY_GAMES.has(gameId) || eventMeta.dealerQualifies === true;
+
+  const qualifies =
+    !byAutoplay &&
+    dealerQualified &&
+    (mainWon || (typeof eventMeta.qualifies === 'boolean' ? eventMeta.qualifies : isWin || isSpecial || explicitStep > 0));
+
+  const mainBetAmount = readInt(eventMeta.mainBet, 0);
   return {
     qualifies,
+    anyWin: isWin || isSpecial || totalNet > 0,
     isPush,
+    mainWon,
+    byAutoplay,
+    mainLost: mainLost && !mainWon,
     step: explicitStep > 0 ? explicitStep : 1,
+    rawMainNet,
+    rawSideNet,
+    profit: totalNet > 0,
+    sideWon: rawSideNet > 0 || eventMeta.sideWon === true,
+    mainPushed: mainBetAmount > 0 && rawMainNet === 0,
+    maxMaxRound: eventMeta.maxMaxRound === true,
   };
 }
 
 function updateSingleVaultCard(
   card: VaultCardState,
   gameId: string,
-  qualifies: boolean,
-  isPush: boolean,
-  step: number,
+  round: VaultRoundEvent,
 ): VaultCardState {
   const target =
     card.target > 0 ? card.target : getDefaultVaultTarget(card.rank, card.archetype);
+  const { qualifies, isPush, step, rawMainNet, rawSideNet } = round;
 
   const nextPerGameCounts: Record<string, number> = qualifies
     ? {
@@ -522,10 +635,12 @@ function updateSingleVaultCard(
       }
     : { ...card.perGameCounts };
 
+  // C slides with every round played (autoplay rounds take a slot but never score).
   const nextRollingWindow = [
     ...card.rollingWindowHistory,
     qualifies,
   ].slice(-VAULT_ROLLING_WINDOW_SIZE);
+  const roundsInWindow = nextRollingWindow.length;
 
   let nextProgress = card.progress;
   switch (card.archetype) {
@@ -536,18 +651,50 @@ function updateSingleVaultCard(
       break;
     }
     case 'B': {
-      nextProgress = Object.values(nextPerGameCounts).filter((cnt) => cnt > 0).length;
+      const winsPerGame = VAULT_B_WINS_PER_GAME[card.rank];
+      nextProgress = Object.values(nextPerGameCounts).filter(
+        (cnt) => cnt >= winsPerGame,
+      ).length;
       break;
     }
     case 'C': {
-      nextProgress = nextRollingWindow.filter(Boolean).length;
+      // No credit until at least 200 rounds have been played in the window.
+      nextProgress =
+        roundsInWindow >= VAULT_ROLLING_WINDOW_SIZE
+          ? nextRollingWindow.filter(Boolean).length
+          : 0;
       break;
     }
     case 'D': {
-      if (qualifies) {
-        nextProgress = card.progress + step;
-      } else if (!isPush) {
+      // Main bets only: a main-bet win extends the streak by 1, a main-bet loss
+      // breaks it (even if a side bet won), pushes preserve it. Side-bet-only
+      // wins and autoplay wins never count.
+      if (round.mainWon && !round.byAutoplay) {
+        nextProgress = card.progress + 1;
+      } else if (round.mainLost && !isPush) {
         nextProgress = 0;
+      }
+      break;
+    }
+    case 'E': {
+      // Max-Max: main bet at table max AND at least one side bet at its defined
+      // max AND the overall round profits.
+      if (round.maxMaxRound && round.profit && !round.byAutoplay) {
+        nextProgress = card.progress + 1;
+      }
+      break;
+    }
+    case 'F': {
+      // Bounce-Back: a profitable round immediately after a main-bet loss.
+      if (card.previousMainLost && round.profit && !round.byAutoplay) {
+        nextProgress = card.progress + 1;
+      }
+      break;
+    }
+    case 'G': {
+      // Push Tank: main bet pushes, a side bet wins, overall round profits.
+      if (round.mainPushed && round.sideWon && round.profit && !round.byAutoplay) {
+        nextProgress = card.progress + 1;
       }
       break;
     }
@@ -561,6 +708,8 @@ function updateSingleVaultCard(
     progress: nextProgress,
     perGameCounts: nextPerGameCounts,
     rollingWindowHistory: nextRollingWindow,
+    previousMainLost: round.mainLost,
+    maxMaxSeen: card.maxMaxSeen === true || round.maxMaxRound,
     completed,
     isUnlocked: completed ? true : card.isUnlocked,
     isEquipped: completed ? false : card.isEquipped,
@@ -595,7 +744,7 @@ export function advanceVaultProgress(
     return state;
   }
 
-  const { qualifies, isPush, step } = doesRoundQualifyForVault(eventMeta);
+  const roundEvent = doesRoundQualifyForVault(gameId, eventMeta);
   const newlyUnlockedIds: string[] = [];
 
   const nextCards = state.vault.cards.map((card) => {
@@ -608,7 +757,7 @@ export function advanceVaultProgress(
       return card;
     }
 
-    const updated = updateSingleVaultCard(card, gameId, qualifies, isPush, step);
+    const updated = updateSingleVaultCard(card, gameId, roundEvent);
     if (!card.isUnlocked && updated.isUnlocked) {
       newlyUnlockedIds.push(updated.id);
     }

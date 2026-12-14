@@ -48,7 +48,10 @@
               "gameplay/poker-games/face-up-pai-gow",
               "gameplay/poker-games/mississippi-stud",
               "gameplay/poker-games/let-it-ride",
-              "gameplay/poker-games/video-poker"
+              "gameplay/poker-games/video-poker",
+              "gameplay/poker-games/double-double-bonus",
+              "gameplay/poker-games/triple-double-bonus",
+              "gameplay/poker-games/deuces-wild"
             ]
           },
           {

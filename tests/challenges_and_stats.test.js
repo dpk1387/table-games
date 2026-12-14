@@ -128,18 +128,18 @@ test('Casino Holdem Challenge (casinoholdem-ranks) has 69 targets and tracks 2x 
   assert.equal(state.casinoholdem.ranksAt['sf_rf'], 5); // 5th played hand
 });
 
-test('Red Dog Challenge (reddog-spreads) has 88 targets across spreads and 3 of a Kind', () => {
+test('Red Dog Challenge (reddog-spreads) has 77 targets across spreads and 3 of a Kind', () => {
   const empty = createEmptyChallengeState();
   const challenge = getChallengeById(empty, 'reddog-spreads');
   assert.ok(challenge, 'reddog-spreads challenge should exist');
-  assert.equal(challenge.total, 88);
+  assert.equal(challenge.total, 77);
   assert.equal(challenge.bankrollUnits, 175);
   assert.equal(challenge.gameKey, 'reddog');
 
   const tripsKey = challenge.keys.find((k) => k.key === 'trips');
   assert.ok(tripsKey, 'trips key should exist');
   assert.equal(tripsKey.label, '3 of a Kind');
-  assert.equal(tripsKey.target, 2);
+  assert.equal(tripsKey.target, 3);
 
   const spread7Key = challenge.keys.find((k) => k.key === '7');
   assert.equal(spread7Key.target, 10);

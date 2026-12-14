@@ -1,4 +1,17 @@
 export type Suit = 'spades' | 'hearts' | 'clubs' | 'diamonds';
+
+export type HouseRulesMode = 'advantage' | 'fair' | 'unfair' | 'rigged';
+
+export const HEIST_MODE_LABELS: Record<HouseRulesMode, string> = {
+  advantage: 'Advantage',
+  fair: 'Fair',
+  unfair: 'Unfair',
+  rigged: 'Rigged',
+};
+
+export function heistModeLabel(mode?: HouseRulesMode): string {
+  return HEIST_MODE_LABELS[mode ?? 'fair'] ?? 'Fair';
+}
 export type WingId = Suit;
 
 export type BaseRank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'J';
@@ -37,6 +50,22 @@ export interface BaseDeckCard {
 
 export type ObjectiveType = 'A' | 'B' | 'C' | 'D';
 
+export type HeistMutatorId =
+  | 'short_stack'
+  | 'purist'
+  | 'side_action_required'
+  | 'no_aggressive_actions'
+  | 'full_send'
+  | 'no_bailouts'
+  | 'firm_finish'
+  | 'streak'
+  | 'cold_start';
+
+export interface HeistGameMutator {
+  objective: ObjectiveType;
+  mutatorId: HeistMutatorId;
+}
+
 export interface GameObjectiveProgress {
   type: ObjectiveType;
   current: number;
@@ -46,10 +75,12 @@ export interface GameObjectiveProgress {
   metadata?: Record<string, unknown>;
 }
 
+export type VaultArchetype = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+
 export interface VaultCardState {
   id: string;
   rank: VaultRank;
-  archetype: ObjectiveType;
+  archetype: VaultArchetype;
   isUnlocked: boolean;
   isEquipped: boolean;
   progress: number;
@@ -57,6 +88,10 @@ export interface VaultCardState {
   perGameCounts: Record<string, number>;
   rollingWindowHistory: boolean[];
   completed: boolean;
+  /** F (Bounce-Back): whether the last round seen by this card lost its main bet. */
+  previousMainLost?: boolean;
+  /** E (Max-Max): whether this card has seen a round at table maxes yet. */
+  maxMaxSeen?: boolean;
 }
 
 export interface HeistWingState {
@@ -76,6 +111,9 @@ export interface HeistDealerLogEntry {
 
 export interface HeistRunState {
   seed: number;
+  /** House rules locked in at run creation. Optional so saved runs from before
+      mode selection existed still load (they fall back to 'fair'). */
+  houseRulesMode?: HouseRulesMode;
   bankroll: number;
   activePerks: PerkId[];
   activeCurses: CurseId[];
@@ -84,6 +122,10 @@ export interface HeistRunState {
   wings: Record<WingId, HeistWingState>;
   baseCards: BaseDeckCard[];
   gameObjectives: Record<string, Record<ObjectiveType, GameObjectiveProgress>>;
+  /** Optional per-run constraint on one objective per table. Absent on older saves. */
+  gameMutators?: Record<string, HeistGameMutator>;
+  /** Optional per-table round counts (drives the Cold Start mutator). Absent on older saves. */
+  gameRoundsPlayed?: Record<string, number>;
   vault: {
     isOpen: boolean;
     activeWave: VaultRank | null;

@@ -9,15 +9,24 @@ import type {
   BaseRank,
   CurseId,
   GameObjectiveProgress,
+  HeistGameMutator,
   HeistRunState,
   HeistWingState,
+  HouseRulesMode,
   ObjectiveType,
   PerkId,
   Suit,
+  VaultArchetype,
   VaultCardState,
   VaultRank,
   WingId,
 } from './types';
+import {
+  applyMutatorTargetAdjustment,
+  jitteredTarget,
+  rollGameMutator,
+} from './mutators';
+import { GAME_OBJECTIVE_TARGETS } from './evaluators/evaluatorEngine';
 
 const SUITS: readonly Suit[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 const PERK_RANKS: readonly BaseRank[] = [2, 3, 4, 5, 6];
@@ -80,6 +89,14 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   return arr;
 }
 
+/** All four Video Poker games share one slot: a run never drafts two of them. */
+const VIDEO_POKER_GAME_IDS = new Set([
+  'videopoker',
+  'doubledoublebonus',
+  'tripledoublebonus',
+  'deuceswild',
+]);
+
 function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
   const allGames = Object.values(GAME_REGISTRY);
   const pickedByWing: Record<WingId, string[]> = {
@@ -89,6 +106,14 @@ function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
     diamonds: [],
   };
   const usedGameIds = new Set<string>();
+  let videoPokerDrafted = false;
+
+  const canDraft = (id: string): boolean =>
+    !VIDEO_POKER_GAME_IDS.has(id) || !videoPokerDrafted;
+  const markDrafted = (id: string): void => {
+    usedGameIds.add(id);
+    if (VIDEO_POKER_GAME_IDS.has(id)) videoPokerDrafted = true;
+  };
 
   // Hearts picks exactly two of Baccarat, Roulette and Craps, then fills the
   // remaining three slots from the rest of the Hearts roster.
@@ -114,23 +139,29 @@ function sampleActiveGamesPerWing(rng: () => number): Record<WingId, string[]> {
       wingGames.filter((id) => !PINNED_HEIST_GAME_IDS.has(id)),
       rng,
     );
-    const chosen = [...pinned, ...optionalPool].slice(0, GAMES_PER_WING);
+    const chosen = [];
+    for (const id of [...pinned, ...optionalPool]) {
+      if (chosen.length >= GAMES_PER_WING) break;
+      if (!canDraft(id) || usedGameIds.has(id)) continue;
+      chosen.push(id);
+      markDrafted(id);
+    }
     pickedByWing[wing] = chosen;
-    for (const id of chosen) usedGameIds.add(id);
+    for (const id of chosen) markDrafted(id);
   }
 
   // If any Wing has fewer than GAMES_PER_WING native titles (e.g. hearts has 4),
   // fill its remaining slot(s) from unpicked games across GAME_REGISTRY so total = 20 active games.
   const leftoverPool = shuffleWithRng(
-    allGames.map((g) => g.gameId).filter((id) => !usedGameIds.has(id)),
+    allGames.map((g) => g.gameId).filter((id) => !usedGameIds.has(id) && canDraft(id)),
     rng,
   );
   for (const wing of SUITS) {
     while (pickedByWing[wing].length < GAMES_PER_WING && leftoverPool.length > 0) {
       const extraId = leftoverPool.shift();
-      if (extraId) {
+      if (extraId && canDraft(extraId)) {
         pickedByWing[wing].push(extraId);
-        usedGameIds.add(extraId);
+        markDrafted(extraId);
       }
     }
   }
@@ -348,25 +379,53 @@ function revealInitialCards(cards: BaseDeckCard[], rng: () => number): BaseDeckC
 
 function createInitialGameObjectives(
   activeGamesByWing: Record<WingId, string[]>,
+  rng: () => number,
+  mutators: Record<string, HeistGameMutator>,
 ): Record<string, Record<ObjectiveType, GameObjectiveProgress>> {
   const out: Record<string, Record<ObjectiveType, GameObjectiveProgress>> = {};
   for (const wing of SUITS) {
     for (const gameId of activeGamesByWing[wing]) {
-      out[gameId] = {
-        A: { type: 'A', current: 0, target: 0, streak: 0, completed: false },
-        B: { type: 'B', current: 0, target: 0, streak: 0, completed: false },
-        C: { type: 'C', current: 0, target: 0, streak: 0, completed: false },
-        D: { type: 'D', current: 0, target: 0, streak: 0, completed: false },
-      };
+      const base = GAME_OBJECTIVE_TARGETS[gameId];
+      const mutator = mutators[gameId] ?? null;
+      const entry = {} as Record<ObjectiveType, GameObjectiveProgress>;
+      for (const objType of OBJECTIVE_TYPES) {
+        const baseTarget = base?.[objType] ?? 0;
+        const jittered = jitteredTarget(rng, baseTarget, objType);
+        entry[objType] = {
+          type: objType,
+          current: 0,
+          target: applyMutatorTargetAdjustment(jittered, mutator, objType),
+          streak: 0,
+          completed: false,
+        };
+      }
+      out[gameId] = entry;
     }
   }
   return out;
 }
 
+function rollRunMutators(
+  activeGamesByWing: Record<WingId, string[]>,
+  rng: () => number,
+): Record<string, HeistGameMutator> {
+  const out: Record<string, HeistGameMutator> = {};
+  for (const wing of SUITS) {
+    for (const gameId of activeGamesByWing[wing]) {
+      const rolled = rollGameMutator(rng, gameId);
+      if (rolled) out[gameId] = rolled;
+    }
+  }
+  return out;
+}
+
+const VAULT_ARCHETYPES: readonly VaultArchetype[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+
 function createInitialVaultCards(rng: () => number): VaultCardState[] {
   const cards: VaultCardState[] = [];
   for (const rank of VAULT_RANKS) {
-    const archetypes = shuffleWithRng(OBJECTIVE_TYPES, rng);
+    // Each rank draws 4 of the 7 archetypes, one per suit.
+    const archetypes = shuffleWithRng(VAULT_ARCHETYPES, rng).slice(0, SUITS.length);
     SUITS.forEach((suit, idx) => {
       cards.push({
         id: `${suit}_${rank}`,
@@ -385,7 +444,7 @@ function createInitialVaultCards(rng: () => number): VaultCardState[] {
   return cards;
 }
 
-export function createNewHeistRun(seed?: number): HeistRunState {
+export function createNewHeistRun(seed?: number, houseRulesMode: HouseRulesMode = 'fair'): HeistRunState {
   const resolvedSeed =
     typeof seed === 'number' && Number.isFinite(seed) ? Math.trunc(seed) : Date.now();
   const rng = createMulberry32(resolvedSeed);
@@ -427,9 +486,11 @@ export function createNewHeistRun(seed?: number): HeistRunState {
   }
 
   const baseCards = revealInitialCards(rawBaseCards, rng);
+  const gameMutators = rollRunMutators(activeGamesByWing, rng);
 
   return {
     seed: resolvedSeed,
+    houseRulesMode,
     bankroll: STARTING_BANKROLL,
     activePerks,
     activeCurses,
@@ -437,7 +498,9 @@ export function createNewHeistRun(seed?: number): HeistRunState {
     freeScoutsRemaining: 0,
     wings,
     baseCards,
-    gameObjectives: createInitialGameObjectives(activeGamesByWing),
+    gameObjectives: createInitialGameObjectives(activeGamesByWing, rng, gameMutators),
+    gameMutators,
+    gameRoundsPlayed: {},
     vault: {
       isOpen: false,
       activeWave: null,

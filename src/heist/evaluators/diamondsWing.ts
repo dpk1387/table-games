@@ -2216,6 +2216,9 @@ export const DIAMONDS_WING_OBJECTIVE_TARGETS: Readonly<
   highcardflush: HIGHCARDFLUSH_OBJECTIVE_TARGETS,
   letitride: LETITRIDE_OBJECTIVE_TARGETS,
   videopoker: VIDEOPOKER_OBJECTIVE_TARGETS,
+  doubledoublebonus: VIDEOPOKER_OBJECTIVE_TARGETS,
+  tripledoublebonus: VIDEOPOKER_OBJECTIVE_TARGETS,
+  deuceswild: VIDEOPOKER_OBJECTIVE_TARGETS,
   keno: KENO_OBJECTIVE_TARGETS,
 };
 
@@ -2225,5 +2228,8 @@ export const DIAMONDS_WING_EVALUATORS: Readonly<Record<string, GameEvaluatorFn>>
   highcardflush: highcardflushEvaluator,
   letitride: letitrideEvaluator,
   videopoker: videopokerEvaluator,
+  doubledoublebonus: videopokerEvaluator,
+  tripledoublebonus: videopokerEvaluator,
+  deuceswild: videopokerEvaluator,
   keno: kenoEvaluator,
 };

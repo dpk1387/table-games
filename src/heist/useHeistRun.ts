@@ -18,7 +18,7 @@ import {
 import { adaptGameResultToHeistOutcome } from './roundAdapter';
 import { createNewHeistRun } from './runGenerator';
 import { buyShopItem, type ShopTarget } from './shop';
-import type { CurseId, HeistRunState, PerkId, ShopItemId, WingId } from './types';
+import type { CurseId, HeistRunState, HouseRulesMode, PerkId, ShopItemId, WingId } from './types';
 
 export const HEIST_RUN_STORAGE_KEY = 'heist_run_v1';
 
@@ -43,7 +43,7 @@ export interface WingEffectsSummary {
 
 export interface UseHeistRunResult {
   runState: HeistRunState | null;
-  startNewRun: (seed?: number) => HeistRunState;
+  startNewRun: (seed?: number, houseRulesMode?: HouseRulesMode) => HeistRunState;
   clearRun: () => void;
   markIntroSeen: () => void;
   markInitialTablePicked: () => void;
@@ -314,8 +314,8 @@ export function useHeistRun(): UseHeistRunResult {
   }, []);
 
   const startNewRun = useCallback(
-    (seed?: number): HeistRunState => {
-      const next = createNewHeistRun(seed);
+    (seed?: number, houseRulesMode?: HouseRulesMode): HeistRunState => {
+      const next = createNewHeistRun(seed, houseRulesMode);
       commitState(next);
       return next;
     },
@@ -391,10 +391,47 @@ export function useHeistRun(): UseHeistRunResult {
   );
 
   const recordRound = useCallback(
-    (gameId: string, rawGameResult: unknown): HeistRunState | null => {
+    (
+      gameId: string,
+      rawGameResult: unknown,
+      options?: { byAutoplay?: boolean },
+    ): HeistRunState | null => {
       const current = runStateRef.current;
       if (!current) return null;
       const adapted = adaptGameResultToHeistOutcome(gameId, rawGameResult);
+      if (options?.byAutoplay) adapted.byAutoplay = true;
+      // E (Max-Max): tag rounds where the main bet is at table max and at
+      // least one side bet sits at its defined max. Per-spot wagers are read
+      // from whichever container the adapter produced; when only a side-bet
+      // total exists, the total is compared against the largest spot cap.
+      const mainBetAmount = typeof adapted.mainBet === 'number' ? adapted.mainBet : 0;
+      const sideBetAmount = typeof adapted.sideBet === 'number' ? adapted.sideBet : 0;
+      if (mainBetAmount > 0 && sideBetAmount > 0) {
+        const limits = getEffectiveLimits(current, gameId, mainBetAmount);
+        if (mainBetAmount >= limits.maxBet) {
+          const spotEntries: Array<[string, number]> = [];
+          for (const key of ['sideWagers', 'sideBets', 'bets']) {
+            const bag = adapted[key];
+            if (bag && typeof bag === 'object' && !Array.isArray(bag)) {
+              for (const [spot, v] of Object.entries(bag as Record<string, unknown>)) {
+                if (typeof v === 'number' && Number.isFinite(v)) spotEntries.push([spot, v]);
+              }
+            }
+          }
+          // Each spot counts when it reaches its own defined max; spots with
+          // no named cap in the limits fall back to the largest side cap.
+          const anySpotMaxed =
+            spotEntries.length > 0
+              ? spotEntries.some(([spot, v]) => {
+                  const cap = limits.sideBetSpots[spot] ?? limits.maxSideBet;
+                  return cap > 0 && v >= cap;
+                })
+              : sideBetAmount >= limits.maxSideBet;
+          if (anySpotMaxed && limits.maxSideBet > 0) {
+            adapted.maxMaxRound = true;
+          }
+        }
+      }
       const afterBase = evaluateRound(current, gameId, adapted);
       const next = advanceVaultProgress(afterBase, gameId, adapted);
       return commitState(next);

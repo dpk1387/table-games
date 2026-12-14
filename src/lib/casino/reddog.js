@@ -1,8 +1,8 @@
 // Red Dog — two cards with a gap, then a third card decides whether the gap
-// was worth calling or raising. Aces are low (A=1) and Kings high (K=13).
+// was worth calling or raising. Aces are high (A=14) and Kings next (K=13).
 
 const REDDOG_RANK_VALUES = {
-  A: 1,
+  A: 14,
   2: 2,
   3: 3,
   4: 4,

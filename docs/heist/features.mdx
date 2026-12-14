@@ -5,6 +5,23 @@ description: "Scouting hidden cards, all 7 Perks and 7 Curses, and every Heist-o
 
 House Deck Heist overlays a dedicated tactical interface on top of the casino tables without changing how **Play Solo** or **Challenges** work.
 
+## Run-to-Run Variation: Target Jitter & Mutators
+
+No two runs ask for exactly the same grind:
+
+* **Target jitter:** every objective's target is rolled per run from a seeded spread around its standard value (roughly `0.7x`–`1.4x`, rounded). The same seed always produces the same run, so a shared seed replays identically.
+* **Mutators:** about a third of tables carry one mutator on one objective for the whole run, shown as a fuchsia badge under that objective in the Heist HUD. Rounds that break a mutator still pay out normally — they just earn no credit toward that objective.
+  * **Short Stack** — only rounds wagered at the table minimum count (target cut to `25%`).
+  * **Purist** — rounds with any side bet placed earn no credit.
+  * **Side-Action Table** — a side bet must be placed every round for credit.
+  * **No Aggression** — doubling, raising or switching voids credit for the round.
+  * **Full Send** — credit only on rounds where you double, raise, switch or go to war.
+  * **No Bailouts** — surrendering or folding anywhere in the round voids credit.
+  * **Firm Finish** — no credit when the dealer busts or fails to qualify; beat a standing hand.
+  * **Streak** — progress counts `3` consecutive qualifying rounds as `1` (target cut to a third); a loss resets the streak, pushes and non-qualifying wins leave it alone.
+  * **Cold Start** — only the first `60` rounds played on that table count toward the objective. **Getting out of Cold Start:** there is no way to play around it — once your first `60` rounds on that table are gone, the objective earns no more progress there. The only two escapes are shop items. **Pair Peek** lets you pick the Cold Start objective and try to remove its mutator, but it still has a **`50%`** chance of failing to remove it. **Target Trim** cuts `25%` off all four targets on that table, which only saves the card if you have already banked enough progress that your current progress meets the trimmed target.
+
+
 ## Hidden Cards & Scouting
 
 At the start of a run, **only `7` of the `40` Base cards are revealed** (weighted so at least `4` are Perks across `7` different tables). The other **`33` cards start completely face-down**—their rank, suit, Foreign/Native Wing target, and Perk/Curse effect stay hidden until you either **Scout** them or unlock them.

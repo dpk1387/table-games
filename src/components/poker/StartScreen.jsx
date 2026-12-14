@@ -168,8 +168,8 @@ export default function StartScreen() {
             unlockedBaseCount={heist.unlockedBaseCount}
             totalUnlockedCount={heist.totalUnlockedCount}
             runOutcomeStatus={heist.runOutcomeStatus}
-            onStartNewRun={(seed) => {
-              heist.startNewRun(seed);
+            onStartNewRun={(seed, houseRulesMode) => {
+              heist.startNewRun(seed, houseRulesMode);
               navigate('/heist');
             }}
             onResumeRun={() => navigate('/heist')}

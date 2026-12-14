@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Play, RotateCcw, Spade } from 'lucide-react';
 import { STARTING_BANKROLL } from '../config';
-import type { HeistRunState } from '../types';
+import { heistModeLabel, type HeistRunState, type HouseRulesMode } from '../types';
 import type { HeistRunOutcomeStatus } from '../useHeistRun';
 
 export interface HeistModeLauncherProps {
@@ -9,10 +9,18 @@ export interface HeistModeLauncherProps {
   unlockedBaseCount: number;
   totalUnlockedCount: number;
   runOutcomeStatus: HeistRunOutcomeStatus;
-  onStartNewRun: (seed?: number) => void;
+  onStartNewRun: (seed?: number, houseRulesMode?: HouseRulesMode) => void;
   onResumeRun: () => void;
   onAbandonRun?: () => void;
 }
+
+const HEIST_MODE_OPTIONS: { id: HouseRulesMode; label: string; hint: string }[] = [
+  { id: 'advantage', label: 'Advantage', hint: 'Player-edge rules. Objectives count the same — wins come easier.' },
+  { id: 'fair', label: 'Fair', hint: 'Standard casino rules. The classic Heist run.' },
+  { id: 'unfair', label: 'Unfair', hint: 'Worse payouts and harsher rules. Objectives count the same.' },
+  { id: 'rigged', label: 'Rigged', hint: 'Extreme house edge. For runs that hate you back.' },
+];
+
 
 function parseOptionalSeed(raw: string): number | undefined {
   const trimmed = raw.trim();
@@ -40,6 +48,7 @@ export default function HeistModeLauncher({
   onAbandonRun,
 }: HeistModeLauncherProps) {
   const [seedInput, setSeedInput] = useState('');
+  const [houseRulesMode, setHouseRulesMode] = useState<HouseRulesMode>('fair');
   const [showNewRunForm, setShowNewRunForm] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
 
@@ -51,7 +60,7 @@ export default function HeistModeLauncher({
   const handleLaunchNew = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const parsedSeed = parseOptionalSeed(seedInput);
-    onStartNewRun(parsedSeed);
+    onStartNewRun(parsedSeed, houseRulesMode);
     setShowNewRunForm(false);
     setConfirmAbandon(false);
     setSeedInput('');
@@ -79,7 +88,7 @@ export default function HeistModeLauncher({
         {hasSavedRun && (
           <div className="rounded-xl bg-black/35 border border-amber-500/30 px-3 py-2.5 space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-amber-200/80 font-medium">Saved Run · Seed #{runState.seed}</span>
+              <span className="text-amber-200/80 font-medium">Saved Run · Seed #{runState.seed} · {heistModeLabel(runState.houseRulesMode)} Rules</span>
               <span className="text-white font-bold font-mono tabular-nums">
                 {runState.bankroll.toLocaleString('en-US')}
               </span>
@@ -153,6 +162,30 @@ export default function HeistModeLauncher({
         </div>
       ) : (
         <form onSubmit={handleLaunchNew} className="space-y-2 pt-1">
+          <div>
+            <span className="text-[11px] font-semibold text-amber-200/80">House Rules (locked for the whole run)</span>
+            <div className="grid grid-cols-4 gap-1 mt-1" role="radiogroup" aria-label="House rules mode">
+              {HEIST_MODE_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={houseRulesMode === option.id}
+                  onClick={() => setHouseRulesMode(option.id)}
+                  className={`px-1 py-1.5 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap cursor-pointer ${
+                    houseRulesMode === option.id
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-[#1e2227] text-slate-300 border-[#2a2f37] hover:border-slate-500'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+              {HEIST_MODE_OPTIONS.find((o) => o.id === houseRulesMode)?.hint}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="text"

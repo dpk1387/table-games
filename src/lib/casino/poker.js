@@ -318,8 +318,60 @@ function evaluateLetItRideHand(fiveCards, isUnfairMode = false, isRiggedMode = f
   return { win: false, mult: 0, handName: 'High Card', outcomeLabel: 'LOSS' };
 }
 
-// VIDEO POKER (JACKS OR BETTER / RIGGED QUEENS OR BETTER / ADVANTAGE JOKER WILD) PAYTABLE & EVALUATOR
-function getVpPaytableRows(isUnfairMode = false, isRiggedMode = false) {
+// VIDEO POKER PAYTABLES & EVALUATORS (JACKS OR BETTER / DOUBLE DOUBLE BONUS / TRIPLE DOUBLE BONUS / DEUCES WILD)
+const VP_RANK_VAL = (r) => {
+  if (r === 'A') return 14;
+  if (r === 'K') return 13;
+  if (r === 'Q') return 12;
+  if (r === 'J') return 11;
+  return Number(r) || 0;
+};
+
+function getVpPaytableRows(isUnfairMode = false, isRiggedMode = false, variant = 'jacks', isAdvantage = false) {
+  if (variant === 'deuceswild') {
+    const rows = [
+      { key: 'naturalRoyalFlush', label: 'Natural Royal Flush', perCoin: 250, fiveCoin: 4000 },
+      { key: 'fourDeuces', label: 'Four Deuces', perCoin: isRiggedMode ? 100 : 200, fiveCoin: (isRiggedMode ? 100 : 200) * 5 },
+      { key: 'wildRoyalFlush', label: 'Wild Royal Flush', perCoin: isRiggedMode ? 15 : 25, fiveCoin: (isRiggedMode ? 15 : 25) * 5 },
+      { key: 'fiveOfKind', label: 'Five of a Kind', perCoin: isRiggedMode ? 10 : isUnfairMode ? 15 : 16, fiveCoin: (isRiggedMode ? 10 : isUnfairMode ? 15 : 16) * 5 },
+      { key: 'straightFlush', label: 'Straight Flush', perCoin: isRiggedMode ? 6 : isUnfairMode ? 9 : 10, fiveCoin: (isRiggedMode ? 6 : isUnfairMode ? 9 : 10) * 5 },
+      { key: 'fourKind', label: '4 of a Kind', perCoin: 4, fiveCoin: 20 },
+      { key: 'fullHouse', label: 'Full House', perCoin: isUnfairMode ? 3 : 4, fiveCoin: (isUnfairMode ? 3 : 4) * 5 },
+      { key: 'flush', label: 'Flush', perCoin: isUnfairMode ? 2 : 3, fiveCoin: (isUnfairMode ? 2 : 3) * 5 },
+      { key: 'straight', label: 'Straight', perCoin: isRiggedMode ? 1 : 2, fiveCoin: (isRiggedMode ? 1 : 2) * 5 },
+      { key: 'threeKind', label: '3 of a Kind', perCoin: isRiggedMode ? 0 : 1, fiveCoin: isRiggedMode ? 0 : 5 },
+    ];
+    if (isAdvantage) rows.push({ key: 'pushTwoPair', label: 'Natural Two Pair (Push)', perCoin: 1, fiveCoin: 5 });
+    return rows;
+  }
+  if (variant === 'doubledoublebonus' || variant === 'tripledoublebonus') {
+    const isTriple = variant === 'tripledoublebonus';
+    const fh = isRiggedMode ? 5 : isUnfairMode ? 6 : 9;
+    const fl = isRiggedMode ? 4 : isUnfairMode ? 5 : 6;
+    const st = isRiggedMode ? 3 : 4;
+    const tk = isTriple ? (isRiggedMode ? 1 : 2) : isRiggedMode ? 2 : 3;
+    const acesLow = isTriple ? 800 : isRiggedMode ? 250 : 400;
+    const lowLow = isTriple ? 400 : isRiggedMode ? 100 : 160;
+    const acesLowLabel = isAdvantage ? (isTriple ? '4 Aces + 2–6' : '4 Aces + 2–5') : '4 Aces + 2–4';
+    const lowLowLabel = isAdvantage ? (isTriple ? '4 2s–4s + A–6' : '4 2s–4s + A–5') : '4 2s–4s + A–4';
+    const rows = [
+      { key: 'royalFlush', label: 'Royal Flush', perCoin: 250, fiveCoin: isTriple && isRiggedMode ? 1250 : 4000 },
+      { key: 'straightFlush', label: 'Straight Flush', perCoin: 50, fiveCoin: 250 },
+      { key: 'fourAcesLow', label: acesLowLabel, perCoin: acesLow, fiveCoin: acesLow * 5 },
+      { key: 'fourLowLow', label: lowLowLabel, perCoin: lowLow, fiveCoin: lowLow * 5 },
+      { key: 'fourAces', label: '4 Aces', perCoin: 160, fiveCoin: 800 },
+      { key: 'fourLow', label: '4 2s–4s', perCoin: 80, fiveCoin: 400 },
+      { key: 'fourKind', label: '4 of a Kind (5s–Kings)', perCoin: 50, fiveCoin: 250 },
+      { key: 'fullHouse', label: 'Full House', perCoin: fh, fiveCoin: fh * 5 },
+      { key: 'flush', label: 'Flush', perCoin: fl, fiveCoin: fl * 5 },
+      { key: 'straight', label: 'Straight', perCoin: st, fiveCoin: st * 5 },
+      { key: 'threeKind', label: '3 of a Kind', perCoin: tk, fiveCoin: tk * 5 },
+      { key: 'twoPair', label: 'Two Pair', perCoin: 1, fiveCoin: 5 },
+      { key: 'jacksOrBetter', label: 'Jacks or Better', perCoin: 1, fiveCoin: 5 },
+    ];
+    if (isAdvantage && !isTriple) rows.push({ key: 'pushPair', label: 'Pair of 9s / 10s (Push)', perCoin: 1, fiveCoin: 5 });
+    return rows;
+  }
   const fhPerCoin = isRiggedMode ? 6 : isUnfairMode ? 8 : 9;
   const flPerCoin = isRiggedMode ? 5 : isUnfairMode ? 5 : 6;
   const twoPairPerCoin = isRiggedMode ? 1 : 2;
@@ -336,33 +388,45 @@ function getVpPaytableRows(isUnfairMode = false, isRiggedMode = false) {
   ];
 }
 
-function getVpPayoutCoins(handKey, coins, isUnfairMode = false, isRiggedMode = false) {
+function getVpPayoutCoins(handKey, coins, isUnfairMode = false, isRiggedMode = false, variant = 'jacks', isAdvantage = false) {
   const c = Math.min(5, Math.max(1, Math.round(Number(coins) || 1)));
-  const rows = getVpPaytableRows(isUnfairMode, isRiggedMode);
+  const rows = getVpPaytableRows(isUnfairMode, isRiggedMode, variant, isAdvantage);
   const row = rows.find((r) => r.key === handKey);
   if (!row) return 0;
-  if (handKey === 'royalFlush' && c === 5) return isRiggedMode ? 2000 : 4000;
+  if (c === 5 && row.fiveCoin) return row.fiveCoin;
   return row.perCoin * c;
 }
 
-function evaluateStandardVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
+function vpQuadTier(quadVal, kickerVal, variant, isRiggedMode, isAdvantage) {
+  const isTriple = variant === 'tripledoublebonus';
+  const lowMaxKicker = isAdvantage ? (isTriple ? 6 : 5) : 4;
+  if (quadVal === 14) {
+    const low = kickerVal >= 2 && kickerVal <= lowMaxKicker;
+    return low
+      ? { key: 'fourAcesLow', name: `4 Aces + ${isAdvantage ? (isTriple ? '2–6' : '2–5') : '2–4'}`, perCoin: isTriple ? 800 : isRiggedMode ? 250 : 400 }
+      : { key: 'fourAces', name: '4 Aces', perCoin: 160 };
+  }
+  if (quadVal >= 2 && quadVal <= 4) {
+    const lowKickers = [14, 2, 3, 4, ...(isAdvantage ? (isTriple ? [5, 6] : [5]) : [])];
+    const low = lowKickers.includes(kickerVal);
+    return low
+      ? { key: 'fourLowLow', name: `4 ${quadVal}s + ${isAdvantage ? (isTriple ? 'A–6' : 'A–5') : 'A–4'}`, perCoin: isTriple ? 400 : isRiggedMode ? 100 : 160 }
+      : { key: 'fourLow', name: `4 ${quadVal}s`, perCoin: 80 };
+  }
+  return { key: 'fourKind', name: '4 of a Kind', perCoin: 50 };
+}
+
+function evaluateStandardVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false, opts = {}) {
+  const variant = opts.variant || 'jacks';
+  const isAdvantage = !!opts.isAdvantage;
+  const isBonus = variant === 'doubledoublebonus' || variant === 'tripledoublebonus';
+  const isTriple = variant === 'tripledoublebonus';
   if (!cards || cards.length < 5) {
     return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
   }
-  const getRankVal = (r) => {
-    if (r === 'A') return 14;
-    if (r === 'K') return 13;
-    if (r === 'Q') return 12;
-    if (r === 'J') return 11;
-    return Number(r) || 0;
-  };
-  const enriched = cards.slice(0, 5).map((c) => ({
-    ...c,
-    rankVal: getRankVal(c.rank),
-  }));
+  const enriched = cards.slice(0, 5).map((c) => ({ ...c, rankVal: VP_RANK_VAL(c.rank) }));
   const sortedVals = enriched.map((c) => c.rankVal).sort((a, b) => b - a);
   const allIds = enriched.map((c) => c.id);
-
   const isFlush = enriched.every((c) => c.suit === enriched[0].suit);
   const uniqueVals = new Set(sortedVals);
   let isStraight = false;
@@ -371,87 +435,153 @@ function evaluateStandardVideoPokerHand(cards, isUnfairMode = false, isRiggedMod
     if (sortedVals[0] - sortedVals[4] === 4) {
       isStraight = true;
       if (sortedVals[0] === 14 && sortedVals[4] === 10) isRoyal = true;
-    } else if (
-      sortedVals[0] === 14 &&
-      sortedVals[1] === 5 &&
-      sortedVals[2] === 4 &&
-      sortedVals[3] === 3 &&
-      sortedVals[4] === 2
-    ) {
+    } else if (sortedVals[0] === 14 && sortedVals[1] === 5 && sortedVals[2] === 4 && sortedVals[3] === 3 && sortedVals[4] === 2) {
       isStraight = true;
     }
   }
-
   const counts = {};
-  enriched.forEach((c) => {
-    counts[c.rankVal] = (counts[c.rankVal] || 0) + 1;
-  });
-  const freq = Object.entries(counts)
-    .map(([v, count]) => ({ val: Number(v), count }))
-    .sort((a, b) => b.count - a.count || b.val - a.val);
+  enriched.forEach((c) => { counts[c.rankVal] = (counts[c.rankVal] || 0) + 1; });
+  const freq = Object.entries(counts).map(([v, count]) => ({ val: Number(v), count })).sort((a, b) => b.count - a.count || b.val - a.val);
+  const fhPer = isBonus ? (isRiggedMode ? 5 : isUnfairMode ? 6 : 9) : isRiggedMode ? 6 : isUnfairMode ? 8 : 9;
+  const flPer = isBonus ? (isRiggedMode ? 4 : isUnfairMode ? 5 : 6) : isRiggedMode ? 5 : isUnfairMode ? 5 : 6;
+  const stPer = isBonus && isRiggedMode ? 3 : 4;
+  const tkPer = isBonus ? (isTriple ? (isRiggedMode ? 1 : 2) : isRiggedMode ? 2 : 3) : 3;
 
-  if (isFlush && isRoyal) {
-    return { key: 'royalFlush', name: 'Royal Flush', perCoin: 250, winningCardIds: allIds };
-  }
-  if (isFlush && isStraight) {
-    return { key: 'straightFlush', name: 'Straight Flush', perCoin: 50, winningCardIds: allIds };
-  }
+  if (isFlush && isRoyal) return { key: 'royalFlush', name: 'Royal Flush', perCoin: 250, winningCardIds: allIds };
+  if (isFlush && isStraight) return { key: 'straightFlush', name: 'Straight Flush', perCoin: 50, winningCardIds: allIds };
   if (freq[0].count === 4) {
-    return {
-      key: 'fourKind',
-      name: '4 of a Kind',
-      perCoin: 25,
-      winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-    };
+    const quadIds = enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id);
+    if (isBonus) {
+      const kicker = enriched.find((c) => c.rankVal !== freq[0].val);
+      const tier = vpQuadTier(freq[0].val, kicker ? kicker.rankVal : 0, variant, isRiggedMode, isAdvantage);
+      return { key: tier.key, name: tier.name, perCoin: tier.perCoin, winningCardIds: quadIds };
+    }
+    return { key: 'fourKind', name: '4 of a Kind', perCoin: 25, winningCardIds: quadIds };
   }
   if (freq[0].count === 3 && freq[1]?.count === 2) {
-    return { key: 'fullHouse', name: 'Full House', perCoin: isRiggedMode ? 6 : isUnfairMode ? 8 : 9, winningCardIds: allIds };
+    return { key: 'fullHouse', name: 'Full House', perCoin: fhPer, winningCardIds: allIds };
   }
-  if (isFlush) {
-    return { key: 'flush', name: 'Flush', perCoin: isRiggedMode ? 5 : isUnfairMode ? 5 : 6, winningCardIds: allIds };
-  }
-  if (isStraight) {
-    return { key: 'straight', name: 'Straight', perCoin: 4, winningCardIds: allIds };
-  }
+  if (isFlush) return { key: 'flush', name: 'Flush', perCoin: flPer, winningCardIds: allIds };
+  if (isStraight) return { key: 'straight', name: 'Straight', perCoin: stPer, winningCardIds: allIds };
   if (freq[0].count === 3) {
-    return {
-      key: 'threeKind',
-      name: '3 of a Kind',
-      perCoin: 3,
-      winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-    };
+    return { key: 'threeKind', name: '3 of a Kind', perCoin: tkPer, winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id) };
   }
   if (freq[0].count === 2 && freq[1]?.count === 2) {
     const pairVals = new Set([freq[0].val, freq[1].val]);
-    return {
-      key: 'twoPair',
-      name: 'Two Pair',
-      perCoin: isRiggedMode ? 1 : 2,
-      winningCardIds: enriched.filter((c) => pairVals.has(c.rankVal)).map((c) => c.id),
-    };
+    return { key: 'twoPair', name: 'Two Pair', perCoin: isBonus ? 1 : isRiggedMode ? 1 : 2, winningCardIds: enriched.filter((c) => pairVals.has(c.rankVal)).map((c) => c.id) };
   }
   if (freq[0].count === 2) {
-    const minPairRank = isRiggedMode ? 12 : 11;
-    if (freq[0].val >= minPairRank) {
-      return {
-        key: 'jacksOrBetter',
-        name: isRiggedMode ? 'Queens or Better' : 'Jacks or Better',
-        perCoin: 1,
-        winningCardIds: enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id),
-      };
+    const pairIds = enriched.filter((c) => c.rankVal === freq[0].val).map((c) => c.id);
+    if (isBonus && variant === 'doubledoublebonus' && isAdvantage && (freq[0].val === 9 || freq[0].val === 10)) {
+      return { key: 'pushPair', name: `Pair of ${freq[0].val}s (Push)`, perCoin: 1, winningCardIds: pairIds };
     }
-    return { key: 'lowPair', name: isRiggedMode ? 'Low Pair (2-J)' : 'Low Pair (2-10)', perCoin: 0, winningCardIds: [] };
+    const minPairRank = isRiggedMode && !isBonus ? 12 : 11;
+    if (freq[0].val >= minPairRank) {
+      return { key: 'jacksOrBetter', name: isRiggedMode && !isBonus ? 'Queens or Better' : 'Jacks or Better', perCoin: 1, winningCardIds: pairIds };
+    }
+    return { key: 'lowPair', name: 'Low Pair', perCoin: 0, winningCardIds: [] };
   }
   return { key: 'highCard', name: 'High Card', perCoin: 0, winningCardIds: [] };
 }
 
-function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false) {
+function evaluateDeucesWildHand(cards, isUnfairMode = false, isRiggedMode = false, isAdvantage = false) {
+  if (!cards || cards.length < 5) return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
+  const hand = cards.slice(0, 5);
+  const isWild = (c) => !!c && (c.isJoker || c.rank === 'JOKER' || c.rank === '2');
+  const wilds = hand.filter(isWild);
+  const nat = hand.filter((c) => !isWild(c));
+  const allIds = hand.map((c) => c.id);
+  const vals = nat.map((c) => VP_RANK_VAL(c.rank));
+  const distinctVals = [...new Set(vals)];
+  const sameSuit = nat.every((c) => c.suit === nat[0]?.suit);
+  const counts = {};
+  nat.forEach((c) => { const v = VP_RANK_VAL(c.rank); counts[v] = (counts[v] || 0) + 1; });
+  const freq = Object.entries(counts).map(([v, count]) => ({ val: Number(v), count })).sort((a, b) => b.count - a.count || b.val - a.val);
+  const maxCount = freq[0]?.count || 0;
+  const deuceCount = hand.filter((c) => c.rank === '2').length;
+  const P = {
+    naturalRoyalFlush: { name: 'Natural Royal Flush', perCoin: 250 },
+    fourDeuces: { name: 'Four Deuces', perCoin: isRiggedMode ? 100 : 200 },
+    wildRoyalFlush: { name: 'Wild Royal Flush', perCoin: isRiggedMode ? 15 : 25 },
+    fiveOfKind: { name: 'Five of a Kind', perCoin: isRiggedMode ? 10 : isUnfairMode ? 15 : 16 },
+    straightFlush: { name: 'Straight Flush', perCoin: isRiggedMode ? 6 : isUnfairMode ? 9 : 10 },
+    fourKind: { name: '4 of a Kind', perCoin: 4 },
+    fullHouse: { name: 'Full House', perCoin: isUnfairMode ? 3 : 4 },
+    flush: { name: 'Flush', perCoin: isUnfairMode ? 2 : 3 },
+    straight: { name: 'Straight', perCoin: isRiggedMode ? 1 : 2 },
+    threeKind: { name: '3 of a Kind', perCoin: isRiggedMode ? 0 : 1 },
+  };
+  const make = (key, ids) => ({ key, name: P[key].name, perCoin: P[key].perCoin, winningCardIds: ids || allIds });
+  const inWindow = (valsArr) => {
+    if (new Set(valsArr).size !== valsArr.length) return false;
+    for (let lo = 2; lo <= 10; lo++) {
+      if (valsArr.every((v) => v >= lo && v <= lo + 4)) return true;
+    }
+    return valsArr.every((v) => [14, 5, 4, 3, 2].includes(v));
+  };
+
+  if (deuceCount === 4) return make('fourDeuces');
+  if (wilds.length === 5) return make('fourDeuces');
+
+  if (wilds.length === 0) {
+    const std = evaluateStandardVideoPokerHand(hand, isUnfairMode, isRiggedMode);
+    if (std.key === 'royalFlush') return make('naturalRoyalFlush');
+    if (std.key === 'straightFlush') return make('straightFlush');
+    if (std.key === 'fourKind') return make('fourKind', std.winningCardIds);
+    if (std.key === 'fullHouse') return make('fullHouse');
+    if (std.key === 'flush') return make('flush');
+    if (std.key === 'straight') return make('straight');
+    if (std.key === 'threeKind') return make('threeKind', std.winningCardIds);
+    if (std.key === 'twoPair' && isAdvantage) return { key: 'pushTwoPair', name: 'Natural Two Pair (Push)', perCoin: 1, winningCardIds: std.winningCardIds };
+    return { key: 'none', name: std.name, perCoin: 0, winningCardIds: [] };
+  }
+
+  if (distinctVals.length === 1 && nat.length + wilds.length === 5) return make('fiveOfKind');
+  const royalVals = [10, 11, 12, 13, 14];
+  if (sameSuit && distinctVals.every((v) => royalVals.includes(v)) && distinctVals.length === vals.length) return make('wildRoyalFlush');
+  if (sameSuit && inWindow(vals)) return make('straightFlush');
+  if (maxCount + wilds.length >= 4) {
+    const qv = freq[0].val;
+    return make('fourKind', [...nat.filter((c) => VP_RANK_VAL(c.rank) === qv).map((c) => c.id), ...wilds.map((c) => c.id)]);
+  }
+  // Full house: split wilds between two ranks (natural ranks or one fresh rank).
+  let isFH = false;
+  const rankOptions = [...distinctVals, 99];
+  for (const a of rankOptions) {
+    for (const b of rankOptions) {
+      if (a === b) continue;
+      const ca = counts[a] || 0;
+      const cb = counts[b] || 0;
+      for (let useA = 0; useA <= wilds.length; useA++) {
+        if (ca + useA >= 3 && cb + (wilds.length - useA) >= 2) isFH = true;
+        if (ca + useA >= 2 && cb + (wilds.length - useA) >= 3) isFH = true;
+      }
+    }
+  }
+  if (isFH) return make('fullHouse');
+  if (sameSuit) return make('flush');
+  if (inWindow(vals)) return make('straight');
+  if (maxCount + wilds.length >= 3) {
+    const tv = freq[0].val;
+    return make('threeKind', [...nat.filter((c) => VP_RANK_VAL(c.rank) === tv).map((c) => c.id), ...wilds.map((c) => c.id)]);
+  }
+  return { key: 'none', name: 'No Win', perCoin: 0, winningCardIds: [] };
+}
+
+function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = false, opts = {}) {
+  const variant = opts.variant || 'jacks';
+  const isAdvantage = !!opts.isAdvantage;
   if (!cards || cards.length < 5) {
     return { key: 'none', name: 'No Hand', perCoin: 0, winningCardIds: [] };
   }
+  if (variant === 'deuceswild') return evaluateDeucesWildHand(cards, isUnfairMode, isRiggedMode, isAdvantage);
   const jIdx = cards.slice(0, 5).findIndex((c) => c && (c.isJoker || c.rank === 'JOKER'));
   if (jIdx === -1) {
-    return evaluateStandardVideoPokerHand(cards, isUnfairMode, isRiggedMode);
+    return evaluateStandardVideoPokerHand(cards, isUnfairMode, isRiggedMode, opts);
+  }
+  if (variant !== 'jacks') {
+    // No joker deck in the bonus variants; treat defensively as a plain card.
+    return evaluateStandardVideoPokerHand(cards, isUnfairMode, isRiggedMode, opts);
   }
   const jokerCard = cards[jIdx];
   const others = cards.slice(0, 5).filter((_, idx) => idx !== jIdx);
@@ -466,7 +596,7 @@ function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = fals
       const subCards = cards.slice(0, 5).map((c, idx) =>
         idx === jIdx ? { rank: r, suit: s, id: jokerCard.id } : c
       );
-      const ev = evaluateStandardVideoPokerHand(subCards, isUnfairMode, isRiggedMode);
+      const ev = evaluateStandardVideoPokerHand(subCards, isUnfairMode, isRiggedMode, opts);
       const payScore = ev.perCoin * 100 + (ev.key === 'royalFlush' ? 50 : 0);
       if (!best || payScore > bestScore) {
         best = ev;
@@ -479,4 +609,4 @@ function evaluateVideoPokerHand(cards, isUnfairMode = false, isRiggedMode = fals
 
 // FACE UP PAI GOW POKER (53-CARD DECK WITH SEMI-WILD JOKER & HOUSE WAY)
 
-export { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand };
+export { evaluate7CardPokerHand, evaluate3CardPokerHand, isDealerQualifies3CP, evaluate3CardPairPlus, evaluate3CardSixCardBonus, evaluateMississippiStudHand, evaluateMsThreeCardBonus, evaluateLirThreeCardBonus, evaluateLetItRideHand, getVpPaytableRows, getVpPayoutCoins, evaluateStandardVideoPokerHand, evaluateVideoPokerHand, evaluateDeucesWildHand };

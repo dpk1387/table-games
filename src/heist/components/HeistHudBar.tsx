@@ -13,12 +13,15 @@ import {
   getScoutCost,
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
+import { heistModeLabel } from '../types';
+import { MUTATOR_META } from '../mutators';
 import type {
   BaseDeckCard,
   CurseId,
   HeistRunState,
   ObjectiveType,
   PerkId,
+  VaultArchetype,
   WingId,
 } from '../types';
 import type { WingEffectsSummary } from '../useHeistRun';
@@ -131,23 +134,42 @@ export const CURSE_META: Readonly<Record<CurseId, { name: string; description: s
 };
 
 export const VAULT_ARCHETYPE_META: Readonly<
-  Record<ObjectiveType, { name: string; description: string }>
+  Record<VaultArchetype, { name: string; description: string }>
 > = {
   A: {
     name: 'Accumulation',
-    description: 'Cumulative qualifying wins across any active table.',
+    description:
+      'Accumulative qualifying wins across any table. Autoplay wins do not count; in dealer-qualification games the dealer must qualify.',
   },
   B: {
     name: 'Multi-Table Sweep',
-    description: 'Qualifying wins across distinct casino games.',
+    description:
+      'Score the required number of qualifying wins on each of several distinct games (Q 6×30, K 10×50, A 14×80). Autoplay wins and non-qualifying dealer hands do not count.',
   },
   C: {
     name: 'Rolling Hit Window',
-    description: 'Qualifying wins within your last 10 rounds.',
+    description:
+      'Qualifying wins inside your last 200 rounds (slides with every round; autoplay wins do not count). You must play at least 200 rounds before this card earns progress.',
   },
   D: {
     name: 'Clean Streak',
-    description: 'Consecutive qualifying wins without a loss (pushes preserve streak).',
+    description:
+      'Consecutive main-bet wins without a main-bet loss (pushes preserve the streak; side bets do not count). In Craps the main bet is Pass or Don’t Pass.',
+  },
+  E: {
+    name: 'Max-Max',
+    description:
+      'Rounds fought at full strength: table-max main bet AND at least one side bet at that spot’s defined max, with the round finishing in profit (Q 8, K 12, A 18).',
+  },
+  F: {
+    name: 'Bounce-Back',
+    description:
+      'Win the round right after a main-bet loss — the round itself must finish in profit (Q 10, K 16, A 25).',
+  },
+  G: {
+    name: 'Push Tank',
+    description:
+      'Rounds where the main bet pushes, a side bet wins, and the round still finishes in profit overall (Q 10, K 15, A 20).',
   },
 };
 
@@ -279,6 +301,24 @@ export const GAME_OBJECTIVE_LABELS: Readonly<
     B: 'Hit Full House+',
     C: 'Draw to a paying hand',
     D: 'Win holding one low card',
+  },
+  doubledoublebonus: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
+  },
+  tripledoublebonus: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
+  },
+  deuceswild: {
+    A: 'Hit Two Pair, Trips, Straight, or Flush',
+    B: 'Hit Full House+ (Four of a Kind = 2)',
+    C: 'Convert unmade dealt hand to paying draw',
+    D: 'Break dealt paying pair/Two Pair into Full House+',
   },
   keno: {
     A: 'Win profit on 6+ spot tickets',
@@ -528,6 +568,17 @@ export default function HeistHudBar({
             ·
           </span>
 
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+
+          <span
+            className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200"
+            title="House rules locked in at run creation"
+          >
+            {heistModeLabel(runState.houseRulesMode)} Rules
+          </span>
+
           <div className="flex items-baseline gap-1.5 text-xs font-mono tabular-nums">
             <span className="text-[11px] font-sans font-semibold text-emerald-300/80">
               Rounds
@@ -741,6 +792,11 @@ export default function HeistHudBar({
                   target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
                 const desc =
                   GAME_OBJECTIVE_LABELS[activeGameId]?.[objType] ?? `Objective ${objType}`;
+                const gameMutator = runState.gameMutators?.[activeGameId];
+                const mutatorMeta =
+                  gameMutator?.objective === objType
+                    ? MUTATOR_META[gameMutator.mutatorId]
+                    : undefined;
 
                 return (
                   <div
@@ -763,6 +819,14 @@ export default function HeistHudBar({
                         {prog?.completed ? `Done (${current}/${target})` : `${current}/${target}`}
                       </span>
                     </div>
+                    {mutatorMeta && (
+                      <div
+                        className="inline-flex items-center gap-1 rounded-md border border-fuchsia-500/60 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200"
+                        title={mutatorMeta.description}
+                      >
+                        {mutatorMeta.short}
+                      </div>
+                    )}
                     <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
                       <div
                         className={`h-full transition-all duration-200 ${

@@ -104,20 +104,6 @@ export const CH_RANK_KEYS = [
   ['sf_rf', 'SF/RF', 1],
 ];
 
-export const REDDOG_CHALLENGE_KEYS = [
-  ['1', 'Spread 1', 3],
-  ['2', 'Spread 2', 4],
-  ['3', 'Spread 3', 5],
-  ['4', 'Spread 4', 8],
-  ['5', 'Spread 5', 8],
-  ['6', 'Spread 6', 8],
-  ['7', 'Spread 7', 10],
-  ['8', 'Spread 8', 10],
-  ['9', 'Spread 9', 10],
-  ['10', 'Spread 10', 10],
-  ['11', 'Spread 11', 10],
-  ['trips', '3 of a Kind', 2],
-];
 
 // Caribbean Stud uses standard 5-card ranks 0-9; the sweep stops at Full House.
 export const CARIBBEAN_RANK_KEYS = [
@@ -322,6 +308,7 @@ export function createEmptyChallengeState() {
     warCards: { played: 0, cards: {}, cardsAt: {} },
     warWars: { played: 0, ranks: {}, ranksAt: {} },
     keno: { played: 0, caught: {}, caughtAt: {} },
+    reddog: { played: 0, outcomes: {}, outcomesAt: {} },
     caribbeanstud: { played: 0, ranks: {}, ranksAt: {}, qualifyWins: 0, noQualifyWins: 0 },
     crazy4: { played: 0, ranks: {}, ranksAt: {}, threeXWins: 0, queensUpWins: 0, superBonusWins: 0 },
     djwild: {
@@ -520,6 +507,7 @@ const CHALLENGE_BUCKET_BY_ID = {
   'war-cards': 'warCards',
   'war-wars': 'warWars',
   'keno-catch': 'keno',
+  'reddog-spreads': 'reddog',
   'caribbeanstud-ranks': 'caribbeanstud',
   'crazy4-ranks': 'crazy4',
   'djwild-ranks': 'djwild',
@@ -539,6 +527,7 @@ const GAME_BUCKETS = {
   sicbo: ['sicbo'],
   keno: ['keno'],
   casinowar: ['warCards', 'warWars'],
+  reddog: ['reddog'],
   highcardflush: ['hcf'],
   videopoker: ['videopoker'],
   craps: ['crapsPoints', 'crapsCombos'],
@@ -774,6 +763,37 @@ export function recordCasinoWarHand(
   return { ...state, warCards: w };
 }
 
+/**
+ * Red Dog: winning hands with a raise across spreads 1-11, plus Three of a Kind payouts.
+ */
+export function recordReddogHand(
+  state,
+  { outcome = '', spread = null, pair = false, raised = 0, challengeId = null } = {}
+) {
+  if (challengeId && challengeId !== 'reddog-spreads') return state;
+  const r = cloneBucket(state.reddog || { played: 0, outcomes: {}, outcomesAt: {} });
+  r.played += 1;
+  if (outcome === 'win') {
+    if (pair) {
+      bump(r.outcomes, 'trips');
+      if ((r.outcomes['trips'] || 0) >= 3 && r.outcomesAt['trips'] == null) {
+        r.outcomesAt['trips'] = r.played;
+      }
+    } else if (Number(raised) > 0 && spread !== null) {
+      const sp = Number(spread);
+      if (sp >= 1 && sp <= 11) {
+        const key = String(sp);
+        bump(r.outcomes, key);
+        const target = REDDOG_CHALLENGE_KEYS.find(([k]) => k === key)?.[2] || 1;
+        if ((r.outcomes[key] || 0) >= target && r.outcomesAt[key] == null) {
+          r.outcomesAt[key] = r.played;
+        }
+      }
+    }
+  }
+  return { ...state, reddog: r };
+}
+
 export function recordVideoPokerHand(state, { quadRank = null, challengeId = null } = {}) {
   if (challengeId && challengeId !== 'vp-quads') return state;
   const v = cloneBucket(state.videopoker);
@@ -949,37 +969,6 @@ export function recordCasinoHoldemHand(
     }
   }
   return { ...state, casinoholdem: c };
-}
-
-/**
- * Red Dog: winning hands with a raise across spreads 1-11, plus Three of a Kind payouts.
- */
-export function recordReddogHand(
-  state,
-  { outcome = '', spread = null, pair = false, raised = 0, challengeId = null } = {}
-) {
-  if (challengeId && challengeId !== 'reddog-spreads') return state;
-  const r = cloneBucket(state.reddog);
-  r.played += 1;
-  if (outcome === 'win') {
-    if (pair) {
-      bump(r.outcomes, 'trips');
-      if ((r.outcomes['trips'] || 0) >= 2 && r.outcomesAt['trips'] == null) {
-        r.outcomesAt['trips'] = r.played;
-      }
-    } else if (Number(raised) > 0 && spread !== null) {
-      const sp = Number(spread);
-      if (sp >= 1 && sp <= 11) {
-        const key = String(sp);
-        bump(r.outcomes, key);
-        const target = REDDOG_CHALLENGE_KEYS.find(([k]) => k === key)?.[2] || 1;
-        if ((r.outcomes[key] || 0) >= target && r.outcomesAt[key] == null) {
-          r.outcomesAt[key] = r.played;
-        }
-      }
-    }
-  }
-  return { ...state, reddog: r };
 }
 
 /**
@@ -1249,6 +1238,21 @@ function bestFor(state, id, unit) {
   return { text: `${best.progress}/${best.total} progress`, won: false, value: best.progress };
 }
 
+export const REDDOG_CHALLENGE_KEYS = [
+  ['1', 'Spread 1', 3],
+  ['2', 'Spread 2', 4],
+  ['3', 'Spread 3', 6],
+  ['4', 'Spread 4', 8],
+  ['5', 'Spread 5', 10],
+  ['6', 'Spread 6', 12],
+  ['7', 'Spread 7', 10],
+  ['8', 'Spread 8', 8],
+  ['9', 'Spread 9', 6],
+  ['10', 'Spread 10', 4],
+  ['11', 'Spread 11', 3],
+  ['trips', '3 of a Kind', 3],
+];
+
 export function getChallengeGroups(state) {
   const s = mergeState(state);
   const bjTotalsDone = countKeys(s.bjTotals.hard, HARD_TOTALS) + countKeys(s.bjTotals.soft, SOFT_TOTALS);
@@ -1257,6 +1261,7 @@ export function getChallengeGroups(state) {
   const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TWO_CARD_TOTALS) + countKeys(s.baccarat.three, BACCARAT_THREE_CARD_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
+  const reddogDone = REDDOG_CHALLENGE_KEYS.reduce((sum, [k, , target]) => sum + Math.min(target, s.reddog.outcomes[k] || 0), 0);
   const warCardsDone = WAR_DISTINCT_CARDS.filter((c) => s.warCards.cards[c.key]).length;
   const warWarsDone = countKeys(s.warWars.ranks, WAR_ALL_RANKS);
   const vpDone = countKeys(s.videopoker.ranks, VP_RANKS);
@@ -1319,7 +1324,6 @@ export function getChallengeGroups(state) {
   const hcfDone = hcfFlushDone + hcfFlushBonusDone + hcfSfBonusDone;
 
   const chRanksDone = CH_RANK_KEYS.reduce((n, [k, , target]) => n + Math.min(target, s.casinoholdem.ranks[k] || 0), 0);
-  const reddogDone = REDDOG_CHALLENGE_KEYS.reduce((n, [k, , target]) => n + Math.min(target, s.reddog.outcomes[k] || 0), 0);
 
   const cspRanksDone = CARIBBEAN_RANK_KEYS.filter(([k]) => s.caribbeanstud.ranks[k]).length;
   const cspNoQualify = Math.min(25, s.caribbeanstud.noQualifyWins || 0);
@@ -1971,11 +1975,11 @@ export function getChallengeGroups(state) {
           accent: 'rose',
           bankrollUnits: 175,
           name: 'Spread Master',
-          detail: 'Make a raise and win with each spread 7–11 (10x), 4–6 (8x), 3 (5x), 2 (4x), 1 (3x), and land 2 Three of a Kind payouts.',
+          detail: 'Make a raise and win with each spread 1 & 11 (3x), 2 & 10 (4x), 3 & 9 (6x), 4 & 8 (8x), 5 & 7 (10x), 6 (12x), and land 3 Three of a Kind payouts.',
           unit: 'rounds',
           played: s.reddog.played,
           done: reddogDone,
-          total: 88,
+          total: 77,
           keys: keyList(
             REDDOG_CHALLENGE_KEYS.map(([k, label, target]) => [
               k,
