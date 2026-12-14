@@ -314,7 +314,11 @@ export function buyShopItem(
     case 'polarity_reveal': {
       const wing = target.wingId;
       if (!wing) return { state, messages: [] };
-      const affected = faceDownCards(state).filter((c) => c.targetWing === wing);
+      // A wing's face-down cards are everything the drawer shows under that wing:
+// native cards targeting it plus foreign cards hosted on its tables.
+      const affected = faceDownCards(state).filter(
+        (c) => c.targetWing === wing || GAME_REGISTRY[c.hostedOnGameId]?.wing === wing,
+      );
       if (affected.length === 0) return { state, messages: [] };
       const ids = new Set(affected.map((c) => c.id));
       const next = applyPurchase(state, itemId, {
