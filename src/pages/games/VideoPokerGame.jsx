@@ -5,24 +5,32 @@ import { evaluateVideoPokerHand, getVpPaytableRows } from '@/lib/casino/poker';
 import { Play } from 'lucide-react';
 
 export default function VideoPokerGame({ ctx }) {
-  const { bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage } = ctx;
+  const { bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage, vpVariant = 'jacks' } = ctx;
 
   return (
         /* ============================================================== */
         /* GAME VIEW 7: VIDEO POKER (JACKS OR BETTER) MACHINE             */
         /* ============================================================== */
         (() => {
-          const paytableRows = getVpPaytableRows(isUnfair, isRigged);
+          const VP_THEMES = {
+            jacks: { frame: 'from-[#12163b] via-[#0c0f29] to-[#07081a]', border: 'border-[#252b69]', panel: 'bg-[#07091e] border-indigo-600/60', accent: 'text-indigo-300', headBorder: 'border-indigo-800/80', divide: 'divide-indigo-900/40', chip: 'bg-[#111642] hover:bg-[#19205e] text-indigo-100 border-indigo-700', chipMax: 'bg-indigo-800 hover:bg-indigo-700', chipBadge: 'text-indigo-300 bg-indigo-950/90 border-indigo-700/60', meta: 'text-indigo-200', info: 'bg-indigo-950/90 border-indigo-500/60 text-indigo-200', winBg: 'from-indigo-950 via-[#191d4f] to-indigo-950' },
+            doubledoublebonus: { frame: 'from-[#2b1408] via-[#1d0d05] to-[#120702]', border: 'border-[#6b3a16]', panel: 'bg-[#170b04] border-amber-700/60', accent: 'text-amber-300', headBorder: 'border-amber-900/80', divide: 'divide-amber-900/40', chip: 'bg-[#2a1608] hover:bg-[#3d2010] text-amber-100 border-amber-800', chipMax: 'bg-amber-900 hover:bg-amber-800', chipBadge: 'text-amber-300 bg-[#241105]/90 border-amber-800/60', meta: 'text-amber-200', info: 'bg-[#241105]/90 border-amber-500/60 text-amber-200', winBg: 'from-[#241105] via-[#3d1e08] to-[#241105]' },
+            tripledoublebonus: { frame: 'from-[#26082e] via-[#18051d] to-[#0e0211]', border: 'border-[#5b1669]', panel: 'bg-[#14031a] border-fuchsia-700/60', accent: 'text-fuchsia-300', headBorder: 'border-fuchsia-900/80', divide: 'divide-fuchsia-900/40', chip: 'bg-[#220830] hover:bg-[#320d47] text-fuchsia-100 border-fuchsia-800', chipMax: 'bg-fuchsia-900 hover:bg-fuchsia-800', chipBadge: 'text-fuchsia-300 bg-[#1d0426]/90 border-fuchsia-800/60', meta: 'text-fuchsia-200', info: 'bg-[#1d0426]/90 border-fuchsia-500/60 text-fuchsia-200', winBg: 'from-[#1d0426] via-[#380d4a] to-[#1d0426]' },
+            deuceswild: { frame: 'from-[#04251c] via-[#02170f] to-[#010d08]', border: 'border-[#0f5b40]', panel: 'bg-[#02120b] border-emerald-600/60', accent: 'text-emerald-300', headBorder: 'border-emerald-900/80', divide: 'divide-emerald-900/40', chip: 'bg-[#052e20] hover:bg-[#07402c] text-emerald-100 border-emerald-800', chipMax: 'bg-emerald-900 hover:bg-emerald-800', chipBadge: 'text-emerald-300 bg-[#02140d]/90 border-emerald-700/60', meta: 'text-emerald-200', info: 'bg-[#02140d]/90 border-emerald-500/60 text-emerald-200', winBg: 'from-[#02140d] via-[#063526] to-[#02140d]' },
+          };
+          const theme = VP_THEMES[vpVariant] || VP_THEMES.jacks;
+          const isHoldStage = vpStage === 'hold' || vpStage === 'redraw';
+          const paytableRows = getVpPaytableRows(isUnfair, isRigged, vpVariant, isAdvantage);
           const activeCoins = Math.min(5, Math.max(1, Math.round(vpCoins)));
           const totalWager = activeCoins * currentVpTier.coinValue;
           const liveEval = vpHand.length === 5 && vpHand.every((c) => !c.hidden)
-            ? evaluateVideoPokerHand(vpHand, isUnfair, isRigged)
+            ? evaluateVideoPokerHand(vpHand, isUnfair, isRigged, { variant: vpVariant, isAdvantage })
             : null;
           const winningKey = vpStage === 'settled' && vpResultBanner ? vpResultBanner.handKey : null;
           const winningIdSet = new Set(vpStage === 'settled' && vpResultBanner ? vpResultBanner.winningCardIds : []);
 
           return (
-            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#12163b] via-[#0c0f29] to-[#07081a] border-4 sm:border-8 border-[#252b69] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden text-white font-sans">
+            <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b ${theme.frame} border-4 sm:border-8 ${theme.border} shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden text-white font-sans">
 
               {/* ERROR BANNER */}
               {vpError && (
@@ -32,24 +40,24 @@ export default function VideoPokerGame({ ctx }) {
               )}
 
               {/* PAYTABLE DISPLAY (ALL PAYOUTS FOR 1) */}
-              <div className="bg-[#07091e] border-2 border-indigo-600/60 rounded-2xl p-2 sm:p-3.5 shadow-xl z-10">
+              <div className="border-2 ${theme.panel} rounded-2xl p-2 sm:p-3.5 shadow-xl z-10">
                 <div className="flex items-center justify-between mb-2 gap-1.5 flex-wrap">
                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                     <span className="text-[11px] sm:text-sm font-black text-amber-300 uppercase tracking-wider">
-                      {isAdvantage ? 'Jacks or Better + Joker' : isRigged ? 'Queens or Better (6/5)' : `Jacks or Better (${isUnfair ? '8/5' : '9/6'})`}
+                      {vpVariant === 'deuceswild' ? `Deuces Wild${isAdvantage ? ' + Joker' : ''}` : vpVariant === 'doubledoublebonus' ? 'Double Double Bonus' : vpVariant === 'tripledoublebonus' ? 'Triple Double Bonus' : isAdvantage ? 'Jacks or Better + Joker' : isRigged ? 'Queens or Better (6/5)' : `Jacks or Better (${isUnfair ? '8/5' : '9/6'})`}
                     </span>
-                    <span className="text-[9px] sm:text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 sm:px-2 py-0.5 rounded border border-indigo-700/60">
+                    <span className="text-[9px] sm:text-[10px] font-mono font-bold px-1.5 sm:px-2 py-0.5 rounded border ${theme.chipBadge}">
                       FOR 1 (Coins)
                     </span>
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-indigo-200 flex items-center gap-2 sm:gap-3 tabular-nums">
+                  <div className="text-[10px] sm:text-[11px] font-mono ${theme.meta} flex items-center gap-2 sm:gap-3 tabular-nums">
                     <span>Coin: <strong className="text-amber-300">{money(currentVpTier.coinValue)}</strong></span>
                     <span>Bet: <strong className="text-amber-300">{money(totalWager)}</strong></span>
                   </div>
                 </div>
 
                 <div className="w-full text-[10px] sm:text-xs font-mono tabular-nums">
-                  <div className="grid grid-cols-[minmax(0,2.1fr)_repeat(4,minmax(0,0.75fr))_minmax(0,1.25fr)] gap-x-0.5 sm:gap-x-1.5 items-center border-b border-indigo-800/80 pb-1 text-[9px] sm:text-[11px] font-black text-indigo-300">
+                  <div className="grid grid-cols-[minmax(0,2.1fr)_repeat(4,minmax(0,0.75fr))_minmax(0,1.25fr)] gap-x-0.5 sm:gap-x-1.5 items-center border-b ${theme.headBorder} pb-1 text-[9px] sm:text-[11px] font-black ${theme.accent}">
                     <span className="font-sans uppercase truncate">Hand</span>
                     {[1, 2, 3, 4, 5].map((col) => {
                       const isColActive = activeCoins === col;
@@ -57,7 +65,7 @@ export default function VideoPokerGame({ ctx }) {
                         <button
                           key={`vp-col-${col}`}
                           type="button"
-                          disabled={vpDealing || vpStage === 'hold' || col * currentVpTier.coinValue > bankroll}
+                          disabled={vpDealing || isHoldStage || col * currentVpTier.coinValue > bankroll}
                           onClick={() => handleSelectVpCoins(col)}
                           className={`py-0.5 px-1 sm:px-1.5 rounded text-right transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap ${
                             isColActive
@@ -81,7 +89,7 @@ export default function VideoPokerGame({ ctx }) {
                     })}
                   </div>
 
-                  <div className="divide-y divide-indigo-900/40">
+                  <div className="divide-y ${theme.divide}">
                     {paytableRows.map((row) => {
                       const isRowWin = winningKey === row.key;
                       return (
@@ -129,7 +137,7 @@ export default function VideoPokerGame({ ctx }) {
                   <div
                     className={`w-full max-w-2xl px-4 py-2 rounded-2xl border-2 shadow-xl flex items-center justify-between gap-3 flex-wrap text-xs sm:text-sm ${
                       vpResultBanner.payoutCoins > 0
-                        ? 'bg-gradient-to-r from-indigo-950 via-[#191d4f] to-indigo-950 border-amber-400'
+                        ? `bg-gradient-to-r ${theme.winBg} border-amber-400`
                         : 'bg-[#120b24] border-rose-500/70'
                     }`}
                   >
@@ -138,7 +146,7 @@ export default function VideoPokerGame({ ctx }) {
                         {vpResultBanner.payoutCoins > 0 ? `🏆 ${vpResultBanner.handName}` : vpResultBanner.handName}
                       </span>
                       {vpResultBanner.payoutCoins > 0 && (
-                        <span className="text-[11px] font-mono text-indigo-200">
+                        <span className="text-[11px] font-mono ${theme.meta}">
                           Pays {money(vpResultBanner.payoutCoins)} coin{vpResultBanner.payoutCoins > 1 ? 's' : ''} ({money(vpResultBanner.totalReturn)} returned)
                         </span>
                       )}
@@ -159,9 +167,13 @@ export default function VideoPokerGame({ ctx }) {
                         : '0 (Push)'}
                     </span>
                   </div>
-                ) : vpStage === 'hold' ? (
+                ) : vpStage === 'redraw' ? (
+                  <span className="px-3 py-1 rounded-xl bg-amber-400/20 border border-amber-400 text-xs font-black text-amber-300">
+                    Second chance — hold the cards you keep, then Redraw 1 Card
+                  </span>
+                ) : isHoldStage ? (
                   <div className="flex items-center gap-2 flex-wrap justify-center">
-                    <span className="px-3 py-1 rounded-xl bg-indigo-950/90 border border-indigo-500/60 text-xs font-bold text-indigo-200">
+                    <span className="px-3 py-1 rounded-xl border text-xs font-bold ${theme.info}">
                       <span className="sm:hidden">Tap cards to HOLD, then tap DRAW</span><span className="hidden sm:inline">Tap cards (or press 1–5) to HOLD, then press DRAW</span>
                     </span>
                     {liveEval && liveEval.perCoin > 0 && (
@@ -171,7 +183,7 @@ export default function VideoPokerGame({ ctx }) {
                     )}
                   </div>
                 ) : (
-                  <span className="text-xs font-bold text-indigo-300/90">
+                  <span className="text-xs font-bold ${theme.accent}">
                     Select 1 to 5 coins and press Deal<Key>Enter</Key>
                   </span>
                 )}
@@ -181,9 +193,9 @@ export default function VideoPokerGame({ ctx }) {
               <div className="grid grid-cols-5 justify-items-center gap-1.5 sm:flex sm:items-center sm:justify-center sm:gap-4 my-1 z-10">
                 {[0, 1, 2, 3, 4].map((idx) => {
                   const card = vpHand[idx] || { hidden: true };
-                  const isHeld = vpStage === 'hold' && vpHeld[idx];
+                  const isHeld = isHoldStage && vpHeld[idx];
                   const isWinHighlight = winningIdSet.has(card.id);
-                  const canToggle = vpStage === 'hold' && !vpDealing && !card.hidden;
+                  const canToggle = isHoldStage && !vpDealing && !card.hidden;
 
                   return (
                     <button
@@ -201,7 +213,7 @@ export default function VideoPokerGame({ ctx }) {
                             HELD
                           </span>
                         ) : vpStage === 'hold' ? (
-                          <span className="text-[10px] font-mono font-bold text-indigo-300/70">
+                          <span className="text-[10px] font-mono font-bold ${theme.accent}">
                             [{idx + 1}]
                           </span>
                         ) : null}
@@ -224,14 +236,14 @@ export default function VideoPokerGame({ ctx }) {
               </div>
 
               {/* BOTTOM CONTROLS: 5 COIN BUTTONS + DEAL / DRAW */}
-              <div className="bg-[#07091e] p-2.5 sm:p-3 rounded-2xl border border-indigo-700/70 flex flex-wrap items-center justify-between gap-2.5 z-10">
+              <div className="p-2.5 sm:p-3 rounded-2xl border ${theme.panel} flex flex-wrap items-center justify-between gap-2.5 z-10">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-black text-indigo-300 uppercase mr-1">Coins:</span>
+                  <span className="text-[11px] font-black uppercase mr-1 ${theme.accent}">Coins:</span>
                   {[1, 2, 3, 4, 5].map((coinNum) => {
                     const isMaxBtn = coinNum === 5;
                     const isSelected = activeCoins === coinNum;
                     const cost = coinNum * currentVpTier.coinValue;
-                    const isDisabled = vpDealing || vpStage === 'hold' || cost > bankroll;
+                    const isDisabled = vpDealing || isHoldStage || cost > bankroll;
                     return (
                       <button
                         key={`vp-coin-btn-${coinNum}`}
@@ -242,22 +254,23 @@ export default function VideoPokerGame({ ctx }) {
                           isSelected
                             ? 'bg-amber-400 text-black ring-2 ring-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.5)]'
                             : isMaxBtn
-                            ? 'bg-indigo-800 hover:bg-indigo-700 text-amber-300 border border-amber-400/60'
-                            : 'bg-[#111642] hover:bg-[#19205e] text-indigo-100 border border-indigo-700'
+                            ? `${theme.chipMax} text-amber-300 border border-amber-400/60`
+                            : `${theme.chip} border`
                         }`}
                       >
                         {isMaxBtn ? '5 (MAX)' : `${coinNum}`}
                       </button>
                     );
                   })}
-                  <span className="ml-2 text-xs font-mono text-indigo-200">
+                  <span className="ml-2 text-xs font-mono ${theme.meta}">
                     Total Wager: <strong className="text-amber-300">{money(totalWager)}</strong>
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 ml-auto">
-                  {vpStage === 'hold' ? (
+                  {isHoldStage ? (
                     <>
+                      {vpStage === 'hold' && (
                       <button
                         type="button"
                         onClick={handleClearVpHolds}
@@ -266,14 +279,15 @@ export default function VideoPokerGame({ ctx }) {
                       >
                         Clear Holds
                       </button>
+                      )}
                       <button
                         type="button"
-                        onClick={handleDrawVp}
+                        onClick={() => handleDrawVp(vpStage === 'redraw')}
                         disabled={vpDealing}
                         className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-50 text-slate-950 font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                       >
                         <Play size={14} />
-                        <span>{vpDealing ? 'Drawing...' : <>Draw<Key>Enter</Key></>}</span>
+                        <span>{vpDealing ? 'Drawing...' : vpStage === 'redraw' ? <>Redraw 1 Card<Key>Enter</Key></> : <>Draw<Key>Enter</Key></>}</span>
                       </button>
                     </>
                   ) : (

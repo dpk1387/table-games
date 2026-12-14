@@ -65,6 +65,7 @@ import {
   recordSicBoRoll,
   recordKenoTicket,
   recordCasinoWarHand,
+  recordReddogRound,
   recordVideoPokerHand,
   recordUthHand,
   recordCrapsPointRoll,
@@ -1442,13 +1443,15 @@ export default function CasinoGames() {
   const currentReddogTier = REDDOG_TABLE_TIERS.find((t) => t.id === tcpTierId) || REDDOG_TABLE_TIERS[0];
 
   // Every amount displayed at a table is formatted for that table's stake tier.
+  const vpVariant = activeGame === 'doubledoublebonus' ? 'doubledoublebonus' : activeGame === 'tripledoublebonus' ? 'tripledoublebonus' : activeGame === 'deuceswild' ? 'deuceswild' : 'jacks';
+  const isVpGame = ['videopoker', 'doubledoublebonus', 'tripledoublebonus', 'deuceswild'].includes(activeGame);
   const activeTier =
     activeGame === 'roulette' ? currentRouletteTier
     : activeGame === 'baccarat' ? currentBaccaratTier
     : activeGame === 'craps' ? currentCrapsTier
     : activeGame === 'ultimateth' ? currentUthTier
     : activeGame === 'threecard' ? currentTcpTier
-    : activeGame === 'videopoker' ? currentVpTier
+    : isVpGame ? currentVpTier
     : activeGame === 'paigow' ? currentPgTier
     : activeGame === 'mississippistud' ? currentMsTier
     : activeGame === 'sicbo' ? currentSicboTier
@@ -5035,12 +5038,13 @@ export default function CasinoGames() {
   };
 
   const handleToggleVpHold = (idx) => {
-    if (vpDealing || vpStage !== 'hold') return;
+    if (vpDealing && vpStage !== 'hold' && vpStage !== 'redraw') return;
+    if (vpStage !== 'hold' && vpStage !== 'redraw') return;
     setVpHeld((prev) => prev.map((val, i) => (i === idx ? !val : val)));
   };
 
   const handleClearVpHolds = () => {
-    if (vpDealing || vpStage !== 'hold') return;
+    if (vpStage !== 'hold') return;
     setVpHeld([false, false, false, false, false]);
   };
 
@@ -5061,7 +5065,7 @@ export default function CasinoGames() {
     vpStartBankrollRef.current = bankroll;
 
     // Standard 52-card deck (53 cards w/ Joker in Advantage Mode): remove dealt cards so discards cannot reappear
-    const fullDeck = create1DeckShoe(isAdvantage);
+    const fullDeck = create1DeckShoe(isAdvantage && (vpVariant === 'jacks' || vpVariant === 'deuceswild'));
     const dealt = fullDeck.slice(0, 5);
     const dealtKeys = new Set(dealt.map((c) => `${c.rank}-${c.suit}`));
     const remaining = fullDeck.slice(5).filter((c) => !dealtKeys.has(`${c.rank}-${c.suit}`));
@@ -5080,31 +5084,40 @@ export default function CasinoGames() {
     });
   };
 
-  const handleDrawVp = () => {
-    if (vpDealing || vpStage !== 'hold' || vpHand.length !== 5) return;
+  const handleDrawVp = (isRedraw = false) => {
+    const stageOk = isRedraw ? vpStage === 'redraw' : vpStage === 'hold';
+    if (vpDealing || !stageOk || vpHand.length !== 5) return;
     clearVpTimeouts();
     setVpDealing(true);
     setVpError('');
-    const dealtBeforeDraw = [...vpHand];
+    const sourceHand = [...vpHand];
+    const heldSnapshot = isRedraw ? vpHeld : vpHeld;
+    if (isRedraw && heldSnapshot.filter(Boolean).length !== 4) {
+      setVpDealing(false);
+      setVpError('Second chance replaces exactly one card — hold four cards and leave one open.');
+      return;
+    }
 
-    // Strictly draw from the remaining 47 cards, excluding all 5 originally dealt cards
-    const dealtKeys = vpDealtKeysRef.current || new Set();
-    const safePool = (vpDeckRef.current || []).filter((c) => !dealtKeys.has(`${c.rank}-${c.suit}`));
+    // Strictly draw from the remaining deck, excluding every card already seen this hand
+    const seenKeys = vpDealtKeysRef.current || new Set();
+    const safePool = (vpDeckRef.current || []).filter((c) => !seenKeys.has(`${c.rank}-${c.suit}`));
     let drawCursor = 0;
     const replacedIndices = [];
-    const finalHand = vpHand.map((card, idx) => {
-      if (vpHeld[idx]) return card;
+    const finalHand = sourceHand.map((card, idx) => {
+      if (heldSnapshot[idx]) return card;
       replacedIndices.push(idx);
       const nextCard = safePool[drawCursor];
       drawCursor += 1;
       return nextCard || card;
     });
     vpDeckRef.current = safePool.slice(drawCursor);
+    finalHand.forEach((c) => { if (c) seenKeys.add(`${c.rank}-${c.suit}`); });
+    vpDealtKeysRef.current = seenKeys;
 
     const activeCoins = Math.min(5, Math.max(1, Math.round(vpCoins)));
     const wager = activeCoins * currentVpTier.coinValue;
-    const handEval = evaluateVideoPokerHand(finalHand, isUnfair, isRigged);
-    const payoutCoins = getVpPayoutCoins(handEval.key, activeCoins, isUnfair, isRigged);
+    const handEval = evaluateVideoPokerHand(finalHand, isUnfair, isRigged, { variant: vpVariant, isAdvantage });
+    const payoutCoins = getVpPayoutCoins(handEval.key, activeCoins, isUnfair, isRigged, vpVariant, isAdvantage);
     const totalReturn = Math.round(payoutCoins * currentVpTier.coinValue);
     const netProfit = Math.round(totalReturn - wager);
 
@@ -5123,8 +5136,7 @@ export default function CasinoGames() {
         type: netProfit > 0 ? 'win' : netProfit === 0 && payoutCoins > 0 ? 'push' : 'loss',
       });
 
-      // CHALLENGES: which rank made four of a kind (the joker takes the majority rank)
-      {
+      if (activeGame === 'videopoker') {
         let quadRank = null;
         if (handEval.key === 'fourKind') {
           const counts = {};
@@ -5145,16 +5157,16 @@ export default function CasinoGames() {
         incrementRound: true,
         mainNetDelta: netProfit,
         sideNetDelta: 0,
-        gameKey: 'videopoker',
+        gameKey: activeGame,
       });
-      if (heistMode) {
+      if (heistMode && activeGame === 'videopoker') {
         heist.recordRound('videopoker', {
           wager,
           coins: activeCoins,
           coinValue: currentVpTier.coinValue,
           finalHand,
-          initialHand: dealtBeforeDraw,
-          held: vpHeld,
+          initialHand: sourceHand,
+          held: heldSnapshot,
           handEval,
           payoutCoins,
           totalReturn,
@@ -5166,13 +5178,61 @@ export default function CasinoGames() {
       }
     };
 
-    if (replacedIndices.length === 0) {
+    // Advantage second chances: Double Double Bonus redraws one card after a missed
+    // 4-to-a-straight/flush/straight-flush/royal draw; Triple Double Bonus re-deals
+    // one card after a dealt two pair misses its full-house draw. No money moves yet.
+    const missed = handEval.perCoin === 0;
+    let secondChance = false;
+    if (!isRedraw && isAdvantage && missed) {
+      if (vpVariant === 'doubledoublebonus') {
+        const heldCards = sourceHand.filter((_, i) => heldSnapshot[i]);
+        if (heldCards.length === 4) {
+          const rv = (r) => ({ '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13, A: 14 }[r]);
+          const vals = heldCards.map((c) => rv(c.rank)).sort((a, b) => a - b);
+          const sameSuit = heldCards.every((c) => c.suit === heldCards[0].suit);
+          const span = vals[vals.length - 1] - vals[0];
+          const straightDraw = span <= 4 && new Set(vals).size === 4;
+          secondChance = sameSuit || straightDraw;
+        }
+      } else if (vpVariant === 'tripledoublebonus') {
+        const counts = {};
+        sourceHand.forEach((c) => { counts[c.rank] = (counts[c.rank] || 0) + 1; });
+        secondChance = Object.values(counts).filter((n) => n === 2).length === 2;
+      }
+    }
+
+    const finishDraw = () => {
+      if (secondChance) {
+        const openIdx = replacedIndices.length === 1 ? replacedIndices[0] : replacedIndices[0];
+        setVpHeld(finalHand.map((_, i) => i !== openIdx));
+        setVpDealing(false);
+        setVpStage('redraw');
+        setVpResultBanner({
+          handKey: handEval.key,
+          handName: handEval.name,
+          payoutCoins,
+          totalReturn,
+          wager,
+          netProfit,
+          winningCardIds: [],
+          type: 'loss',
+          secondChance: true,
+        });
+        setVpError(vpVariant === 'doubledoublebonus'
+          ? 'Second chance: the draw missed. Replace exactly one card for a second try.'
+          : 'Second chance: two pair missed the full house. Replace exactly one card for a second try.');
+        return;
+      }
       applySettlement();
+    };
+
+    if (replacedIndices.length === 0) {
+      finishDraw();
       return;
     }
 
     // Flip unheld slots face down, then deal replacement cards one at a time
-    setVpHand(vpHand.map((c, idx) => (vpHeld[idx] ? c : { ...c, hidden: true })));
+    setVpHand(sourceHand.map((c, idx) => (heldSnapshot[idx] ? c : { ...c, hidden: true })));
     const stepMs = 140;
     replacedIndices.forEach((slotIdx, stepOrder) => {
       scheduleVp(() => {
@@ -5180,7 +5240,7 @@ export default function CasinoGames() {
           prev.map((c, idx) => (idx === slotIdx ? finalHand[slotIdx] : c))
         );
         if (stepOrder === replacedIndices.length - 1) {
-          scheduleVp(applySettlement, 150);
+          scheduleVp(finishDraw, 150);
         }
       }, 150 + stepOrder * stepMs);
     });
@@ -10669,14 +10729,17 @@ export default function CasinoGames() {
         e.preventDefault();
         handleTcpFold();
       }
-    } else if (activeGame === 'videopoker') {
+    } else if (isVpGame) {
       if (key === 'enter') {
         if ((vpStage === 'betting' || vpStage === 'settled') && !vpDealing) {
           e.preventDefault();
           handleDealVp();
         } else if (vpStage === 'hold' && !vpDealing) {
           e.preventDefault();
-          handleDrawVp();
+          handleDrawVp(false);
+        } else if (vpStage === 'redraw' && !vpDealing) {
+          e.preventDefault();
+          handleDrawVp(true);
         }
         return;
       }
@@ -11041,12 +11104,56 @@ export default function CasinoGames() {
                       ? '3 Equal Bets · Pull Back or Let It Ride · Royal 500:1 · 10+ 1:1 · 3 Card Bonus.'
                       : '3 Equal Bets · Pull Back or Let It Ride · Royal 1,000:1 · 10+ 1:1 · 3 Card Bonus.',
                   },
+                ],
+              },
+              {
+                title: 'Video Poker',
+                games: [
                   {
                     key: 'videopoker',
                     name: 'Video Poker',
                     accent: 'indigo',
                     badge: isRigged ? '6/5 QoB' : isUnfair ? '8/5 JoB' : '9/6 JoB',
                     blurb: `${isAdvantage ? 'Jacks or Better + Joker' : isRigged ? 'Queens or Better' : 'Jacks or Better'} · ${isAdvantage ? '53' : '52'}-Card Draw · 1–5 Coins · 5-Coin Royal ${isRigged ? '2,000' : '4,000'} for 1.`,
+                  },
+                  {
+                    key: 'doubledoublebonus',
+                    name: 'Double Double Bonus',
+                    accent: 'amber',
+                    badge: 'Quad Kickers',
+                    blurb: isAdvantage
+                      ? 'Four Aces + Low Kicker 400 · 9s/10s Push · Second Draw on Missed Draws.'
+                      : isRigged
+                      ? 'Four Aces + Low Kicker 250 · Full House 5 · Flush 4 · Straight 3 · Trips 2.'
+                      : isUnfair
+                      ? 'Four Aces + Low Kicker 400 · Full House 6 · Flush 5.'
+                      : 'Four Aces + Low Kicker 400 · Four Low + Ace 160 · Full House 9 · Flush 6.',
+                  },
+                  {
+                    key: 'tripledoublebonus',
+                    name: 'Triple Double Bonus',
+                    accent: 'fuchsia',
+                    badge: '800 Quads',
+                    blurb: isAdvantage
+                      ? 'Four Aces + 2–6 Kicker 800 · Second Chance on Missed Full Houses.'
+                      : isRigged
+                      ? 'Four Aces + Low Kicker 800 · 5-Coin Royal 1,250 · Trips 1.'
+                      : isUnfair
+                      ? 'Four Aces + Low Kicker 800 · Full House 6 · Flush 5.'
+                      : 'Four Aces + Low Kicker 800 · Four Low + Ace 400 · Full House 9 · Flush 6.',
+                  },
+                  {
+                    key: 'deuceswild',
+                    name: 'Deuces Wild',
+                    accent: 'emerald',
+                    badge: '2s Wild',
+                    blurb: isAdvantage
+                      ? '2s + Joker Wild · Natural Royal 250 · Natural Two Pair Pushes.'
+                      : isRigged
+                      ? '2s Wild · Four Deuces 100 · Three of a Kind Loses.'
+                      : isUnfair
+                      ? '2s Wild · Five of a Kind 15 · Straight Flush 9 · Full House 3.'
+                      : '2s Wild · Natural Royal 250 · Four Deuces 200 · Three of a Kind Minimum.',
                   },
                 ],
               },
@@ -12109,7 +12216,7 @@ export default function CasinoGames() {
                   <div>Dealer Qualifies: <span className="text-emerald-300 font-bold">{isRigged ? 'Pair of 4s or better' : 'Pair or better'}</span></div>
                 </div>
               </div>
-            ) : activeGame === 'videopoker' ? (
+            ) : isVpGame ? (
               <div className="space-y-3.5 text-xs">
                 {/* 1. HOW TO PLAY */}
                 <div className="bg-[#0b0e26] p-3.5 rounded-xl border border-indigo-700/60 space-y-2">
@@ -12137,7 +12244,7 @@ export default function CasinoGames() {
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 font-mono space-y-1">
                   <div className="text-indigo-300 font-bold text-xs">{currentVpTier.name} (Coin: {money(currentVpTier.coinValue)})</div>
                   <div>Wager (1–5 Coins): <span className="text-amber-400 font-bold">{money(currentVpTier.coinValue)} – {money((currentVpTier.coinValue * 5))}</span></div>
-                  <div>Game: <span className="text-indigo-300 font-bold">{isAdvantage ? '9/6 Jacks or Better + Joker' : isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
+                  <div>Game: <span className="text-indigo-300 font-bold">{vpVariant === 'deuceswild' ? `Deuces Wild${isAdvantage ? ' + Joker' : ''}` : vpVariant === 'doubledoublebonus' ? 'Double Double Bonus' : vpVariant === 'tripledoublebonus' ? 'Triple Double Bonus' : isAdvantage ? '9/6 Jacks or Better + Joker' : isRigged ? '6/5 Queens or Better (Rigged)' : isUnfair ? '8/5 Jacks or Better (Unfair)' : '9/6 Jacks or Better (Full Pay)'}</span></div>
                 </div>
               </div>
             ) : activeGame === 'paigow' ? (
@@ -13148,12 +13255,12 @@ export default function CasinoGames() {
                   </ul>
                 </div>
               </div>
-            ) : activeGame === 'videopoker' ? (
+            ) : isVpGame ? (
               <div className="space-y-3 text-xs">
                 <div className="bg-[#0b0e26] p-3 rounded-xl border border-indigo-700/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-amber-300 font-bold text-sm">
-                      {isRigged ? 'Queens or Better (6/5 Rigged · RF 2,000 Max)' : `Jacks or Better (${isUnfair ? '8/5 Unfair' : '9/6 Full Pay'})`}
+                      {vpVariant === 'deuceswild' ? 'Deuces Wild (2s Wild)' : vpVariant === 'doubledoublebonus' ? 'Double Double Bonus' : vpVariant === 'tripledoublebonus' ? 'Triple Double Bonus' : isRigged ? 'Queens or Better (6/5 Rigged · RF 2,000 Max)' : `Jacks or Better (${isUnfair ? '8/5 Unfair' : '9/6 Full Pay'})`}
                     </span>
                     <span className="text-[10px] font-mono text-indigo-300">All payouts FOR 1</span>
                   </div>
@@ -13166,7 +13273,7 @@ export default function CasinoGames() {
                     <span className="text-amber-300">5 MAX</span>
                   </div>
                   <div className="space-y-1 text-[11px] font-mono">
-                    {getVpPaytableRows(isUnfair, isRigged).map((row) => (
+                    {getVpPaytableRows(isUnfair, isRigged, vpVariant, isAdvantage).map((row) => (
                       <div key={row.key} className="grid grid-cols-6 text-right items-center">
                         <span className="text-left font-sans font-bold text-slate-200">{row.label}</span>
                         <span>{row.perCoin}</span>
@@ -13896,8 +14003,8 @@ export default function CasinoGames() {
                 <span>Blackjack Switch</span>
               ) : activeGame === 'doubledownmadness' ? (
                 <span>Double Down Madness</span>
-              ) : activeGame === 'videopoker' ? (
-                <span>Video Poker</span>
+              ) : isVpGame ? (
+                <span>{vpVariant === 'deuceswild' ? 'Deuces Wild' : vpVariant === 'doubledoublebonus' ? 'Double Double Bonus' : vpVariant === 'tripledoublebonus' ? 'Triple Double Bonus' : 'Video Poker'}</span>
               ) : activeGame === 'paigow' ? (
                 <span>Face Up Pai Gow Poker</span>
               ) : activeGame === 'mississippistud' ? (
@@ -14009,12 +14116,8 @@ export default function CasinoGames() {
                     : isAdvantage
                     ? 'Ante + Super Bonus + Queens Up + DiamondZ (3♦ A/K Push) · K-High Qualifies · Play 1x–3x'
                     : 'Ante + Super Bonus + Queens Up + DiamondZ · K-High Qualifies · Play 1x–3x (Aces+ to Raise)')
-                : activeGame === 'videopoker'
-                ? (isAdvantage ? '9/6 Jacks or Better · 53-Card Deck with Joker · Payouts For 1 · 5-Coin Royal 4,000' : isRigged
-                    ? '6/5 Queens or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 2,000'
-                    : isUnfair
-                    ? '8/5 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000'
-                    : '9/6 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000')
+                : isVpGame
+                ? (vpVariant === 'deuceswild' ? `Deuces Wild · 2s Are Wild · Three of a Kind Minimum${isAdvantage ? ' · Joker Added · Natural Two Pair Pushes' : ''}` : vpVariant === 'doubledoublebonus' ? `Double Double Bonus · Quad Kickers Pay Up to 400${isAdvantage ? ' · Pairs of 9s/10s Push · Second Draw on Missed Draws' : ''}` : vpVariant === 'tripledoublebonus' ? `Triple Double Bonus · Four Aces + Low Kicker Pays 800${isAdvantage ? ' · Second Chance on Missed Full Houses' : ''}` : isAdvantage ? '9/6 Jacks or Better · 53-Card Deck with Joker · Payouts For 1 · 5-Coin Royal 4,000' : isRigged ? '6/5 Queens or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 2,000' : isUnfair ? '8/5 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000' : '9/6 Jacks or Better · 52-Card Draw · Payouts For 1 · 5-Coin Royal 4,000')
                 : activeGame === 'paigow'
                 ? (isAdvantage ? '53 Cards · Semi-Wild Joker · Player Wins Copies · No Commission 1:1' : isRigged
                     ? '53 Cards · Semi-Wild Joker · Dealer A/K/Q-High Push · 2,500:1 7-Card SF · 30:1 Both A-High'
@@ -14100,14 +14203,14 @@ export default function CasinoGames() {
             <div className="flex items-center gap-2 bg-[#06180c] px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/60 max-w-full">
               <span className="text-xs text-emerald-300 font-bold shrink-0">Stakes:</span>
               <select
-                value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' || activeGame === 'powerblackjack' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : activeGame === 'videopoker' ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
+                value={activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'doubledownmadness' || activeGame === 'powerblackjack' ? bjTierId : activeGame === 'roulette' ? rouletteTierId : activeGame === 'craps' ? crapsTierId : activeGame === 'baccarat' ? baccaratTierId : activeGame === 'ultimateth' ? uthTierId : isVpGame ? vpTierId : activeGame === 'paigow' ? pgTierId : activeGame === 'mississippistud' ? msTierId : activeGame === 'letitride' ? lirTierId : activeGame === 'sicbo' ? sicboTierId : activeGame === 'keno' ? kenoTierId : activeGame === 'blackjackswitch' ? bjTierId : tcpTierId}
                 onChange={(e) => {
                   if (activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' || activeGame === 'powerblackjack') setBjTierId(e.target.value);
                   else if (activeGame === 'roulette') setRouletteTierId(e.target.value);
                   else if (activeGame === 'craps') setCrapsTierId(e.target.value);
                   else if (activeGame === 'baccarat') setBaccaratTierId(e.target.value);
                   else if (activeGame === 'ultimateth') setUthTierId(e.target.value);
-                  else if (activeGame === 'videopoker') setVpTierId(e.target.value);
+                  else if (isVpGame) setVpTierId(e.target.value);
                   else if (activeGame === 'paigow') setPgTierId(e.target.value);
                   else if (activeGame === 'mississippistud') setMsTierId(e.target.value);
                   else if (activeGame === 'letitride') setLirTierId(e.target.value);
@@ -14128,7 +14231,7 @@ export default function CasinoGames() {
                   (activeGame === 'crazy4poker' && (c4Dealing || c4Stage !== 'betting')) ||
                   (activeGame === 'highcardflush' && (hcfDealing || hcfStage !== 'betting')) ||
                   (activeGame === 'casinowar' && (warDealing || warStage !== 'betting')) ||
-                  (activeGame === 'videopoker' && (vpDealing || vpStage === 'hold')) ||
+                  (isVpGame && (vpDealing || vpStage === 'hold')) ||
                   (activeGame === 'paigow' && (pgDealing || pgStage !== 'betting')) ||
                   (activeGame === 'mississippistud' && (msDealing || msStage !== 'betting')) ||
                   (activeGame === 'letitride' && (lirDealing || lirStage !== 'betting')) ||
@@ -14138,11 +14241,11 @@ export default function CasinoGames() {
                 }
                 className="bg-[#0c2214] border border-emerald-600/60 rounded-lg px-2 py-1 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer disabled:opacity-50 max-w-[175px] sm:max-w-none truncate"
               >
-                {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : activeGame === 'videopoker' ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
+                {(activeGame === 'blackjack' || activeGame === 'freebet' || activeGame === 'spanish21' || activeGame === 'blackjackswitch' || activeGame === 'doubledownmadness' ? BJ_TABLE_TIERS : activeGame === 'roulette' ? ROULETTE_TABLE_TIERS : activeGame === 'craps' ? CRAPS_TABLE_TIERS : activeGame === 'baccarat' ? BACCARAT_TABLE_TIERS : activeGame === 'ultimateth' ? UTH_TABLE_TIERS : isVpGame ? VP_TABLE_TIERS : activeGame === 'paigow' ? PG_TABLE_TIERS : activeGame === 'mississippistud' ? MS_TABLE_TIERS : activeGame === 'letitride' ? LIR_TABLE_TIERS : activeGame === 'sicbo' ? SICBO_TABLE_TIERS : activeGame === 'keno' ? KENO_TABLE_TIERS : TCP_TABLE_TIERS).map((tier) => {
                   const isUnlocked = bankroll >= tier.unlock;
                   return (
                     <option key={tier.id} value={tier.id} disabled={!isUnlocked}>
-                      {activeGame === 'videopoker'
+                      {isVpGame
                         ? `${tier.name} (Coin: ${formatBetAmount(tier.coinValue, tier.id)})`
                         : `${tier.name} (${formatStakeRange(tier.minBet, tier.maxBet, tier.id)})`}
                       {!isUnlocked ? ' 🔒' : ''}
@@ -14298,9 +14401,10 @@ export default function CasinoGames() {
       ) : activeGame === 'caribbeanstud' ? (
         <CaribbeanStudGame ctx={{ bankroll, cspBets, cspDealerCards, cspDealing, cspError, cspInputTexts, cspLastBets, cspPlayerCards, cspResultBanner, cspSelectedChip, cspStage, currentCspTier, handleAddCspChip, handleClearAllCspBets, handleClearCspBet, handleCspFold, handleCspInputBlur, handleCspInputChange, handleCspRaise, handleDealCsp, handleNextCspHand, handleRebetCsp, isAdvantage, isRigged, isUnfair, money, setCspSelectedChip }} />
       ) : activeGame === 'reddog' ? (
-        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta }) => {
+        <RedDogGame ctx={{ bankroll, currentReddogTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta, spread, tripsWin }) => {
           const newBal = Math.max(0, roundUnits(bankroll + netProfit));
           updateSessionStats(roundUnits(netProfit), newBal, { checkBust: true, incrementRound: true, mainNetDelta, sideNetDelta, gameKey: 'reddog' });
+          recordChallenge(recordReddogRound, { spread, tripsWin });
         } }} />
       ) : activeGame === 'casinoholdem' ? (
         <CasinoHoldemGame ctx={{ bankroll, currentChTier: currentTcpTier, isAdvantage, isRigged, isUnfair, money, onSettle: ({ netProfit, mainNetDelta, sideNetDelta }) => {
@@ -14315,8 +14419,8 @@ export default function CasinoGames() {
         <DjWildPokerGame ctx={{ bankroll, currentDjTier, djBets, djDealerCards, djDealing, djError, djInputTexts, djLastBets, djPlayerCards, djResultBanner, djSelectedChip, djStage, handleAddDjChip, handleClearAllDjBets, handleClearDjBet, handleDealDj, handleDjFold, handleDjInputBlur, handleDjInputChange, handleDjPlay, handleNextDjHand, handleRebetDj, isAdvantage, isRigged, isUnfair, money, setDjSelectedChip }} />
       ) : activeGame === 'highcardflush' ? (
         <HighCardFlushGame ctx={{ bankroll, currentHcfTier, handleClearAllHcfBets, handleClearHcfBet, handleDealHcf, handleHcfFold, handleHcfInputBlur, handleHcfInputChange, handleHcfRaise, handleHcfRaiseInputBlur, handleHcfRaiseInputChange, handleNextHcfHand, handleRebetHcf, hcfBets, hcfDealerCards, hcfDealing, hcfError, hcfInputTexts, hcfLastBets, hcfPlayerCards, hcfResultBanner, hcfSelectedChip, hcfStage, isAdvantage, isRigged, isUnfair, money, setHcfSelectedChip }} />
-      ) : activeGame === 'videopoker' ? (
-        <VideoPokerGame ctx={{ bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage }} />
+      ) : isVpGame ? (
+        <VideoPokerGame ctx={{ bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage, vpVariant }} />
       ) : activeGame === 'paigow' ? (
         <PaiGowGame ctx={{ currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isRigged, isUnfair, money, pgBets, pgCardLocations, pgCardsRevealed, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setPgSelectedChip }} />
       ) : activeGame === 'mississippistud' ? (

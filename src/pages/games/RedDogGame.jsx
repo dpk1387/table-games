@@ -155,7 +155,7 @@ export default function RedDogGame({ ctx }) {
     setDealing(false);
     setLastBets({ ...side });
     if (roundUnits(res.totalProfit) !== 0 || res.mainWager || res.sideStake) {
-      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit });
+      onSettle({ netProfit: res.totalProfit, mainNetDelta: res.mainProfit, sideNetDelta: res.sideProfit, spread: res.spread, tripsWin: Boolean(res.pair && res.outcome === 'win') });
     }
   };
 
@@ -524,7 +524,7 @@ export default function RedDogGame({ ctx }) {
               </div>
             </div>
             <div className="text-[10px] leading-relaxed text-rose-100/65">
-              Aces are low. The third card must land strictly between the first two ranks. A pair pays 11:1 only when the third card matches; consecutive ranks tie.
+              Aces are high. The third card must land strictly between the first two ranks. A pair pays 11:1 only when the third card matches; consecutive ranks tie.
             </div>
           </div>
 

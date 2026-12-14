@@ -14,7 +14,10 @@ const c = (rank, suit) => ({ rank, suit, id: `${rank}${suit}-${Math.random()}` }
 
 test('Red Dog counts the ranks strictly between the opening cards', () => {
   assert.equal(getReddogSpread(c('4', 's'), c('10', 'h')), 5);
-  assert.equal(getReddogSpread(c('A', 's'), c('K', 'h')), 11);
+  assert.equal(getReddogSpread(c('A', 's'), c('K', 'h')), 0);
+  assert.equal(isReddogConsecutive(c('A', 's'), c('K', 'h')), true);
+  assert.equal(getReddogSpread(c('A', 's'), c('2', 'h')), 11);
+  assert.equal(getReddogSpread(c('Q', 's'), c('A', 'h')), 1);
   assert.equal(getReddogSpread(c('9', 's'), c('10', 'h')), 0);
   assert.equal(getReddogSpread(c('8', 's'), c('8', 'h')), null);
   assert.equal(isReddogConsecutive(c('Q', 's'), c('K', 'h')), true);

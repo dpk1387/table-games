@@ -226,7 +226,7 @@ export const CHALLENGE_CATEGORIES = [
   { id: 'big-four', name: 'The Big Four', accent: 'emerald', detail: 'Blackjack, roulette, baccarat and craps.' },
   { id: 'poker-games', name: 'Poker Games', accent: 'cyan', detail: "Ultimate Texas Hold'em, 3 Card Poker, the stud games and the rest of the poker table." },
   { id: 'blackjack-games', name: 'Blackjack Games', accent: 'slate', detail: 'Free Bet Blackjack, Spanish 21, Blackjack Switch and Double Down Madness.' },
-  { id: 'luck-games', name: 'Luck Games', accent: 'amber', detail: 'Sic Bo, Casino War and Keno.' },
+  { id: 'luck-games', name: 'Luck Games', accent: 'amber', detail: 'Sic Bo, Casino War, Keno and Red Dog.' },
 ];
 
 const GAME_CATEGORY = {
@@ -251,6 +251,7 @@ const GAME_CATEGORY = {
   sicbo: 'luck-games',
   casinowar: 'luck-games',
   keno: 'luck-games',
+  reddog: 'luck-games',
 };
 
 export function createEmptyChallengeState() {
@@ -275,6 +276,7 @@ export function createEmptyChallengeState() {
     warCards: { played: 0, cards: {}, cardsAt: {} },
     warWars: { played: 0, ranks: {}, ranksAt: {} },
     keno: { played: 0, caught: {}, caughtAt: {} },
+    reddog: { played: 0, spreads: {}, spreadsAt: {}, trips: 0 },
     caribbeanstud: { played: 0, ranks: {}, ranksAt: {}, qualifyWins: 0, noQualifyWins: 0 },
     crazy4: { played: 0, ranks: {}, ranksAt: {}, threeXWins: 0, queensUpWins: 0, superBonusWins: 0 },
     djwild: {
@@ -473,6 +475,7 @@ const CHALLENGE_BUCKET_BY_ID = {
   'war-cards': 'warCards',
   'war-wars': 'warWars',
   'keno-catch': 'keno',
+  'reddog-spread-master': 'reddog',
   'caribbeanstud-ranks': 'caribbeanstud',
   'crazy4-ranks': 'crazy4',
   'djwild-ranks': 'djwild',
@@ -490,6 +493,7 @@ const GAME_BUCKETS = {
   sicbo: ['sicbo'],
   keno: ['keno'],
   casinowar: ['warCards', 'warWars'],
+  reddog: ['reddog'],
   highcardflush: ['hcf'],
   videopoker: ['videopoker'],
   craps: ['crapsPoints', 'crapsCombos'],
@@ -721,6 +725,17 @@ export function recordCasinoWarHand(
     }
   }
   return { ...state, warCards: w };
+}
+
+/** Red Dog: spread is the settled round's spread size (1-11); tripsWin when a pair improves to three of a kind. */
+export function recordReddogRound(state, { spread = null, tripsWin = false, challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'reddog-spread-master') return state;
+  const r = cloneBucket(state.reddog || { played: 0, spreads: {}, spreadsAt: {}, trips: 0 });
+  r.played += 1;
+  const n = Math.round(Number(spread) || 0);
+  if (n >= 1 && n <= 11) bump(r.spreads, n, r.spreadsAt, r.played);
+  if (tripsWin) r.trips += 1;
+  return { ...state, reddog: r };
 }
 
 export function recordVideoPokerHand(state, { quadRank = null, challengeId = null } = {}) {
@@ -1139,6 +1154,8 @@ function bestFor(state, id, unit) {
   return { text: `${best.progress}/${best.total} progress`, won: false, value: best.progress };
 }
 
+export const REDDOG_SPREAD_TARGETS = [[1, 3], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, 10], [8, 8], [9, 6], [10, 4], [11, 3]];
+
 export function getChallengeGroups(state) {
   const s = mergeState(state);
   const bjTotalsDone = countKeys(s.bjTotals.hard, HARD_TOTALS) + countKeys(s.bjTotals.soft, SOFT_TOTALS);
@@ -1147,6 +1164,8 @@ export function getChallengeGroups(state) {
   const baccaratDone = countKeys(s.baccarat.two, BACCARAT_TOTALS) + countKeys(s.baccarat.three, BACCARAT_TOTALS);
   const sicboDone = countKeys(s.sicbo.totals, SICBO_TOTALS);
   const kenoDone = Array.from({ length: 80 }, (_, i) => i + 1).filter((n) => s.keno.caught[n]).length;
+  const reddogSpreadDone = REDDOG_SPREAD_TARGETS.reduce((sum, [n, target]) => sum + Math.min(target, s.reddog.spreads[n] || 0), 0);
+  const reddogDone = reddogSpreadDone + Math.min(3, s.reddog.trips || 0);
   const warCardsDone = WAR_DISTINCT_CARDS.filter((c) => s.warCards.cards[c.key]).length;
   const warWarsDone = countKeys(s.warWars.ranks, WAR_ALL_RANKS);
   const vpDone = countKeys(s.videopoker.ranks, VP_RANKS);
@@ -1814,6 +1833,27 @@ export function getChallengeGroups(state) {
             const n = i + 1;
             return [n, String(n), s.keno.caught[n] ? 1 : 0, 1, s.keno.caughtAt?.[n] ?? null];
           })),
+        }),
+      ],
+    },
+    {
+      game: 'Red Dog',
+      items: [
+        item({
+          id: 'reddog-spread-master',
+          gameKey: 'reddog',
+          accent: 'rose',
+          bankrollUnits: 200,
+          name: 'Spread Master',
+          detail: 'Settle rounds at every spread: 1 & 11 ×3, 2 & 10 ×4, 3 & 9 ×6, 4 & 8 ×8, 5 & 7 ×10, 6 ×12 — plus make three of a kind 3 times.',
+          unit: 'hands',
+          played: s.reddog.played,
+          done: reddogDone,
+          total: 77,
+          keys: keyList([
+            ...REDDOG_SPREAD_TARGETS.map(([n, target]) => [n, `Spread ${n}`, s.reddog.spreads[n] || 0, target, s.reddog.spreadsAt?.[n] ?? null]),
+            ['trips', 'Three of a Kind', s.reddog.trips || 0, 3, null],
+          ]),
         }),
       ],
     },
