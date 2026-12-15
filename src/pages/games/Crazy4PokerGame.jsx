@@ -11,6 +11,8 @@ import {
   CRAZY4_DIAMONDZ_ROWS,
 } from '@/lib/casino/crazy4poker';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getCrazy4Hint } from '@/lib/casino/helpHints';
 
 export default function Crazy4PokerGame({ ctx }) {
   const {
@@ -286,6 +288,7 @@ export default function Crazy4PokerGame({ ctx }) {
             </div>
           </div>
 
+          {!c4Dealing && c4Stage === 'decision' && <HelpHintBanner hint={getCrazy4Hint(c4PlayerCards)} />}
           {!c4Dealing && c4Stage === 'decision' && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1a0410] p-2.5 rounded-xl border border-pink-800/60">

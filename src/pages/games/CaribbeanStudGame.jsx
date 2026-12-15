@@ -4,6 +4,8 @@ import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluate7CardPokerHand } from '@/lib/casino/poker';
 import { getCaribbeanPaytable, formatCaribbeanPay, CARIBBEAN_RAISE_ROWS } from '@/lib/casino/caribbeanstud';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getCaribbeanStudHint } from '@/lib/casino/helpHints';
 
 export default function CaribbeanStudGame({ ctx }) {
   const {
@@ -209,6 +211,7 @@ export default function CaribbeanStudGame({ ctx }) {
             </div>
           </div>
 
+          {!cspDealing && cspStage === 'decision' && <HelpHintBanner hint={getCaribbeanStudHint(cspPlayerCards)} />}
           {!cspDealing && cspStage === 'decision' && (
             <div className="grid grid-cols-2 gap-2.5">
               <button

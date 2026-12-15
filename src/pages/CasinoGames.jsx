@@ -43,11 +43,12 @@ import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, La
 // SESSION MANAGEMENT HELPERS
 // ==========================================
 import { formatBetAmount, formatStakeRange } from '@/lib/money';
-import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
+import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, addBetStatEntries, normalizeChipHistory, formatBankroll, formatCurrency, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 import SettingsButton from '@/components/SettingsModal';
 import { saveLastBets, loadLastBets } from '@/lib/casino/betMemory';
 import ChallengesPanel from '@/components/casino/ChallengesPanel';
+import { TOURNAMENT_GAMES, TOURNAMENT_ROUND_OPTIONS, createSeededRng, generateTournamentCode, tournamentSeedKey, createTournament, scoreTournamentRound, encodeSetupCode, decodeSetupCode, encodeResultCode, decodeResultCode, normalizeTournamentCode, loadTournament, saveTournament } from '@/lib/tournament';
 import {
   CHALLENGE_MAX_BET,
   CHALLENGE_MIN_BET,
@@ -595,7 +596,7 @@ export default function CasinoGames() {
   const updateSessionStats = (
     netProfit,
     newBankroll,
-    { checkBust = false, incrementRound = true, mainNetDelta = /** @type {number | null} */ (null), sideNetDelta = 0, gameKey = activeGame } = {}
+    { checkBust = false, incrementRound = true, mainNetDelta = /** @type {number | null} */ (null), sideNetDelta = 0, gameKey = activeGame, betBreakdown = null } = {}
   ) => {
     if (heistMode) return;
     if (challengeMode && activeChallengeId) {
@@ -622,6 +623,12 @@ export default function CasinoGames() {
         const nextGameHistory = incrementRound
           ? appendGameHistory(run.gameHistory, gameKey, [roundedNet])
           : run.gameHistory;
+        const betEntries = !incrementRound ? null
+          : (betBreakdown || [
+              { game: gameKey, name: 'Main', wager: 0, net: mDelta },
+              ...(sDelta !== 0 ? [{ game: gameKey, name: 'Side bets', wager: 0, net: sDelta }] : []),
+            ]);
+        const nextBetStats = betEntries ? addBetStatEntries(run.betStats, betEntries) : (run.betStats || {});
 
         const willBust = checkBust && roundedBankroll <= 0 && pendingChallengeCompleteRef.current?.runId !== activeChallengeId;
         const updatedRun = {
@@ -634,6 +641,7 @@ export default function CasinoGames() {
           gameStats: nextGameStats,
           gameHistory: nextGameHistory,
           chipHistory: nextChipHistory,
+          betStats: nextBetStats,
           status: willBust ? 'completed' : run.status || 'active',
           completedAt: willBust ? Date.now() : run.completedAt,
           lastPlayed: Date.now(),
@@ -705,6 +713,12 @@ export default function CasinoGames() {
           const nextGameHistory = incrementRound
             ? appendGameHistory(s.gameHistory, gameKey, [roundedNet])
             : s.gameHistory;
+          const betEntriesSolo = !incrementRound ? null
+            : (betBreakdown || [
+                { game: gameKey, name: 'Main', wager: 0, net: mDelta },
+                ...(sDelta !== 0 ? [{ game: gameKey, name: 'Side bets', wager: 0, net: sDelta }] : []),
+              ]);
+          const nextBetStats = betEntriesSolo ? addBetStatEntries(s.betStats, betEntriesSolo) : (s.betStats || {});
 
           const willBust = checkBust && roundedBankroll <= 0;
           if (willBust) {
@@ -733,6 +747,7 @@ export default function CasinoGames() {
             gameStats: nextGameStats,
             gameHistory: nextGameHistory,
             chipHistory: nextChipHistory,
+            betStats: nextBetStats,
             status: willBust ? 'completed' : s.status || 'active',
             completedAt: willBust ? Date.now() : s.completedAt,
             lastPlayed: Date.now(),
@@ -939,6 +954,20 @@ export default function CasinoGames() {
   const [showBettingLimitsModal, setShowBettingLimitsModal] = useState(false);
   const [showSideBetRulesModal, setShowSideBetRulesModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
+  const [tournament, setTournament] = useState(() => loadTournament());
+  const tournamentRngRef = useRef(null);
+  if (!tournamentRngRef.current && tournament && !tournament.finished) {
+    tournamentRngRef.current = createSeededRng(tournamentSeedKey(tournament));
+  }
+  const [showTournamentModal, setShowTournamentModal] = useState(false);
+  const [tournamentFormGame, setTournamentFormGame] = useState('blackjack');
+  const [tournamentFormRounds, setTournamentFormRounds] = useState(25);
+  const [tournamentJoinCode, setTournamentJoinCode] = useState('');
+  const [tournamentResultInput, setTournamentResultInput] = useState('');
+  const [tournamentMessage, setTournamentMessage] = useState('');
+  const [statsDeepMode, setStatsDeepMode] = useState('overall');
+  const [statsDeepPage, setStatsDeepPage] = useState(1);
+  const [statsDeepGame, setStatsDeepGame] = useState('');
   const [showChallengesPanel, setShowChallengesPanel] = useState(false);
   const [inGameProgressItem, setInGameProgressItem] = useState(/** @type {any} */ (null));
   const [completedChallengeStats, setCompletedChallengeStats] = useState(/** @type {any} */ (null));
@@ -7722,13 +7751,15 @@ export default function CasinoGames() {
   // ==========================================
   // BLACKJACK STATE & SHOE WITH CUT CARD
   // ==========================================
-  const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair));
-  const makeBjShoe = () =>
-    isPowerBj
-      ? createPowerBlackjackShoe(houseRulesMode)
+  const bjCutCardRef = useRef(isAdvantage ? 0 : getBjCutCard(isUnfair, false, tournamentRngRef.current || Math.random));
+  const makeBjShoe = () => {
+    const rng = tournamentRngRef.current || Math.random;
+    return isPowerBj
+      ? createPowerBlackjackShoe(houseRulesMode, rng)
       : isSpanish21
-      ? createSpanish21Shoe(houseRulesMode === 'unfair' ? 8 : 6, isAdvantage)
-      : isAdvantage ? create4DeckShoe() : isUnfair ? create8DeckShoe() : create6DeckShoe();
+      ? createSpanish21Shoe(houseRulesMode === 'unfair' ? 8 : 6, isAdvantage, rng)
+      : isAdvantage ? create4DeckShoe(rng) : isUnfair ? create8DeckShoe(rng) : create6DeckShoe(rng);
+  };
   const bjShoeRef = useRef(makeBjShoe());
   const [bjShoeCount, setBjShoeCount] = useState(bjShoeRef.current.length);
   const [bjRunningCount, setBjRunningCount] = useState(0);
@@ -7742,12 +7773,33 @@ export default function CasinoGames() {
   const drawBjCard = (hidden = false) => {
     if (bjShoeRef.current.length <= bjCutCardRef.current) {
       bjShoeRef.current = makeBjShoe();
-      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair, false, tournamentRngRef.current || Math.random);
       setBjRunningCount(0);
     }
     const c = bjShoeRef.current.pop();
     setBjShoeCount(bjShoeRef.current.length);
     return { ...c, hidden };
+  };
+
+  const startTournamentRun = (t) => {
+    if (!t) return;
+    if ((currentSession?.houseRulesMode || 'fair') !== t.mode) {
+      setTournamentMessage(`This code is for ${t.mode} mode — switch your session to ${t.mode} first, then join.`);
+      return;
+    }
+    tournamentRngRef.current = createSeededRng(tournamentSeedKey(t));
+    setTournament(t);
+    saveTournament(t);
+    setTournamentMessage('');
+    setShowTournamentModal(false);
+    setActiveGame(t.game);
+    setShowGameSelector(false);
+  };
+  const quitTournament = () => {
+    saveTournament(null);
+    setTournament(null);
+    tournamentRngRef.current = null;
+    setTournamentMessage('');
   };
 
   const bjBetMemory = () => (!heistMode && !challengeMode ? loadLastBets(activeGame) : null);
@@ -7775,11 +7827,15 @@ export default function CasinoGames() {
 
   useEffect(() => {
     if (gamePhase === 'betting') {
+      if (tournament && !tournament.finished && tournament.game === activeGame) {
+        tournamentRngRef.current = createSeededRng(tournamentSeedKey(tournament));
+      }
       bjShoeRef.current = makeBjShoe();
-      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair);
+      bjCutCardRef.current = isAdvantage ? 0 : getBjCutCard(isUnfair, false, tournamentRngRef.current || Math.random);
       setBjShoeCount(bjShoeRef.current.length);
       setBjRunningCount(0);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isUnfair, isAdvantage, activeGame]);
 
   const [slots, setSlots] = useState(/** @type {any[]} */ ([
@@ -7823,8 +7879,9 @@ export default function CasinoGames() {
       setActiveSideBetTypes(['potOfGold', 'triLux']);
     } else if (isPowerBj) {
       const power = ['anyPair', 'twentyOne', 'hot3', 'bustIt'];
-      const shuffle = [...power].sort(() => 0.5 - Math.random());
-      const count = Math.random() > 0.5 ? 3 : 2;
+      const trng = tournamentRngRef.current || Math.random;
+      const shuffle = [...power].sort(() => 0.5 - trng());
+      const count = trng() > 0.5 ? 3 : 2;
       setActiveSideBetTypes(shuffle.slice(0, count));
     } else {
       // Only the standard blackjack side bets: the game-specific ones belong to
@@ -9425,13 +9482,43 @@ export default function CasinoGames() {
     const sideNetDelta = Math.round(sideReturns - sidePlaced);
     const netProfit = Math.round(totalReturns - totalWagersPlacedInRound);
     const finalBal = Math.round((roundStartBankrollRef.current ?? bankroll) + netProfit);
+    const bjGameKey = isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : isPowerBj ? 'powerblackjack' : 'blackjack';
+    const bjBetBreakdown = [{ game: bjGameKey, name: 'Main', wager: mainPlaced, net: mainNetDelta }];
+    const bjSideLabel = (key) => (typeof BJ_SIDE_BET_DEFINITIONS !== 'undefined' ? BJ_SIDE_BET_DEFINITIONS.find((d) => d.id === key)?.label : null) || key;
+    const bjSideKeys = new Set();
+    finalSlots.forEach((slot) => Object.keys(slot.sideWagers || {}).forEach((k) => { if ((slot.sideWagers[k] || 0) > 0) bjSideKeys.add(k); }));
+    bjSideKeys.forEach((key) => {
+      let wager = 0; let ret = 0;
+      finalSlots.forEach((slot) => {
+        const w = slot.sideWagers?.[key] || 0; if (w <= 0) return;
+        wager += w;
+        ret += sideReturnFor({ [key]: w }, slot.sideResults, slot.hands, finalDealerCards);
+        if (key === 'buster' && dealerInfo.isBust) {
+          const playerHasBJ = (slot.hands || []).some((h) => calculateHandTotal(h.cards, h.isSplit).isBlackjack);
+          const be = evaluateBuster(finalDealerCards, playerHasBJ);
+          if (be.win) ret += Math.round(w * (be.multiplier + 1));
+        }
+      });
+      if (wager > 0) bjBetBreakdown.push({ game: bjGameKey, name: bjSideLabel(key), wager, net: Math.round(ret - wager) });
+    });
+    const bjInsWager = finalSlots.reduce((sum, slot) => sum + (slot.insuranceBet || 0), 0);
+    if (bjInsWager > 0) bjBetBreakdown.push({ game: bjGameKey, name: 'Insurance', wager: bjInsWager, net: dealerBJ ? bjInsWager * 2 : -bjInsWager });
     updateSessionStats(netProfit, finalBal, {
       checkBust: true,
       incrementRound: true,
       mainNetDelta,
       sideNetDelta,
-      gameKey: isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : isPowerBj ? 'powerblackjack' : 'blackjack',
+      gameKey: bjGameKey,
+      betBreakdown: bjBetBreakdown,
     });
+    if (!heistMode && !challengeMode && tournament && !tournament.finished && tournament.game === bjGameKey) {
+      setTournament((prev) => {
+        if (!prev || prev.finished || prev.game !== bjGameKey) return prev;
+        const next = scoreTournamentRound(prev, netProfit);
+        saveTournament(next);
+        return next;
+      });
+    }
     if (heistMode) {
       recordHeistRound(isSpanish21 ? 'spanish21' : isFreeBet ? 'freebet' : isPowerBj ? 'powerblackjack' : 'blackjack', {
         slots: settledSlots,
@@ -11225,19 +11312,6 @@ export default function CasinoGames() {
                       ? "Standard Craps · Push 2 on Pass · Push 11 on Don't Pass · Free Odds."
                       : "Standard Craps · Pass/Don't Pass · Field 12 (3:1) · Free Odds.",
                   },
-                  {
-                    key: 'reddog',
-                    name: 'Red Dog',
-                    accent: 'rose',
-                    badge: '52-Cards',
-                    blurb: isRigged
-                      ? 'Consecutive Ranks Lose · 2-Card Spread 3:1 · Pair 11:1 · 3 Side Bets.'
-                      : isUnfair
-                      ? 'No Raise on Spreads 7–11 · Pair 11:1 · Consecutive Ties · 3 Side Bets.'
-                      : isAdvantage
-                      ? 'Raise 1x–2x on Spreads 7–11 · Pair 11:1 · 5:1 to Even · 3 Side Bets.'
-                      : 'Gap 1–11 · 5:1 to Even · Pair 11:1 · Consecutive Ties · 3 Side Bets.',
-                  },
                 ],
               },
               {
@@ -11849,13 +11923,13 @@ export default function CasinoGames() {
                                   <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                   <span className="text-center text-amber-300">{gs.rounds}</span>
                                   <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
+                                    {gs.mainNet > 0 ? `+${formatCurrency(gs.mainNet)}` : formatCurrency(gs.mainNet)}
                                   </span>
                                   <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
+                                    {gs.sideNet > 0 ? `+${formatCurrency(gs.sideNet)}` : formatCurrency(gs.sideNet)}
                                   </span>
                                   <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
+                                    {gs.totalNet > 0 ? `+${formatCurrency(gs.totalNet)}` : formatCurrency(gs.totalNet)}
                                   </span>
                                 </div>
                               );
@@ -12002,13 +12076,13 @@ export default function CasinoGames() {
                                     <span className="text-slate-200 font-sans font-semibold">{GAME_DISPLAY_NAMES[gk]}</span>
                                     <span className="text-center text-amber-300">{gs.rounds}</span>
                                     <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
+                                      {gs.mainNet > 0 ? `+${formatCurrency(gs.mainNet)}` : formatCurrency(gs.mainNet)}
                                     </span>
                                     <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
+                                      {gs.sideNet > 0 ? `+${formatCurrency(gs.sideNet)}` : formatCurrency(gs.sideNet)}
                                     </span>
                                     <span className={`text-right font-bold ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                      {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
+                                      {gs.totalNet > 0 ? `+${formatCurrency(gs.totalNet)}` : formatCurrency(gs.totalNet)}
                                     </span>
                                   </div>
                                 );
@@ -14042,6 +14116,133 @@ export default function CasinoGames() {
         />
       )}
 
+      {showTournamentModal && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <div className="bg-[#0a1f12] border-2 border-amber-500 rounded-2xl p-5 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-amber-300 font-black text-lg">Tournaments</span>
+              <button type="button" onClick={() => setShowTournamentModal(false)} className="bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-200 p-1.5 rounded-lg cursor-pointer"><X size={16} /></button>
+            </div>
+            <p className="text-slate-300 text-xs font-sans mb-4">
+              Seeded runs: everyone who enters the same code on the same game and mode
+              ({currentSession?.houseRulesMode || 'fair'} right now) gets the identical shoe,
+              so your net over the rounds is directly comparable. Play solo in your current
+              session — only rounds of the tournament game count.
+            </p>
+            {tournamentMessage && (
+              <div className="bg-rose-950/70 border border-rose-700/60 text-rose-200 text-xs font-sans rounded-xl p-3 mb-3">{tournamentMessage}</div>
+            )}
+            {tournament && !tournament.finished && (
+              <div className="bg-[#06180c] border border-emerald-700/60 rounded-xl p-3 mb-4 font-mono text-xs">
+                <div className="flex justify-between"><span className="text-slate-400">Active run</span><span className="text-amber-300 font-black">{tournament.code}</span></div>
+                <div className="flex justify-between mt-1"><span className="text-slate-400">Game · Mode</span><span className="text-white">{GAME_DISPLAY_NAMES[tournament.game] || tournament.game} · {tournament.mode}</span></div>
+                <div className="flex justify-between mt-1"><span className="text-slate-400">Progress</span><span className="text-white">{tournament.played}/{tournament.rounds} rounds</span></div>
+                <div className="flex justify-between mt-1"><span className="text-slate-400">Net</span><span className={`font-black ${tournament.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{tournament.net > 0 ? `+${formatCurrency(tournament.net)}` : formatCurrency(tournament.net)}</span></div>
+                <button
+                  type="button"
+                  onClick={() => { quitTournament(); setTournamentMessage('Tournament quit. Your score was discarded.'); }}
+                  className="mt-3 w-full px-3 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-black text-xs cursor-pointer"
+                >
+                  Quit Tournament
+                </button>
+              </div>
+            )}
+            {tournament && tournament.finished && (
+              <div className="bg-[#06180c] border border-amber-600/60 rounded-xl p-3 mb-4 font-mono text-xs">
+                <div className="text-amber-300 font-black mb-1">Finished — {tournament.code}</div>
+                <div className="flex justify-between"><span className="text-slate-400">Final net</span><span className={`font-black ${tournament.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{tournament.net > 0 ? `+${formatCurrency(tournament.net)}` : formatCurrency(tournament.net)}</span></div>
+                <div className="text-slate-400 mt-2 font-sans text-[11px]">Share this result code so friends can compare:</div>
+                <textarea readOnly value={tournament.resultCode || encodeResultCode(tournament)} onFocus={(e) => e.target.select()} className="mt-1 w-full bg-black/50 border border-emerald-800 rounded-lg p-2 text-[10px] text-emerald-200 break-all" rows={2} />
+                <button
+                  type="button"
+                  onClick={() => { quitTournament(); setTournamentMessage('Cleared. Start a new run below whenever you are ready.'); }}
+                  className="mt-2 w-full px-3 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200 font-black text-xs cursor-pointer"
+                >
+                  Clear Finished Run
+                </button>
+              </div>
+            )}
+            <div className="text-amber-300 font-black text-sm mb-2">Create a Run</div>
+            <div className="flex gap-1.5 flex-wrap mb-2">
+              {TOURNAMENT_GAMES.map((g) => (
+                <button key={g} type="button" onClick={() => setTournamentFormGame(g)} className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${tournamentFormGame === g ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}>
+                  {GAME_DISPLAY_NAMES[g] || g}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5 mb-3 flex-wrap">
+              <span className="text-slate-400 text-[11px] font-sans">Rounds:</span>
+              {TOURNAMENT_ROUND_OPTIONS.map((r) => (
+                <button key={r} type="button" onClick={() => setTournamentFormRounds(r)} className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${tournamentFormRounds === r ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}>
+                  {r}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const t = createTournament({ code: generateTournamentCode(), game: tournamentFormGame, mode: currentSession?.houseRulesMode || 'fair', rounds: tournamentFormRounds });
+                setTournamentJoinCode(encodeSetupCode(t));
+                startTournamentRun(t);
+              }}
+              className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-xs cursor-pointer mb-2"
+            >
+              Create &amp; Start Run
+            </button>
+            {tournamentJoinCode && (
+              <div className="mb-4">
+                <div className="text-slate-400 font-sans text-[11px]">Invite code — send this to friends so they get the same shoe:</div>
+                <textarea readOnly value={tournamentJoinCode} onFocus={(e) => e.target.select()} className="mt-1 w-full bg-black/50 border border-emerald-800 rounded-lg p-2 text-[10px] text-emerald-200 break-all font-mono" rows={2} />
+              </div>
+            )}
+            <div className="text-amber-300 font-black text-sm mb-2">Join with a Code</div>
+            <textarea
+              value={tournamentJoinCode}
+              onChange={(e) => setTournamentJoinCode(e.target.value)}
+              placeholder="Paste a TCS- invite code…"
+              className="w-full bg-black/50 border border-emerald-800 rounded-lg p-2 text-[11px] text-white font-mono mb-2"
+              rows={2}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const payload = decodeSetupCode(tournamentJoinCode);
+                if (!payload) { setTournamentMessage('That invite code does not look valid.'); return; }
+                startTournamentRun(createTournament({ code: payload.code, game: payload.game, mode: payload.mode, rounds: payload.rounds }));
+              }}
+              className="w-full px-3 py-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-black text-xs cursor-pointer mb-4"
+            >
+              Join Run
+            </button>
+            <div className="text-amber-300 font-black text-sm mb-2">Compare a Result</div>
+            <textarea
+              value={tournamentResultInput}
+              onChange={(e) => setTournamentResultInput(e.target.value)}
+              placeholder="Paste a friend's TCR- result code…"
+              className="w-full bg-black/50 border border-emerald-800 rounded-lg p-2 text-[11px] text-white font-mono mb-2"
+              rows={2}
+            />
+            {(() => {
+              const other = tournamentResultInput.trim() ? decodeResultCode(tournamentResultInput) : null;
+              if (tournamentResultInput.trim() && !other) return <div className="text-rose-300 text-xs font-sans">That result code does not look valid.</div>;
+              if (!other) return null;
+              const mine = tournament && tournament.finished && tournament.code === other.code ? tournament : null;
+              const fmtN = (v) => (v > 0 ? `+${formatCurrency(v)}` : formatCurrency(v));
+              return (
+                <div className="bg-[#06180c] border border-emerald-800 rounded-xl p-3 font-mono text-xs">
+                  <div className="flex justify-between"><span className="text-slate-400">Run</span><span className="text-amber-300 font-black">{other.code}</span></div>
+                  <div className="flex justify-between mt-1"><span className="text-slate-400">Game · Mode</span><span className="text-white">{GAME_DISPLAY_NAMES[other.game] || other.game} · {other.mode} · {other.played}/{other.rounds} rounds</span></div>
+                  <div className="flex justify-between mt-1"><span className="text-slate-400">Their net</span><span className={`font-black ${other.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtN(other.net)}</span></div>
+                  {mine && <div className="flex justify-between mt-1"><span className="text-slate-400">Your net</span><span className={`font-black ${mine.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtN(mine.net)}</span></div>}
+                  {mine && <div className="text-slate-300 font-sans text-[11px] mt-2">{mine.net === other.net ? 'Dead even — same shoe, same score.' : mine.net > other.net ? `You win by ${formatCurrency(mine.net - other.net)}.` : `They win by ${formatCurrency(other.net - mine.net)}.`}</div>}
+                  {!mine && <div className="text-slate-400 font-sans text-[11px] mt-2">Finish this run yourself to compare scores.</div>}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
       {showStatsModal && activeStatsEntity && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in">
           <div className="bg-[#0c2214] border-2 border-emerald-500/80 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto">
@@ -14087,7 +14288,7 @@ export default function CasinoGames() {
                         <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                           <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
                           <span className={`font-black text-sm ${chartCurrent - chartInitial >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {chartCurrent - chartInitial > 0 ? `+${money(chartCurrent - chartInitial)}` : money(chartCurrent - chartInitial)}
+                            {chartCurrent - chartInitial > 0 ? `+${formatCurrency(chartCurrent - chartInitial)}` : formatCurrency(chartCurrent - chartInitial)}
                           </span>
                         </div>
                       </>
@@ -14096,19 +14297,19 @@ export default function CasinoGames() {
                         <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                           <span className="text-[10px] text-slate-400 uppercase font-sans block">Main Bets P/L</span>
                           <span className={`font-black text-sm ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
+                            {summary.totalMainNet > 0 ? `+${formatCurrency(summary.totalMainNet)}` : formatCurrency(summary.totalMainNet)}
                           </span>
                         </div>
                         <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                           <span className="text-[10px] text-slate-400 uppercase font-sans block">Side Bets P/L</span>
                           <span className={`font-black text-sm ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
+                            {summary.totalSideNet > 0 ? `+${formatCurrency(summary.totalSideNet)}` : formatCurrency(summary.totalSideNet)}
                           </span>
                         </div>
                         <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
                           <span className="text-[10px] text-slate-400 uppercase font-sans block">Total P/L</span>
                           <span className={`font-black text-sm ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
+                            {summary.totalNet > 0 ? `+${formatCurrency(summary.totalNet)}` : formatCurrency(summary.totalNet)}
                           </span>
                         </div>
                       </>
@@ -14146,13 +14347,13 @@ export default function CasinoGames() {
                               <span className="text-white font-sans font-bold">{GAME_DISPLAY_NAMES[gk]}</span>
                               <span className="text-center text-amber-300 font-bold">{gs.rounds}</span>
                               <span className={`text-right ${gs.mainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.mainNet > 0 ? `+${money(gs.mainNet)}` : money(gs.mainNet)}
+                                {gs.mainNet > 0 ? `+${formatCurrency(gs.mainNet)}` : formatCurrency(gs.mainNet)}
                               </span>
                               <span className={`text-right ${gs.sideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.sideNet > 0 ? `+${money(gs.sideNet)}` : money(gs.sideNet)}
+                                {gs.sideNet > 0 ? `+${formatCurrency(gs.sideNet)}` : formatCurrency(gs.sideNet)}
                               </span>
                               <span className={`text-right font-black ${gs.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {gs.totalNet > 0 ? `+${money(gs.totalNet)}` : money(gs.totalNet)}
+                                {gs.totalNet > 0 ? `+${formatCurrency(gs.totalNet)}` : formatCurrency(gs.totalNet)}
                               </span>
                             </div>
                           );
@@ -14162,17 +14363,246 @@ export default function CasinoGames() {
                         <span className="text-amber-300 font-sans">TOTAL</span>
                         <span className="text-center text-amber-300">{summary.totalRounds}</span>
                         <span className={`text-right ${summary.totalMainNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalMainNet > 0 ? `+${money(summary.totalMainNet)}` : money(summary.totalMainNet)}
+                          {summary.totalMainNet > 0 ? `+${formatCurrency(summary.totalMainNet)}` : formatCurrency(summary.totalMainNet)}
                         </span>
                         <span className={`text-right ${summary.totalSideNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalSideNet > 0 ? `+${money(summary.totalSideNet)}` : money(summary.totalSideNet)}
+                          {summary.totalSideNet > 0 ? `+${formatCurrency(summary.totalSideNet)}` : formatCurrency(summary.totalSideNet)}
                         </span>
                         <span className={`text-right ${summary.totalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {summary.totalNet > 0 ? `+${money(summary.totalNet)}` : money(summary.totalNet)}
+                          {summary.totalNet > 0 ? `+${formatCurrency(summary.totalNet)}` : formatCurrency(summary.totalNet)}
                         </span>
                       </div>
                     </div>
                   </div>
+                </div>
+              );
+            })()}
+
+            {!heistMode && !challengeMode && (() => {
+              const modeOf = (sess) => sess.houseRulesMode || 'fair';
+              const pool = sessions.filter((sess) => statsDeepMode === 'overall' || modeOf(sess) === statsDeepMode);
+              const fmtSigned = (v) => (v > 0 ? `+${formatCurrency(v)}` : formatCurrency(v));
+              const netClass = (v) => (v >= 0 ? 'text-emerald-400' : 'text-rose-400');
+              const allRoundNets = [];
+              const perGame = {};
+              const betAgg = {};
+              let totalRoundsAll = 0, totalWageredAll = 0, peakAll = 0, biggestDrawdown = 0;
+              let longestWinStreak = 0, longestLossStreak = 0, biggestBetWin = 0;
+              const downsample = (arr, max = 2000) => {
+                if (arr.length <= max) return arr;
+                const step = Math.ceil(arr.length / max); const out = [];
+                for (let i = 0; i < arr.length; i += step) out.push(arr[i]);
+                if (out[out.length - 1] !== arr[arr.length - 1]) out.push(arr[arr.length - 1]);
+                return out;
+              };
+              const overallSeries = [0];
+              let runningNet = 0;
+              const sortedPool = [...pool].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              for (const sess of sortedPool) {
+                const hist = Array.isArray(sess.chipHistory) ? sess.chipHistory : [];
+                const init = sess.initialBankroll || DEFAULT_STARTING_BANKROLL;
+                let peak = -Infinity; let winRun = 0; let lossRun = 0;
+                for (let i = 0; i < hist.length; i++) {
+                  const v = hist[i];
+                  if (v > peak) peak = v;
+                  biggestDrawdown = Math.max(biggestDrawdown, peak - v);
+                  if (i > 0) {
+                    const d = v - hist[i - 1];
+                    runningNet += d;
+                    overallSeries.push(runningNet);
+                    if (d > 0) { winRun += 1; lossRun = 0; } else if (d < 0) { lossRun += 1; winRun = 0; }
+                    longestWinStreak = Math.max(longestWinStreak, winRun);
+                    longestLossStreak = Math.max(longestLossStreak, lossRun);
+                  }
+                }
+                peakAll = Math.max(peakAll, sess.peakBankroll || 0);
+                const gs = summarizeGameStats(sess.gameStats);
+                totalRoundsAll += gs.totalRounds || 0;
+                for (const gk of Object.keys(gs.byGame || {})) {
+                  const g = gs.byGame[gk];
+                  if (!g.rounds) continue;
+                  if (!perGame[gk]) perGame[gk] = { rounds: 0, mainNet: 0, sideNet: 0, totalNet: 0, nets: [] };
+                  perGame[gk].rounds += g.rounds; perGame[gk].mainNet += g.mainNet; perGame[gk].sideNet += g.sideNet; perGame[gk].totalNet += g.totalNet;
+                }
+                const gh = sess.gameHistory || {};
+                for (const gk of Object.keys(gh)) {
+                  const nets = Array.isArray(gh[gk]) ? gh[gk] : [];
+                  for (const n of nets) allRoundNets.push({ game: gk, net: n });
+                  if (perGame[gk]) perGame[gk].nets.push(...nets);
+                }
+                const bs = sess.betStats || {};
+                for (const key of Object.keys(bs)) {
+                  const b = bs[key];
+                  totalWageredAll += b.wagered || 0;
+                  biggestBetWin = Math.max(biggestBetWin, b.biggestWin || 0);
+                  if (!betAgg[key]) betAgg[key] = { game: b.game, name: b.name, plays: 0, wins: 0, pushes: 0, losses: 0, net: 0, wagered: 0, biggestWin: 0, winNet: 0 };
+                  const a = betAgg[key];
+                  a.plays += b.plays || 0; a.wins += b.wins || 0; a.pushes += b.pushes || 0; a.losses += b.losses || 0;
+                  a.net += b.net || 0; a.wagered += b.wagered || 0; a.winNet += b.winNet || 0;
+                  a.biggestWin = Math.max(a.biggestWin, b.biggestWin || 0);
+                }
+              }
+              const winsCount = allRoundNets.filter((r) => r.net > 0).length;
+              const lossesCount = allRoundNets.filter((r) => r.net < 0).length;
+              const pushesCount = allRoundNets.length - winsCount - lossesCount;
+              const pct = (n) => (allRoundNets.length ? `${((n / allRoundNets.length) * 100).toFixed(1)}%` : '—');
+              const topWins = [...allRoundNets].sort((a, b) => b.net - a.net).slice(0, 3);
+              const topLosses = [...allRoundNets].sort((a, b) => a.net - b.net).slice(0, 3);
+              const gameRows = Object.entries(perGame).filter(([, g]) => g.rounds > 0);
+              const topProfitGames = [...gameRows].sort((a, b) => b[1].totalNet - a[1].totalNet).slice(0, 3);
+              const topLosingGames = [...gameRows].sort((a, b) => a[1].totalNet - b[1].totalNet).slice(0, 3);
+              const favourite = [...gameRows].sort((a, b) => b[1].rounds - a[1].rounds)[0];
+              const totalNetAll = gameRows.reduce((sum, [, g]) => sum + g.totalNet, 0);
+              const betPlays = Object.values(betAgg).reduce((sum, b) => sum + b.plays, 0);
+              const deepGame = statsDeepGame && perGame[statsDeepGame] ? statsDeepGame : (gameRows.sort((a, b) => b[1].rounds - a[1].rounds)[0]?.[0] || '');
+              const deepGameSeries = (() => {
+                const nets = perGame[deepGame]?.nets || []; let c = 0; const out = [0];
+                for (const n of nets) { c += n; out.push(c); }
+                return downsample(out);
+              })();
+              const miniCard = (label, value, cls = 'text-amber-300') => (
+                <div className="bg-[#06180c] p-2.5 rounded-xl border border-emerald-800/60">
+                  <span className="text-[10px] text-slate-400 uppercase font-sans block">{label}</span>
+                  <span className={`font-black text-sm ${cls}`}>{value}</span>
+                </div>
+              );
+              const rankedList = (rows, getNet) => (rows.length === 0
+                ? <div className="text-slate-500 text-[11px] font-sans py-1">No rounds yet in this mode.</div>
+                : rows.map(([label, net], i) => (
+                    <div key={i} className="flex justify-between text-[11px] font-mono py-0.5">
+                      <span className="text-slate-300 font-sans">{label}</span>
+                      <span className={`font-black ${netClass(net)}`}>{fmtSigned(net)}</span>
+                    </div>
+                  )));
+              const modePill = (id, label) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setStatsDeepMode(id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${statsDeepMode === id ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}
+                >
+                  {label}
+                </button>
+              );
+              return (
+                <div className="space-y-3 border-t border-emerald-800 pt-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-amber-300 font-black text-sm">Deep Dive</span>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {modePill('overall', 'Overall')}
+                      {modePill('fair', 'Fair')}
+                      {modePill('advantage', 'Advantage')}
+                      {modePill('unfair', 'Unfair')}
+                      {modePill('rigged', 'Rigged')}
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button type="button" onClick={() => setStatsDeepPage(1)} className={`px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${statsDeepPage === 1 ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}>Page 1 · Overview</button>
+                    <button type="button" onClick={() => setStatsDeepPage(2)} className={`px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${statsDeepPage === 2 ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}>Page 2 · Per Game</button>
+                  </div>
+                  {statsDeepPage === 1 ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2.5 text-xs">
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Biggest Wins</span>
+                          {rankedList(topWins.map((r) => [GAME_DISPLAY_NAMES[r.game] || r.game, r.net]), (r) => r.net)}
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Biggest Losses</span>
+                          {rankedList(topLosses.map((r) => [GAME_DISPLAY_NAMES[r.game] || r.game, r.net]), (r) => r.net)}
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Most Profitable Games</span>
+                          {rankedList(topProfitGames.map(([gk, g]) => [GAME_DISPLAY_NAMES[gk] || gk, g.totalNet]))}
+                        </div>
+                        <div className="bg-[#06180c] p-3 rounded-xl border border-emerald-800/60">
+                          <span className="text-[10px] text-slate-400 uppercase font-sans block">Most Losing Games</span>
+                          {rankedList(topLosingGames.map(([gk, g]) => [GAME_DISPLAY_NAMES[gk] || gk, g.totalNet]))}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+                        {miniCard('Total Rounds', totalRoundsAll || allRoundNets.length)}
+                        {miniCard('Sessions', pool.length)}
+                        {miniCard('Net Profit', fmtSigned(totalNetAll), netClass(totalNetAll))}
+                        {miniCard('Total Wagered', totalWageredAll > 0 ? formatCurrency(totalWageredAll) : '—')}
+                        {miniCard('Win / Push / Loss', `${pct(winsCount)} / ${pct(pushesCount)} / ${pct(lossesCount)}`)}
+                        {miniCard('Peak Bankroll', peakAll > 0 ? formatCurrency(peakAll) : '—')}
+                        {miniCard('Biggest Drawdown', biggestDrawdown > 0 ? formatCurrency(biggestDrawdown) : '—', 'text-rose-300')}
+                        {miniCard('Longest Win Streak', longestWinStreak || '—')}
+                        {miniCard('Longest Loss Streak', longestLossStreak || '—', 'text-rose-300')}
+                        {miniCard('Favourite Game', favourite ? `${GAME_DISPLAY_NAMES[favourite[0]] || favourite[0]} (${favourite[1].rounds})` : '—')}
+                        {miniCard('Biggest Bet Win', biggestBetWin > 0 ? fmtSigned(biggestBetWin) : '—')}
+                        {miniCard('Average Bet', betPlays > 0 && totalWageredAll > 0 ? formatCurrency(Math.round(totalWageredAll / betPlays)) : '—')}
+                      </div>
+                      <ChipsHistoryChart
+                        history={downsample(overallSeries)}
+                        initialBankroll={0}
+                        currentBankroll={overallSeries[overallSeries.length - 1] || 0}
+                        roundsPlayed={Math.max(0, overallSeries.length - 1)}
+                        compact
+                      />
+                      <div className="text-[10px] text-slate-500 font-sans">Cumulative profit across every round in this mode, all sessions stitched together. Per-bet wager totals only count rounds played since bet tracking began.</div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="flex gap-1.5 flex-wrap">
+                        {Object.entries(perGame).filter(([, g]) => g.rounds > 0).sort((a, b) => b[1].rounds - a[1].rounds).map(([gk]) => (
+                          <button
+                            key={gk}
+                            type="button"
+                            onClick={() => setStatsDeepGame(gk)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${deepGame === gk ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900'}`}
+                          >
+                            {GAME_DISPLAY_NAMES[gk] || gk}
+                          </button>
+                        ))}
+                      </div>
+                      {deepGame ? (
+                        <>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+                            {miniCard('Rounds', perGame[deepGame].rounds)}
+                            {miniCard('Main P/L', fmtSigned(perGame[deepGame].mainNet), netClass(perGame[deepGame].mainNet))}
+                            {miniCard('Side P/L', fmtSigned(perGame[deepGame].sideNet), netClass(perGame[deepGame].sideNet))}
+                            {miniCard('Total P/L', fmtSigned(perGame[deepGame].totalNet), netClass(perGame[deepGame].totalNet))}
+                          </div>
+                          <ChipsHistoryChart
+                            history={deepGameSeries}
+                            initialBankroll={0}
+                            currentBankroll={deepGameSeries[deepGameSeries.length - 1] || 0}
+                            roundsPlayed={Math.max(0, deepGameSeries.length - 1)}
+                            compact
+                          />
+                          <div className="space-y-1">
+                            <div className="text-[10px] text-slate-400 uppercase font-sans font-bold">Bet Breakdown</div>
+                            {Object.values(betAgg).filter((b) => b.game === deepGame).length === 0 ? (
+                              <div className="text-slate-500 text-[11px] font-sans">No bet breakdown recorded yet — play a round in this mode to start tracking.</div>
+                            ) : (
+                              <div className="space-y-1 font-mono text-[11px]">
+                                <div className="grid grid-cols-[1.4fr_repeat(8,1fr)] gap-1 text-slate-500 uppercase text-[9px] font-sans font-bold">
+                                  <span>Bet</span><span className="text-right">Plays</span><span className="text-right">Wins</span><span className="text-right">Push</span><span className="text-right">Loss</span><span className="text-right">Wagered</span><span className="text-right">Net</span><span className="text-right">ROI</span><span className="text-right">Avg Win</span>
+                                </div>
+                                {Object.values(betAgg).filter((b) => b.game === deepGame).sort((a, b2) => b2.net - a.net).map((b) => (
+                                  <div key={b.name} className="grid grid-cols-[1.4fr_repeat(8,1fr)] gap-1 items-center border-b border-emerald-900/60 py-1">
+                                    <span className="text-white font-sans font-bold truncate">{b.name}</span>
+                                    <span className="text-right text-amber-200">{b.plays}</span>
+                                    <span className="text-right text-emerald-300">{b.wins}</span>
+                                    <span className="text-right text-slate-300">{b.pushes}</span>
+                                    <span className="text-right text-rose-300">{b.losses}</span>
+                                    <span className="text-right text-slate-200">{b.wagered > 0 ? formatCurrency(b.wagered) : '—'}</span>
+                                    <span className={`text-right font-black ${netClass(b.net)}`}>{fmtSigned(b.net)}</span>
+                                    <span className="text-right text-slate-200">{b.wagered > 0 ? `${((b.net / b.wagered) * 100).toFixed(1)}%` : '—'}</span>
+                                    <span className="text-right text-slate-200">{b.wins > 0 ? formatCurrency(Math.round(b.winNet / b.wins)) : '—'}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-slate-500 text-[11px] font-sans">No rounds played in this mode yet.</div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -14210,6 +14640,15 @@ export default function CasinoGames() {
             >
               <Trophy size={13} /> Challenges
             </button>
+            {!heistMode && !challengeMode && (
+              <button
+                type="button"
+                onClick={() => { setShowTournamentModal(true); setTournamentMessage(''); }}
+                className="px-4 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-600/60 text-amber-300 font-black text-xs shadow cursor-pointer transition-transform active:scale-95 inline-flex items-center gap-1.5"
+              >
+                <Trophy size={13} /> Tournaments
+              </button>
+            )}
             <SettingsButton />
                         <Link to="/" className="block text-[11px] font-bold text-emerald-300 hover:text-white">← Exit to Home</Link>
           </div>
@@ -14233,6 +14672,16 @@ export default function CasinoGames() {
               className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 transition-colors shadow flex items-center gap-1.5 text-xs font-bold cursor-pointer"
             >
               <Layers size={16} /> Switch Game
+            </button>
+          )}
+          {!heistMode && !challengeMode && (
+            <button
+              type="button"
+              onClick={() => { setShowTournamentModal(true); setTournamentMessage(''); }}
+              className="p-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-300 transition-colors shadow flex items-center gap-1.5 text-xs font-bold cursor-pointer font-mono"
+              title="Tournament run"
+            >
+              <Trophy size={14} /> {tournament ? `${tournament.code} · ${tournament.finished ? `Net ${tournament.net > 0 ? '+' : ''}${formatCurrency(tournament.net)}` : `${tournament.played}/${tournament.rounds} · Net ${tournament.net > 0 ? '+' : ''}${formatCurrency(tournament.net)}`}` : 'Tournaments'}
             </button>
           )}
           {challengeMode ? (

@@ -3,6 +3,8 @@ import React from 'react';
 import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluateLetItRideHand, evaluateLirThreeCardBonus } from '@/lib/casino/poker';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getLetItRideHint } from '@/lib/casino/helpHints';
 
 export default function LetItRideGame({ ctx }) {
   const { currentLirTier, handleAddLirChip, handleClearAllLirBets, handleClearLirBet, handleDealLir, handleLirInputBlur, handleLirInputChange, handleLirLetItRide, handleLirPullBack, handleNextLirHand, handleRebetLir, isAdvantage, isRigged, isUnfair, lirBets, lirCommunityCards, lirDealing, lirError, lirInputTexts, lirLastBets, lirPlayerCards, lirResultBanner, lirSelectedChip, lirSpot1Active, lirSpot2Active, lirStage, money, setLirSelectedChip } = ctx;
@@ -228,7 +230,8 @@ export default function LetItRideGame({ ctx }) {
                         {!lirSpot1Active ? 'PULLED' : money(lirBets.base || 0)}
                       </span>
                       <span className="text-[7.5px] font-mono text-lime-200/70 z-10">
-                        {lirStage === 'decision1' ? 'Pull / Ride' : 'Spot 1'}
+                        {(lirStage === 'decision1' || lirStage === 'decision2') && <HelpHintBanner hint={getLetItRideHint(lirPlayerCards, lirStage === 'decision2' ? 1 : 0)} />}
+                      {lirStage === 'decision1' ? 'Pull / Ride' : 'Spot 1'}
                       </span>
                     </div>
 

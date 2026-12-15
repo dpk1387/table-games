@@ -288,6 +288,31 @@ export function setActiveCasinoSessionId(id) {
   } catch (_) {}
 }
 
+export function createEmptyBetStats() {
+  return {};
+}
+
+export function addBetStatEntries(existingBetStats, entries) {
+  const next = { ...(existingBetStats || {}) };
+  for (const e of entries || []) {
+    const game = e.game || 'unknown';
+    const name = e.name || 'Main';
+    const wager = Math.max(0, Math.round(Number(e.wager) || 0));
+    const net = Math.round(Number(e.net) || 0);
+    if (wager <= 0 && net === 0) continue;
+    const key = `${game}:${name}`;
+    const prev = next[key] || { game, name, plays: 0, wins: 0, pushes: 0, losses: 0, net: 0, wagered: 0, biggestWin: 0, winNet: 0 };
+    prev.plays += 1;
+    if (net > 0) prev.wins += 1; else if (net < 0) prev.losses += 1; else prev.pushes += 1;
+    prev.net += net;
+    prev.winNet = (prev.winNet || 0) + (net > 0 ? net : 0);
+    prev.wagered += wager;
+    if (net > prev.biggestWin) prev.biggestWin = net;
+    next[key] = prev;
+  }
+  return next;
+}
+
 export function createCasinoSession({
   name,
   startingBankroll = DEFAULT_STARTING_BANKROLL,
@@ -321,6 +346,7 @@ export function createCasinoSession({
     gameStats: createEmptyGameStats(),
     gameHistory: createEmptyGameHistory(),
     chipHistory: [startBal],
+    betStats: createEmptyBetStats(),
     createdAt: Date.now(),
     lastPlayed: Date.now(),
   };

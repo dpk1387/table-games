@@ -3,6 +3,8 @@ import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { getWarSurrenderLoss, getWarTieMultiplier, warRankLabel } from '@/lib/casino/casinowar';
 import { Play, Swords, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getCasinoWarHint } from '@/lib/casino/helpHints';
 
 export default function CasinoWarGame({ ctx }) {
   const {
@@ -261,6 +263,7 @@ export default function CasinoWarGame({ ctx }) {
             </div>
           )}
 
+          {warStage !== 'showdown' && warPlayerCard && warDealerCard && <HelpHintBanner hint={getCasinoWarHint(warPlayerCard, warDealerCard)} />}
           {warStage === 'betting' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-[#120c04] p-2.5 rounded-xl border border-amber-800/80">
               <div className="flex items-center gap-1 flex-wrap">

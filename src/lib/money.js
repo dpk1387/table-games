@@ -31,7 +31,9 @@ function compact(abs, unit, maxDecimals) {
  * high/super     1.3K from 1,000 up, one decimal at most
  * ultra/whale    30K, and 1.235M from 1,000,000 up, three decimals at most
  * titan          1.5M from 1,000,000 up, two decimals at most
- * god            10M, and 1B at exactly 1,000,000,000
+ * god            10M, and 1B from 1,000,000,000 up, two decimals at most
+ * (every compact tier rolls up to B at a billion and T at a trillion, so a
+ * 1.5B total wager never reads as 1500M)
  */
 export function formatBetAmount(val, tierId) {
   const num = Math.round(Number(val) || 0);
@@ -41,22 +43,30 @@ export function formatBetAmount(val, tierId) {
   switch (tierId) {
     case 'high':
     case 'super':
+      if (abs >= 1000000000000) return `${sign}${compact(abs, 1000000000000, 2)}T`;
+      if (abs >= 1000000000) return `${sign}${compact(abs, 1000000000, 2)}B`;
+      if (abs >= 1000000) return `${sign}${compact(abs, 1000000, 1)}M`;
       if (abs < 1000) return sign + plain(abs);
       return `${sign}${compact(abs, 1000, 1)}K`;
 
     case 'ultra':
     case 'whale':
+      if (abs >= 1000000000000) return `${sign}${compact(abs, 1000000000000, 3)}T`;
+      if (abs >= 1000000000) return `${sign}${compact(abs, 1000000000, 3)}B`;
       if (abs >= 1000000) return `${sign}${compact(abs, 1000000, 3)}M`;
       if (abs >= 1000) return `${sign}${compact(abs, 1000, 0)}K`;
       return sign + plain(abs);
 
     case 'titan':
+      if (abs >= 1000000000000) return `${sign}${compact(abs, 1000000000000, 2)}T`;
+      if (abs >= 1000000000) return `${sign}${compact(abs, 1000000000, 2)}B`;
       if (abs >= 1000000) return `${sign}${compact(abs, 1000000, 2)}M`;
       if (abs >= 1000) return `${sign}${compact(abs, 1000, 0)}K`;
       return sign + plain(abs);
 
     case 'god':
-      if (abs === 1000000000) return `${sign}1B`;
+      if (abs >= 1000000000000) return `${sign}${compact(abs, 1000000000000, 2)}T`;
+      if (abs >= 1000000000) return `${sign}${compact(abs, 1000000000, 2)}B`;
       if (abs >= 1000000) return `${sign}${compact(abs, 1000000, 0)}M`;
       if (abs >= 1000) return `${sign}${compact(abs, 1000, 0)}K`;
       return sign + plain(abs);
@@ -78,6 +88,7 @@ export function formatCurrency(val) {
   const abs = Math.abs(num);
   const sign = num < 0 ? '-' : '';
   if (num === 0) return '0';
+  if (abs >= 1000000000000) return `${sign}${compact(abs, 1000000000000, 2)}T`;
   if (abs >= 1000000000) return `${sign}${compact(abs, 1000000000, 2)}B`;
   if (abs >= 1000000) return `${sign}${compact(abs, 1000000, 2)}M`;
   if (abs >= 1000) return `${sign}${compact(abs, 1000, 1)}K`;

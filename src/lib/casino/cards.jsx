@@ -1,11 +1,12 @@
 import React from 'react';
+import { useAppSettings, suitTextClass } from '@/lib/appSettings';
 const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
-function getBjCutCard(unfair, advantage = false) {
+function getBjCutCard(unfair, advantage = false, rng = Math.random) {
   if (advantage) return 0;
   return unfair
-    ? Math.floor(Math.random() * (104 - 78 + 1)) + 78
-    : Math.floor(Math.random() * (78 - 52 + 1)) + 52;
+    ? Math.floor(rng() * (104 - 78 + 1)) + 78
+    : Math.floor(rng() * (78 - 52 + 1)) + 52;
 }
 
 function getHiLoCountValue(card) {
@@ -15,7 +16,7 @@ function getHiLoCountValue(card) {
   return 0;
 }
 
-function create4DeckShoe() {
+function create4DeckShoe(rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -27,7 +28,7 @@ function create4DeckShoe() {
     }
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
@@ -44,7 +45,7 @@ function getHiLoCardValue(card) {
   return 0;
 }
 
-function create6DeckShoe() {
+function create6DeckShoe(rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -56,7 +57,7 @@ function create6DeckShoe() {
     }
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
@@ -64,7 +65,7 @@ function create6DeckShoe() {
 
 // Spanish 21: 48-card decks (all four 10s removed). Advantage mode adds the
 // 10 of spades back to every deck.
-function createSpanish21Shoe(decks = 6, addTenSpades = false) {
+function createSpanish21Shoe(decks = 6, addTenSpades = false, rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -77,7 +78,7 @@ function createSpanish21Shoe(decks = 6, addTenSpades = false) {
     if (addTenSpades) deck.push({ rank: '10', suit: 's', id: `sj-${d}-s-10-${Math.random()}` });
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
@@ -85,7 +86,7 @@ function createSpanish21Shoe(decks = 6, addTenSpades = false) {
 
 // Power Blackjack strips every 9 and 10 from the shoe. Unfair removes 8s too,
 // and Rigged removes 7s, 8s, 9s and 10s.
-function createPowerBlackjackShoe(houseRulesMode = 'fair') {
+function createPowerBlackjackShoe(houseRulesMode = 'fair', rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const removed = houseRulesMode === 'rigged'
     ? ['7', '8', '9', '10']
@@ -103,13 +104,13 @@ function createPowerBlackjackShoe(houseRulesMode = 'fair') {
     }
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
 }
 
-function create8DeckShoe() {
+function create8DeckShoe(rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -121,13 +122,13 @@ function create8DeckShoe() {
     }
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
 }
 
-function create1DeckShoe(includeJoker = false) {
+function create1DeckShoe(includeJoker = false, rng = Math.random) {
   const suits = ['s', 'h', 'd', 'c'];
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck = [];
@@ -140,7 +141,7 @@ function create1DeckShoe(includeJoker = false) {
     deck.push({ rank: 'JOKER', suit: 'j', isJoker: true, id: `1d-joker-${Math.random()}` });
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
@@ -183,6 +184,7 @@ function canSplitCards(c1, c2) {
 // BACCARAT CARD VALUE & TOTALS
 
 function CardView({ card, size = 'normal', highlight = false, sideways = false }) {
+  const { deckColors } = useAppSettings();
   // Baccarat turns drawn third cards sideways: rank on the left, suit on the right.
   const dims = sideways
     ? (size === 'small' ? 'w-14 sm:w-16 h-10 sm:h-11' : 'w-[62px] sm:w-[82px] h-12 sm:h-16')
@@ -216,8 +218,7 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
       </div>
     );
   }
-  const isRed = card.suit === 'h' || card.suit === 'd';
-  const textColor = isRed ? 'text-red-600' : 'text-slate-950';
+  const textColor = suitTextClass(card.suit, deckColors);
 
   const rankClass = sideways
     ? `inline-flex items-center justify-center shrink-0 ${size === 'small' ? 'text-xs sm:text-sm font-black leading-none' : 'text-sm sm:text-lg font-black leading-none'}`
