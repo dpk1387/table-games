@@ -79,7 +79,8 @@ test('uth: premium hands play early, trash folds preflop', () => {
 });
 
 test('mississippi stud: fold junk on third street', () => {
-  assert.match(getMississippiHint([c('K'), c('9')], 2).action, /Fold/);
+  assert.match(getMississippiHint([c('7'), c('3')], 1).action, /Fold/);
+  assert.match(getMississippiHint([c('2'), c('5')], 2).action, /Fold/);
 });
 
 test('dj wild: pairs always raise', () => {
@@ -135,9 +136,12 @@ test('uth: river is 1x with any pair, fold with nothing; flop junk checks', () =
   assert.match(boardPair.action, /Play 2x/);
 });
 
-test('crazy 4: any pair raises 2x, Queen-high 1x', () => {
-  assert.match(getCrazy4Hint([c('5'), c('5', 'h'), c('9'), c('2')]).action, /Raise 2x/);
-  assert.match(getCrazy4Hint([c('Q'), c('5'), c('9'), c('2')]).action, /Raise 1x/);
+test('crazy 4: 3x when unlocked, 1x with KQ84 or better, fold the rest', () => {
+  assert.match(getCrazy4Hint([c('A'), c('A', 'h'), c('9'), c('2')], { maxMult: 3 }).action, /Play 3x/);
+  assert.match(getCrazy4Hint([c('K'), c('Q'), c('8'), c('4')]).action, /Play 1x/);
+  assert.match(getCrazy4Hint([c('K'), c('Q', 'h'), c('9'), c('3')]).action, /Play 1x/);
+  assert.match(getCrazy4Hint([c('Q'), c('5'), c('9'), c('2')]).action, /Fold/);
+  assert.match(getCrazy4Hint([c('5'), c('5', 'h'), c('9'), c('2')]).action, /Fold/);
 });
 
 test('mississippi: pair sizing shrinks by street (3x/2x/1x max)', () => {
