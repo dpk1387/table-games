@@ -3,7 +3,7 @@ title: "How House Deck Heist Works"
 description: "Build a full 52-card deck across 20 casino tables, survive hidden Perks and Curses, crack the Vault, and beat the 7,000 starting bankroll."
 ---
 
-**House Deck Heist** is a roguelite run mode played across the entire casino floor. Instead of playing one isolated table or one fixed checklist, your goal is to unlock an entire **52-card deck** (`40` Base cards from `2–J` plus `12` Vault cards `Q`, `K`, and `A`) while finishing above your **`7,000`** starting bankroll.
+**House Deck Heist** is a roguelite run mode played across the entire casino floor. Instead of playing one isolated table or one fixed checklist, your goal is to unlock an entire **52-card deck** (40 Base cards from 2–J plus 12 Vault cards Q, K, and A) while finishing above your **7,000** starting bankroll.
 
 <Note>
   Heist runs are completely separate from **Play Solo** sessions and **Challenges**. Progress saves automatically in your browser under its own isolated run state, and you can abandon or start a fresh seeded run at any time.
@@ -19,7 +19,7 @@ description: "Build a full 52-card deck across 20 casino tables, survive hidden 
     Enter any number or text string into the optional **Seed** field before starting if you want a deterministic layout of tables, hosted cards, Perks, Curses, and Vault archetypes that you can replay or share.
   </Step>
   <Step title="Read the Run Briefing & Pick Your First Table">
-    Every new run begins with a **Run Briefing** screen outlining your **`7,000`** starting chips (capped at **`12,500`**), run hazards, and your **7 initial revealed Base cards** (while **33** remain face-down). Continuing opens **Deck & Vault** directly so you can inspect all four Wings and choose your opening table instead of starting on a random game.
+    Every new run begins with a **Run Briefing** screen outlining your **7,000** starting chips (capped at **12,500**), run hazards, and your **7 initial revealed Base cards** (while **33** remain face-down). Continuing opens **Deck & Vault** directly so you can inspect all four Wings and choose your opening table instead of starting on a random game.
   </Step>
 </Steps>
 
@@ -29,57 +29,57 @@ description: "Build a full 52-card deck across 20 casino tables, survive hidden 
 
 A Heist deck is split into two phases:
 
-* **Base Deck (`40` cards — `2` through `J` across all 4 suits):**
-  * Ranks **`2–6`** are **Perks** (player buffs). Each run randomly drafts **5 of 7** possible Perks.
-  * Ranks **`7–J`** are **Curses** (house penalties). Each run randomly drafts **5 of 7** possible Curses.
-* **The Vault (`12` cards — `Q`, `K`, `A` across all 4 suits):**
-  * Unlocks once you collect **`36` of `40`** Base cards.
-  * Cleared sequentially across three waves: **Queens (`Q`)**, then **Kings (`K`)**, then **Aces (`A`)**.
+* **Base Deck (40 cards — 2 through J across all 4 suits):**
+  * Ranks **2–6** are **Perks** (player buffs). Each run randomly drafts **5 of 7** possible Perks.
+  * Ranks **7–J** are **Curses** (house penalties). Each run randomly drafts **5 of 7** possible Curses.
+* **The Vault (12 cards — Q, K, A across all 4 suits):**
+  * Unlocks once you collect **36 of 40** Base cards.
+  * Cleared sequentially across three waves: **Queens (Q)**, then **Kings (K)**, then **Aces (A)**.
 
 ### Four Wings & 20 Active Tables
 
-The floor is divided into four **Wings**, each tied to a suit (`Spades`, `Hearts`, `Clubs`, `Diamonds`) and hosting **5 active tables** (`20` tables total drafted from the casino's 24 games). **Blackjack** is always kept in every Heist run and is never excluded; the Hearts Wing drafts **2 of Baccarat, Roulette and Craps**, with the third still eligible as a filler slot:
+The floor is divided into four **Wings**, each tied to a suit (Spades, Hearts, Clubs, Diamonds) and hosting **5 active tables** (20 tables total drafted from the casino's 27 Heist games). **Blackjack** is always kept in every Heist run and is never excluded; the Hearts Wing drafts **2 of Baccarat, Roulette and Craps**, with the third still eligible as a filler slot:
 
 | Wing | Focus | Active Tables |
 | :--- | :--- | :--- |
 | **♠ Spades** | Blackjack Variants | **Blackjack** (always included) + 4 drafted from 5 variants |
-| **♥ Hearts** | Table & Dice | 5 games (**Baccarat**, **Roulette**, and **Craps** always included) |
+| **♥ Hearts** | Table & Dice | 5 games (**2 of Baccarat, Roulette, Craps**, plus 3 drafted from Sic Bo, Casino War, Red Dog and the unpicked core game) |
 | **♣ Clubs** | House Poker | 5 games drafted from 6 |
-| **♦ Diamonds** | Flush, Pai Gow & Specialty | 5 games drafted from 6 |
+| **♦ Diamonds** | Flush, Pai Gow & Specialty | 5 games drafted from the specialty games and the Video Poker games — at most one Video Poker game per run (see Video Poker Games) |
 
-Each active table holds **2 Base cards** and **4 table objectives (`A`, `B`, `C`, `D`)**:
+Each active table holds **2 Base cards** and **4 table objectives (A, B, C, D)**:
 
 * Each run randomly splits the table's 4 objectives into **2 seeded pairs**, assigning **1 hosted card per pair**.
 * Completing **both objectives in a pair** reveals (if face-down) and unlocks that pair's hosted card.
-* Completing all 4 objectives is never required—clearing one pair claims one card, and clearing both pairs claims both.
+* Each pair is tied to one card, so finishing one pair claims one card and finishing both pairs claims both cards from that table. Because the Vault opens at 36 of 40 Base cards, leaving a difficult table's pairs unfinished is a valid way into the Vault.
 
 ### Native vs. Foreign Cards
 
-Every Base card has two attributes: where it **lives** (`hostedOnGameId`) and which Wing its effect **targets** (`targetWing`):
+Every Base card sits on one table, and its effect applies to one Wing. Those are not always the same Wing:
 
-* **7 Native cards** per Wing target the same Wing whose table hosts them.
-* **3 Foreign cards** per Wing are hosted inside another Wing's tables, but their Perk or Curse applies to their own suit's Wing when unlocked.
+* **7 Native cards** per Wing apply to the same Wing whose table hosts them.
+* **3 Foreign cards** per Wing sit on another Wing's tables, but their Perk or Curse applies to their own suit's Wing once claimed.
 
 Because 33 of the 40 Base cards start face-down, unlocking a card on a **Spades** table can suddenly trigger a **Perk** or **Curse** in **Hearts** unless you scout it first.
 
 ## Stakes, Economy & Rules
 
 * **House Rules (your pick, locked per run):** When starting a run you choose **Advantage**, **Fair**, **Unfair** or **Rigged** rules, and every table in that run plays under them — objectives count the same in every mode. **Autoplay** is enabled on supported tables.
-* **Base Limits:** Main wagers run **`5–25`** chips using **`1`**, **`5`**, and **`25`** chip denominations (all whole integers, with Perks and Curses able to shift limits up or down by `5` or `10`).
+* **Base Limits:** Main wagers run **5–25** chips using **1**, **5**, and **25** chip denominations (all whole integers, with Perks and Curses able to shift limits up or down by 5 or 10).
 * **Side-Bet Caps:** Side bets scale off the table's active max wager according to each game's native cap (see [Wings, Tables & Limits](/heist/wings-and-tables)).
-* **Bankroll Ceiling (`12,500`):** Your chip stack cannot exceed **`12,500`**—including chips gained from the `Bankroll Injection` Perk.
-* **Final Victory Target (`> 7,000`):** Clearing all 52 cards only counts as a full **Victory** if your ending bankroll is strictly above **`7,000`**.
+* **Bankroll Ceiling (12,500):** Your chip stack cannot exceed **12,500**—including chips gained from the Bankroll Injection Perk.
+* **Final Victory Target (> 7,000):** Clearing all 52 cards only counts as a full **Victory** if your ending bankroll is strictly above **7,000**.
 
 ## Explore the Heist Guide
 
 <CardGroup cols={2}>
   <Card title="Features, Cards & Modifiers" icon="layer-group" href="/heist/features">
-    Scouting face-down cards, all 7 Perks and 7 Curses, the HUD bar, Deck & Vault modal, and Suit Modifiers.
+    Run-to-run target jitter and mutators, scouting face-down cards, and all 7 Perks and 7 Curses.
   </Card>
   <Card title="The Vault & How to Win" icon="trophy" href="/heist/how-to-win">
     Vault waves (Q → K → A), Archetypes, Collateral Risk, Lockdown Protocol, and winning strategies.
   </Card>
   <Card title="Wings, Tables & Limits" icon="cards" href="/heist/wings-and-tables">
-    All 24 games mapped to their Wings, autoplay support, and exact side-bet percentage caps.
+    All 27 Heist games mapped to their Wings, autoplay support, and exact side-bet percentage caps.
   </Card>
 </CardGroup>
