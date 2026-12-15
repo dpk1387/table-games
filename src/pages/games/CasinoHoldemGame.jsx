@@ -10,6 +10,8 @@ import {
   getChQualifyRank,
 } from '@/lib/casino/casinoholdem';
 import { Coins, Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getCasinoHoldemHint } from '@/lib/casino/helpHints';
 
 const RANK_LABEL = { 11: 'Jacks', 8: '8s', 4: '4s' };
 
@@ -670,6 +672,7 @@ export default function CasinoHoldemGame({ ctx }) {
             ) : stage === 'decision' ? (
               <>
                 <span className="font-mono text-[11px] text-stone-300">
+                  <HelpHintBanner hint={stage === 'decision' ? getCasinoHoldemHint(playerCards, communityCards.slice(0, 3)) : null} />
                   Call <strong className="text-emerald-300">{money(callCost)}</strong> ({callMult}x Ante) or fold
                 </span>
                 <div className="flex items-center gap-1.5 ml-auto">

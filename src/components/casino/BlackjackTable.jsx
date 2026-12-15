@@ -1,4 +1,6 @@
 import { Key } from '@/lib/shortcut';
+import HelpHintBanner from './HelpHintBanner';
+import { getBlackjackHint } from '@/lib/casino/helpHints';
 import React from 'react';
 import { BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
@@ -524,7 +526,10 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                 </div>
               </div>
             ) : gamePhase === 'player_turn' && activeHand ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+              <div className="flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+                <div className="w-full order-first">
+                  <HelpHintBanner hint={!activeHand.isFinished && dealerCards?.some((c) => !c.hidden) ? getBlackjackHint(activeHand.cards, dealerCards.find((c) => !c.hidden), { canDouble: activeHand.cards.length === 2 && !activeHand.isDoubled, canSplit: activeHand.cards.length === 2 }) : null} />
+                </div>
                 <div className="text-xs font-bold text-amber-300">
                   {`Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}
                 </div>

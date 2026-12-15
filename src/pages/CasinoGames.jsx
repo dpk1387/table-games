@@ -45,6 +45,8 @@ import { ArrowLeft, Coins, Sparkles, Home, Play, X, Trash2, Info, HelpCircle, La
 import { formatBetAmount, formatStakeRange } from '@/lib/money';
 import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, normalizeChipHistory, formatBankroll, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
+import SettingsButton from '@/components/SettingsModal';
+import { saveLastBets, loadLastBets } from '@/lib/casino/betMemory';
 import ChallengesPanel from '@/components/casino/ChallengesPanel';
 import {
   CHALLENGE_MAX_BET,
@@ -1592,7 +1594,7 @@ export default function CasinoGames() {
   const heistBjGameId = ['freebet', 'spanish21', 'blackjackswitch', 'doubledownmadness', 'powerblackjack'].includes(activeGame) ? activeGame : 'blackjack';
   const currentBjTier = heistTierFor(heistBjGameId, BJ_TABLE_TIERS.find((t) => t.id === bjTierId) || BJ_TABLE_TIERS[0]);
   const currentChTier = heistTierFor('casinoholdem', TCP_TABLE_TIERS.find((t) => t.id === tcpTierId) || TCP_TABLE_TIERS[0]);
-  const [chLastBets, setChLastBets] = useState({ ante: 0, aa: 0 });
+  const [chLastBets, setChLastBets] = useState(() => (!heistMode && !challengeMode && loadLastBets('casinoholdem')) || { ante: 0, aa: 0 });
   const ddmTableRules = ddmRules({ isUnfair, isRigged, isAdvantage });
   const ddmRatio = (r) => (r === 1.5 ? '3:2' : r === 1.2 ? '6:5' : `${r}:1`);
   const currentRouletteTier = heistTierFor('roulette', ROULETTE_TABLE_TIERS.find((t) => t.id === rouletteTierId) || ROULETTE_TABLE_TIERS[0]);
@@ -7748,14 +7750,16 @@ export default function CasinoGames() {
     return { ...c, hidden };
   };
 
-  const [wagers, setWagers] = useState([0, 0]);
-  const [wagerInputTexts, setWagerInputTexts] = useState(['0', '0']);
-  const [lastWagers, setLastWagers] = useState([0, 0]);
+  const bjBetMemory = () => (!heistMode && !challengeMode ? loadLastBets(activeGame) : null);
+  const [wagers, setWagers] = useState(() => bjBetMemory()?.mainWagers || [0, 0]);
+  const [wagerInputTexts, setWagerInputTexts] = useState(() => { const m = bjBetMemory()?.mainWagers; return m ? [String(m[0]), String(m[1] || 0)] : ['0', '0']; });
+  const [lastWagers, setLastWagers] = useState(() => bjBetMemory()?.mainWagers || [0, 0]);
 
-  const [sideWagers, setSideWagers] = useState([
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
-    { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
-  ]);
+  const [sideWagers, setSideWagers] = useState(() => {
+    const mem = bjBetMemory()?.sideWagers;
+    const blank = { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 };
+    return mem ? [{ ...blank, ...mem[0] }, { ...blank, ...(mem[1] || {}) }] : [blank, { ...blank }];
+  });
   const [bjSideInputTexts, setBjSideInputTexts] = useState([
     { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
     { pairs: '0', twentyOne: '0', sevens: '0', buster: '0', luckyLucky: '0', anyPair: '0', hot3: '0', bustIt: '0' },
@@ -8479,6 +8483,7 @@ export default function CasinoGames() {
 
     roundStartBankrollRef.current = bankroll;
     setLastWagers([mainW, 0]);
+    if (!heistMode && !challengeMode) saveLastBets(activeGame, { mainWagers: [mainW, 0], sideWagers: [{ ...sideW0 }, { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 }] });
     setLastSideWagers([
       { ...sideW0 },
       { pairs: 0, twentyOne: 0, sevens: 0, buster: 0, luckyLucky: 0, anyPair: 0, hot3: 0, bustIt: 0 },
@@ -14205,7 +14210,8 @@ export default function CasinoGames() {
             >
               <Trophy size={13} /> Challenges
             </button>
-            <Link to="/" className="block text-[11px] font-bold text-emerald-300 hover:text-white">← Exit to Home</Link>
+            <SettingsButton />
+                        <Link to="/" className="block text-[11px] font-bold text-emerald-300 hover:text-white">← Exit to Home</Link>
           </div>
         </div>
       ) : (
@@ -14219,6 +14225,7 @@ export default function CasinoGames() {
           >
             <Home size={16} /> Home
           </Link>
+          <SettingsButton />
           {!heistMode && !challengeMode && (
             <button
               type="button"
@@ -14721,7 +14728,7 @@ export default function CasinoGames() {
           isRigged,
           isUnfair,
           money,
-          onLastBetsChange: setChLastBets,
+          onLastBetsChange: (b) => { setChLastBets(b); if (!heistMode && !challengeMode) saveLastBets('casinoholdem', b); },
           onSettle: ({ netProfit, mainNetDelta, sideNetDelta, res, playerCards, dealerCards, communityCards, flopCards, bets, isFold }) => {
             if (challengeMode && res) {
               recordChallenge(recordCasinoHoldemHand, {

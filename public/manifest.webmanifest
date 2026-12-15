@@ -1,0 +1,30 @@
+{
+  "name": "Live Casino \u2014 Table Games",
+  "short_name": "Live Casino",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a1f12",
+  "theme_color": "#0a1f12",
+  "description": "Blackjack, poker, baccarat, craps, roulette and more \u2014 solo, challenges and House Deck Heist.",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
