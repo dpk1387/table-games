@@ -211,7 +211,7 @@ export default function CaribbeanStudGame({ ctx }) {
             </div>
           </div>
 
-          {!cspDealing && cspStage === 'decision' && <HelpHintBanner hint={getCaribbeanStudHint(cspPlayerCards)} />}
+          {!cspDealing && cspStage === 'decision' && <HelpHintBanner hint={getCaribbeanStudHint(cspPlayerCards, cspDealerCards?.find((c) => !c.hidden) ?? null)} />}
           {!cspDealing && cspStage === 'decision' && (
             <div className="grid grid-cols-2 gap-2.5">
               <button
