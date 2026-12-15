@@ -1,19 +1,22 @@
-import React from 'react';
 import { Lightbulb } from 'lucide-react';
-import { useHelpMode } from '@/lib/appSettings';
+import { createPortal } from 'react-dom';
+import { useAppSettings } from '@/lib/appSettings';
 
-/** Help Mode hint bar. Renders nothing unless Help Mode is on in Settings and a hint is supplied. */
+// Rendered through a portal in a fixed overlay so showing/hiding a hint never
+// changes page layout — the felt and controls stay exactly where they were.
 export default function HelpHintBanner({ hint }) {
-  const helpMode = useHelpMode();
+  const { helpMode } = useAppSettings();
   if (!helpMode || !hint) return null;
-  return (
-    <div className="w-full max-w-3xl mx-auto px-3 py-2 rounded-xl bg-sky-950/80 border border-sky-500/60 text-sky-100 text-xs sm:text-sm shadow-lg flex items-start gap-2">
+
+  return createPortal(
+    <div className="fixed top-[4.5rem] right-3 z-[160] w-[min(92vw,22rem)] pointer-events-none px-3 py-2 rounded-xl bg-sky-950/90 backdrop-blur border border-sky-500/60 text-sky-100 text-xs sm:text-sm shadow-2xl flex items-start gap-2">
       <Lightbulb size={16} className="shrink-0 mt-0.5 text-amber-300" />
-      <div>
-        {hint.action && <span className="font-black text-amber-300">{hint.action}: </span>}
-        <span>{hint.reason || hint.text}</span>
-        {hint.holdLabel && <span className="block text-[11px] text-sky-300 mt-0.5">{hint.holdLabel}</span>}
+      <div className="min-w-0">
+        <span className="font-black text-amber-300">{hint.action}</span>
+        {hint.reason ? <span className="text-sky-100/90"> — {hint.reason}</span> : hint.text ? <span className="text-sky-100/90"> — {hint.text}</span> : null}
+        {hint.holdLabel ? <div className="mt-0.5 text-[11px] font-bold uppercase tracking-wide text-sky-300">Hold: {hint.holdLabel}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

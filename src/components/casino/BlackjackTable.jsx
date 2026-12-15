@@ -525,7 +525,7 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
             ) : gamePhase === 'player_turn' && activeHand ? (
               <div className="flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="w-full order-first">
-                  <HelpHintBanner hint={!activeHand.isFinished && dealerCards?.some((c) => !c.hidden) ? getBlackjackHint(activeHand.cards, dealerCards.find((c) => !c.hidden), { canDouble: activeHand.cards.length === 2 && !activeHand.isDoubled, canSplit: activeHand.cards.length === 2 }) : null} />
+                  <HelpHintBanner hint={!activeHand.isFinished && dealerCards?.some((c) => !c.hidden) ? getBlackjackHint(activeHand.cards, dealerCards.find((c) => !c.hidden), { canDouble: activeHand.cards.length === 2 && !activeHand.isDoubled, canSplit: activeHand.cards.length === 2, canSurrender: Boolean(variant.allowSurrender) && activeHand.cards.length === 2 && !activeHand.isSplit }) : null} />
                 </div>
                 <div className="text-xs font-bold text-amber-300">
                   {`Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}
