@@ -3,6 +3,8 @@ import React from 'react';
 import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluatePaiGow2CardHand, evaluatePaiGow5CardHand, evaluatePaiGow7CardBest5, isValidPaiGowSplit } from '@/lib/casino/paigow';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getPaiGowHint } from '@/lib/casino/helpHints';
 
 export default function PaiGowGame({ ctx }) {
   const { currentPgTier, handleAddPgChip, handleApplyPgHouseWay, handleClearAllPgBets, handleClearPgBet, handleDealPaiGow, handleNextPgHand, handlePgInputBlur, handlePgInputChange, handleRebetPg, handleSubmitPgHand, handleTogglePgCard, isAdvantage, isRigged, isUnfair, money, pgBets, pgCardLocations, pgDealerAutoPush, pgDealerCards, pgDealerHigh, pgDealerLow, pgDealerSplitShown, pgDealing, pgError, pgInputTexts, pgLastBets, pgPlayerCards, pgResultBanner, pgSelectedChip, pgStage, setPgSelectedChip } = ctx;
@@ -175,6 +177,7 @@ export default function PaiGowGame({ ctx }) {
                 {/* CENTER: AUTHENTIC FELT STATION (ACE HIGH ABOVE FORTUNE, MAIN BET ABOVE L, L BOX, H BOX) */}
                 <div className="lg:col-span-6 bg-[#062016]/90 p-2 sm:p-2.5 rounded-2xl border-2 border-emerald-600/70 shadow-2xl flex flex-col justify-between gap-1.5">
                   {/* FOUL WARNING */}
+                  {pgStage === 'setting' && !pgDealing && <HelpHintBanner hint={getPaiGowHint(pgPlayerCards)} />}
                   {pgStage === 'setting' && isSplitFoul && (
                     <div className="p-1 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-black shadow">
                       ⚠️ FOUL: Lo hand beats Hi hand! Main bet will lose unless fixed.

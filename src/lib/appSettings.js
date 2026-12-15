@@ -3,7 +3,22 @@ import { useEffect, useState } from 'react';
 export const APP_SETTINGS_STORAGE_KEY = 'casino_app_settings_v1';
 export const APP_SETTINGS_EVENT = 'casino-app-settings-changed';
 
-const DEFAULT_SETTINGS = { helpMode: false };
+const DEFAULT_SETTINGS = { helpMode: false, deckColors: '2' };
+
+/**
+ * Card suit colour classes. Two-colour decks (the default) are the classic
+ * red/black. Four-colour decks give diamonds blue and clubs green so every
+ * suit reads at a glance.
+ */
+export function suitTextClass(suit, fourColor) {
+  if (fourColor === '4') {
+    if (suit === 'h') return 'text-red-600';
+    if (suit === 'd') return 'text-blue-600';
+    if (suit === 'c') return 'text-green-700';
+    return 'text-slate-950';
+  }
+  return suit === 'h' || suit === 'd' ? 'text-red-600' : 'text-slate-950';
+}
 
 export function loadAppSettings() {
   try {

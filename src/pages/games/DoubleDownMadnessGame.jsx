@@ -1,4 +1,6 @@
 import { Key } from '@/lib/shortcut';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getBlackjackHint } from '@/lib/casino/helpHints';
 import { parseBetInput } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView, create4DeckShoe, create6DeckShoe, create8DeckShoe, calculateHandTotal, getHiLoCountValue } from '@/lib/casino/cards';
@@ -917,6 +919,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
         )}
 
+        {phase === 'action' && playerCards.length > 0 && <HelpHintBanner hint={getBlackjackHint(playerCards, dealerCards.find((c) => !c.hidden), { canDouble: playerCards.length === 2 })} />}
         {phase === 'action' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="text-xs font-bold text-amber-300">

@@ -4,12 +4,14 @@ import { getBlackjackHint } from '@/lib/casino/helpHints';
 import React from 'react';
 import { BJ_SIDE_BET_DEFINITIONS } from '@/lib/casino/blackjack';
 import { CardView, SUIT_SYMBOL, calculateHandTotal, canSplitCards } from '@/lib/casino/cards';
+import { useAppSettings, suitTextClass } from '@/lib/appSettings';
 import { Trash2 } from 'lucide-react';
 
 export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' }) {
   const theme = variant.theme;
   const { activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handlePowerDown, powerDownAllowed, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
   const isPower = gameMode === 'powerblackjack';
+  const { deckColors } = useAppSettings();
 
   const freeDoubleAvailable = !!variant.isFreeDouble?.(activeHand, activeHandInfo);
   const freeSplitAvailable = !!variant.isFreeSplit?.(activeHand);
@@ -372,19 +374,14 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                                         )}
                                       </div>
                                       <div className="flex flex-wrap gap-1">
-                                        {sh.cards.map((c, ci) => {
-                                          const isRed = c.suit === 'h' || c.suit === 'd';
-                                          return (
+                                        {sh.cards.map((c, ci) => (
                                             <span
                                               key={ci}
-                                              className={`px-1 py-0.2 rounded bg-white text-[10px] font-mono font-black leading-tight ${
-                                                isRed ? 'text-red-600' : 'text-slate-950'
-                                              }`}
+                                              className={`px-1 py-0.2 rounded bg-white text-[10px] font-mono font-black leading-tight ${suitTextClass(c.suit, deckColors)}`}
                                             >
                                               {c.rank}{SUIT_SYMBOL[c.suit]}
                                             </span>
-                                          );
-                                        })}
+                                        ))}
                                       </div>
                                     </button>
                                   );

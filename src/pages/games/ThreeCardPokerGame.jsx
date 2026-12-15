@@ -3,6 +3,8 @@ import React from 'react';
 import { CardView, CardSlot } from '@/lib/casino/cards';
 import { evaluate3CardPokerHand, isDealerQualifies3CP } from '@/lib/casino/poker';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getThreeCardHint } from '@/lib/casino/helpHints';
 
 export default function ThreeCardPokerGame({ ctx }) {
   const { bankroll, currentTcpTier, handleAddTcpChip, handleClearAllTcpBets, handleClearTcpBet, handleDealTcp, handleNextTcpHand, handleRebetTcp, handleTcpFold, handleTcpInputBlur, handleTcpInputChange, handleTcpPlay, isAdvantage, isRigged, isUnfair, money, setTcpSelectedChip, tcpBets, tcpDealerCards, tcpDealing, tcpError, tcpInputTexts, tcpLastBets, tcpPlayerCards, tcpResultBanner, tcpSelectedChip, tcpStage } = ctx;
@@ -300,7 +302,8 @@ export default function ThreeCardPokerGame({ ctx }) {
               </div>
 
               {/* DECISION BUTTONS */}
-              {!tcpDealing && tcpStage === 'decision' && tcpBets.ante > 0 && (
+              {!tcpDealing && tcpStage === 'decision' && <HelpHintBanner hint={getThreeCardHint(tcpPlayerCards)} />}
+          {!tcpDealing && tcpStage === 'decision' && tcpBets.ante > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"

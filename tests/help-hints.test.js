@@ -48,3 +48,49 @@ test('casino holdem: pair calls, Ace-high suited calls, junk folds', () => {
   assert.equal(getCasinoHoldemHint([c('A', 'h'), c('9', 'h')], [c('K', 'd'), c('7', 'c'), c('2', 's')]).action, 'Call');
   assert.equal(getCasinoHoldemHint([c('7', 'h'), c('3', 'd')], [c('K', 'd'), c('9', 'c'), c('2', 's')]).action, 'Fold');
 });
+
+import {
+  getRedDogHint, getThreeCardHint, getCaribbeanStudHint, getCasinoWarHint, getUthHint,
+  getCrazy4Hint, getDjWildHint, getHighCardFlushHint, getMississippiHint, getLetItRideHint, getPaiGowHint,
+} from '../src/lib/casino/helpHints.js';
+
+test('red dog: raise narrow spreads, stand on wide ones', () => {
+  assert.match(getRedDogHint([c('9'), c('5')]).action, /Raise/);
+  assert.match(getRedDogHint([c('2'), c('K')]).action, /Stand \(call\)/);
+  assert.match(getRedDogHint([c('9'), c('8')]).action, /push/i);
+});
+
+test('three card: play Q-high or better', () => {
+  assert.match(getThreeCardHint([c('Q'), c('6'), c('2')]).action, /Play/);
+  assert.match(getThreeCardHint([c('J'), c('6'), c('2')]).action, /Fold/);
+});
+
+test('casino war: surrender weak cards vs strong dealer cards', () => {
+  assert.match(getCasinoWarHint(c('4'), c('9')).action, /Surrender/);
+  assert.match(getCasinoWarHint(c('K'), c('3')).action, /Go to war|War/);
+});
+
+test('uth: premium hands play early, trash folds preflop', () => {
+  assert.match(getUthHint([c('A'), c('K')], [], 'preflop').action, /Play/);
+  assert.match(getUthHint([c('7'), c('2')], [], 'preflop').action, /Check|Fold/);
+});
+
+test('mississippi stud: fold junk on third street', () => {
+  assert.match(getMississippiHint([c('K'), c('9')], 2).action, /Fold/);
+});
+
+test('dj wild: pairs always raise', () => {
+  assert.match(getDjWildHint([c('2'), c('7'), c('9'), c('4'), c('K')]).action, /Raise/);
+});
+
+test('caribbean stud: raise premium, fold trash', () => {
+  assert.match(getCaribbeanStudHint([c('A'), c('K'), c('Q'), c('J'), c('10')]).action, /Raise|All-in|Straight/);
+  assert.match(getCaribbeanStudHint([c('2'), c('5'), c('7'), c('9'), c('J')]).action, /Fold/);
+});
+
+test('remaining poker hints return an action', () => {
+  assert.ok(getCrazy4Hint([c('A'), c('K'), c('5'), c('5')]).action);
+  assert.ok(getHighCardFlushHint([c('A'), c('K'), c('7'), c('9'), c('9'), c('2'), c('4')]).action);
+  assert.ok(getLetItRideHint([c('A'), c('K'), c('5')], 0).action);
+  assert.ok(getPaiGowHint([c('A'), c('A'), c('3'), c('4'), c('9'), c('9'), c('2')]).action);
+});

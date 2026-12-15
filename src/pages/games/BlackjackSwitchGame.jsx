@@ -1,4 +1,6 @@
 import { Key } from '@/lib/shortcut';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getBlackjackHint } from '@/lib/casino/helpHints';
 import { parseBetInput, sideBetCap } from '@/lib/casino/bets';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CardView } from '@/lib/casino/cards';
@@ -927,6 +929,7 @@ export default function BlackjackSwitchGame({ ctx }) {
           </div>
         )}
 
+        {phase === 'action' && hands[activeHand] && <HelpHintBanner hint={getBlackjackHint(hands[activeHand].cards, dealerCards.find((c) => !c.hidden), { canDouble: hands[activeHand].cards.length === 2 })} />}
         {phase === 'action' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="text-xs font-bold text-amber-300">

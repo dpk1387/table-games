@@ -10,6 +10,8 @@ import {
   HCF_STRAIGHT_FLUSH_ROWS,
 } from '@/lib/casino/highcardflush';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getHighCardFlushHint } from '@/lib/casino/helpHints';
 
 export default function HighCardFlushGame({ ctx }) {
   const {
@@ -361,6 +363,7 @@ export default function HighCardFlushGame({ ctx }) {
             </div>
           </div>
 
+          {!hcfDealing && hcfStage === 'decision' && <HelpHintBanner hint={getHighCardFlushHint(hcfPlayerCards)} />}
           {!hcfDealing && hcfStage === 'decision' && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-2 bg-[#04101a] p-2 rounded-xl border border-sky-800/60">

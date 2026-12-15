@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Settings, X, Download, Upload, Lightbulb } from 'lucide-react';
 import { useAppSettings, saveAppSettings, collectSaveData, applySaveData } from '@/lib/appSettings';
 
@@ -52,8 +53,9 @@ export default function SettingsButton({ compact = false }) {
         {settings.helpMode && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Help Mode is on" />}
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onClick={() => setOpen(false)}>
+      {open &&
+        createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-md p-4" onClick={() => setOpen(false)}>
           <div className="w-full max-w-md rounded-2xl border-2 border-stone-600 bg-[#171310] text-stone-100 shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-black font-serif tracking-wide text-amber-300">Settings</h2>
@@ -78,6 +80,30 @@ export default function SettingsButton({ compact = false }) {
             </label>
 
             <div className="mt-4 rounded-xl border border-stone-700 p-3">
+              <div className="font-black text-sm mb-1">Deck colours</div>
+              <p className="text-xs text-stone-400 mb-3">
+                Two-colour is the classic red/black deck. Four-colour gives every suit its own colour —
+                diamonds blue, clubs green — so suits are easier to tell apart at a glance.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => saveAppSettings({ deckColors: '2' })}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black border ${settings.deckColors !== '4' ? 'bg-amber-400 text-black border-amber-400' : 'border-stone-600 hover:bg-white/10'}`}
+                >
+                  2 colours <span className="text-red-500">♥</span><span className="text-blue-500">♦</span><span className="text-slate-950">♠</span><span className="text-green-600">♣</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveAppSettings({ deckColors: '4' })}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black border ${settings.deckColors === '4' ? 'bg-amber-400 text-black border-amber-400' : 'border-stone-600 hover:bg-white/10'}`}
+                >
+                  4 colours <span className="text-red-500">♥</span><span className="text-blue-500">♦</span><span className="text-slate-950">♠</span><span className="text-green-600">♣</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-stone-700 p-3">
               <div className="font-black text-sm mb-1">Your save data</div>
               <p className="text-xs text-stone-400 mb-3">
                 Sessions, challenge results and your Heist run live in this browser. Export a backup file, or import
@@ -99,7 +125,8 @@ export default function SettingsButton({ compact = false }) {
               Tip: you can also install the game as an app from your browser menu ("Install app" / "Add to Home Screen") — it then works offline.
             </p>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
