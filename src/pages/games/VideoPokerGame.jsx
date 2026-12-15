@@ -3,6 +3,8 @@ import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { evaluateVideoPokerHand, getVpPaytableRows } from '@/lib/casino/poker';
 import { Play } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
+import { getVpHoldHint } from '@/lib/casino/helpHints';
 
 export default function VideoPokerGame({ ctx }) {
   const { bankroll, currentVpTier, handleClearVpHolds, handleDealVp, handleDrawVp, handleSelectVpCoins, handleToggleVpHold, isAdvantage, isRigged, isUnfair, money, vpCoins, vpDealing, vpError, vpHand, vpHeld, vpResultBanner, vpStage, vpVariant = 'jacks' } = ctx;
@@ -130,6 +132,10 @@ export default function VideoPokerGame({ ctx }) {
                   </div>
                 </div>
               </div>
+
+              {isHoldStage && vpStage !== 'redraw' && (
+                <HelpHintBanner hint={(() => { const h = getVpHoldHint(vpHand); return h ? { action: h.hold.length ? `Hold: ${h.hold.map((i) => vpHand[i].rank + vpHand[i].suit).join(' ')}` : 'Draw all five', reason: h.reason } : null; })()} />
+              )}
 
               {/* RESULT BANNER / HAND STATUS */}
               <div className="flex flex-col items-center justify-center gap-1.5 z-10 min-h-[38px]">
