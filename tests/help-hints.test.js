@@ -21,7 +21,7 @@ test('blackjack: hard totals follow the chart', () => {
 
 test('blackjack: soft hands double against weak upcards, hit soft 17', () => {
   assert.equal(getBlackjackHint([c('A'), c('7')], '6').action, 'Double');
-  assert.equal(getBlackjackHint([c('A'), c('7')], '9').action, 'Hit');
+  assert.equal(getBlackjackHint([c('A'), c('7')], '9').action, 'Double'); // soft 18 doubles vs 9 (chart correction)
   assert.equal(getBlackjackHint([c('A'), c('6')], '10').action, 'Hit');
 });
 
@@ -60,9 +60,12 @@ test('red dog: raise narrow spreads, stand on wide ones', () => {
   assert.match(getRedDogHint([c('9'), c('8')]).action, /push/i);
 });
 
-test('three card: play Q-high or better', () => {
-  assert.match(getThreeCardHint([c('Q'), c('6'), c('2')]).action, /Play/);
+test('three card: play Q-6-4 or better, fold weaker Queen-high', () => {
+  assert.match(getThreeCardHint([c('Q'), c('6'), c('4')]).action, /Play/);
+  assert.match(getThreeCardHint([c('Q'), c('6'), c('3')]).action, /Fold/);
+  assert.match(getThreeCardHint([c('Q'), c('5'), c('4')]).action, /Fold/);
   assert.match(getThreeCardHint([c('J'), c('6'), c('2')]).action, /Fold/);
+  assert.match(getThreeCardHint([c('K'), c('2'), c('2', 'h')]).action, /Play/);
 });
 
 test('casino war: surrender weak cards vs strong dealer cards', () => {
@@ -85,7 +88,7 @@ test('dj wild: pairs always raise', () => {
 
 test('caribbean stud: raise premium, fold trash', () => {
   assert.match(getCaribbeanStudHint([c('A'), c('K'), c('Q'), c('J'), c('10')]).action, /Raise|All-in|Straight/);
-  assert.match(getCaribbeanStudHint([c('2'), c('5'), c('7'), c('9'), c('J')]).action, /Fold/);
+  assert.match(getCaribbeanStudHint([c('2', 's'), c('5', 'h'), c('7', 'd'), c('9', 'c'), c('J', 's')]).action, /Fold/);
 });
 
 test('remaining poker hints return an action', () => {
@@ -93,4 +96,58 @@ test('remaining poker hints return an action', () => {
   assert.ok(getHighCardFlushHint([c('A'), c('K'), c('7'), c('9'), c('9'), c('2'), c('4')]).action);
   assert.ok(getLetItRideHint([c('A'), c('K'), c('5')], 0).action);
   assert.ok(getPaiGowHint([c('A'), c('A'), c('3'), c('4'), c('9'), c('9'), c('2')]).action);
+});
+
+test('blackjack: surrender hard 16 vs 9-A and hard 15 vs 10 when offered', () => {
+  assert.equal(getBlackjackHint([c('10'), c('6')], '9', { canSurrender: true }).action, 'Surrender');
+  assert.equal(getBlackjackHint([c('10'), c('6')], 'A', { canSurrender: true }).action, 'Surrender');
+  assert.equal(getBlackjackHint([c('10'), c('5')], '10', { canSurrender: true }).action, 'Surrender');
+  assert.equal(getBlackjackHint([c('10'), c('6')], '6', { canSurrender: true }).action, 'Stand');
+  // Without the surrender option the same hands hit/stand per the chart.
+  assert.equal(getBlackjackHint([c('10'), c('6')], '9').action, 'Hit');
+});
+
+test('deuces wild: wilds held, pair+deuce makes trips minimum, no wilds still trips-aware', () => {
+  const withPair = getVpHoldHint([c('2'), c('9'), c('9', 'h'), c('5'), c('7')], 'deuceswild');
+  assert.deepEqual(withPair.hold, [0, 1, 2]);
+  assert.match(withPair.reason, /Three of a Kind|minimum/i);
+  const lone = getVpHoldHint([c('2', 's'), c('5', 'h'), c('8', 'd'), c('10', 'c'), c('7', 'd')], 'deuceswild');
+  assert.deepEqual(lone.hold, [0]);
+  const trips = getVpHoldHint([c('9'), c('9', 'h'), c('9', 'd'), c('5'), c('7')], 'deuceswild');
+  assert.deepEqual(trips.hold, [0, 1, 2]);
+  const fourRoyal = getVpHoldHint([c('2'), c('10', 'h'), c('J', 'h'), c('Q', 'h'), c('K', 'h')], 'deuceswild');
+  assert.equal(fourRoyal.hold.length, 5);
+});
+
+test('uth: river is 1x with any pair, fold with nothing; flop junk checks', () => {
+  const seven = [c('9'), c('9', 'h')];
+  const board = [c('K'), c('7', 'd'), c('2'), c('5', 'h'), c('3')];
+  const river = getUthHint(seven, board, 'river');
+  assert.equal(river.action, 'Play 1x');
+  assert.match(river.reason, /1x/);
+  const weak = getUthHint([c('8'), c('3', 'h')], [c('K'), c('Q', 'd'), c('5'), c('4', 'd'), c('6')], 'river');
+  assert.equal(weak.action, 'Fold');
+  // flop junk checks rather than betting 2x
+  const flop = getUthHint([c('7'), c('2', 'h')], [c('K'), c('9', 'd'), c('4')], 'flop');
+  assert.equal(flop.action, 'Check');
+  // board pair alone on flop bets 2x
+  const boardPair = getUthHint([c('7'), c('2', 'h')], [c('K'), c('9', 'd'), c('9')], 'flop');
+  assert.match(boardPair.action, /Play 2x/);
+});
+
+test('crazy 4: any pair raises 2x, Queen-high 1x', () => {
+  assert.match(getCrazy4Hint([c('5'), c('5', 'h'), c('9'), c('2')]).action, /Raise 2x/);
+  assert.match(getCrazy4Hint([c('Q'), c('5'), c('9'), c('2')]).action, /Raise 1x/);
+});
+
+test('mississippi: pair sizing shrinks by street (3x/2x/1x max)', () => {
+  assert.match(getMississippiHint([c('8'), c('8', 'h')], 1).action, /3x/);
+  assert.match(getMississippiHint([c('8'), c('8', 'h')], 3).action, /1x/);
+});
+
+test('pai gow: Aces split; let it ride: paying pair keeps all bets, no dollar wording', () => {
+  assert.match(getPaiGowHint([c('A'), c('A'), c('3'), c('4'), c('9'), c('11'), c('2')]).action, /Split/);
+  const lir = getLetItRideHint([c('K'), c('K', 'h'), c('4')], 0);
+  assert.match(lir.action, /all three/i);
+  assert.doesNotMatch(getLetItRideHint([c('2'), c('5'), c('9')], 0).action + getLetItRideHint([c('2'), c('5'), c('9')], 0).reason, /\$1/);
 });

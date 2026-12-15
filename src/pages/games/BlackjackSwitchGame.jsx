@@ -929,7 +929,7 @@ export default function BlackjackSwitchGame({ ctx }) {
           </div>
         )}
 
-        {phase === 'action' && hands[activeHand] && <HelpHintBanner hint={getBlackjackHint(hands[activeHand].cards, dealerCards.find((c) => !c.hidden), { canDouble: hands[activeHand].cards.length === 2 })} />}
+        {phase === 'action' && hands[activeHand] && <HelpHintBanner hint={getBlackjackHint(hands[activeHand].cards, dealerCards.find((c) => !c.hidden), { canDouble: hands[activeHand].cards.length === 2, canSurrender: isAdvantage && hands[activeHand].cards.length === 2 })} />}
         {phase === 'action' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="text-xs font-bold text-amber-300">
