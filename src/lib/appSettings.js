@@ -3,14 +3,21 @@ import { useEffect, useState } from 'react';
 export const APP_SETTINGS_STORAGE_KEY = 'casino_app_settings_v1';
 export const APP_SETTINGS_EVENT = 'casino-app-settings-changed';
 
-const DEFAULT_SETTINGS = { helpMode: false, deckColors: '2' };
+const DEFAULT_SETTINGS = { helpMode: false, deckColors: '2', largeText: false, highContrast: false, colorblindDeck: false, reduceMotion: false };
 
 /**
  * Card suit colour classes. Two-colour decks (the default) are the classic
  * red/black. Four-colour decks give diamonds blue and clubs green so every
  * suit reads at a glance.
  */
-export function suitTextClass(suit, fourColor) {
+export function suitTextClass(suit, fourColor, colorblind = false) {
+  if (colorblind) {
+    // Okabe-Ito-inspired palette: distinguishable under red-green colour blindness.
+    if (suit === 'h') return 'text-amber-600';
+    if (suit === 'd') return 'text-sky-700';
+    if (suit === 'c') return 'text-emerald-600';
+    return 'text-purple-800';
+  }
   if (fourColor === '4') {
     if (suit === 'h') return 'text-red-600';
     if (suit === 'd') return 'text-blue-600';

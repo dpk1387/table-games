@@ -104,6 +104,27 @@ export default function SettingsButton({ compact = false }) {
             </div>
 
             <div className="mt-4 rounded-xl border border-stone-700 p-3">
+              <div className="font-black text-sm mb-1">Accessibility</div>
+              <p className="text-xs text-stone-400 mb-3">Applies everywhere straight away and is remembered on this device.</p>
+              <div className="flex flex-col gap-2">
+                {[
+                  ['largeText', 'Large text', 'Scales the whole interface up so ranks, bets and banners are easier to read.'],
+                  ['highContrast', 'High contrast', 'Brightens muted text and table borders against the dark felt.'],
+                  ['colorblindDeck', 'Colourblind-friendly deck', 'Uses an orange / blue / green / purple suit palette that stays distinct under red-green colour blindness. Overrides the deck-colour choice for cards.'],
+                  ['reduceMotion', 'Reduce motion', 'Nearly stops card-deal and flip animations (they still finish instantly so the game state stays clear).'],
+                ].map(([key, label, desc]) => (
+                  <label key={key} className="flex items-start gap-3 rounded-lg border border-stone-700/70 p-2.5 cursor-pointer hover:bg-white/5">
+                    <input type="checkbox" checked={!!settings[key]} onChange={(e) => saveAppSettings({ [key]: e.target.checked })} className="mt-0.5 h-4 w-4 accent-amber-400" />
+                    <span>
+                      <span className="block text-sm font-bold text-stone-100">{label}</span>
+                      <span className="block text-xs text-stone-400 mt-0.5">{desc}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-stone-700 p-3">
               <div className="font-black text-sm mb-1">Your save data</div>
               <p className="text-xs text-stone-400 mb-3">
                 Sessions, challenge results and your Heist run live in this browser. Export a backup file, or import

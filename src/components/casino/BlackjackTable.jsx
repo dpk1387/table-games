@@ -11,7 +11,7 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
   const theme = variant.theme;
   const { activeHand, activeHandIdx, activeHandInfo, activeSideBetTypes, activeSlot, activeSlotIdx, bankroll, bjDecksRemaining = 0, bjRunningCount = 0, bjSelectedChip, bjSideInputTexts, bjTrueCount = 0, currentBjTier, dealError, dealerCards, gamePhase, handleBjMainBlur, handleBjSideBlur, handleClearAllWagers, handleClearSlot, handleClickBjMainSpot, handleClickBjSideSpot, handleDeal, handleDouble, handleDoubleWagers, handleEvenMoneyDecision, handleHit, handleInsuranceDecision, handlePowerDown, powerDownAllowed, handleRebet, handleResetForNextRound, handleSideWagerChange, handleSplit, handleStand, handleSurrender, handleDoubleRescue, handleRescueContinue, rescuePrompt, handleWagerInputChange, isActionPending, isAdvantage, isRigged, isUnfair, lastWagers, money, resultBanner, setActiveHandIdx, setBjSelectedChip, sideWagers, slots, totalBjWagerPlaced, visibleBjSlots, wagerInputTexts, wagers } = ctx;
   const isPower = gameMode === 'powerblackjack';
-  const { deckColors } = useAppSettings();
+  const { deckColors, colorblindDeck } = useAppSettings();
 
   const freeDoubleAvailable = !!variant.isFreeDouble?.(activeHand, activeHandInfo);
   const freeSplitAvailable = !!variant.isFreeSplit?.(activeHand);
@@ -377,7 +377,7 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
                                         {sh.cards.map((c, ci) => (
                                             <span
                                               key={ci}
-                                              className={`px-1 py-0.2 rounded bg-white text-[10px] font-mono font-black leading-tight ${suitTextClass(c.suit, deckColors)}`}
+                                              className={`px-1 py-0.2 rounded bg-white text-[10px] font-mono font-black leading-tight ${suitTextClass(c.suit, deckColors, colorblindDeck)}`}
                                             >
                                               {c.rank}{SUIT_SYMBOL[c.suit]}
                                             </span>
@@ -525,7 +525,7 @@ export default function BlackjackTable({ ctx, variant, gameMode = 'blackjack' })
             ) : gamePhase === 'player_turn' && activeHand ? (
               <div className="flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="w-full order-first">
-                  <HelpHintBanner hint={!activeHand.isFinished && dealerCards?.some((c) => !c.hidden) ? getBlackjackHint(activeHand.cards, dealerCards.find((c) => !c.hidden), { canDouble: activeHand.cards.length === 2 && !activeHand.isDoubled, canSplit: activeHand.cards.length === 2, canSurrender: Boolean(variant.allowSurrender) && activeHand.cards.length === 2 && !activeHand.isSplit, isRigged, isAdvantage, isSplitHand: activeHand.isSplit }) : null} />
+                  <HelpHintBanner hint={!activeHand.isFinished && dealerCards?.some((c) => !c.hidden) ? getBlackjackHint(activeHand.cards, dealerCards.find((c) => !c.hidden), { canDouble: activeHand.cards.length === 2 && !activeHand.isDoubled, canSplit: activeHand.cards.length === 2, canSurrender: Boolean(variant.allowSurrender) && activeHand.cards.length === 2 && !activeHand.isSplit, isRigged, isAdvantage, isSplitHand: activeHand.isSplit, hitSoft17: !isAdvantage }) : null} />
                 </div>
                 <div className="text-xs font-bold text-amber-300">
                   {`Hand ${activeSlot?.hands?.length > 1 ? activeHandIdx + 1 : 1} · Playing (Total: ${activeHandInfo?.total})`}

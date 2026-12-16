@@ -190,3 +190,33 @@ test('mode-adjusted strategies: unfair / rigged / advantage', async () => {
   const charlie = H.getBlackjackHint([c('2'), c('3'), c('2','h'), c('4')], '7', { isAdvantage: true });
   assert.match(charlie.action, /Hit/);
 });
+
+test('EV coaching: blackjack stand/hit/double/surrender/split carry ev + whyEv', () => {
+  const stand = getBlackjackHint([c('10'), c('7')], '10');
+  assert.equal(stand.action, 'Stand');
+  assert.equal(typeof stand.ev, 'number');
+  assert.ok(stand.ev < 0); // 17 vs 10 loses more often than it wins
+  assert.match(stand.whyEv, /dealer busts/);
+  const hit = getBlackjackHint([c('10'), c('6')], '7');
+  assert.equal(hit.action, 'Hit');
+  assert.equal(typeof hit.ev, 'number');
+  assert.match(hit.whyEv, /Standing/);
+  const dbl = getBlackjackHint([c('5'), c('6')], '6', { canDouble: true });
+  assert.equal(dbl.action, 'Double');
+  assert.equal(typeof dbl.ev, 'number');
+  assert.match(dbl.whyEv, /Doubling stakes 2u/);
+  const surr = getBlackjackHint([c('10'), c('6')], '9', { canSurrender: true });
+  assert.equal(surr.action, 'Surrender');
+  assert.equal(surr.ev, -0.5);
+  const split = getBlackjackHint([c('8'), c('8')], '7', { canSplit: true });
+  assert.equal(split.action, 'Split');
+  assert.equal(split.ev, null);
+  assert.match(split.whyEv, /no single number/);
+});
+test('EV coaching: video poker hold carries exact draw EV', () => {
+  const h = getVpHoldHint([c('A','s'), c('K','s'), c('Q','s'), c('J','s'), c('9','h')], 'jacksorbetter');
+  assert.deepEqual(h.hold, [0, 1, 2, 3]);
+  assert.equal(typeof h.ev, 'number');
+  assert.ok(h.ev > 0.5, `4-to-royal EV should be strongly positive, got ${h.ev}`);
+  assert.match(h.whyEv, /Exact EV/);
+});

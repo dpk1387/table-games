@@ -1,3 +1,5 @@
+import { evaluateVideoPokerHand } from './poker.js';
+
 // Help Mode: standard basic-strategy / hold advice. Deliberately plain
 // strategy (9/6 Jacks-style, standard blackjack chart) — each hint carries
 // a one-line reason so it teaches rather than just answering.
@@ -34,7 +36,87 @@ const distinctInWindow = (nums, size) => { const set = new Set(nums); return WIN
 const openEnded4 = (nums) => { const u = [...new Set(nums)].sort((a, b) => a - b); for (let i = 0; i + 3 < u.length; i++) { if (u[i + 3] - u[i] === 3 && u.slice(i, i + 4).every((v, k, arr) => k === 0 || v === arr[k - 1] + 1)) return true; } return false; };
 
 /** Blackjack basic strategy. dealerUp is the dealer's visible card rank. */
-export function getBlackjackHint(playerCards = [], dealerUpcard = null, opts = {}) {
+
+// --- Blackjack EV (infinite-shoe estimate, labelled as such in the UI) ---
+// Dealer final-total distribution by upcard via recursion on (low, aces),
+// where low counts aces as 1. Draw weights infinite-shoe: 2-9 & A = 1/13, ten-values = 4/13.
+const BJ_DRAW = [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 4]]; // [value, weight] (1 = Ace)
+const bjDistCache = new Map();
+function bjDealerDist(up, hitSoft17) {
+  const key = `${up}|${hitSoft17 ? 1 : 0}`;
+  if (bjDistCache.has(key)) return bjDistCache.get(key);
+  const memo = new Map();
+  const totalOf = (low, aces) => (aces > 0 && low + 10 <= 21 ? low + 10 : low);
+  const isSoftTotal = (low, aces) => aces > 0 && low + 10 <= 21;
+  function rec(low, aces) {
+    const mk = `${low},${aces}`;
+    if (memo.has(mk)) return memo.get(mk);
+    const t = totalOf(low, aces);
+    const out = { bust: 0 };
+    if (t > 21) { out.bust = 1; memo.set(mk, out); return out; }
+    const mustHit = t < 17 || (t === 17 && hitSoft17 && isSoftTotal(low, aces));
+    if (!mustHit) { out[t] = 1; memo.set(mk, out); return out; }
+    for (const [v, w] of BJ_DRAW) {
+      const p = w / 13;
+      const sub = v === 1 ? rec(low + 1, aces + 1) : rec(low + v, aces);
+      for (const k of Object.keys(sub)) out[k] = (out[k] || 0) + p * sub[k];
+    }
+    memo.set(mk, out); return out;
+  }
+  const start = up === 11 ? rec(1, 1) : rec(up, 0);
+  bjDistCache.set(key, start);
+  return start;
+}
+function bjStandEv(playerTotal, dist) {
+  let ev = 0;
+  for (const k of Object.keys(dist)) {
+    const prob = dist[k];
+    if (k === 'bust' || Number(k) < playerTotal) ev += prob;
+    else if (Number(k) > playerTotal) ev -= prob;
+  }
+  return ev;
+}
+function bjHitOnceEv(playerCards, dist) {
+  // One card, then stand. A lower bound on hitting (no second hit/double) — labelled an estimate.
+  const info = handInfo(playerCards);
+  let low = 0, aces = 0;
+  for (const c of playerCards) { if (!c || c.hidden) continue; if (c.rank === 'A') { aces++; low += 1; } else low += rankValue(c.rank); }
+  let ev = 0;
+  for (const [v, w] of BJ_DRAW) {
+    const p = w / 13;
+    const nl = v === 1 ? low + 1 : low + v;
+    const na = v === 1 ? aces + 1 : aces;
+    const t = na > 0 && nl + 10 <= 21 ? nl + 10 : nl;
+    ev += p * (t > 21 ? -1 : bjStandEv(t, dist));
+  }
+  void info;
+  return ev;
+}
+const fmtEv = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}u`;
+function withBlackjackEv(hint, playerCards = [], dealerUpcard = null, opts = {}) {
+  if (!hint || !dealerUpcard) return hint;
+  const d = dealerUpcard ? (typeof dealerUpcard === 'string' ? (dealerUpcard === 'A' ? 11 : Math.min(10, rankValue(dealerUpcard))) : (dealerUpcard.rank === 'A' ? 11 : Math.min(10, rankValue(dealerUpcard.rank)))) : null;
+  if (d === null) return hint;
+  const upLabel = d === 11 ? 'Ace' : String(d);
+  if (hint.action === 'Surrender') {
+    return { ...hint, ev: -0.5, whyEv: `Surrender EV is exactly −0.50u — you lock in losing half instead of risking the whole bet.` };
+  }
+  if (hint.action === 'Split') {
+    return { ...hint, ev: null, whyEv: `Splitting turns one weak hand into two shots at beating the dealer (who busts on roughly ${Math.round((bjDealerDist(d, !!opts.hitSoft17).bust || 0) * 100)}% of hands showing ${upLabel}) — EV depends on the cards that follow, so no single number is honest here.` };
+  }
+  const dist = bjDealerDist(d, !!opts.hitSoft17);
+  const info = handInfo(playerCards);
+  const standEv = bjStandEv(info.total, dist);
+  const hitEv = bjHitOnceEv(playerCards, dist);
+  const bustPct = Math.round((dist.bust || 0) * 100);
+  const cmp = `Standing ≈ ${fmtEv(standEv)} vs hitting ≈ ${fmtEv(hitEv)} (one-card-then-stand estimate; dealer busts ~${bustPct}% showing ${upLabel}, infinite-shoe).`;
+  if (hint.action === 'Stand') return { ...hint, ev: standEv, whyEv: cmp };
+  if (hint.action === 'Hit') return { ...hint, ev: hitEv, whyEv: cmp };
+  if (hint.action === 'Double') return { ...hint, ev: hitEv * 2, whyEv: `Doubling stakes 2u on the one-card EV ≈ ${fmtEv(hitEv)}, so ≈ ${fmtEv(hitEv * 2)} total. ${cmp}` };
+  return hint;
+}
+
+function blackjackHintCore(playerCards = [], dealerUpcard = null, opts = {}) {
   const bjInfo = handInfo(playerCards);
   // Rigged tables allow doubles only on hard 9/10/11 against nothing (and never after a split);
   // Advantage tables allow doubling after a split. Mode-solve the hint, not just the chart.
@@ -105,11 +187,54 @@ export function getBlackjackHint(playerCards = [], dealerUpcard = null, opts = {
 }
 
 
+export function getBlackjackHint(playerCards = [], dealerUpcard = null, opts = {}) {
+  return withBlackjackEv(blackjackHintCore(playerCards, dealerUpcard, opts), playerCards, dealerUpcard, opts);
+}
+
+const vpEvCache = new Map();
 export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) {
   const nums = cards.map((c) => rv(c.rank));
   const counts = {};
   nums.forEach((n) => { counts[n] = (counts[n] || 0) + 1; });
-  const holdOf = (idxs, reason) => ({ hold: [...new Set(idxs)].sort((a, b) => a - b), reason });
+  const vpExactEv = (holdIdxs) => {
+    const drawN = 5 - holdIdxs.length;
+    if (drawN === 0) {
+      const r = evaluateVideoPokerHand(cards, !!opts.isUnfair, !!opts.isRigged, { variant, isAdvantage: !!opts.isAdvantage });
+      return { ev: r.perCoin - 1, exact: true };
+    }
+    const seen = new Set(cards.filter(Boolean).map((c) => `${c.rank}|${c.suit}`));
+    const deck = [];
+    for (const suit of ['s', 'h', 'd', 'c']) for (const rank of ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']) {
+      if (!seen.has(`${rank}|${suit}`)) deck.push({ rank, suit, id: `d-${rank}-${suit}` });
+    }
+    // combo count guard: hold0 = C(47,5) ~1.5M too slow for a render; hold1 ~178k ok once (cached)
+    const nCk = (n, k) => { let r = 1; for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1); return r; };
+    if (nCk(deck.length, drawN) > 400000) return { ev: null, exact: false };
+    const held = holdIdxs.map((i) => cards[i]);
+    let total = 0, combos = 0;
+    const chosen = [];
+    const walk = (start) => {
+      if (chosen.length === drawN) {
+        const hand = [...held, ...chosen.map((i) => deck[i])];
+        total += evaluateVideoPokerHand(hand, !!opts.isUnfair, !!opts.isRigged, { variant, isAdvantage: !!opts.isAdvantage }).perCoin;
+        combos++;
+        return;
+      }
+      for (let i = start; i <= deck.length - (drawN - chosen.length); i++) { chosen.push(i); walk(i + 1); chosen.pop(); }
+    };
+    walk(0);
+    return { ev: combos ? total / combos - 1 : null, exact: true };
+  };
+  const holdOf = (idxs, reason) => {
+    const hold = [...new Set(idxs)].sort((a, b) => a - b);
+    const ck = `${variant}|${opts.isUnfair ? 1 : 0}${opts.isRigged ? 1 : 0}${opts.isAdvantage ? 1 : 0}|${cards.map((c) => `${c.rank}${c.suit}`).join(',')}|${hold.join('-')}`;
+    if (!vpEvCache.has(ck)) vpEvCache.set(ck, vpExactEv(hold));
+    const { ev, exact } = vpEvCache.get(ck);
+    const whyEv = ev === null
+      ? 'Too many possible draws to count exactly in the moment — the hold follows the standard ranking of made hands and draws.'
+      : `Exact EV over every possible draw from the unseen deck: this hold returns ≈ ${fmtEv(ev)} per unit bet (gross payout minus your 1u stake${exact ? '' : ', sampled'}).`;
+    return { hold, reason, ev, whyEv };
+  };
   const pricey = (n) => n === 14 || n === 13;
   const dw = variant === 'deuceswild';
   const wildIdx = dw ? cards.map((c, i) => (c.rank === '2' || (opts.isAdvantage && c.rank === 'Joker') ? i : -1)).filter((i) => i >= 0) : [];
@@ -389,8 +514,12 @@ export function getUthHint(playerCards = [], boardCards = [], streetInput = 'pre
   };
   let outs = 0;
   for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) if (qualifiesTop([deck[i], deck[j]])) outs++;
-  if (outs < 21) return { action: 'Play 1x', reason: `River: only ${outs} of the ${deck.length * (deck.length - 1) / 2} possible dealer hands qualify and beat you (under 21 outs) — call 1x; the dealer fails to qualify almost every time.` };
-  return { action: 'Fold', reason: `River is 1x or fold — no pair, and ${outs} dealer hands qualify and beat you (21+ outs), so folding loses less than calling 1x.` };
+  const riverTotal = deck.length * (deck.length - 1) / 2;
+  const riverP = riverTotal ? outs / riverTotal : 0;
+  const riverEv = 1 - 2 * riverP; // approx per 1x call: win vs non-beating dealer hand, lose vs qualifying winner
+  const riverWhy = `Only ${outs} of ${riverTotal} dealer hands qualify and beat you (~${Math.round(riverP * 100)}%), so a 1x call is worth roughly ${fmtEv(riverEv)} per unit called.`;
+  if (outs < 21) return { action: 'Play 1x', reason: `River: only ${outs} of the ${riverTotal} possible dealer hands qualify and beat you (under 21 outs) — call 1x; the dealer fails to qualify almost every time.`, ev: riverEv, whyEv: riverWhy };
+  return { action: 'Fold', reason: `River is 1x or fold — no pair, and ${outs} dealer hands qualify and beat you (21+ outs), so folding loses less than calling 1x.`, ev: riverEv, whyEv: riverWhy };
 }
 
 export function getCrazy4Hint(cards = [], opts = {}) {

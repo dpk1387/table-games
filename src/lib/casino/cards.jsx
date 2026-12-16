@@ -184,7 +184,7 @@ function canSplitCards(c1, c2) {
 // BACCARAT CARD VALUE & TOTALS
 
 function CardView({ card, size = 'normal', highlight = false, sideways = false }) {
-  const { deckColors } = useAppSettings();
+  const { deckColors, colorblindDeck } = useAppSettings();
   // Baccarat turns drawn third cards sideways: rank on the left, suit on the right.
   const dims = sideways
     ? (size === 'small' ? 'w-14 sm:w-16 h-10 sm:h-11' : 'w-[62px] sm:w-[82px] h-12 sm:h-16')
@@ -218,7 +218,7 @@ function CardView({ card, size = 'normal', highlight = false, sideways = false }
       </div>
     );
   }
-  const textColor = suitTextClass(card.suit, deckColors);
+  const textColor = suitTextClass(card.suit, deckColors, colorblindDeck);
 
   const rankClass = sideways
     ? `inline-flex items-center justify-center shrink-0 ${size === 'small' ? 'text-xs sm:text-sm font-black leading-none' : 'text-sm sm:text-lg font-black leading-none'}`
