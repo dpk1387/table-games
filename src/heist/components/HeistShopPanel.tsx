@@ -180,7 +180,7 @@ export default function HeistShopPanel({ runState, onBuy }: HeistShopPanelProps)
         <div>
           <div className="text-sm font-black text-amber-200">Backroom Shop</div>
           <div className="text-[11px] text-slate-400">
-            Spend chips for information and shortcuts. Your bankroll: {runState.bankroll}.
+            Spend chips for information and shortcuts. Your bankroll: {runState.bankroll}. Items you can't afford are greyed out as a preview with the shortfall shown.
           </div>
         </div>
       </div>
@@ -199,6 +199,7 @@ export default function HeistShopPanel({ runState, onBuy }: HeistShopPanelProps)
                 const usesLeft = getShopUsesLeft(runState, item.id);
                 const check = canBuyShopItem(runState, item.id);
                 const isPickerOpen = picker?.itemId === item.id;
+                const shortfall = !check.ok && check.reason === 'Not enough chips.' ? cost - runState.bankroll : 0;
                 const pairings =
                   item.id === 'pair_reveal' &&
                   runState.shop.revealedPairGameIds.length > 0
@@ -213,7 +214,7 @@ export default function HeistShopPanel({ runState, onBuy }: HeistShopPanelProps)
                 return (
                   <div
                     key={item.id}
-                    className="rounded-lg bg-[#141a18] border border-[#2a332e] px-3 py-2.5 space-y-1.5"
+                    className={`rounded-lg bg-[#141a18] border border-[#2a332e] px-3 py-2.5 space-y-1.5 ${!check.ok && shortfall > 0 ? 'opacity-55' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="text-xs font-bold text-slate-100">{item.name}</div>
@@ -229,7 +230,10 @@ export default function HeistShopPanel({ runState, onBuy }: HeistShopPanelProps)
                     </div>
                     <div className="text-[11px] text-slate-400">{item.description}</div>
                     {!check.ok && !isPickerOpen ? (
-                      <div className="text-[11px] text-rose-300 font-bold">{check.reason}</div>
+                      <div className="text-[11px] text-rose-300 font-bold">
+                        {check.reason}
+                        {shortfall > 0 ? ` You are ${shortfall.toLocaleString('en-US')} short — preview only until your bankroll covers it.` : ''}
+                      </div>
                     ) : null}
                     <div className="flex items-center gap-2">
                       <button

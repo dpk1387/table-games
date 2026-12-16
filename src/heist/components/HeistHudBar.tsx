@@ -10,6 +10,7 @@ import {
   COLLATERAL_RELOCK_FLOOR,
   GAME_REGISTRY,
   MAX_PAID_SCOUTS,
+  PERK_VALUES,
   getScoutCost,
 } from '../config';
 import { GAME_OBJECTIVE_TARGETS } from '../evaluators/evaluatorEngine';
@@ -537,6 +538,28 @@ export default function HeistHudBar({
     GAME_REGISTRY[activeGameId]?.wing ??
     'spades';
 
+  const pushInterval = PERK_VALUES.push_protection_interval;
+  const activeWingHasPushProtection =
+    activeWingEffects[activeTableWing]?.perks.includes('push_protection') ?? false;
+  const pushLossesIntoCycle =
+    (runState.wings[activeTableWing]?.lossCounter ?? 0) % pushInterval;
+  const pushLossesUntilSave = pushInterval - pushLossesIntoCycle;
+
+  // Vault display logic: while chasing the Vault, pinned (equipped) Vault card
+  // objectives take over this panel. Until BOTH cards hosted on this table are
+  // complete, the still-remaining table objectives stay visible underneath.
+  const equippedVaultCards = runState.vault.cards.filter(
+    (c) => runState.vault.equippedCardIds.includes(c.id) || c.isEquipped,
+  );
+  const bothHostedCardsComplete =
+    hostedCards.length > 0 && hostedCards.every((c) => c.isUnlocked);
+  const showVaultObjectives = runState.vault.isOpen && equippedVaultCards.length > 0;
+  const visibleObjectiveTypes = showVaultObjectives
+    ? bothHostedCardsComplete
+      ? []
+      : OBJECTIVE_TYPES.filter((t) => !gameObjectives?.[t]?.completed)
+    : OBJECTIVE_TYPES;
+
   const activeQuarantines = WING_ORDER.map((w) => ({
     wingId: w,
     gameId: activeWingEffects[w]?.quarantineGameId ?? null,
@@ -626,6 +649,16 @@ export default function HeistHudBar({
           {lockdownActive && (
             <span className="px-2 py-0.5 rounded bg-rose-600 border border-rose-400 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
               <Lock size={12} /> LOCKDOWN
+            </span>
+          )}
+
+          {activeWingHasPushProtection && (
+            <span
+              className="px-2 py-0.5 rounded bg-sky-950/90 border border-sky-500/50 text-sky-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+              title={`Push Protection (${WING_META[activeTableWing].shortName}): every ${pushInterval}th main-bet loss in this Wing becomes a push.`}
+            >
+              <ShieldAlert size={12} />
+              Push Protection: {pushLossesIntoCycle}/{pushInterval} losses — next save in {pushLossesUntilSave}
             </span>
           )}
 
@@ -773,15 +806,38 @@ export default function HeistHudBar({
         <div className="lg:col-span-7 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px]">
             <span className="font-bold uppercase tracking-wider text-emerald-300/85">
-              Table Objectives
+              {showVaultObjectives ? 'Vault Objectives (Pinned)' : 'Table Objectives'}
             </span>
             <span className="text-amber-200/85">
-              All objectives imply you won the hand or round unless stated otherwise.
+              {showVaultObjectives && !bothHostedCardsComplete
+                ? 'Vault objectives lead; remaining table objectives below until both hosted cards on this table complete.'
+                : 'All objectives imply you won the hand or round unless stated otherwise.'}
             </span>
           </div>
+          {showVaultObjectives && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {equippedVaultCards.map((vc) => {
+                const archMeta = VAULT_ARCHETYPE_META[vc.archetype];
+                const pctV = vc.target > 0 ? Math.min(100, Math.round((vc.progress / vc.target) * 100)) : 0;
+                const done = vc.completed || vc.isUnlocked;
+                return (
+                  <div key={vc.id} className={`rounded-xl border px-2.5 py-2 space-y-1 ${done ? 'bg-[#0c2416] border-emerald-500/60' : 'bg-[#141109] border-amber-500/60'}`}>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-amber-300 truncate">Vault {vc.rank} · {vc.archetype}. {archMeta.name}</span>
+                      <span className={`font-mono tabular-nums font-bold shrink-0 ${done ? 'text-emerald-300' : 'text-white'}`}>{done ? `Done (${vc.progress}/${vc.target})` : `${vc.progress}/${vc.target}`}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 leading-snug">{archMeta.description}</div>
+                    <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
+                      <div className={`h-full transition-all duration-200 ${done ? 'bg-emerald-400' : 'bg-amber-400'}`} style={{ width: `${pctV}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {gameObjectives ? (
-              OBJECTIVE_TYPES.map((objType) => {
+              visibleObjectiveTypes.map((objType) => {
                 const prog = gameObjectives[objType];
                 const target =
                   prog?.target > 0

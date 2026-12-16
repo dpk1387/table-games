@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, Play, RotateCcw, Spade } from 'lucide-react';
-import { STARTING_BANKROLL } from '../config';
+import { CalendarDays, Lock, Play, RotateCcw, Spade } from 'lucide-react';
+import { STARTING_BANKROLL, getDailyHeistLabel, getDailyHeistSeed } from '../config';
 import { heistModeLabel, type HeistRunState, type HouseRulesMode } from '../types';
 import type { HeistRunOutcomeStatus } from '../useHeistRun';
 
@@ -196,6 +196,14 @@ export default function HeistModeLauncher({
               className="flex-1 min-w-0 rounded-lg bg-[#121417] border border-[#363c45] focus:border-amber-400 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none font-mono"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => { onStartNewRun(getDailyHeistSeed(), houseRulesMode); setShowNewRunForm(false); setConfirmAbandon(false); }}
+            className="w-full py-2 px-4 rounded-xl bg-[#1e2a23] hover:bg-[#26362c] border border-emerald-500/50 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            title={`Same deck for everyone today — seed #${getDailyHeistSeed()}`}
+          >
+            <CalendarDays size={14} /> Play Today's Daily Run · {getDailyHeistLabel()}
+          </button>
           <div className="flex items-center gap-2">
             <button
               type="submit"
