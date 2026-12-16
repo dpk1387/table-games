@@ -46,6 +46,7 @@ import { formatBetAmount, formatStakeRange } from '@/lib/money';
 import { getCasinoSessions as loadSavedSessions, CASINO_SESSIONS_STORAGE_KEY as SESSIONS_STORAGE_KEY, CASINO_ACTIVE_SESSION_KEY as ACTIVE_SESSION_KEY, DEFAULT_STARTING_BANKROLL, persistCasinoSessions, deleteCasinoSession as deleteStoredCasinoSession, GAME_KEYS, createEmptyGameStats, normalizeGameStats, addGameStatDelta, addBetStatEntries, normalizeChipHistory, formatBankroll, formatCurrency, parseBankrollInput, appendGameHistory } from '@/lib/casinoSessionStore';
 import ChipsHistoryChart from '@/components/casino/ChipsHistoryChart';
 import SettingsButton from '@/components/SettingsModal';
+import { HelpHintProvider, HelpHintSlot } from '@/components/casino/HelpHintBar';
 import { saveLastBets, loadLastBets } from '@/lib/casino/betMemory';
 import ChallengesPanel from '@/components/casino/ChallengesPanel';
 import { TOURNAMENT_GAMES, TOURNAMENT_ROUND_OPTIONS, createSeededRng, generateTournamentCode, tournamentSeedKey, createTournament, scoreTournamentRound, encodeSetupCode, decodeSetupCode, encodeResultCode, decodeResultCode, normalizeTournamentCode, loadTournament, saveTournament } from '@/lib/tournament';
@@ -11218,6 +11219,7 @@ export default function CasinoGames() {
   }, []);
 
   return (
+    <HelpHintProvider>
     <div className="min-h-screen bg-[#051108] text-white flex flex-col justify-between p-2 sm:p-5 select-none relative font-sans overflow-x-hidden">
       {/* GAME SELECTOR MODAL (SHOWN AFTER SESSION IS SELECTED) */}
       {showGameSelector && hasTable && (
@@ -15135,6 +15137,8 @@ export default function CasinoGames() {
         />
       )}
 
+      <HelpHintSlot />
+
       {/* ============================================================== */}
       {/* GAME VIEW 1: CASINO BLACKJACK FELT                            */}
       {/* ============================================================== */}
@@ -15315,5 +15319,6 @@ export default function CasinoGames() {
         </>
       )}
     </div>
+    </HelpHintProvider>
   );
 }
