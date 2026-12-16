@@ -385,14 +385,15 @@ export function getCasinoHoldemHint(playerCards = [], communityCards = [], opts 
 
 export function getRedDogHint(cards = [], spread = null, opts = {}) {
   const n = spread ?? Math.abs(rv(cards[1]?.rank) - rv(cards[0]?.rank)) - 1;
-  if (n <= 0) return { action: 'Stand (push)', reason: 'Consecutive cards spread — the hand pushes with no raise.' };
-  if (n === 1) return { action: 'Raise max', reason: 'A 1-card spread pays 5:1 — raise the full Ante.' };
-  if (n === 2) return { action: 'Raise max', reason: opts.isRigged ? 'A 2-card spread pays 3:1 on Rigged — still raise the full Ante.' : 'A 2-card spread pays 4:1 — raise the full Ante.' };
-  if (n === 3) return { action: 'Raise max', reason: 'A 3-card spread still pays 2:1 — the card lands inside about 47 times in 50, so raise the full Ante.' };
-  if (opts.isUnfair && n >= 7) return { action: 'Stand (call)', reason: 'Unfair tables do not allow raising spreads of 7–11 — play the Ante only.' };
-  if (opts.isAdvantage && n >= 7) return { action: 'Raise max', reason: 'Advantage allows raising 7–11 spreads up to 2x the Ante — the raise cap is 2x here, not 1x.' };
-  if (opts.isRigged && n >= 4) return { action: 'Stand (call)', reason: `Spread of ${n} pays only 1:1 on Rigged — call and protect the Ante.` };
-  return { action: 'Stand (call)', reason: `Spread of ${n} pays only 1:1 — call and keep the edge on the Ante.` };
+  if (n <= 0) return { action: 'No raise', reason: 'Consecutive or paired cards — no Raise is offered; play the Ante only.' };
+  // Six-deck edge per unit raised: spreads 1-6 are -EV to raise, 7-11 are +EV (WoO).
+  if (n >= 7) {
+    if (opts.isUnfair) return { action: 'Stand (call)', reason: 'A 7-11 spread is +EV to raise, but Unfair tables do not allow raising 7-11 — play the Ante only.' };
+    if (opts.isAdvantage) return { action: 'Raise 2x', reason: 'A 7-11 spread is +EV to raise and Advantage lets you raise up to 2x the Ante — take the full 2x.' };
+    return { action: 'Raise 1x', reason: 'A 7-11 spread is +EV to raise — add 1x (the standard cap) on the Ante.' };
+  }
+  if (opts.isRigged) return { action: 'Call', reason: `A ${n}-card spread is below 7 and therefore -EV to raise; call only (a 2-card spread pays 3:1 on Rigged, which is still a losing raise).` };
+  return { action: 'Call', reason: `A ${n}-card spread is -EV to raise (the 5:1/4:1/2:1 payouts do not cover the odds) — call and protect the Ante.` };
 }
 
 export function getThreeCardHint(cards = [], opts = {}) {
@@ -482,7 +483,8 @@ export function getUthHint(playerCards = [], boardCards = [], streetInput = 'pre
     const hc = rankCounts(playerCards);
     const pairRank = Math.max(0, ...Object.entries(hc).filter(([, n]) => n >= 2).map(([k]) => Number(k)));
     const suited = playerCards.length === 2 && playerCards[0].suit === playerCards[1].suit;
-    const hi = Math.max(...holeNums, 0), lo = Math.min(...holeNums, 0);
+    const hi = holeNums.length ? Math.max(...holeNums) : 0;
+    const lo = holeNums.length ? Math.min(...holeNums) : 0;
     const is4x =
       pairRank >= 3 ||
       holeNums.includes(14) ||
@@ -492,13 +494,12 @@ export function getUthHint(playerCards = [], boardCards = [], streetInput = 'pre
       (!suited && hi === 12 && lo >= 8) ||
       (suited && hi === 11 && lo >= 8) ||
       (hi === 11 && lo === 10);
-    if (is4x) return { action: 'Play 4x', reason: '4x preflop: 33 or better, any Ace, K2 suited or better, K5 offsuit or better, Q6 suited / Q8 offsuit or better, J8 suited or better, or J-T offsuit.' };
-    const is3x = pairRank === 2 || (suited && hi >= 11) || (hi >= 10 && lo >= 10) || (suited && hi - lo === 1 && lo >= 6) || (hi === 13 && lo >= 2);
-    if (is3x) return { action: 'Play 3x', reason: 'Strong enough for 3x preflop (22, suited Broadway, two high cards, or suited connectors 6-7 or better) — below the 4x list but too strong to check.' };
-    return { action: 'Check', reason: 'Preflop is 3x/4x or check — this hand is below the 3x/4x lists (33+, any Ace, K2s+, K5o+, Q6s+, Q8o+, J8s+, JTo), so check and see the flop free.' };
+    if (is4x) return { action: 'Play 4x', reason: '4x preflop: 33 or better, any Ace, K2s+, K5o+, Q6s+, Q8o+, J8s+, or JTo.' };
+    // Preflop the only optimal plays are 4x or Check; anything smaller is dominated.
+    return { action: 'Check', reason: 'Check: outside the 4x list (33+, any Ace, K2s+, K5o+, Q6s+, Q8o+, J8s+, JTo) — 22 and weaker check too.' };
   }
   if (street === 'flop' || street === 'turn') {
-    if (twoPairPlus) return (opts.isAdvantage && street === 'flop') ? { action: 'Play 3x', reason: 'Advantage allows a 3x bet on the flop — two pair or better takes the maximum 3x.' } : { action: 'Play 2x', reason: 'Two pair or better — bet 2x (flop/turn allow only 2x or check).' };
+    if (twoPairPlus) return { action: 'Play 2x', reason: 'Two pair or better — bet 2x (flop/turn allow only 2x or check).' };
     if (topPair >= 3) return { action: 'Play 2x', reason: 'Pair of 3s or better — bet 2x; this hand is ahead of the dealer’s Ace/King qualification range often enough.' };
     if (flushDraw && hiddenFlush10) return { action: 'Play 2x', reason: 'Four to the flush with a hidden 10 or higher — bet 2x; the flush draw plus the overcard is worth the maximum bet on this street.' };
     return { action: 'Check', reason: '2x needs two pair or better, a pair of 3s or better, or four to a flush with a hidden 10+ — check and see the next card free.' };
