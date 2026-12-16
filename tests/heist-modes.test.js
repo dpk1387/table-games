@@ -15,3 +15,26 @@ test('Heist runs default to Fair rules and label legacy saved runs as Fair', () 
   assert.equal(createNewHeistRun(7).houseRulesMode, 'fair');
   assert.equal(heistModeLabel(undefined), 'Fair');
 });
+
+import { getDailyHeistSeed, getDailyHeistLabel } from '../src/heist/config.ts';
+import { loadAppSettings, suitTextClass } from '../src/lib/appSettings.js';
+
+test('daily heist seed is stable within a day and changes across days', () => {
+  const a = getDailyHeistSeed(new Date(2026, 11, 3, 1, 0));
+  const b = getDailyHeistSeed(new Date(2026, 11, 3, 23, 59));
+  const c = getDailyHeistSeed(new Date(2026, 11, 4, 0, 1));
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.match(getDailyHeistLabel(new Date(2026, 11, 3)), /Dec 3, 2026/);
+});
+
+test('accessibility defaults are off and colourblind deck separates all four suits', () => {
+  assert.equal(loadAppSettings().largeText, false);
+  assert.equal(loadAppSettings().highContrast, false);
+  assert.equal(loadAppSettings().colorblindDeck, false);
+  assert.equal(loadAppSettings().reduceMotion, false);
+  const classes = ['h', 'd', 'c', 's'].map((s) => suitTextClass(s, '2', true));
+  assert.equal(new Set(classes).size, 4);
+  // 2-colour default unchanged for red/black suits.
+  assert.equal(suitTextClass('h', '2'), suitTextClass('d', '2'));
+});

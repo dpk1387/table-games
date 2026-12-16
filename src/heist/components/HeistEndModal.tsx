@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Award, LogOut, RotateCcw, Skull } from 'lucide-react';
-import { STARTING_BANKROLL } from '../config';
+import { GAME_REGISTRY, PERK_VALUES, STARTING_BANKROLL } from '../config';
 import type { HeistRunState } from '../types';
 import type { HeistRunOutcomeStatus } from '../useHeistRun';
 
@@ -43,6 +43,26 @@ export default function HeistEndModal({
   }
 
   const unlockedVaultCount = runState.vault.cards.filter((c) => c.isUnlocked).length;
+  const roundsPlayed = Object.values(runState.wings).reduce((sum, w) => sum + (w?.pushSaveCounter ?? 0), 0);
+  const peakBankroll = Math.max(runState.bankroll, ...(runState.chipHistory ?? []));
+  const wingUnlocked = (['spades', 'hearts', 'diamonds', 'clubs'] as const).map((wing) => ({
+    wing,
+    unlocked: runState.baseCards.filter((c) => c.targetWing === wing && c.isUnlocked).length,
+  }));
+  const nearMisses = Object.entries(runState.gameObjectives)
+    .flatMap(([gameId, objs]) =>
+      Object.values(objs)
+        .filter((o) => !o.completed && o.target > 0 && o.current > 0)
+        .map((o) => ({
+          gameId,
+          type: o.type,
+          current: o.current,
+          target: o.target,
+          pct: Math.round((o.current / o.target) * 100),
+        })),
+    )
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 3);
   const bankrollDelta = runState.bankroll - STARTING_BANKROLL;
   const deltaSign = bankrollDelta > 0 ? '+' : bankrollDelta < 0 ? '-' : '';
   const deltaText = `${deltaSign}${Math.abs(bankrollDelta).toLocaleString('en-US')}`;
@@ -160,6 +180,26 @@ export default function HeistEndModal({
           <span>Curses: {runState.activeCurses.length}</span>
           <span aria-hidden="true">·</span>
           <span>Seed #{runState.seed}</span>
+        </div>
+
+        <div className="rounded-xl bg-[#121417] border border-[#2a2f37] p-3 space-y-2">
+          <div className="text-[11px] font-black uppercase tracking-wider text-amber-200">Run Summary</div>
+          <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+            <span className="text-slate-300">Rounds played: <span className="text-white font-bold">{roundsPlayed.toLocaleString('en-US')}</span></span>
+            <span className="text-slate-300">Peak bankroll: <span className="text-white font-bold">{peakBankroll.toLocaleString('en-US')}</span></span>
+            <span className="text-slate-300">Cards by Wing: <span className="text-white font-bold">{wingUnlocked.map((w) => `${w.wing} ${w.unlocked}/10`).join(' · ')}</span></span>
+            <span className="text-slate-300">Push saves banked: <span className="text-white font-bold">{Object.values(runState.wings).reduce((sum, w) => sum + Math.floor((w?.lossCounter ?? 0) / PERK_VALUES.push_protection_interval), 0)}</span></span>
+          </div>
+          {nearMisses.length > 0 && (
+            <div className="text-[11px] text-slate-300 space-y-0.5">
+              <div className="font-bold text-slate-200">Closest objectives when the run ended:</div>
+              {nearMisses.map((m) => (
+                <div key={`${m.gameId}-${m.type}`} className="font-mono tabular-nums">
+                  {GAME_REGISTRY[m.gameId]?.displayName ?? m.gameId} {m.type}: {m.current}/{m.target} ({m.pct}%)
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleRestart} className="space-y-3">

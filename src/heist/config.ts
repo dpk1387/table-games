@@ -29,6 +29,21 @@ export function getScoutCost(paidScouts: number): number {
   return SCOUT_COSTS[idx];
 }
 
+/** Deterministic seed for the daily Heist run: same for everyone on that date. */
+export function getDailyHeistSeed(date: Date = new Date()): number {
+  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 900000000 + 100000000;
+}
+
+export function getDailyHeistLabel(date: Date = new Date()): string {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 export const PERK_VALUES = {
   bankroll_injection: 500,
   side_bet_edge_refund: 1,
