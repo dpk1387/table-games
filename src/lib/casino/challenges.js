@@ -266,6 +266,10 @@ const GAME_CATEGORY = {
   ultimateth: 'poker-games',
   casinoholdem: 'poker-games',
   videopoker: 'poker-games',
+  doubledoublebonus: 'poker-games',
+  tripledoublebonus: 'poker-games',
+  deuceswild: 'poker-games',
+  powerblackjack: 'blackjack-games',
   highcardflush: 'poker-games',
   caribbeanstud: 'poker-games',
   crazy4poker: 'poker-games',
@@ -297,6 +301,10 @@ export function createEmptyChallengeState() {
     reddog: { played: 0, outcomes: {}, outcomesAt: {} },
     hcf: { played: 0, flushes: {}, flushesAt: {}, flushBonusWins: 0, sfBonusWins: 0 },
     videopoker: { played: 0, ranks: {}, ranksAt: {} },
+    powerblackjack: { played: 0, marks: {}, marksAt: {}, bigDownWins: 0 },
+    vpDdb: { played: 0, marks: {}, marksAt: {} },
+    vpTdb: { played: 0, marks: {}, marksAt: {} },
+    vpDeuces: { played: 0, marks: {}, marksAt: {}, royaltyWins: 0 },
     freebet: { played: 0, pog: {}, pogAt: {}, twoTokenWins: 0 },
     spanish21Doubles: { played: 0, ddAfterHit: 0, rescueWins: 0 },
     spanish21_21s: { played: 0, fiveCard21: 0, bonus678Or777: 0 },
@@ -496,6 +504,10 @@ const CHALLENGE_BUCKET_BY_ID = {
   'uth-starters': 'uth',
   'hcf-flushes': 'hcf',
   'vp-quads': 'videopoker',
+  'powerblackjack-downs': 'powerblackjack',
+  'ddb-tiers': 'vpDdb',
+  'tdb-tiers': 'vpTdb',
+  'deuces-tiers': 'vpDeuces',
   'freebet-gold': 'freebet',
   'spanish21-doubles': 'spanish21Doubles',
   'spanish21-21s': 'spanish21_21s',
@@ -530,6 +542,10 @@ const GAME_BUCKETS = {
   reddog: ['reddog'],
   highcardflush: ['hcf'],
   videopoker: ['videopoker'],
+  powerblackjack: ['powerblackjack'],
+  doubledoublebonus: ['vpDdb'],
+  tripledoublebonus: ['vpTdb'],
+  deuceswild: ['vpDeuces'],
   craps: ['crapsPoints', 'crapsCombos'],
   ultimateth: ['uth'],
   casinoholdem: ['casinoholdem'],
@@ -800,6 +816,60 @@ export function recordVideoPokerHand(state, { quadRank = null, challengeId = nul
   v.played += 1;
   if (quadRank) bump(v.ranks, String(quadRank), v.ranksAt, v.played);
   return { ...state, videopoker: v };
+}
+
+/** Power Blackjack: downs is a list of { multiplier, total } for doubled hands that won. */
+export function recordPowerBlackjackRound(state, { downs = [], challengeId = null } = {}) {
+  if (challengeId && challengeId !== 'powerblackjack-downs') return state;
+  const b = cloneBucket(state.powerblackjack);
+  b.played += 1;
+  for (const down of downs) {
+    const mult = Number(down?.multiplier) || 0;
+    const total = Number(down?.total) || 0;
+    if (![2, 3, 4].includes(mult) || ![9, 10, 11].includes(total)) continue;
+    if (down.won) b.bigDownWins += 1;
+    bump(b.marks, `${mult}x-${total}`, b.marksAt, b.played);
+  }
+  return { ...state, powerblackjack: b };
+}
+
+// Video Poker variants pay the same hand tiers; only the paytable differs, so
+// each challenge tracks the tier ladder rather than the rank of the quads.
+export const VP_TIER_KEY = {
+  threeKind: 'trips',
+  straight: 'straight',
+  flush: 'flush',
+  fullHouse: 'fullhouse',
+  fourKind: 'quads',
+  fourAces: 'quads',
+  fourAcesLow: 'quads',
+  fourLow: 'quads',
+  fourLowLow: 'quads',
+  fourDeuces: 'quads',
+  fiveOfKind: 'quads',
+  wildRoyalFlush: 'quads',
+  straightFlush: 'quads',
+  naturalRoyalFlush: 'quads',
+  royalFlush: 'quads',
+};
+
+const VP_VARIANT_BUCKET = {
+  doubledoublebonus: 'vpDdb',
+  tripledoublebonus: 'vpTdb',
+  deuceswild: 'vpDeuces',
+};
+
+export function recordVpVariantHand(state, { variant = null, handKey = null, challengeId = null } = {}) {
+  const bucket = VP_VARIANT_BUCKET[variant];
+  if (!bucket) return state;
+  const challengeForBucket = { vpDdb: 'ddb-tiers', vpTdb: 'tdb-tiers', vpDeuces: 'deuces-tiers' }[bucket];
+  if (challengeId && challengeId !== challengeForBucket) return state;
+  const b = cloneBucket(state[bucket]);
+  b.played += 1;
+  const key = VP_TIER_KEY[handKey];
+  if (key) bump(b.marks, key, b.marksAt, b.played);
+  if (['fourAces', 'fourAcesLow', 'fourLow', 'fourLowLow', 'fourDeuces', 'fiveOfKind', 'wildRoyalFlush'].includes(handKey)) b.royaltyWins += 1;
+  return { ...state, [bucket]: b };
 }
 
 /** cards: the player's two hole cards; won: true only when the hand beat the dealer. */
@@ -1369,6 +1439,16 @@ export function getChallengeGroups(state) {
   const tcpSixDone = Math.min(10, s.threecardSides.sixCardTripsWins || 0);
   const tcpSidesDone = tcpPpDone + tcpSixDone;
 
+  const PBJ_MARK_KEYS = [2, 3, 4].flatMap((m) => [9, 10, 11].map((t) => [`${m}x-${t}`, `${m}x on ${t}`, s.powerblackjack.marks[`${m}x-${t}`] ? 1 : 0, 1, s.powerblackjack.marksAt?.[`${m}x-${t}`] ?? null]));
+  const pbjDownsDone = PBJ_MARK_KEYS.filter(([, , have]) => have).length;
+  const pbjBigDone = Math.min(25, s.powerblackjack.bigDownWins || 0);
+
+  const VP_TIERS = [['trips', 'Three of a Kind'], ['straight', 'Straight'], ['flush', 'Flush'], ['fullhouse', 'Full House'], ['quads', 'Four of a Kind (any)']];
+  const ddbDone = VP_TIERS.filter(([k]) => s.vpDdb.marks[k]).length + Math.min(20, s.vpDdb.royaltyWins || 0);
+  const tdbDone = VP_TIERS.filter(([k]) => s.vpTdb.marks[k]).length + Math.min(20, s.vpTdb.royaltyWins || 0);
+  const deucesDone = VP_TIERS.filter(([k]) => s.vpDeuces.marks[k]).length + Math.min(20, s.vpDeuces.royaltyWins || 0);
+  const vpTierKeys = (bucket) => VP_TIERS.map(([k, label]) => [k, label, bucket.marks[k] ? 1 : 0, 1, bucket.marksAt?.[k] ?? null]);
+
   const crapsTotal = pointsDone
     + Math.min(25, s.crapsPoints.sevens)
     + Math.min(25, s.crapsPoints.elevens);
@@ -1739,6 +1819,27 @@ export function getChallengeGroups(state) {
       ],
     },
     {
+      game: 'Power Blackjack',
+      items: [
+        item({
+          id: 'powerblackjack-downs',
+          gameKey: 'powerblackjack',
+          accent: 'amber',
+          bankrollUnits: 300,
+          name: 'Power Surge',
+          detail: 'Win a doubled (2x/3x/4x) hand on every hard 9, 10 and 11 start, then win 25 hands where you took 3x or 4x.',
+          unit: 'hands',
+          played: s.powerblackjack.played,
+          done: pbjDownsDone + pbjBigDone,
+          total: 34,
+          keys: keyList([
+            ...PBJ_MARK_KEYS,
+            ['big', '3x/4x down win', pbjBigDone, 25],
+          ]),
+        }),
+      ],
+    },
+    {
       game: 'Video Poker',
       items: [
         item({
@@ -1753,6 +1854,54 @@ export function getChallengeGroups(state) {
           done: vpDone,
           total: 13,
           keys: keyList(VP_RANKS.map((r) => [r, r, s.videopoker.ranks[r] ? 1 : 0, 1, s.videopoker.ranksAt?.[r] ?? null])),
+        }),
+        item({
+          id: 'ddb-tiers',
+          gameKey: 'doubledoublebonus',
+          accent: 'rose',
+          bankrollUnits: 400,
+          name: 'Double the Premiums',
+          detail: 'Hit every hand tier from Three of a Kind to Four of a Kind, then win 20 kicker premiums (four Aces with a 2-4, four 2s-4s with an Ace-4).',
+          unit: 'hands',
+          played: s.vpDdb.played,
+          done: ddbDone,
+          total: 25,
+          keys: keyList([
+            ...vpTierKeys(s.vpDdb),
+            ['royalty', 'Kicker premium win', Math.min(20, s.vpDdb.royaltyWins || 0), 20],
+          ]),
+        }),
+        item({
+          id: 'tdb-tiers',
+          gameKey: 'tripledoublebonus',
+          accent: 'fuchsia',
+          bankrollUnits: 450,
+          name: 'Triple the Pain',
+          detail: 'Hit every hand tier from Three of a Kind to Four of a Kind, then win 20 kicker premiums on a volatile paytable.',
+          unit: 'hands',
+          played: s.vpTdb.played,
+          done: tdbDone,
+          total: 25,
+          keys: keyList([
+            ...vpTierKeys(s.vpTdb),
+            ['royalty', 'Kicker premium win', Math.min(20, s.vpTdb.royaltyWins || 0), 20],
+          ]),
+        }),
+        item({
+          id: 'deuces-tiers',
+          gameKey: 'deuceswild',
+          accent: 'teal',
+          bankrollUnits: 400,
+          name: 'Wild Push',
+          detail: 'Hit every hand tier from Three of a Kind to Five of a Kind, then win 20 four-deuce or five-of-a-kind bombs.',
+          unit: 'hands',
+          played: s.vpDeuces.played,
+          done: deucesDone,
+          total: 25,
+          keys: keyList([
+            ...vpTierKeys(s.vpDeuces),
+            ['royalty', 'Bomb (4 deuces / 5 of a kind)', Math.min(20, s.vpDeuces.royaltyWins || 0), 20],
+          ]),
         }),
       ],
     },
