@@ -1,4 +1,4 @@
-import { evaluateVideoPokerHand } from './poker.js';
+import { evaluateVideoPokerHand, evaluate7CardPokerHand } from './poker.js';
 import { getWarSurrenderLoss, getWarTieMultiplier } from './casinowar.js';
 
 // Help Mode: standard basic-strategy / hold advice. Deliberately plain
@@ -499,10 +499,33 @@ export function getUthHint(playerCards = [], boardCards = [], streetInput = 'pre
     return { action: 'Check', reason: 'Check: outside the 4x list (33+, any Ace, K2s+, K5o+, Q6s+, Q8o+, J8s+, JTo) — 22 and weaker check too.' };
   }
   if (street === 'flop' || street === 'turn') {
-    if (twoPairPlus) return { action: 'Play 2x', reason: 'Two pair or better — bet 2x (flop/turn allow only 2x or check).' };
-    if (topPair >= 3) return { action: 'Play 2x', reason: 'Pair of 3s or better — bet 2x; this hand is ahead of the dealer’s Ace/King qualification range often enough.' };
-    if (flushDraw && hiddenFlush10) return { action: 'Play 2x', reason: 'Four to the flush with a hidden 10 or higher — bet 2x; the flush draw plus the overcard is worth the maximum bet on this street.' };
-    return { action: 'Check', reason: '2x needs two pair or better, a pair of 3s or better, or four to a flush with a hidden 10+ — check and see the next card free.' };
+    const turnRaise = street === 'flop' || !!opts.isAdvantage;
+    const checkTail = turnRaise
+      ? 'check and see the next card free.'
+      : 'checking the flop deals the last two cards straight to the river — the 2x decision on the turn only exists in Advantage mode.';
+    // Pocket deuces are the one hole pair that checks its flopped two pair (WoO DP2).
+    const pocketDeuces = playerCards.length === 2 && playerCards.every((c) => rv(c.rank) === 2);
+    const best = all.length >= 5 ? evaluate7CardPokerHand(all) : null;
+    const straightPlus = best && best.category >= 4;
+    const isTwoPair = best ? best.category === 2 : false;
+    if (twoPairPlus && !(pocketDeuces && isTwoPair && !straightPlus)) {
+      if (turnRaise) return { action: 'Play 2x', reason: 'Two pair or better — bet 2x (this street allows only 2x or check).' };
+    } else if (pocketDeuces && isTwoPair && !straightPlus) {
+      const sc = {};
+      all.forEach((c) => { sc[c.suit] = (sc[c.suit] || 0) + 1; });
+      const flushSuit = Object.entries(sc).find(([, n]) => n >= 4)?.[0];
+      const fourFlushHigh8 = !!(flushSuit && all.some((c) => c.suit === flushSuit && rv(c.rank) >= 8));
+      if (fourFlushHigh8 && turnRaise) return { action: 'Play 2x', reason: 'Pocket 2s with two pair, but four to a flush with an 8 or higher — bet 2x.' };
+      return { action: 'Check', reason: 'Pocket 2s that made only two pair check the flop — raise them only when the flop gives four to a flush (8+) or four to a straight flush.' };
+    }
+    if (straightPlus) return { action: turnRaise ? 'Play 2x' : 'Check', reason: turnRaise ? 'Straight or better — bet 2x.' : 'Straight or better — but the turn 2x only exists in Advantage mode, so check.' };
+    if (topPair >= 3) {
+      if (turnRaise) return { action: 'Play 2x', reason: 'Pair of 3s or better — bet 2x; this hand is ahead of the dealer’s Ace/King qualification range often enough.' };
+    }
+    if (flushDraw && hiddenFlush10) {
+      if (turnRaise) return { action: 'Play 2x', reason: 'Four to the flush with a hidden 10 or higher — bet 2x; the flush draw plus the overcard is worth the maximum bet on this street.' };
+    }
+    return { action: 'Check', reason: `2x needs two pair or better, a pair of 3s or better, or four to a flush with a hidden 10+ — ${checkTail}` };
   }
   // river: 1x or fold — no check exists.
   if (pairNums.length) return { action: 'Play 1x', reason: 'River: 1x with any pair — a pair beats Ace/King-high qualification hands, and 1x is the only bet available.' };

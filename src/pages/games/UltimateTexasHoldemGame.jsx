@@ -402,7 +402,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                 </>
               )}
 
-              {uthStage === 'turn' && (
+              {isAdvantage && uthStage === 'turn' && (
                 <>
                   <button
                     type="button"
