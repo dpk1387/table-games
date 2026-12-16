@@ -230,7 +230,7 @@ export default function LetItRideGame({ ctx }) {
                         {!lirSpot1Active ? 'PULLED' : money(lirBets.base || 0)}
                       </span>
                       <span className="text-[7.5px] font-mono text-lime-200/70 z-10">
-                        {(lirStage === 'decision1' || lirStage === 'decision2') && <HelpHintBanner hint={getLetItRideHint(lirPlayerCards, lirStage === 'decision2' ? 1 : 0, { isRigged, isAdvantage })} />}
+                        {(lirStage === 'decision1' || lirStage === 'decision2') && <HelpHintBanner hint={getLetItRideHint(lirStage === 'decision2' ? [...lirPlayerCards, ...lirCommunityCards.filter((c) => !c.hidden)] : lirPlayerCards, lirStage === 'decision2' ? 1 : 0, { isRigged, isAdvantage, isUnfair })} />}
                       {lirStage === 'decision1' ? 'Pull / Ride' : 'Spot 1'}
                       </span>
                     </div>

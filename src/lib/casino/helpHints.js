@@ -591,26 +591,42 @@ export function getHighCardFlushHint(cards = [], opts = {}) {
 export function getLetItRideHint(cards = [], pulled = 0, opts = {}) {
   const nums = cards.map((c) => rv(c.rank));
   const counts = rankCounts(cards);
-  const pairRank = Math.max(0, ...Object.entries(counts).filter(([, n]) => n >= 2).map(([k]) => Number(k)));
+  const pairRanks = Object.entries(counts).filter(([, n]) => n >= 2).map(([k]) => Number(k));
+  const pairRank = Math.max(0, ...pairRanks);
+  const trips = Object.values(counts).some((n) => n >= 3);
   const highCount = nums.filter((n) => n >= 10).length;
+  const payMin = opts.isRigged ? 11 : opts.isAdvantage ? 8 : 10;
+  const payLabel = opts.isRigged ? 'Jacks or better' : opts.isAdvantage ? '8s or better' : '10s or better';
   const bySuit = {};
   cards.forEach((c) => { (bySuit[c.suit] = bySuit[c.suit] || []).push(rv(c.rank)); });
   const flushGroup = Object.values(bySuit).sort((a, b) => b.length - a.length)[0] || [];
-  const flushDraw = flushGroup.length >= (pulled === 0 ? 3 : 4);
-  const sfDraw = flushGroup.length === cards.length && cards.length >= 3 && distinctInWindow(flushGroup, Math.min(3, cards.length));
-  const payMin = opts.isRigged ? 11 : opts.isAdvantage ? 8 : 10;
-  if (pairRank >= payMin) return { action: pulled === 0 ? 'Play — keep all three bets in' : 'Play — keep all bets in', reason: opts.isRigged ? 'A paying pair (Jacks or better on Rigged) — never pull bets back; it stays in to the end.' : opts.isAdvantage ? 'A paying pair (8s or better on Advantage) — never pull bets back; it stays in to the end.' : 'A paying pair (10s or better) — never pull bets back; a paying pair stays in to the end.' };
-  if (pulled === 0) {
-    if (pairRank >= 2) return { action: 'Pull both bets back', reason: `A small pair (below ${payMin === 11 ? 'Jacks' : payMin === 8 ? '8s' : '10s'}) pays only when it improves — pull both optional bets back and play only for the pair.` };
-    if (sfDraw) return { action: 'Pull one bet back', reason: 'Three to a straight flush — pull one bet back and keep one optional bet riding on the draw.' };
-    if (highCount >= 3) return { action: 'Pull one bet back', reason: 'Three high cards (10s or better) — three shots at a paying pair, so pull one bet back and keep one in.' };
-    return { action: 'Take all bets back', reason: 'No pair, no three to a straight flush and fewer than three high cards — take every bet back.' };
+  const playAction = pulled === 0 ? 'Play — keep all three bets in' : 'Play — keep all bets in';
+  if (trips || pairRank >= payMin || (cards.length >= 4 && pairRanks.length >= 2)) {
+    return { action: playAction, reason: `A paying hand (${payLabel}, two pair or trips) — never pull back; it stays in to the end.` };
   }
-  if (pairRank >= 2) return { action: 'Pull one bet back', reason: 'A small pair with one community card seen — pull one bet back; the pair alone does not justify both optional bets.' };
-  if (flushDraw) return { action: 'Pull one bet back', reason: 'Four to the flush — pull one bet back and keep one optional bet on the flush draw.' };
-  if (distinctInWindow(nums, 4) && nums.some((n) => n >= 10)) return { action: 'Pull one bet back', reason: 'Four to a straight with at least one high card — pull one bet back and keep one on the draw.' };
-  if (highCount >= 3) return { action: 'Pull one bet back', reason: 'Three high cards — pull one bet back; three cards at a paying pair is enough to keep one optional bet in.' };
-  return { action: 'Take all bets back', reason: 'Still no pair, no flush/straight draw and under three high cards — take every bet back.' };
+  let draw = '';
+  if (cards.length <= 3) {
+    const suited3 = flushGroup.length === 3;
+    const sorted = [...flushGroup].sort((a, b) => a - b);
+    const inRow = suited3 && sorted[1] === sorted[0] + 1 && sorted[2] === sorted[1] + 1;
+    const royal = suited3 && flushGroup.every((n) => n >= 10);
+    const span = suited3 ? Math.max(...flushGroup) - Math.min(...flushGroup) : -1;
+    const sf = suited3 && distinctInWindow(flushGroup, 3) && ((span === 3 && highCount >= 1) || (span === 4 && highCount >= 2));
+    if (royal) draw = 'Three to a royal flush';
+    else if (inRow && !(sorted[0] === 2 && sorted[2] === 4)) draw = 'Three suited cards in a row';
+    else if (sf) draw = 'Three to a straight flush with enough high cards';
+  } else {
+    const uniq = [...new Set(nums)].sort((a, b) => a - b);
+    const outside = uniq.length === 4 && uniq[3] <= 13 && uniq.every((v, i) => i === 0 || v === uniq[i - 1] + 1);
+    const highInside = uniq.length === 4 && uniq[0] >= 10 && distinctInWindow(uniq, 4);
+    if (flushGroup.length >= 4) draw = 'Four cards of the same suit';
+    else if (outside) draw = 'Four to an outside straight';
+    else if (highInside) draw = 'Four to an inside straight with four high cards';
+  }
+  if (draw) return { action: playAction, reason: `${draw} — let it ride and keep ${pulled === 0 ? 'all three bets' : 'both optional bets'} in.` };
+  return pulled === 0
+    ? { action: 'Pull both bets back', reason: `No paying hand (${payLabel} or trips) and no three-card royal or straight-flush draw — pull both bets back.` }
+    : { action: 'Pull one bet back', reason: 'No paying hand, four-flush or straight draw — pull one bet back; the 3-card pair alone is not worth keeping the last bet.' };
 }
 
 export function getMississippiHint(cards = [], street = 1, opts = {}) {

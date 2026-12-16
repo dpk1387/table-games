@@ -245,3 +245,18 @@ test('EV coaching: video poker hold carries exact draw EV', () => {
   assert.ok(h.ev > 0.5, `4-to-royal EV should be strongly positive, got ${h.ev}`);
   assert.match(h.whyEv, /Exact EV/);
 });
+
+test('let it ride: WoO keep list (3-card suited draws, 4-card flush/straight draws)', () => {
+  // suited 9-10-J: three suited in a row -> keep all three bets
+  assert.match(getLetItRideHint([c('9', 'h'), c('10', 'h'), c('J', 'h')], 0).action, /Play/);
+  // suited A-2-3 is the exception -> pull
+  assert.match(getLetItRideHint([c('A', 'h'), c('2', 'h'), c('3', 'h')], 0).action, /Pull/);
+  // three to a royal (suited 10-J-K) -> keep
+  assert.match(getLetItRideHint([c('10', 's'), c('J', 's'), c('K', 's')], 0).action, /Play/);
+  // four-flush after 4 cards -> keep
+  assert.match(getLetItRideHint([c('2', 'h'), c('7', 'h'), c('9', 'h'), c('K', 'h')], 1).action, /Play/);
+  // four to an outside straight with 4 cards -> keep
+  assert.match(getLetItRideHint([c('7', 's'), c('8', 'h'), c('9', 'd'), c('10', 'c')], 1).action, /Play/);
+  // 4-card small pair -> pull one
+  assert.match(getLetItRideHint([c('9', 's'), c('9', 'h'), c('K', 'd'), c('4', 'c')], 1).action, /Pull/);
+});
