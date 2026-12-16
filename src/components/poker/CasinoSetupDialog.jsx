@@ -188,7 +188,7 @@ export default function CasinoSetupDialog({ onSave, onClose }) {
                 <span className="font-bold text-white block mb-1">🃏 Table Games</span>
                 <p className="text-slate-400 leading-relaxed">
                   {houseRulesMode === 'advantage'
-                    ? 'UTH (Flop 2x/3x), 3 Card Poker (1 dealer card exposed), Pai Gow (player wins copies), Mississippi Stud (10s win), Let It Ride (8s+ win).'
+                    ? 'UTH (check the flop, 2x on the turn), 3 Card Poker (1 dealer card exposed), Pai Gow (player wins copies), Mississippi Stud (10s win), Let It Ride (8s+ win).'
                     : houseRulesMode === 'rigged'
                     ? 'UTH (Q/4+, lower Blind), 3CP (K+ qual, lower bonuses), Pai Gow (Q/K/A push), Mississippi Stud (7s/8s lose, J push), LIR (J+).'
                     : houseRulesMode === 'unfair'

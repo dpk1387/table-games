@@ -1,4 +1,5 @@
 import { evaluateVideoPokerHand } from './poker.js';
+import { getWarSurrenderLoss, getWarTieMultiplier } from './casinowar.js';
 
 // Help Mode: standard basic-strategy / hold advice. Deliberately plain
 // strategy (9/6 Jacks-style, standard blackjack chart) — each hint carries
@@ -99,20 +100,20 @@ function withBlackjackEv(hint, playerCards = [], dealerUpcard = null, opts = {})
   if (d === null) return hint;
   const upLabel = d === 11 ? 'Ace' : String(d);
   if (hint.action === 'Surrender') {
-    return { ...hint, ev: -0.5, whyEv: `Surrender EV is exactly −0.50u — you lock in losing half instead of risking the whole bet.` };
+    return { ...hint, ev: -0.5, whyEv: `Surrender locks in a −0.50u loss.` };
   }
   if (hint.action === 'Split') {
-    return { ...hint, ev: null, whyEv: `Splitting turns one weak hand into two shots at beating the dealer (who busts on roughly ${Math.round((bjDealerDist(d, !!opts.hitSoft17).bust || 0) * 100)}% of hands showing ${upLabel}) — EV depends on the cards that follow, so no single number is honest here.` };
+    return { ...hint, ev: null, whyEv: `Splitting makes two hands — no single number is honest here.` };
   }
   const dist = bjDealerDist(d, !!opts.hitSoft17);
   const info = handInfo(playerCards);
   const standEv = bjStandEv(info.total, dist);
   const hitEv = bjHitOnceEv(playerCards, dist);
   const bustPct = Math.round((dist.bust || 0) * 100);
-  const cmp = `Standing ≈ ${fmtEv(standEv)} vs hitting ≈ ${fmtEv(hitEv)} (one-card-then-stand estimate; dealer busts ~${bustPct}% showing ${upLabel}, infinite-shoe).`;
+  const cmp = `Standing ${fmtEv(standEv)} vs hitting ${fmtEv(hitEv)}; dealer busts ~${bustPct}% showing ${upLabel}.`;
   if (hint.action === 'Stand') return { ...hint, ev: standEv, whyEv: cmp };
   if (hint.action === 'Hit') return { ...hint, ev: hitEv, whyEv: cmp };
-  if (hint.action === 'Double') return { ...hint, ev: hitEv * 2, whyEv: `Doubling stakes 2u on the one-card EV ≈ ${fmtEv(hitEv)}, so ≈ ${fmtEv(hitEv * 2)} total. ${cmp}` };
+  if (hint.action === 'Double') return { ...hint, ev: hitEv * 2, whyEv: `Doubling stakes 2u on ${fmtEv(hitEv)} one-card EV → ${fmtEv(hitEv * 2)}. ${cmp}` };
   return hint;
 }
 
@@ -123,67 +124,67 @@ function blackjackHintCore(playerCards = [], dealerUpcard = null, opts = {}) {
   const riggedNoDouble = opts.isRigged && (bjInfo.isSoft || bjInfo.total < 9 || bjInfo.total > 11 || opts.isSplitHand);
   if (bjInfo.isSoft && (bjInfo.total === 9 || bjInfo.total === 10) && playerCards.length < 2) { /* fall through */ }
   if (opts.isAdvantage && playerCards.length === 4 && bjInfo.total <= 11 && !bjInfo.isSoft) {
-    return { action: 'Hit', reason: 'Advantage: a 5th card wins the hand outright (5-card Charlie) — with four cards totaling 11 or less you cannot bust, so take the free card.' };
+    return { action: 'Hit', reason: '5-card Charlie: you cannot bust, so take the free card.' };
   }
   const d = dealerUpcard ? (typeof dealerUpcard === 'string' ? (dealerUpcard === 'A' ? 11 : Math.min(10, rankValue(dealerUpcard))) : (dealerUpcard.rank === 'A' ? 11 : Math.min(10, rankValue(dealerUpcard.rank)))) : null;
   const canDouble = opts.canDouble !== false && playerCards.length === 2 && !riggedNoDouble;
-  const dbl = (reason) => canDouble ? { action: 'Double', reason } : { action: 'Hit', reason: `${reason} (doubling is not available here, so hit instead.)` };
+  const dbl = (reason) => canDouble ? { action: 'Double', reason } : { action: 'Hit', reason: `${reason} Can't double here — hit.` };
   const { total, isSoft, pairValue } = handInfo(playerCards);
   if (pairValue && opts.canSplit !== false) {
-    if (pairValue === 11) return { action: 'Split', reason: 'Always split Aces — two hands starting at 11 beat one soft 12.' };
-    if (pairValue === 8) return { action: 'Split', reason: 'Always split 8s — 16 is the worst hand in blackjack; two hands starting at 8 win far more often.' };
-    if (pairValue === 10) return { action: 'Stand', reason: 'Never split 10s — a made 20 wins more often than two hands of 10.' };
-    if (pairValue === 5) return dbl('Hard 10 doubles beautifully against weak-to-mid upcards — never split 5s.');
-    if (pairValue === 4 && d !== null && d >= 5 && d <= 6) return { action: 'Split', reason: 'Split 4s only against 5–6; otherwise play them as hard 8.' };
+    if (pairValue === 11) return { action: 'Split', reason: 'Always split Aces.' };
+    if (pairValue === 8) return { action: 'Split', reason: 'Always split 8s — 16 is the worst hand.' };
+    if (pairValue === 10) return { action: 'Stand', reason: 'Never split 10s — a made 20 wins.' };
+    if (pairValue === 5) return dbl('Double 10 — never split 5s.');
+    if (pairValue === 4 && d !== null && d >= 5 && d <= 6) return { action: 'Split', reason: 'Split 4s only against 5–6.' };
     if (pairValue === 2 || pairValue === 3) {
-      if (d !== null && d >= 2 && d <= 7) return { action: 'Split', reason: `Split ${pairValue}s against ${d === 11 ? 'Ace' : d} or lower — cheap pairs play better split while the dealer is weak.` };
-      return { action: 'Hit', reason: `Play ${pairValue} as hard ${pairValue * 2} against a strong upcard instead of splitting.` };
+      if (d !== null && d >= 2 && d <= 7) return { action: 'Split', reason: `Split ${pairValue}s against ${d === 11 ? 'Ace' : d} or lower.` };
+      return { action: 'Hit', reason: 'No split against a strong upcard — hit.' };
     }
     if (pairValue === 6) {
-      if (d !== null && d >= 2 && d <= 6) return { action: 'Split', reason: 'Split 6s against a weak upcard (2–6) and let the dealer bust.' };
-      return { action: 'Hit', reason: 'Play 6s as hard 12 against 7+ instead of splitting.' };
+      if (d !== null && d >= 2 && d <= 6) return { action: 'Split', reason: 'Split 6s against 2–6.' };
+      return { action: 'Hit', reason: 'No split against 7+ — hit the 12.' };
     }
-    if (pairValue === 7) return { action: 'Split', reason: 'Split 7s against 2–7; against 8+ just hit the 14.' };
+    if (pairValue === 7) return { action: 'Split', reason: 'Split 7s against 2–7.' };
     if (pairValue === 9) {
-      if (d === 7 || d === 10 || d === 11) return { action: 'Stand', reason: 'Play pair of 9s as 18 against 7, 10 or Ace.' };
+      if (d === 7 || d === 10 || d === 11) return { action: 'Stand', reason: 'Stand — 18 wins more often than a split.' };
       return { action: 'Split', reason: 'Split 9s against 2–6 and 8–9.' };
     }
   }
   if (opts.canSurrender && playerCards.length === 2 && !isSoft && d !== null && ((total === 16 && d >= 9) || (total === 15 && d === 10))) {
-    return { action: 'Surrender', reason: `Surrender hard ${total} against ${d === 11 ? 'Ace' : d} — you lose only half the bet instead of the whole hand most of the time.` };
+    return { action: 'Surrender', reason: `Surrender hard ${total} vs ${d === 11 ? 'Ace' : d} — lose only half.` };
   }
   if (isSoft) {
-    if (total >= 19) return { action: 'Stand', reason: `Stand on soft ${total} — it cannot bust and beats most dealer totals.` };
+    if (total >= 19) return { action: 'Stand', reason: `Stand — soft ${total} beats most dealer totals.` };
     if (total === 18) {
-      if (d >= 7) return dbl('Soft 18 doubles against 9, 10 or Ace — you are behind now but can improve without busting.');
-      if (d >= 3 && d <= 6) return dbl('Soft 18 doubles against 3–6 — the dealer busts often and your hand can only improve.');
-      return { action: 'Stand', reason: 'Stand on soft 18 against a weak upcard (2 or 7+ is a hit/double — see chart).' };
+      if (d >= 7) return dbl('Double soft 18 vs 9, 10 or Ace.');
+      if (d >= 3 && d <= 6) return dbl('Double soft 18 against 3–6.');
+      return { action: 'Stand', reason: 'Stand soft 18 against 2.' };
     }
-    if (total === 17) return (d >= 3 && d <= 6) ? dbl('Soft 17 doubles against 3–6 — never just stand on it.') : { action: 'Hit', reason: 'Hit soft 17 — standing loses to almost everything the dealer makes.' };
-    if (total <= 16) return (d >= 4 && d <= 6) ? dbl(`Soft ${total} doubles against 4–6.`) : { action: 'Hit', reason: `Hit soft ${total} — you cannot bust, so take the free card.` };
+    if (total === 17) return (d >= 3 && d <= 6) ? dbl('Double soft 17 against 3–6.') : { action: 'Hit', reason: 'Hit soft 17 — standing loses too often.' };
+    if (total <= 16) return (d >= 4 && d <= 6) ? dbl(`Double soft ${total} against 4–6.`) : { action: 'Hit', reason: `Hit soft ${total} — you cannot bust.` };
     return { action: 'Stand', reason: `Stand on soft ${total}.` };
   }
-  if (total >= 17) return { action: 'Stand', reason: `Stand on hard ${total} — hitting busts more often than it helps.` };
+  if (total >= 17) return { action: 'Stand', reason: `Stand on hard ${total}.` };
   if (total === 16) {
-    if (d >= 2 && d <= 6) return { action: 'Stand', reason: 'Stand on 16 against 2–6 — let the dealer bust instead of busting yourself.' };
-    return { action: 'Hit', reason: `Hit hard 16 against ${d === 11 ? 'Ace' : d} — bad hand, but standing loses even more often against a strong upcard.` };
+    if (d >= 2 && d <= 6) return { action: 'Stand', reason: 'Stand 16 against 2–6 — let the dealer bust.' };
+    return { action: 'Hit', reason: `Hit 16 against ${d === 11 ? 'Ace' : d} — standing loses more.` };
   }
   if (total === 15) {
-    if (d >= 2 && d <= 6) return { action: 'Stand', reason: 'Stand on 15 against a weak upcard.' };
-    return { action: 'Hit', reason: 'Hit hard 15 against 7+.' };
+    if (d >= 2 && d <= 6) return { action: 'Stand', reason: 'Stand 15 against 2–6.' };
+    return { action: 'Hit', reason: 'Hit 15 against 7+.' };
   }
   if (total === 13 || total === 14) {
-    if (d >= 2 && d <= 6) return { action: 'Stand', reason: `Stand on ${total} against ${d} — make the dealer draw.` };
+    if (d >= 2 && d <= 6) return { action: 'Stand', reason: `Stand ${total} against ${d}.` };
     return { action: 'Hit', reason: `Hit ${total} against ${d === 11 ? 'Ace' : d}.` };
   }
   if (total === 12) {
-    if (d >= 4 && d <= 6) return { action: 'Stand', reason: 'Stand on 12 only against 4–6; hit it against everything else.' };
-    return { action: 'Hit', reason: `Hit 12 against ${d === 11 ? 'Ace' : d} — only 4, 5 or 6 make standing correct.` };
+    if (d >= 4 && d <= 6) return { action: 'Stand', reason: 'Stand 12 against 4–6 only.' };
+    return { action: 'Hit', reason: `Hit 12 against ${d === 11 ? 'Ace' : d}.` };
   }
   if (total === 11) return dbl('11 is the best doubling hand in blackjack — double against everything except an Ace.');
-  if (total === 10) return (d !== null && d <= 9) ? dbl('Double hard 10 against 9 or lower.') : { action: 'Hit', reason: 'Hit hard 10 against 10 or Ace.' };
-  if (total === 9) return (d !== null && d >= 3 && d <= 6) ? dbl('Double hard 9 against 3–6.') : { action: 'Hit', reason: 'Hit hard 9.' };
-  return { action: 'Hit', reason: `Hit hard ${total} — it cannot bust yet.` };
+  if (total === 10) return (d !== null && d <= 9) ? dbl('Double 10 against 9 or lower.') : { action: 'Hit', reason: 'Hit 10 against 10 or Ace.' };
+  if (total === 9) return (d !== null && d >= 3 && d <= 6) ? dbl('Double 9 against 3–6.') : { action: 'Hit', reason: 'Hit 9.' };
+  return { action: 'Hit', reason: `Hit ${total}.` };
 }
 
 
@@ -249,25 +250,25 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
   };
   if (dw) {
     const natRoyal = cards.map((c, i) => i).filter((i) => rv(cards[i].rank) >= 10 && cards.slice().filter((x) => x.suit === cards[i].suit && rv(x.rank) >= 10).length === 5);
-    if (natRoyal.length === 5) return holdOf(natRoyal, 'Deuces Wild: a natural royal flush — hold all five.');
+    if (natRoyal.length === 5) return holdOf(natRoyal, 'Natural royal — hold all five.');
     if (quadsIdx.length >= 4) {
       const q = quadsIdx.slice(0, 4);
       const kicker = cards.findIndex((c, i) => !q.includes(i));
-      return holdOf(kicker >= 0 ? [...q, kicker] : q, 'Deuces Wild: four of a kind pays 4:1 — hold the quads (and the kicker costs nothing).');
+      return holdOf(kicker >= 0 ? [...q, kicker] : q, 'Four of a kind — hold the quads and the kicker.');
     }
-    if (tripsIdx.length >= 3 && !opts.isRigged) return holdOf(tripsIdx, 'Deuces Wild: Three of a Kind is the minimum payout here — hold the trips and draw for quads/full house.');
+    if (tripsIdx.length >= 3 && !opts.isRigged) return holdOf(tripsIdx, 'Three of a Kind is the minimum payout — hold the trips.');
     if (wildIdx.length >= 2) return holdOf(wildIdx, `Deuces Wild: ${wildIdx.length} wild deuces — hold every 2; each one matches any card you draw.`);
     // Deuce + natural pair: the deuce IS the third of a kind, the minimum payout.
     const bestPair = pairNums.sort((a, b) => b - a)[0];
-    if (wildIdx.length === 1 && bestPair && !opts.isRigged) return holdOf([...wildIdx, ...cards.map((c, i) => i).filter((i) => nums[i] === bestPair)], 'Deuces Wild: pair plus a wild deuce makes Three of a Kind — the minimum payout — so hold pair + deuce and draw for quads or a full house.');
+    if (wildIdx.length === 1 && bestPair && !opts.isRigged) return holdOf([...wildIdx, ...cards.map((c, i) => i).filter((i) => nums[i] === bestPair)], 'Pair + wild deuce makes Three of a Kind (the minimum payout) — hold both.');
     const fr = fourTo({ suit: cards.find((c) => counts[nums[cards.indexOf(c)]] === 1 && rv(c.rank) >= 10)?.suit });
-    if (fr && fr.length === 4) return holdOf([...fr, ...wildIdx], 'Deuces Wild: four to the royal plus a wild deuce — the deuce completes any royal card, so hold all five.');
+    if (fr && fr.length === 4) return holdOf([...fr, ...wildIdx], 'Four to the royal plus a deuce — hold all five.');
     const suitN = {}; cards.forEach((c) => { suitN[c.suit] = (suitN[c.suit] || 0) + 1; });
     const fSuit = Object.entries(suitN).find(([, n]) => n >= 4)?.[0];
-    if (fSuit) return holdOf([...cards.map((c, i) => i).filter((i) => cards[i].suit === fSuit), ...wildIdx], 'Deuces Wild: four to the flush (plus any wild deuce) — the flush pays 3:1 and the deuce matches the missing suit.');
-    if (wildIdx.length === 1) return holdOf(wildIdx, 'Deuces Wild: hold the wild deuce alone — it becomes whatever rank you need, including pairs and trips on the draw.');
+    if (fSuit) return holdOf([...cards.map((c, i) => i).filter((i) => cards[i].suit === fSuit), ...wildIdx], 'Four to the flush plus a deuce — hold them.');
+    if (wildIdx.length === 1) return holdOf(wildIdx, 'Hold the wild deuce alone — draw four.');
     if (bestPair && counts[bestPair] === 2) return holdOf(cards.map((c, i) => i).filter((i) => nums[i] === bestPair), `Deuces Wild: hold the pair of ${bestPair === 14 ? 'Aces' : bestPair}s — pairs pay at least Three of a Kind territory with better draws.`);
-    return holdOf([], 'Deuces Wild: no wilds, no pair — draw five; any 2 you catch is wild and Three of a Kind pays.');
+    return holdOf([], 'No wilds or pair — draw five.');
   }
   if (quadsIdx.length >= 4) return holdOf(quadsIdx.slice(0, 4), 'Four of a kind — hold the quads.');
   // DDB/TDB kicker-aware: A-5 quads keep the kicker for the bonus.
@@ -292,16 +293,16 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
   const suitCountsAll = {};
   cards.forEach((c) => { suitCountsAll[c.suit] = (suitCountsAll[c.suit] || 0) + 1; });
   const patFlush = Object.values(suitCountsAll).some((n) => n === 5);
-  if (patStraight && patFlush) return holdOf([0, 1, 2, 3, 4], 'A made straight flush — hold all five and take the payout.');
-  if (trips) return holdOf(cards.map((c, i) => i).filter((i) => nums[i] === trips), 'Three of a kind — hold the trips and draw for quads or a full house.');
-  if (royalSuit) return holdOf(royalSuit, 'Four to the royal flush — hold the four royal cards and draw one.');
+  if (patStraight && patFlush) return holdOf([0, 1, 2, 3, 4], 'Made straight flush — hold all five.');
+  if (trips) return holdOf(cards.map((c, i) => i).filter((i) => nums[i] === trips), 'Three of a kind — hold the trips.');
+  if (royalSuit) return holdOf(royalSuit, 'Four to the royal — hold and draw one.');
   if (patStraight) return holdOf([0, 1, 2, 3, 4], 'A made straight — hold all five.');
-  if (patFlush) return holdOf([0, 1, 2, 3, 4], 'A made flush — hold all five and take the payout.');
+  if (patFlush) return holdOf([0, 1, 2, 3, 4], 'Made flush — hold all five.');
   const twoPairNums = pairNums.filter((n) => counts[n] === 2);
   if (twoPairNums.length >= 2) {
     const idxs = cards.map((c, i) => i).filter((i) => twoPairNums.includes(nums[i]));
     const kicker = cards.findIndex((c, i) => !idxs.includes(i) && pricey(nums[i]));
-    return holdOf(kicker >= 0 ? [...idxs, kicker] : idxs, 'Two pair — hold both pairs (add a high kicker if you have one).');
+    return holdOf(kicker >= 0 ? [...idxs, kicker] : idxs, 'Two pair — hold both pairs (plus a high kicker).');
   }
   const sfDrawIdx = (() => {
     const bySuit = {};
@@ -313,7 +314,7 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
     }
     return null;
   })();
-  if (sfDrawIdx) return holdOf(sfDrawIdx, 'Four to the straight flush — hold the four suited connectors.');
+  if (sfDrawIdx) return holdOf(sfDrawIdx, 'Four to the straight flush — hold them.');
   const payMin = variant === 'jacksorbetter' && opts.isRigged ? 12 : 11;
   const highPair = pairNums.filter((n) => n >= payMin).sort((a, b) => b - a)[0];
   if (highPair) return holdOf(cards.map((c, i) => i).filter((i) => nums[i] === highPair), `Hold the pair of ${highPair === 14 ? 'Aces' : highPair === 13 ? 'Kings' : 'Queens/Jacks'} — a Jacks-or-better pair pays on its own.`);
@@ -325,7 +326,7 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
   const flushSuit = Object.entries(suitCountsAll).find(([, n]) => n >= 4)?.[0];
   if (flushSuit) {
     const idxs = cards.map((c, i) => i).filter((i) => cards[i].suit === flushSuit);
-    return holdOf(idxs, 'Four to the flush — 9 outs to the flush, better than a low pair.');
+    return holdOf(idxs, 'Four to the flush — 9 outs beats a low pair.');
   }
   const lowPair = pairNums.sort((a, b) => b - a)[0];
   if (lowPair) return holdOf(cards.map((c, i) => i).filter((i) => nums[i] === lowPair), `Hold the low pair of ${lowPair}s and draw for trips, two pair or quads.`);
@@ -335,7 +336,7 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
     const hit = Object.values(bySuit).find((v) => v.length === 3);
     return hit || null;
   })();
-  if (royal3) return holdOf(royal3, 'Three to the royal flush — hold the three high suited cards.');
+  if (royal3) return holdOf(royal3, 'Three to the royal — hold them.');
   const straightDrawIdx = (() => {
     const uniq = [...new Set(nums)];
     for (const w of WINDOWS) {
@@ -348,12 +349,12 @@ export function getVpHoldHint(cards = [], variant = 'jacksorbetter', opts = {}) 
     }
     return null;
   })();
-  if (straightDrawIdx && straightDrawIdx.idxs.length === 4 && straightDrawIdx.open) return holdOf(straightDrawIdx.idxs, 'Open-ended four to the straight — 8 outs at both ends.');
-  if (straightDrawIdx && straightDrawIdx.idxs.length === 4) return holdOf(straightDrawIdx.idxs, 'Four to the straight — one-ended, but still the best draw left.');
+  if (straightDrawIdx && straightDrawIdx.idxs.length === 4 && straightDrawIdx.open) return holdOf(straightDrawIdx.idxs, 'Open-ended straight draw — hold the four.');
+  if (straightDrawIdx && straightDrawIdx.idxs.length === 4) return holdOf(straightDrawIdx.idxs, 'Four to the straight — hold the four.');
   const highCards = cards.map((c, i) => i).filter((i) => nums[i] >= 11);
-  if (highCards.length >= 3) return holdOf(highCards, 'Three or more high cards (Jacks or better) unsuited — hold the high cards and draw for a Jacks-or-better pair.');
-  if (highCards.length >= 1) return holdOf(highCards, 'Hold the Jacks-or-better card(s) alone — nothing else is worth keeping.');
-  return holdOf([], 'Nothing worth holding — draw five new cards.');
+  if (highCards.length >= 3) return holdOf(highCards, 'Hold the high cards and draw for a pair.');
+  if (highCards.length >= 1) return holdOf(highCards, 'Hold the Jacks-or-better card alone.');
+  return holdOf([], 'Nothing worth holding — draw five.');
 }
 
 export function getCasinoHoldemHint(playerCards = [], communityCards = [], opts = {}) {
@@ -364,22 +365,22 @@ export function getCasinoHoldemHint(playerCards = [], communityCards = [], opts 
   const pairRank = pairEntry ? Number(pairEntry[0]) : 0;
   const holeTopCH = Math.max(0, ...playerCards.map((c) => rv(c.rank)));
   if (opts.isRigged) {
-    if (pairRank >= 11) return { action: 'Call', reason: 'Rigged: the dealer qualifies with Jacks+ and the call is 3x — only Jacks or better is strong enough to call.' };
-    if (pairRank >= 8 && isFlushDraw(all, 4)) return { action: 'Call', reason: 'Rigged: 8s–10s call only with a four-flush draw to go with the pair.' };
-    if (pairRank >= 2) return { action: 'Fold', reason: 'Rigged: a pair below Jacks folds — the dealer qualifies with Jacks+ and the 3x call is too expensive for a small pair.' };
-    if ((holeTopCH >= 13 || nums.includes(14)) && isFlushDraw(all, 4)) return { action: 'Call', reason: 'Rigged: Ace/King-high calls only with a four-flush draw — bare overcards fold against a 3x call.' };
-    if (holeTopCH >= 13 || nums.includes(14)) return { action: 'Fold', reason: 'Rigged: bare Ace/King-high folds — the call is 3x and the dealer qualifies with Jacks+.' };
-    return { action: 'Fold', reason: 'Rigged: nothing here calls a 3x bet against Jacks+ qualification — fold the Ante.' };
+    if (pairRank >= 11) return { action: 'Call', reason: 'Jacks+ on Rigged — call the 3x.' };
+    if (pairRank >= 8 && isFlushDraw(all, 4)) return { action: 'Call', reason: 'Four-flush draw with the pair — call 3x.' };
+    if (pairRank >= 2) return { action: 'Fold', reason: 'Small pair folds — 3x call vs Jacks+.' };
+    if ((holeTopCH >= 13 || nums.includes(14)) && isFlushDraw(all, 4)) return { action: 'Call', reason: 'Four-flush draw with overcards — call 3x.' };
+    if (holeTopCH >= 13 || nums.includes(14)) return { action: 'Fold', reason: 'Bare overcards fold — 3x call vs Jacks+.' };
+    return { action: 'Fold', reason: 'Nothing beats a 3x call vs Jacks+ — fold.' };
   }
-  if (pairEntry) return { action: 'Call', reason: opts.isAdvantage ? 'Any pair calls — the dealer always qualifies on Advantage, and a made pair still wins most of those showdowns.' : opts.isUnfair ? 'Any pair calls — the dealer needs 8s+ to qualify on Unfair, so even a small pair stays ahead often.' : 'Any pair calls — a pair wins most qualifying showdowns.' };
+  if (pairEntry) return { action: 'Call', reason: 'Any pair calls.' };
   const holeTop = Math.max(0, ...playerCards.map((c) => rv(c.rank)));
   if (holeTop >= 13 || nums.includes(14)) {
-    if (opts.isAdvantage && !isFlushDraw(all, 4) && !openEnded4(nums)) return { action: 'Fold', reason: 'Advantage: the dealer always qualifies, so bare Ace/King-high has no push equity — fold without a flush or open-ended straight draw.' };
-    return { action: 'Call', reason: 'Ace-high or King-high (your Ace/King) — call; overcards make pairs on the turn and river often enough, and Ace/King-high push often when the dealer fails to qualify.' };
+    if (opts.isAdvantage && !isFlushDraw(all, 4) && !openEnded4(nums)) return { action: 'Fold', reason: 'Bare overcards fold — dealer always qualifies here.' };
+    return { action: 'Call', reason: 'Ace- or King-high — call.' };
   }
-  if (isFlushDraw(all, 4)) return { action: 'Call', reason: 'Four to a flush — call for the flush draw (9 clean outs).' };
-  if (openEnded4(nums)) return { action: 'Call', reason: 'Open-ended straight draw — call; it completes at both ends.' };
-  return { action: 'Fold', reason: 'Queen-high or worse with no pair, no flush draw and no open-ended straight draw — fold the Ante.' };
+  if (isFlushDraw(all, 4)) return { action: 'Call', reason: 'Four to the flush — call.' };
+  if (openEnded4(nums)) return { action: 'Call', reason: 'Open-ended straight draw — call.' };
+  return { action: 'Fold', reason: 'No pair or draw — fold the Ante.' };
 }
 
 export function getRedDogHint(cards = [], spread = null, opts = {}) {
