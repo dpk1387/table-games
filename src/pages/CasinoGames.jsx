@@ -3052,7 +3052,7 @@ export default function CasinoGames() {
     });
   };
 
-  // Flop Actions (Check or Play 2x; plus 3x in Advantage Mode)
+  // Flop Actions (Check or Play 2x)
   const handleUthFlopPlay = (multiplier = 2) => {
     if (uthDealing || uthStage !== 'flop') return;
     const safeMult = 2;
@@ -11342,7 +11342,7 @@ export default function CasinoGames() {
                     accent: 'purple',
                     badge: '52-Cards',
                     blurb: isAdvantage
-                      ? 'Check / 2x / 3x on Flop · Trips Flush 7:1.'
+                      ? 'Check / 2x on Turn · Trips Flush 7:1.'
                       : isRigged
                       ? '4s+ Qualifies · Blind Str Push · Trips 5:1/4:1/2:1.'
                       : isUnfair
@@ -14844,7 +14844,7 @@ export default function CasinoGames() {
                     ? 'Banker 0.95:1 · Tie 8:1 · 5 Treasures · Dragon Bonus · Pairs'
                     : 'Banker 0.95:1 · Tie 9:1 · 5 Treasures · Dragon Bonus · Pairs')
                 : activeGame === 'ultimateth'
-                ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x / 3x · Turn Check / 2x · Trips Flush 7:1, Straight 4:1' : isRigged
+                ? (isAdvantage ? 'Equal Ante & Blind · Flop Check / 2x · Turn Check / 2x · Trips Flush 7:1, Straight 4:1' : isRigged
                     ? '4s+ Qualifies · Blind: Straight Push, Flush 1:1, Royal 100:1 · Trips: Straight 4:1, Flush 5:1, Trips 2:1'
                     : isUnfair
                     ? 'Equal Ante & Blind · Preflop 3x/4x, Flop 2x, River 1x · Trips Flush 6:1, Straight 5:1'

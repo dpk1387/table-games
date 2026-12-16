@@ -54,10 +54,13 @@ import {
   getCrazy4Hint, getDjWildHint, getHighCardFlushHint, getMississippiHint, getLetItRideHint, getPaiGowHint,
 } from '../src/lib/casino/helpHints.js';
 
-test('red dog: raise narrow spreads, stand on wide ones', () => {
-  assert.match(getRedDogHint([c('9'), c('5')]).action, /Raise/);
-  assert.match(getRedDogHint([c('2'), c('K')]).action, /Stand \(call\)/);
-  assert.match(getRedDogHint([c('9'), c('8')]).action, /push/i);
+test('red dog: raise only +EV wide spreads (7-11), call narrow ones', () => {
+  assert.match(getRedDogHint([c('9'), c('5')]).action, /^Call$/);
+  assert.match(getRedDogHint([c('2'), c('K')]).action, /Raise 1x/);
+  assert.match(getRedDogHint([c('9'), c('8')]).action, /No raise/);
+  // 7-11 is the threshold: spread 6 still calls, spread 7 raises.
+  assert.equal(getRedDogHint([c('3'), c('10')]).action, 'Call');
+  assert.equal(getRedDogHint([c('2'), c('10')]).action, 'Raise 1x');
 });
 
 test('three card: play Q-6-4 or better, fold weaker Queen-high', () => {
@@ -71,6 +74,27 @@ test('three card: play Q-6-4 or better, fold weaker Queen-high', () => {
 test('casino war: surrender weak cards vs strong dealer cards', () => {
   assert.match(getCasinoWarHint(c('4'), c('9')).action, /Surrender/);
   assert.match(getCasinoWarHint(c('K'), c('3')).action, /Go to war|War/);
+});
+
+test('uth: preflop 4x range matches the 33+/A/K2s+/K5o+/Q6s+/Q8o+/J8s+/JTo chart', () => {
+  const off = (a, b) => [c(a, 's'), c(b, 'h')];
+  const four = (a, b) => assert.equal(getUthHint(off(a, b), [], 'preflop').action, 'Play 4x', `${a}${b}o`);
+  const notFour = (a, b) => assert.notEqual(getUthHint(off(a, b), [], 'preflop').action, 'Play 4x', `${a}${b}o`);
+  const suited = (a, b) => assert.equal(getUthHint([c(a, 'h'), c(b, 'h')], [], 'preflop').action, 'Play 4x', `${a}${b}s`);
+  const notSuited = (a, b) => assert.notEqual(getUthHint([c(a, 'h'), c(b, 'h')], [], 'preflop').action, 'Play 4x', `${a}${b}s`);
+  // Offsuit: KJo / K5o / Q8o / JTo raise; K4o / Q7o / Q5o / J7o / T9o do not.
+  four('K', 'J'); four('K', '5'); four('Q', '8'); four('J', '10'); four('A', '2'); four('3', '3');
+  notFour('K', '4'); notFour('Q', '7'); notFour('Q', '5'); notFour('J', '7'); notFour('10', '9'); notFour('2', '2');
+  // Suited: K2s / Q6s / J8s raise; Q5s / J7s / T8s / 98s do not.
+  suited('K', '2'); suited('Q', '6'); suited('J', '8');
+  notSuited('Q', '5'); notSuited('J', '7'); notSuited('10', '8'); notSuited('9', '8');
+});
+
+test('uth: advantage mode never advises 3x on the flop', () => {
+  const hint = getUthHint([c('7'), c('2', 'h')], [c('K'), c('9', 'd'), c('9')], 'flop', { isAdvantage: true });
+  assert.equal(hint.action, 'Play 2x');
+  const turn = getUthHint([c('K'), c('K', 'h')], [c('K', 'd'), c('9', 'd'), c('4'), c('5')], 'turn', { isAdvantage: true });
+  assert.equal(turn.action, 'Play 2x');
 });
 
 test('uth: premium hands play early, trash folds preflop', () => {
@@ -165,8 +189,9 @@ test('mode-adjusted strategies: unfair / rigged / advantage', async () => {
   assert.match(H.getThreeCardHint([c('Q'), c('6'), c('4')]).action, /Play/);
   // Red Dog unfair cannot raise 7-11; advantage can raise 2x
   assert.match(H.getRedDogHint([c('2'), c('J')], 9, { isUnfair: true }).action, /Stand/);
-  assert.match(H.getRedDogHint([c('2'), c('J')], 9, { isAdvantage: true }).action, /Raise max/);
-  assert.match(H.getRedDogHint([c('2'), c('J')], 9).action, /Stand/);
+  assert.match(H.getRedDogHint([c('2'), c('J')], 9, { isAdvantage: true }).action, /Raise 2x/);
+  assert.match(H.getRedDogHint([c('2'), c('J')], 9).action, /Raise 1x/);
+  assert.match(H.getRedDogHint([c('9'), c('5')], 3).action, /^Call$/);
   // Rigged JoB: pair of Jacks no longer pays alone; Queens still hold
   const jacks = H.getVpHoldHint([c('J','s'), c('J','h'), c('5','d'), c('8','c'), c('3','s')], 'jacksorbetter', { isRigged: true });
   assert.doesNotMatch(jacks.reason, /pays on its own/);
