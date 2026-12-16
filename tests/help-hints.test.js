@@ -97,6 +97,22 @@ test('uth: advantage mode never advises 3x on the flop', () => {
   assert.equal(turn.action, 'Play 2x');
 });
 
+test('uth: pocket deuces check their flopped two pair, other two pair raises 2x', () => {
+  const board = [c('K', 'd'), c('K', 'h'), c('7', 'c')];
+  assert.equal(getUthHint([c('2'), c('2', 'h')], board, 'flop').action, 'Check');
+  assert.equal(getUthHint([c('9'), c('9', 'h')], board, 'flop').action, 'Play 2x');
+  // Pocket deuces that flop a set / straight still raise.
+  const tripBoard = [c('2', 'd'), c('K', 'h'), c('7', 'c')];
+  assert.equal(getUthHint([c('2'), c('2', 'h')], tripBoard, 'flop').action, 'Play 2x');
+});
+
+test('uth: turn 2x is Advantage-only, so non-Advantage turn hints check', () => {
+  const board = [c('K', 'd'), c('9', 'd'), c('4'), c('5')];
+  assert.equal(getUthHint([c('K'), c('K', 'h')], board, 'turn', { isAdvantage: true }).action, 'Play 2x');
+  assert.equal(getUthHint([c('K'), c('K', 'h')], board, 'turn').action, 'Check');
+  assert.equal(getUthHint([c('K'), c('K', 'h')], board, 'flop').action, 'Play 2x');
+});
+
 test('uth: premium hands play early, trash folds preflop', () => {
   assert.match(getUthHint([c('A'), c('K')], [], 'preflop').action, /Play/);
   assert.match(getUthHint([c('7'), c('2')], [], 'preflop').action, /Check|Fold/);

@@ -3112,7 +3112,7 @@ export default function CasinoGames() {
 
   // Advantage Mode Turn Actions (Check or Play 2x)
   const handleUthTurnPlay = () => {
-    if (uthDealing || uthStage !== 'turn') return;
+    if (uthDealing || uthStage !== 'turn' || !isAdvantage) return;
     const playWager = uthBets.ante * 2;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
@@ -3138,7 +3138,7 @@ export default function CasinoGames() {
   };
 
   const handleUthTurnCheck = () => {
-    if (uthDealing || uthStage !== 'turn') return;
+    if (uthDealing || uthStage !== 'turn' || !isAdvantage) return;
     setUthError('');
 
     setUthDealing(true);
@@ -10946,7 +10946,7 @@ export default function CasinoGames() {
         } else if (uthStage === 'flop') {
           e.preventDefault();
           handleUthFlopPlay(2);
-        } else if (uthStage === 'turn') {
+        } else if (uthStage === 'turn' && isAdvantage) {
           e.preventDefault();
           handleUthTurnPlay();
         } else if (uthStage === 'river') {
@@ -10963,7 +10963,7 @@ export default function CasinoGames() {
         } else if (uthStage === 'flop') {
           e.preventDefault();
           handleUthFlopCheck();
-        } else if (uthStage === 'turn') {
+        } else if (uthStage === 'turn' && isAdvantage) {
           e.preventDefault();
           handleUthTurnCheck();
         }
