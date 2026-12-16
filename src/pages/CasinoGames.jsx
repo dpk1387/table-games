@@ -87,6 +87,8 @@ import {
   recordThreeCardMainHand,
   recordThreeCardSideBets,
   recordCasinoHoldemHand,
+  recordPowerBlackjackRound,
+  recordVpVariantHand,
   noteChallengeStart,
   syncChallengeMeta,
 } from '@/lib/casino/challenges';
@@ -5414,6 +5416,8 @@ export default function CasinoGames() {
           if (best) quadRank = best[0];
         }
         recordChallenge(recordVideoPokerHand, { quadRank });
+      } else if (isVpGame) {
+        recordChallenge(recordVpVariantHand, { variant: vpVariant, handKey: handEval.key });
       }
 
       const startBal = vpStartBankrollRef.current ?? bankroll;
@@ -9453,6 +9457,19 @@ export default function CasinoGames() {
         });
         const tokens = tokenHands.reduce((sum, h) => sum + h.freeTokens, 0);
         recordChallenge(recordFreeBetRound, { pogTokens: tokens, hands: tokenHands });
+      } else if (isPowerBj) {
+        const downs = [];
+        settledSlots.forEach((slot) => {
+          (slot.hands || []).forEach((h) => {
+            if (!h?.isDoubled || !h.powerMultiplier || !h.cards) return;
+            downs.push({
+              multiplier: h.powerMultiplier,
+              total: h.preDoubleTotal ?? calculateHandTotal(h.cards).total,
+              won: ['win', 'bj'].includes(h.outcome),
+            });
+          });
+        });
+        recordChallenge(recordPowerBlackjackRound, { downs });
       } else if (isSpanish21) {
         const s21Hands = [];
         settledSlots.forEach((slot) => {
