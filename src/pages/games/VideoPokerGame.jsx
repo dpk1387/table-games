@@ -134,7 +134,7 @@ export default function VideoPokerGame({ ctx }) {
               </div>
 
               {isHoldStage && vpStage !== 'redraw' && (
-                <HelpHintBanner hint={(() => { const h = getVpHoldHint(vpHand, vpVariant); return h ? { action: h.hold.length ? `Hold: ${h.hold.map((i) => vpHand[i].rank + vpHand[i].suit).join(' ')}` : 'Draw all five', reason: h.reason } : null; })()} />
+                <HelpHintBanner hint={(() => { const h = getVpHoldHint(vpHand, vpVariant, { isUnfair, isRigged, isAdvantage }); return h ? { action: h.hold.length ? `Hold: ${h.hold.map((i) => vpHand[i].rank + vpHand[i].suit).join(' ')}` : 'Draw all five', reason: h.reason } : null; })()} />
               )}
 
               {/* RESULT BANNER / HAND STATUS */}

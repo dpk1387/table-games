@@ -219,7 +219,7 @@ export default function MississippiStudGame({ ctx }) {
                 <div className="lg:col-span-7 bg-[#171402]/90 p-3 rounded-2xl border border-yellow-700/60 shadow-2xl flex flex-col justify-between gap-2.5">
 
                   {/* PLAYER HOLE CARDS + SHOW CARDS BUTTON */}
-                  {['street3','street4','street5'].includes(msStage) && <HelpHintBanner hint={getMississippiHint([...msPlayerCards, ...msCommunityCards.filter((c) => c && !c.hidden)], msStage === 'street3' ? 1 : msStage === 'street4' ? 2 : 3)} />}
+                  {['street3','street4','street5'].includes(msStage) && <HelpHintBanner hint={getMississippiHint([...msPlayerCards, ...msCommunityCards.filter((c) => c && !c.hidden)], msStage === 'street3' ? 1 : msStage === 'street4' ? 2 : 3, { isRigged, isUnfair, isAdvantage })} />}
                   <div className="flex items-center justify-between gap-3 bg-[#0f0d02] p-2.5 rounded-xl border border-yellow-800/60">
                     <div className="flex flex-col gap-1">
                       <span className="text-[10px] uppercase tracking-widest text-yellow-300 font-black">

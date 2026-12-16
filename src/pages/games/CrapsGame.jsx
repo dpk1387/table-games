@@ -1,6 +1,7 @@
 import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { sideBetCap } from '@/lib/casino/bets';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
 import { Play } from 'lucide-react';
 
 export default function CrapsGame({ ctx }) {
@@ -35,6 +36,7 @@ export default function CrapsGame({ ctx }) {
         /* GAME VIEW 4: CRAPS (DICE) FELT LAYOUT                          */
         /* ============================================================== */
         <div className="max-w-6xl mx-auto w-full my-4 flex-1 rounded-3xl bg-gradient-to-b from-[#082030] via-[#051622] to-[#020b12] border-8 border-[#0e3b56] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden text-white font-sans">
+        <HelpHintBanner hint={{ action: 'No decisions in this game', reason: 'Craps is pure betting — once you place your bets and roll, there are no playing decisions, so Help Mode has no hint to show.' }} />
           
           {/* 3D DICE THROW ANIMATION OVERLAY WHEN ROLLING */}
           {crapsRolling && (

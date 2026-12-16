@@ -526,7 +526,7 @@ export default function RedDogGame({ ctx }) {
                   </button>
                 )}
               </div>
-              {stage === 'decision' && <HelpHintBanner hint={getRedDogHint(cards, { isUnfair, isRigged, isAdvantage })} />}
+              {stage === 'decision' && <HelpHintBanner hint={getRedDogHint(cards, spread, { isUnfair, isRigged, isAdvantage })} />}
               {error && <div className="text-[10px] text-rose-200 bg-rose-950/60 border border-rose-500/50 rounded px-2 py-1">{error}</div>}
             </div>
           </div>

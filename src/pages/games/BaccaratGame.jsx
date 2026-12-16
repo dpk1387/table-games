@@ -3,6 +3,7 @@ import React from 'react';
 import { CardView } from '@/lib/casino/cards';
 import { sumBaccaratSideBets } from '@/lib/casino/baccarat';
 import { Play, X } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
 
 export default function BaccaratGame({ ctx }) {
   const {
@@ -150,6 +151,7 @@ export default function BaccaratGame({ ctx }) {
       }}
     >
       {/* INNER GOLD / CREAM TABLE RAIL LINE */}
+        <HelpHintBanner hint={{ action: 'No decisions in this game', reason: 'Baccarat draws itself — the tableau decides every hit automatically. There are no playing decisions, so Help Mode has no hint to show.' }} />
       <div className="pointer-events-none absolute inset-2.5 rounded-[18px] border border-amber-200/25" />
 
       {/* TOP ROADMAP & QUICK DEAL BAR */}

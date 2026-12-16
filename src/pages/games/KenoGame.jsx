@@ -2,6 +2,7 @@ import { Key } from '@/lib/shortcut';
 import React, { useState } from 'react';
 import { KENO_PAYOUTS_FAIR, KENO_PAYOUTS_UNFAIR } from '@/lib/casino/keno';
 import { Play } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
 
 export default function KenoGame({ ctx }) {
   const [showKenoResultsTable, setShowKenoResultsTable] = useState(false);
@@ -32,6 +33,7 @@ export default function KenoGame({ ctx }) {
 
           return (
             <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#200c36] via-[#130624] to-[#080212] border-4 sm:border-8 border-[#43196e] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
+        <HelpHintBanner hint={{ action: 'No decisions in this game', reason: 'Keno is pure betting — pick your numbers, watch the draw, and wait. There are no playing decisions, so Help Mode has no hint to show.' }} />
 
               {/* TOP STATUS / AUTOPLAY BAR / BANNERS */}
               <div className="space-y-2 z-10">

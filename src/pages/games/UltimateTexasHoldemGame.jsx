@@ -348,7 +348,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
           </div>
 
           {/* STREET-SPECIFIC AVAILABLE ACTIONS ONLY */}
-          {!uthDealing && ['preflop','flop','turn','river'].includes(uthStage) && <HelpHintBanner hint={getUthHint(uthPlayerCards, uthCommunityCards, uthStage)} />}
+          {!uthDealing && ['preflop','flop','turn','river'].includes(uthStage) && <HelpHintBanner hint={getUthHint(uthPlayerCards, uthCommunityCards, uthStage, { isAdvantage })} />}
           {!uthDealing && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && (
             <div className={`grid gap-2 ${uthStage === 'preflop' || (isAdvantage && uthStage === 'flop') ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {uthStage === 'preflop' && (

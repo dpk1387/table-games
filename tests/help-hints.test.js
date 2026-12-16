@@ -155,3 +155,38 @@ test('pai gow: Aces split; let it ride: paying pair keeps all bets, no dollar wo
   assert.match(lir.action, /all three/i);
   assert.doesNotMatch(getLetItRideHint([c('2'), c('5'), c('9')], 0).action + getLetItRideHint([c('2'), c('5'), c('9')], 0).reason, /\$1/);
 });
+
+test('mode-adjusted strategies: unfair / rigged / advantage', async () => {
+  const H = await import('../src/lib/casino/helpHints.js');
+  const c = (rank, suit = 's') => ({ rank, suit });
+  // 3 Card Poker rigged: dealer qualifies K-high
+  assert.match(H.getThreeCardHint([c('Q'), c('6'), c('4')], { isRigged: true }).action, /Fold/);
+  assert.match(H.getThreeCardHint([c('Q'), c('J'), c('9')], { isRigged: true }).action, /Play/);
+  assert.match(H.getThreeCardHint([c('Q'), c('6'), c('4')]).action, /Play/);
+  // Red Dog unfair cannot raise 7-11; advantage can raise 2x
+  assert.match(H.getRedDogHint([c('2'), c('J')], 9, { isUnfair: true }).action, /Stand/);
+  assert.match(H.getRedDogHint([c('2'), c('J')], 9, { isAdvantage: true }).action, /Raise max/);
+  assert.match(H.getRedDogHint([c('2'), c('J')], 9).action, /Stand/);
+  // Rigged JoB: pair of Jacks no longer pays alone; Queens still hold
+  const jacks = H.getVpHoldHint([c('J','s'), c('J','h'), c('5','d'), c('8','c'), c('3','s')], 'jacksorbetter', { isRigged: true });
+  assert.doesNotMatch(jacks.reason, /pays on its own/);
+  const queens = H.getVpHoldHint([c('Q','s'), c('Q','h'), c('5','d'), c('8','c'), c('3','s')], 'jacksorbetter', { isRigged: true });
+  assert.deepEqual(queens.hold, [0, 1]);
+  // Rigged Deuces Wild: natural trips pay 0 -> draw, don't hold trips
+  const dw = H.getVpHoldHint([c('9','s'), c('9','h'), c('9','d'), c('5','c'), c('3','s')], 'deuceswild', { isRigged: true });
+  assert.notDeepEqual(dw.hold, [0, 1, 2]);
+  // Casino War rigged surrender costs 75% -> war
+  assert.match(H.getCasinoWarHint([c('7')], [c('7','h')], { isRigged: true }).action, /^War$/);
+  assert.match(H.getCasinoWarHint([c('7')], [c('7','h')], { isUnfair: true }).action, /^War$/);
+  // DJ Wild rigged: pair of 9s folds (no joker, dealer qualifies 10s+), 10s raise
+  assert.match(H.getDjWildHint([c('9'), c('9','h'), c('4'), c('6'), c('8')], { isRigged: true }).action, /Fold/);
+  assert.match(H.getDjWildHint([c('10'), c('10','h'), c('4'), c('6'), c('8')], { isRigged: true }).action, /Raise 2x/);
+  // Caribbean rigged: pair alone folds, two pair raises
+  assert.match(H.getCaribbeanStudHint([c('A'), c('A','h'), c('5'), c('7'), c('9')], null, { isRigged: true }).action, /Fold/);
+  assert.match(H.getCaribbeanStudHint([c('A'), c('A','h'), c('5'), c('5','h'), c('9')], null, { isRigged: true }).action, /Raise 2x/);
+  // Blackjack rigged: soft 17 doubles become hits; advantage 4-card Charlie hits
+  const soft17 = H.getBlackjackHint([c('A'), c('6')], '5', { isRigged: true });
+  assert.match(soft17.action, /Hit/);
+  const charlie = H.getBlackjackHint([c('2'), c('3'), c('2','h'), c('4')], '7', { isAdvantage: true });
+  assert.match(charlie.action, /Hit/);
+});

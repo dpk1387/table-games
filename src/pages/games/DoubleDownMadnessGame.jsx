@@ -919,7 +919,7 @@ export default function DoubleDownMadnessGame({ ctx }) {
           </div>
         )}
 
-        {phase === 'action' && playerCards.length > 0 && <HelpHintBanner hint={getBlackjackHint(playerCards, dealerCards.find((c) => !c.hidden), { canDouble: playerCards.length === 2 })} />}
+        {phase === 'action' && playerCards.length > 0 && <HelpHintBanner hint={getBlackjackHint(playerCards, dealerCards.find((c) => !c.hidden), { canDouble: playerCards.length === 2, isRigged, isAdvantage })} />}
         {phase === 'action' && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="text-xs font-bold text-amber-300">
