@@ -284,7 +284,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                   </div>
                   <div className="flex justify-between gap-1">
                     <span>Flop</span>
-                    <span className="text-amber-300 font-bold">{isAdvantage ? '2x/3x' : '2x'}</span>
+                    <span className="text-amber-300 font-bold">2x</span>
                   </div>
                   {isAdvantage && (
                     <div className="flex justify-between gap-1">
@@ -350,7 +350,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
           {/* STREET-SPECIFIC AVAILABLE ACTIONS ONLY */}
           {!uthDealing && ['preflop','flop','turn','river'].includes(uthStage) && <HelpHintBanner hint={(() => { const h = getUthHint(uthPlayerCards, uthCommunityCards, uthStage, { isAdvantage }); return h && uthStage === 'river' ? { ...h, evBet: uthBets.ante } : h; })()} />}
           {!uthDealing && (uthStage === 'preflop' || uthStage === 'flop' || uthStage === 'turn' || uthStage === 'river') && (
-            <div className={`grid gap-2 ${uthStage === 'preflop' || (isAdvantage && uthStage === 'flop') ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <div className={`grid gap-2 ${uthStage === 'preflop' ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {uthStage === 'preflop' && (
                 <>
                   <button
@@ -390,38 +390,15 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                   >
                     Check <Key>C</Key>
                   </button>
-                  {isAdvantage ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleUthFlopPlay(2)}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>2x</span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money(uthBets.ante * 2)}</span>}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUthFlopPlay(3)}
-                        disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 3 > bankroll}
-                        className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                      >
-                        <span>3x <Key>B</Key></span>
-                        {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money(uthBets.ante * 3)}</span>}
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleUthFlopPlay(2)}
-                      disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
-                      className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
-                    >
-                      <span>2x <Key>B</Key></span>
-                      {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money(uthBets.ante * 2)}</span>}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleUthFlopPlay(2)}
+                    disabled={uthBets.ante + uthBets.blind + uthBets.trips + uthBets.ante * 2 > bankroll}
+                    className="py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 disabled:from-slate-900 disabled:to-slate-900 disabled:text-slate-600 border border-amber-300/60 disabled:border-slate-800 text-slate-950 font-black text-xs shadow cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95 flex flex-col items-center justify-center leading-tight"
+                  >
+                    <span>2x <Key>B</Key></span>
+                    {uthBets.ante > 0 && <span className="text-[10px] font-mono">{money(uthBets.ante * 2)}</span>}
+                  </button>
                 </>
               )}
 
@@ -563,7 +540,7 @@ export default function UltimateTexasHoldemGame({ ctx }) {
                   : uthStage === 'preflop'
                   ? 'Choose Check, 3x, or 4x'
                   : uthStage === 'flop'
-                  ? (isAdvantage ? 'Choose Check, 2x, or 3x' : 'Choose Check or 2x')
+                  ? 'Choose Check or 2x'
                   : uthStage === 'turn'
                   ? 'Choose Check or 2x'
                   : 'Choose Fold or 1x'}

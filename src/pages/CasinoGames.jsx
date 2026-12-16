@@ -177,7 +177,7 @@ const ADVANTAGE_RULES_BY_GAME = {
     "Don't Pass: a come-out 11 pushes instead of losing.",
   ],
   ultimateth: [
-    'On the flop you may Check, bet 2x or bet 3x (the B shortcut is on 3x).',
+    'On the flop you may Check or bet 2x (the B shortcut is on 2x).',
     'Checking the flop stops on the turn (4th card), where you can Check or bet 2x.',
   ],
   threecard: [
@@ -3055,7 +3055,7 @@ export default function CasinoGames() {
   // Flop Actions (Check or Play 2x; plus 3x in Advantage Mode)
   const handleUthFlopPlay = (multiplier = 2) => {
     if (uthDealing || uthStage !== 'flop') return;
-    const safeMult = multiplier === 3 && isAdvantage ? 3 : 2;
+    const safeMult = 2;
     const playWager = uthBets.ante * safeMult;
     const committed = (uthBets.ante || 0) + (uthBets.blind || 0) + (uthBets.trips || 0);
     if (committed + playWager > bankroll) {
@@ -10945,7 +10945,7 @@ export default function CasinoGames() {
           handleUthPreflopPlay(4);
         } else if (uthStage === 'flop') {
           e.preventDefault();
-          handleUthFlopPlay(isAdvantage ? 3 : 2);
+          handleUthFlopPlay(2);
         } else if (uthStage === 'turn') {
           e.preventDefault();
           handleUthTurnPlay();
@@ -12570,7 +12570,7 @@ export default function CasinoGames() {
                     <li><strong>Place Ante &amp; Blind:</strong> Place mandatory equal bets on Ante and Blind (plus optional Trips).</li>
                     <li><strong>Deal:</strong> You receive 2 hole cards face up; 5 community cards and 2 dealer cards are face down.</li>
                     <li><strong>Pre-Flop:</strong> Check or bet 3x/4x Ante on Play.</li>
-                    <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, {isAdvantage ? 'Check, bet 2x or bet 3x Ante' : 'Check or bet 2x Ante'}.</li>
+                    <li><strong>Flop:</strong> 3 community cards revealed. If you haven't bet Play, Check or bet 2x Ante.</li>
                     {isAdvantage && <li><strong>Turn (Advantage):</strong> If you checked the flop, the 4th community card is revealed. Check or bet 2x Ante.</li>}
                     <li><strong>River:</strong> {isAdvantage ? '5th community card revealed.' : 'Final 2 community cards revealed.'} Bet 1x Ante or Fold.</li>
                     <li><strong>Showdown:</strong> Dealer qualifies with {isRigged ? 'Pair of 4s or better' : 'Pair or better'}. Beat dealer to win Play 1:1; Ante pays 1:1 if dealer qualifies (pushes otherwise); Blind pays on qualifying hands ({isRigged ? 'Flush+' : 'Straight+'}).</li>
