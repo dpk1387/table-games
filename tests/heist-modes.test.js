@@ -38,3 +38,25 @@ test('accessibility defaults are off and colourblind deck separates all four sui
   // 2-colour default unchanged for red/black suits.
   assert.equal(suitTextClass('h', '2'), suitTextClass('d', '2'));
 });
+
+import { getDailyHeistMode, PERK_VALUES } from '../src/heist/config.ts';
+
+test('daily heist mode is deterministic per date and weighted fair-heavy', () => {
+  const a = new Date(2026, 11, 3, 1, 0);
+  const b = new Date(2026, 11, 3, 23, 59);
+  assert.equal(getDailyHeistMode(a), getDailyHeistMode(b));
+  const counts = { fair: 0, unfair: 0, rigged: 0, advantage: 0 };
+  for (let d = 0; d < 3650; d += 1) {
+    const date = new Date(2026, 0, 1 + d);
+    counts[getDailyHeistMode(date)] += 1;
+  }
+  const pct = (m) => counts[m] / 3650;
+  assert.ok(pct('fair') > 0.48 && pct('fair') < 0.62, `fair share ${pct('fair')}`);
+  assert.ok(pct('unfair') > 0.24 && pct('unfair') < 0.36, `unfair share ${pct('unfair')}`);
+  assert.ok(pct('rigged') > 0.07 && pct('rigged') < 0.17, `rigged share ${pct('rigged')}`);
+  assert.ok(pct('advantage') > 0.005 && pct('advantage') < 0.07, `advantage share ${pct('advantage')}`);
+});
+
+test('push protection fires every 10th loss', () => {
+  assert.equal(PERK_VALUES.push_protection_interval, 10);
+});

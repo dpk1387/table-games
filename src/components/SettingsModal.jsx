@@ -56,7 +56,7 @@ export default function SettingsButton({ compact = false }) {
       {open &&
         createPortal(
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-md p-4" onClick={() => setOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl border-2 border-stone-600 bg-[#171310] text-stone-100 shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-stone-600 bg-[#171310] text-stone-100 shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-black font-serif tracking-wide text-amber-300">Settings</h2>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close settings" className="p-1 rounded-lg hover:bg-white/10"><X size={18} /></button>

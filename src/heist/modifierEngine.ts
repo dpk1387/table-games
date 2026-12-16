@@ -553,7 +553,7 @@ export function settleRoundBankroll(
   let effectiveMainNet = Math.trunc(rawMainNet);
   let effectiveSideNet = Math.trunc(rawSideNet);
 
-  // Push Protection: every 15th loss in that Wing converts a losing rawMainNet < 0 into 0
+  // Push Protection: every 10th loss in that Wing converts a losing rawMainNet < 0 into 0
   if (
     pushProtection &&
     nextLossCounter > 0 &&
