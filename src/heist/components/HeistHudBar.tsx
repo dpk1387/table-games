@@ -87,7 +87,7 @@ export const PERK_META: Readonly<Record<PerkId, { name: string; description: str
   },
   push_protection: {
     name: 'Push Protection',
-    description: 'Every 15th round in this Wing converts a main loss into a push.',
+    description: 'Every 10th round in this Wing converts a main loss into a push.',
   },
   high_roller_ceiling: {
     name: 'High-Roller Ceiling',

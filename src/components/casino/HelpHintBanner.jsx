@@ -17,7 +17,7 @@ export default function HelpHintBanner({ hint }) {
         {hint.holdLabel ? <div className="mt-0.5 text-[11px] font-bold uppercase tracking-wide text-sky-300">Hold: {hint.holdLabel}</div> : null}
         {typeof hint.ev === 'number' ? (
           <div className="mt-1 text-[11px] leading-snug">
-            <span className={`font-black ${hint.ev >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>EV ≈ {hint.ev >= 0 ? '+' : ''}{hint.ev.toFixed(2)}u</span>
+            <span className={`font-black ${hint.ev >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>EV ≈ {hint.ev >= 0 ? '+' : ''}{hint.ev.toFixed(2)}u{typeof hint.evBet === 'number' && hint.evBet > 0 ? ` (${hint.ev * hint.evBet >= 0 ? '+' : ''}${(hint.ev * hint.evBet).toLocaleString('en-US', { maximumFractionDigits: 1 })} chips)` : ''}</span>
             {hint.whyEv ? <span className="text-sky-200/80"> — {hint.whyEv}</span> : null}
           </div>
         ) : hint.whyEv ? (

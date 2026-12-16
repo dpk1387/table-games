@@ -40,6 +40,23 @@ export function getDailyHeistSeed(date: Date = new Date()): number {
   return (hash >>> 0) % 900000000 + 100000000;
 }
 
+export type DailyHeistMode = 'fair' | 'unfair' | 'rigged' | 'advantage';
+
+/** Weighted daily mode (55% fair, 30% unfair, 12% rigged, 3% advantage), deterministic per date. */
+export function getDailyHeistMode(date: Date = new Date()): DailyHeistMode {
+  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}|mode`;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const roll = (hash >>> 0) % 100;
+  if (roll < 55) return 'fair';
+  if (roll < 85) return 'unfair';
+  if (roll < 97) return 'rigged';
+  return 'advantage';
+}
+
 export function getDailyHeistLabel(date: Date = new Date()): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
@@ -49,7 +66,7 @@ export const PERK_VALUES = {
   side_bet_edge_refund: 1,
   high_roller_ceiling_delta: 10,
   target_relief_ratio: 0.15,
-  push_protection_interval: 15,
+  push_protection_interval: 10,
   progress_accelerator_interval: 5,
 } as const;
 
