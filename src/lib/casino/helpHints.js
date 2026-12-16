@@ -448,12 +448,18 @@ export function getCaribbeanStudHint(cards = [], dealerUpcard = null, opts = {})
 }
 
 export function getCasinoWarHint(playerCards = [], dealerCards = [], opts = {}) {
-  const p = rv(playerCards[0]?.rank), d = rv(dealerCards[0]?.rank);
-  if (p > d) return { action: 'Win', reason: 'Your card is higher — you win the round.' };
-  if (p < d) return { action: 'Lose', reason: 'Dealer card is higher — no decision to make.' };
-  if (opts.isUnfair) return { action: 'War', reason: 'Tie on Unfair — surrender is not offered here, so go to war or lose the bet.' };
-  if (opts.isRigged) return { action: 'War', reason: 'Tie on Rigged — surrender gives up 75% of your bet, so war is the cheaper gamble.' };
-  return { action: 'War or Surrender', reason: 'Tie — go to war if you want the full payout shot, surrender to lose only half.' };
+  const pc = Array.isArray(playerCards) ? playerCards[0] : playerCards;
+  const dc = Array.isArray(dealerCards) ? dealerCards[0] : dealerCards;
+  const p = pc ? rv(pc.rank) : 0, d = dc ? rv(dc.rank) : 0;
+  if (!p || !d) return { action: 'Place a bet', reason: 'No cards out yet.' };
+  if (p > d) return { action: 'War', reason: 'Your card is higher — you win the round.' };
+  if (p < d) {
+    if (opts.isUnfair) return { action: 'War', reason: 'Surrender is not offered on Unfair — go to war.' };
+    return { action: 'Surrender', reason: 'Dealer card is higher — surrender loses half instead of the whole bet.' };
+  }
+  if (opts.isUnfair) return { action: 'War', reason: 'Tie on Unfair — surrender is not offered, so go to war.' };
+  if (opts.isRigged) return { action: 'War', reason: 'Tie on Rigged — surrender loses 75%, so war is the cheaper gamble.' };
+  return { action: 'War or Surrender', reason: 'Tie — take the 50% surrender or double up for the 10:1 war shot.' };
 }
 
 export function getUthHint(playerCards = [], boardCards = [], streetInput = 'preflop', opts = {}) {
