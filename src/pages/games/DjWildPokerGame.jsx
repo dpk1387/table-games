@@ -223,7 +223,7 @@ export default function DjWildPokerGame({ ctx }) {
             </div>
           </div>
 
-          {!djDealing && djStage === 'decision' && <HelpHintBanner hint={getDjWildHint(djPlayerCards)} />}
+          {!djDealing && djStage === 'decision' && <HelpHintBanner hint={getDjWildHint(djPlayerCards, { isRigged, isAdvantage })} />}
           {!djDealing && djStage === 'decision' && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 bg-[#050a1c] p-2 rounded-xl border border-blue-800/60">

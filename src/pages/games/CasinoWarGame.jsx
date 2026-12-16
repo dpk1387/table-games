@@ -263,7 +263,7 @@ export default function CasinoWarGame({ ctx }) {
             </div>
           )}
 
-          {warStage !== 'showdown' && warPlayerCard && warDealerCard && <HelpHintBanner hint={getCasinoWarHint(warPlayerCard, warDealerCard)} />}
+          {warStage !== 'showdown' && warPlayerCard && warDealerCard && <HelpHintBanner hint={getCasinoWarHint(warPlayerCard, warDealerCard, { isUnfair, isRigged })} />}
           {warStage === 'betting' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-[#120c04] p-2.5 rounded-xl border border-amber-800/80">
               <div className="flex items-center gap-1 flex-wrap">

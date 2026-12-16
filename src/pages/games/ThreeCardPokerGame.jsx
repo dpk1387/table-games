@@ -302,7 +302,7 @@ export default function ThreeCardPokerGame({ ctx }) {
               </div>
 
               {/* DECISION BUTTONS */}
-              {!tcpDealing && tcpStage === 'decision' && <HelpHintBanner hint={getThreeCardHint(tcpPlayerCards)} />}
+              {!tcpDealing && tcpStage === 'decision' && <HelpHintBanner hint={getThreeCardHint(tcpPlayerCards, { isRigged })} />}
           {!tcpDealing && tcpStage === 'decision' && tcpBets.ante > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">
                   <button

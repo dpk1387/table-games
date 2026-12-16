@@ -2,6 +2,7 @@ import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { SICBO_TOTAL_ODDS, SICBO_TWO_DICE_COMBOS, SicBoDie, evaluateSicBoBetOutcome } from '@/lib/casino/sicbo';
 import { Play } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
 
 export default function SicBoGame({ ctx }) {
   const { currentSicboTier, getSicboBetKey, handleClearSicboBets, handleDirectSicboBetBlur, handleDirectSicboBetChange, handlePlaceSicboBet, handleRebetSicbo, handleRollSicbo, isAdvantage, isRigged, isUnfair, money, setSicboSelectedChip, sicboBets, sicboDice, sicboError, sicboHistory, sicboInputTexts, sicboLastBets, sicboResultBanner, sicboRolling, sicboSelectedChip, sicboSettledDice } = ctx;
@@ -26,6 +27,7 @@ export default function SicBoGame({ ctx }) {
 
           return (
             <div className="max-w-6xl mx-auto w-full my-2 flex-1 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#2b0912] via-[#19050b] to-[#0d0205] border-4 sm:border-8 border-[#5c1627] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 relative overflow-hidden text-white font-sans">
+        <HelpHintBanner hint={{ action: 'No decisions in this game', reason: 'Sic Bo is pure betting — place your bets, roll the dice, and wait. There are no playing decisions, so Help Mode has no hint to show.' }} />
 
               {/* ANIMATED DICE SHAKER OVERLAY */}
               {sicboRolling && (

@@ -363,7 +363,7 @@ export default function HighCardFlushGame({ ctx }) {
             </div>
           </div>
 
-          {!hcfDealing && hcfStage === 'decision' && <HelpHintBanner hint={getHighCardFlushHint(hcfPlayerCards)} />}
+          {!hcfDealing && hcfStage === 'decision' && <HelpHintBanner hint={getHighCardFlushHint(hcfPlayerCards, { isRigged, isUnfair, isAdvantage })} />}
           {!hcfDealing && hcfStage === 'decision' && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-2 bg-[#04101a] p-2 rounded-xl border border-sky-800/60">

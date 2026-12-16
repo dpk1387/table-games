@@ -2,6 +2,7 @@ import { Key } from '@/lib/shortcut';
 import React from 'react';
 import { AMERICAN_ROULETTE_NUMBERS, NO_ZERO_ROULETTE_NUMBERS, RED_NUMBERS, ROULETTE_NUMBERS, TRIPLE_ZERO_ROULETTE_NUMBERS, getCornerNums, getHorizSplitNums, getSixLineNums, getStraightNum, getStreetNums, getVertSplitNums, isRedNumber } from '@/lib/casino/roulette';
 import { Play } from 'lucide-react';
+import HelpHintBanner from '@/components/casino/HelpHintBanner';
 
 export default function RouletteGame({ ctx }) {
   const { currentRouletteTier, getRouletteBetKey, getRouletteMaxBet, handleClearRouletteBets, handleDirectRouletteBetBlur, handleDirectRouletteBetChange, handlePlaceRouletteBet, handleRebetRoulette, handleSpinRoulette, isAdvantage, isRigged: isRiggedProp, isUnfair: isUnfairProp, lastRouletteBets, money, onWheelTransitionEnd, rouletteBets, rouletteError, rouletteHistory, rouletteInputTexts, rouletteResultBanner, rouletteSelectedChip, rouletteSpinning, rouletteWheel, rouletteVariant, setRouletteWheel, challengeMode, heistMode = false, challengeWonNumbers, setRouletteSelectedChip, wheelAngle, winningNumber, outsideBetsBlocked = false } = ctx;
@@ -29,6 +30,7 @@ export default function RouletteGame({ ctx }) {
         /* GAME VIEW 2: EUROPEAN ROULETTE FELT                            */
         /* ============================================================== */
         <div className="max-w-6xl mx-auto w-full my-4 flex-1 rounded-3xl bg-gradient-to-b from-[#180e29] via-[#110822] to-[#080412] border-8 border-[#321752] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)] p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+        <HelpHintBanner hint={{ action: 'No decisions in this game', reason: 'Roulette is pure betting — pick your spots, spin, and wait. There are no playing decisions, so Help Mode has no hint to show.' }} />
           {rouletteError && (
             <div className="mb-3 p-2.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs text-center font-semibold shadow-lg z-20">
               ⚠️ {rouletteError}

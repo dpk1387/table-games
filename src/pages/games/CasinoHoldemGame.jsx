@@ -672,7 +672,7 @@ export default function CasinoHoldemGame({ ctx }) {
             ) : stage === 'decision' ? (
               <>
                 <span className="font-mono text-[11px] text-stone-300">
-                  <HelpHintBanner hint={stage === 'decision' ? getCasinoHoldemHint(playerCards, communityCards.slice(0, 3)) : null} />
+                  <HelpHintBanner hint={stage === 'decision' ? getCasinoHoldemHint(playerCards, communityCards.slice(0, 3), { isUnfair, isRigged, isAdvantage }) : null} />
                   Call <strong className="text-emerald-300">{money(callCost)}</strong> ({callMult}x Ante) or fold
                 </span>
                 <div className="flex items-center gap-1.5 ml-auto">
