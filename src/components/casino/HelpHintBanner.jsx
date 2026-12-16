@@ -15,6 +15,14 @@ export default function HelpHintBanner({ hint }) {
         <span className="font-black text-amber-300">{hint.action}</span>
         {hint.reason ? <span className="text-sky-100/90"> — {hint.reason}</span> : hint.text ? <span className="text-sky-100/90"> — {hint.text}</span> : null}
         {hint.holdLabel ? <div className="mt-0.5 text-[11px] font-bold uppercase tracking-wide text-sky-300">Hold: {hint.holdLabel}</div> : null}
+        {typeof hint.ev === 'number' ? (
+          <div className="mt-1 text-[11px] leading-snug">
+            <span className={`font-black ${hint.ev >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>EV ≈ {hint.ev >= 0 ? '+' : ''}{hint.ev.toFixed(2)}u</span>
+            {hint.whyEv ? <span className="text-sky-200/80"> — {hint.whyEv}</span> : null}
+          </div>
+        ) : hint.whyEv ? (
+          <div className="mt-1 text-[11px] leading-snug text-sky-200/80">{hint.whyEv}</div>
+        ) : null}
       </div>
     </div>,
     document.body,
