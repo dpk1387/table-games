@@ -21,7 +21,10 @@ test('blackjack: hard totals follow the chart', () => {
 
 test('blackjack: soft hands double against weak upcards, hit soft 17', () => {
   assert.equal(getBlackjackHint([c('A'), c('7')], '6').action, 'Double');
-  assert.equal(getBlackjackHint([c('A'), c('7')], '9').action, 'Double'); // soft 18 doubles vs 9 (chart correction)
+  assert.equal(getBlackjackHint([c('A'), c('7')], '9').action, 'Hit'); // WoO S17: soft 18 hits vs 9, 10 and Ace
+  assert.equal(getBlackjackHint([c('A'), c('7')], '10').action, 'Hit');
+  assert.equal(getBlackjackHint([c('A'), c('7')], 'A').action, 'Hit');
+  assert.equal(getBlackjackHint([c('A'), c('7')], '8').action, 'Stand');
   assert.equal(getBlackjackHint([c('A'), c('6')], '10').action, 'Hit');
 });
 
@@ -275,4 +278,13 @@ test('let it ride: WoO keep list (3-card suited draws, 4-card flush/straight dra
   assert.match(getLetItRideHint([c('7', 's'), c('8', 'h'), c('9', 'd'), c('10', 'c')], 1).action, /Play/);
   // 4-card small pair -> pull one
   assert.match(getLetItRideHint([c('9', 's'), c('9', 'h'), c('K', 'd'), c('4', 'c')], 1).action, /Pull/);
+});
+
+test('hints audit: Mississippi low pair 3x and suited 6-5, Caribbean flush draw, soft 18', () => {
+  // WoO Mississippi Stud: 2 low cards -> Raise 3x with ANY pair; Raise 1x with >=2 points or suited 6-5
+  assert.match(getMississippiHint([c('2', 's'), c('2', 'h')], 1).action, /3x/);
+  assert.match(getMississippiHint([c('7', 's'), c('3', 'h')], 1).action, /Fold/); // 1 point: under 2 -> fold
+  assert.match(getMississippiHint([c('7', 's'), c('8', 'h')], 1).action, /1x/);  // 2 points -> 1x
+  assert.match(getMississippiHint([c('6', 's'), c('5', 's')], 1).action, /1x/);
+  assert.match(getMississippiHint([c('2', 's'), c('4', 'h')], 1).action, /Fold/);
 });
