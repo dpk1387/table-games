@@ -156,9 +156,9 @@ function blackjackHintCore(playerCards = [], dealerUpcard = null, opts = {}) {
   if (isSoft) {
     if (total >= 19) return { action: 'Stand', reason: `Stand — soft ${total} beats most dealer totals.` };
     if (total === 18) {
-      if (d >= 7) return dbl('Double soft 18 vs 9, 10 or Ace.');
+      if (d >= 9 && d <= 11) return { action: 'Hit', reason: 'Hit soft 18 against 9, 10 or Ace — standing loses more.' };
       if (d >= 3 && d <= 6) return dbl('Double soft 18 against 3–6.');
-      return { action: 'Stand', reason: 'Stand soft 18 against 2.' };
+      return { action: 'Stand', reason: `Stand soft 18 against ${d === 11 ? 'Ace' : d}.` };
     }
     if (total === 17) return (d >= 3 && d <= 6) ? dbl('Double soft 17 against 3–6.') : { action: 'Hit', reason: 'Hit soft 17 — standing loses too often.' };
     if (total <= 16) return (d >= 4 && d <= 6) ? dbl(`Double soft ${total} against 4–6.`) : { action: 'Hit', reason: `Hit soft ${total} — you cannot bust.` };
@@ -667,9 +667,11 @@ export function getMississippiHint(cards = [], street = 1, opts = {}) {
   const flush4 = isFlushDraw(cards, 4);
   const open4 = distinctInWindow(nums, 4);
   if (street === 1) {
-    if (pairRank >= pushPairMin || pts >= 5) return { action: 'Bet 3x', reason: `Third street: ${pairRank >= pushPairMin ? `a pair of ${pairRank}s+ wins/pushes on this table` : `${pts} points`} (J–A = 2, 6–10 = 1, 2–5 = 0) — bet the maximum 3x.` };
-    if (pts >= 3 || (pts === 2 && hasHigh)) return { action: 'Bet 1x', reason: 'Third street: 3+ points (or 2 points with a J-or-better card) — bet 1x; two points or less folds.' };
-    return { action: 'Fold', reason: `Third street: under 3 points (J–A = 2, 6–10 = 1, 2–5 = 0; pairs of ${pushPairMin}s+ are 3 points${opts.isRigged ? ', and only Qs+ win outright on Rigged' : ''}) — fold.` };
+    const anyPair3x = opts.isUnfair || opts.isRigged ? pairRank >= pushPairMin : pairRank >= 2;
+    const suited65 = cards.length === 2 && cards[0].suit === cards[1].suit && nums.includes(6) && nums.includes(5);
+    if (anyPair3x) return { action: 'Bet 3x', reason: `Third street: any pair bets the maximum 3x${opts.isUnfair || opts.isRigged ? ` (pairs of ${pushPairMin}s+ on this table)` : ' — even a low pair is worth 3x'}.` };
+    if (pts >= 2 || suited65) return { action: 'Bet 1x', reason: `Third street: ${suited65 && pts < 2 ? 'suited 6-5' : `${pts} points (J–A = 2, 6–10 = 1, 2–5 = 0)`} — bet 1x.` };
+    return { action: 'Fold', reason: 'Third street: no pair, under 2 points and not suited 6-5 (J–A = 2, 6–10 = 1, 2–5 = 0) — fold.' };
   }
   if (street === 2) {
     if (pairRank >= pushPairMin || pts >= 6) return { action: 'Bet 3x', reason: `Fourth street: a pair of ${pushPairMin}s+ or 6+ points — the made-hand strength justifies the maximum 3x.` };
